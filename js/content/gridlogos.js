@@ -43,15 +43,17 @@ export const SHAPES = {
   swoosh: P('M0 .7C.3 .9 .75 .8 1 .35C.8 .62 .45 .74 0 .7Z'),
 };
 export const ART_IDS = Object.keys(MASCOT_ART), FACE_IDS = Object.keys(LOGO_FACES), SHAPE_IDS = Object.keys(SHAPES);
-export const FILLS = ['p', 's', 'a', 'w', 'k']; // (the mark's primary, second and accent colours; white; black)
-const CODE = { p: 1, s: 2, a: 3, w: 4, k: 5 }, FIXED = { w: '#f4f1e6', k: '#16161a' };
+export const FILLS = ['p', 's', 'a', 'w', 'k', 'e']; // (the mark's primary, second and accent colours; white; black; GT-6n a studio's sixth ink)
+const CODE = { p: 1, s: 2, a: 3, w: 4, k: 5, e: 6 }, FIXED = { w: '#f4f1e6', k: '#16161a' };
 // (a part's colour key: d the light detail, a tone 1 … 4 by the layer's tones (B D L K, default the club's p s a and black), else the fill)
-const keyOf = (L, k) => (k === 'd' ? L.detail || 'w' : k >= '1' && k <= '4' ? (L.tones || 'psak')[+k - 1] : L.fill || 'p');
+// (GT-6n a studio's drawing names its inks itself: p s a w k e)
+const keyOf = (L, k) => (k === 'd' ? L.detail || 'w' : k >= '1' && k <= '4' ? (L.tones || 'psak')[+k - 1] : 'psawke'.includes(k) && k.length === 1 ? k : L.fill || 'p');
 // each animal's outlines once: the parts in its own box, its tight bounds (so a mascot is sized by itself, never by the
 // empty edges of its box, and never cut off)
 const ARTS = new Map();
-function artOf(id) {
-  if (ARTS.has(id)) return ARTS.get(id); const a = MASCOT_ART[id]; if (!a) return null;
+// (GT-6n a studio's drawing at 512 travels with its mark: L.art, its parts, cached by its id)
+function artOf(id, inline) {
+  if (ARTS.has(id)) return ARTS.get(id); const a = inline || MASCOT_ART[id]; if (!a) return null;
   const parts = a.parts.map(([d, k]) => [parsePath(d, 8), k]), b = bounds(parts.filter(([, k]) => k !== 'x').flatMap(([p]) => p));
   const r = { parts, b }; ARTS.set(id, r); return r;
 }
@@ -82,7 +84,7 @@ function drawOf(L) { const key = `${L.studio}|${L.id}|${L.v || 0}`; if (DRAWS.ha
 export function layerShape(L) {
   const at = (m) => mul(move(L.x ?? 0.5, L.y ?? 0.5), mul(turn(L.r || 0), m));
   if (L.k === 'shape') { const S = SHAPES[L.id] || SHAPES.circle; return { polys: apply(S, at(mul(scale(L.w ?? 1, L.h ?? L.w ?? 1), move(-0.5, -0.5)))), detail: [], cut: [], top: [] }; }
-  if (L.k === 'art' || L.k === 'sym' || L.k === 'letter' || L.k === 'draw') { const A = L.k === 'art' ? artOf(L.id) : L.k === 'sym' ? symOf(L) : L.k === 'draw' ? drawOf(L) : letterOf(L); if (!A) return { polys: [], detail: [], cut: [], top: [] };
+  if (L.k === 'art' || L.k === 'sym' || L.k === 'letter' || L.k === 'draw') { const A = L.k === 'art' ? artOf(L.id, L.art) : L.k === 'sym' ? symOf(L) : L.k === 'draw' ? drawOf(L) : letterOf(L); if (!A) return { polys: [], detail: [], cut: [], top: [] };
     const [x0, y0, x1, y1] = A.b, k = (L.size ?? 0.7) / Math.max(x1 - x0, y1 - y0), m = at(mul(scale(L.flip ? -k : k, k), move(-(x0 + x1) / 2, -(y0 + y1) / 2)));
     const of = (kind) => A.parts.filter(([, x]) => x === kind).flatMap(([p]) => apply(p, m)); // (seq: the parts in their order, so a cut takes out only what is drawn before it, and 'o' (the animal's colour
     // again) sits over the light detail: a nose on a muzzle)
@@ -225,7 +227,7 @@ const LIB = new Map();
 export const studioMark = (id, wearer) => { const w = String(id).includes('/word/') ? wearer : null, k = w ? `${id}|${w.key}|${w.name}` : id; if (!LIB.has(k)) { LIB.set(k, markById(id, MARKED, HOUSES, coloursOf, w)); if (LIB.size > 300) LIB.delete(LIB.keys().next().value); } return LIB.get(k); };
 // a club's mark: its own (edited in the Logo maker), else the studio's mark it has been given (MARK_OF), else its house's
 export const logoSpec = (team) => { const key = team?.key ?? team?.code, own = LOGOS[key] && !LOGOS[key].auto ? LOGOS[key] : null, lib = !own && MARK_OF[key] ? studioMark(MARK_OF[key], MARKED.find((x) => x.key === key)) : null, s = own || lib || (LOGOS[key]?.auto ? fresh(key) : LOGOS[key]) || defaultLogo(key) || { colours: { p: '#e2b13c', s: '#1d2742', a: '#f4f1e6' }, layers: [R_('text', { str: team?.name?.[0] ?? '?', size: 0.5, fill: 'p' })] }; return s.layers ? s : fromOld(s); };
-export const partColour = (spec, code) => { const k = FILLS[code - 1]; return FIXED[k] || spec.colours?.[k] || '#888888'; };
+export const partColour = (spec, code) => { const k = FILLS[code - 1]; return (spec.own && spec.colours?.[k]) || FIXED[k] || spec.colours?.[k] || '#888888'; }; // (own: a studio's set, its white and black its own)
 // how light a colour is (0 … 1): the TV turns a mark's colours into its greens by it
 export const lightOf = light;
 
@@ -240,7 +242,7 @@ export const sizeClass = (n) => SIZES.find((x) => n <= x) ?? 48;
 const CACHE = new Map();
 export function logoMask(spec, n, { bare = false } = {}) {
   spec = spec.layers ? spec : fromOld(spec);
-  const key = `${n}:${bare ? 1 : 0}:${JSON.stringify(spec)}`; if (CACHE.has(key)) return CACHE.get(key);
+  const key = `${n}:${bare ? 1 : 0}:${JSON.stringify(spec, (k, v) => (k === 'art' ? 1 : v))}`; /* (a studio's drawing by its id, not its outlines) */ if (CACHE.has(key)) return CACHE.get(key);
   const ss = n <= 8 ? 6 : n <= 24 ? 4 : 3, G = n * ss, buf = new Uint8Array(G * G);
   // GT-6i a layer the mark's owner has turned off at a size (hide: the sizes, by the TV's four: 6, 11, 24, 48) is
   // left out there; nothing is left out unless asked
@@ -249,14 +251,14 @@ export function logoMask(spec, n, { bare = false } = {}) {
     const S = layerShape(L), f = fillMask(S.polys, G), was = S.cut.length || S.seq?.some(([k]) => k === 'x') ? buf.slice() : null;
     if (L.line > 0) { const d = S.detail.length ? fillMask(S.detail, G) : null, all = d ? f.map((v, i) => v | d[i]) : f, g2 = grow(all, G, L.line * G), c = CODE[L.lineFill] || 5; for (let i = 0; i < g2.length; i++) if (g2[i]) buf[i] = c; }
     const c = CODE[L.fill] || 1, c2 = CODE[L.detail] || 4;
-    if (S.seq) { for (const [k, polys] of S.seq) { const m = fillMask(polys, G); if (k === 'x') { for (let i = 0; i < m.length; i++) if (m[i]) buf[i] = was[i]; } else { const v = k === 'd' ? c2 : k >= '1' && k <= '4' ? CODE[keyOf(L, k)] || 1 : c; for (let i = 0; i < m.length; i++) if (m[i]) buf[i] = v; } } continue; } // (a mascot's parts in their order)
+    if (S.seq) { for (const [k, polys] of S.seq) { const m = fillMask(polys, G); if (k === 'x') { for (let i = 0; i < m.length; i++) if (m[i]) buf[i] = was[i]; } else { const v = k === 'd' ? c2 : (k >= '1' && k <= '4') || 'psawke'.includes(k) ? CODE[keyOf(L, k)] || 1 : c; for (let i = 0; i < m.length; i++) if (m[i]) buf[i] = v; } } continue; } // (a mascot's parts in their order)
     for (let i = 0; i < f.length; i++) if (f[i]) buf[i] = c;
     if (S.detail.length) { const d = fillMask(S.detail, G); for (let i = 0; i < d.length; i++) if (d[i]) buf[i] = c2; }
     if (was) { const x = fillMask(S.cut, G); for (let i = 0; i < x.length; i++) if (x[i]) buf[i] = was[i]; }
   }
-  const out = new Uint8Array(n * n), cnt = new Uint16Array(6);
+  const out = new Uint8Array(n * n), cnt = new Uint16Array(7);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { cnt.fill(0); for (let b = 0; b < ss; b++) for (let a = 0; a < ss; a++) cnt[buf[(y * ss + b) * G + x * ss + a]]++;
-    let best = 0; for (let c = 1; c < 6; c++) if (cnt[c] > cnt[best] || (best === 0 && cnt[c] * 2.2 >= ss * ss && cnt[c] >= cnt[best] * 0.8)) best = c; out[y * n + x] = best; } // (an edge cell half covered goes to the mark: it holds its shape small)
+    let best = 0; for (let c = 1; c < 7; c++) if (cnt[c] > cnt[best] || (best === 0 && cnt[c] * 2.2 >= ss * ss && cnt[c] >= cnt[best] * 0.8)) best = c; out[y * n + x] = best; } // (an edge cell half covered goes to the mark: it holds its shape small)
   CACHE.set(key, out); if (CACHE.size > 400) CACHE.delete(CACHE.keys().next().value); return out;
 }
 // the old way in: (u, v) 0 … 11 across a team's mark → its colour code there (or 0), sampled from a finer drawing
@@ -265,7 +267,7 @@ export const logoAt = (team, u, v) => at(team, u, v, false), logoAtBare = (team,
 let MASKS = 0;
 // a mark as an SVG, w pixels wide, in its own colours, as vectors (the gear: a jacket's chest, a wallet's face)
 export function logoSvg(spec, w = 22) {
-  spec = spec.layers ? spec : fromOld(spec); const col = (k) => FIXED[k] || spec.colours?.[k] || '#888', D = (polys) => pathOf(polys, w); let body = '';
+  spec = spec.layers ? spec : fromOld(spec); const col = (k) => (spec.own && spec.colours?.[k]) || FIXED[k] || spec.colours?.[k] || '#888', D = (polys) => pathOf(polys, w); let body = '';
   for (const L of spec.layers || []) { const S = layerShape(L); if (!S.polys.length && !S.seq?.length) continue; let g = '';
     if (L.line > 0) g += `<path d="${D([...S.polys, ...S.detail])}" fill="${col(L.lineFill || 'k')}" stroke="${col(L.lineFill || 'k')}" stroke-width="${(L.line * 2 * w).toFixed(2)}" stroke-linejoin="round"/>`;
     if (S.seq) { for (const [k, polys] of S.seq) { if (k !== 'x') { g += `<path d="${D(polys)}" fill="${col(keyOf(L, k))}"/>`; continue; } const m = `lgm${++MASKS}`; g = `<mask id="${m}"><rect width="${w}" height="${w}" fill="#fff"/><path d="${D(polys)}" fill="#000"/></mask><g mask="url(#${m})">${g}</g>`; } body += g; continue; }

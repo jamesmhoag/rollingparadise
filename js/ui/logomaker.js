@@ -16,6 +16,7 @@ import { PICKS, MARK_NOTES, NOTE_CODES } from '../content/marklib.js';
 import { SYM_KINDS } from '../content/marksym.js';
 import { SIZES, studioMark, logoSpec, logoSvg, logoMask, partColour, lightOf, defaultLogo, HOUSES, HOUSE_IDS, SHAPE_IDS, ART_IDS, FACE_IDS, FILLS, MARKED } from '../content/gridlogos.js';
 import { LOGO_FACES } from '../content/logofonts.js';
+import { KINDS as ART_KINDS, BATCHES, studioSets, studioArtSpec, artId as studioArtId } from '../content/studioart.js';
 
 const GREENS = ['#0f1f14', '#2b4a2e', '#4f7a4a', '#7fa673', '#b6d29b', '#e6f2cf']; // (the TV's six, darkest first)
 const tvTone = (hex) => { const l = lightOf(hex); return l > 0.78 ? GREENS[5] : l > 0.55 ? GREENS[4] : l > 0.35 ? GREENS[3] : GREENS[2]; };
@@ -62,6 +63,28 @@ function studioPanel(code, tm, redraw, edit) {
   const on = cur ? h('div', { class: 'lg-libnow' }, h('small', { text: t('logo.lib.now', { studio: STUDIOS[cur.split('/')[0]]?.name || '', club: MARKED.find((x) => x.key === cur.split('/')[1])?.name || '' }) }), h('small', { class: 'dim', text: noteText(cur) }), btn(t('logo.lib.off'), () => M.set([], null), null, 'small')) : null;
   return h('div', {}, h('h4', { text: t('logo.lib') }), h('div', { class: 'row wrap' }, h('small', { text: t('logo.lib.from') }), pickFrom), on, h('div', { class: 'lg-studios' }, ...cells));
 }
+// GT-6n the studios' symbols at full size, one studio at a time: the batch (1 the club's own, 2 the studio's own pick
+// of subject for the town, 3 the club's subject for another town), the studio, its four marks big (in action, the
+// letter in its theme, the letter with the subject in it, the two letters), what it says of each, its ideas and its
+// notes; a click on a mark gives it to the club (copied whole into its own mark, its drawing and the studio's colours with it)
+const REVIEW = new Map(); // (by team: { batch, at (the studio's place in the line) })
+function studioReview(code, tm, redraw, commit) {
+  const R = REVIEW.get(code) || { batch: 1, at: 0 }, sets = studioSets(R.batch, code, redraw), ids = sets ? STUDIO_IDS.filter((st) => sets[st]) : [];
+  const go = (o) => { REVIEW.set(code, { ...R, ...o }); redraw(); };
+  const tabs = h('div', { class: 'row wrap' }, ...BATCHES.map((b) => btn(t(`logo.art.batch${b}`), () => go({ batch: b, at: 0 }), () => t(`logo.art.batch${b}.tip`), `small${b === R.batch ? ' on' : ''}`)));
+  const head = [h('h4', { text: t('logo.art.title') }), h('p', { class: 'sub', text: t('logo.art.about') }), tabs];
+  if (!sets) return h('div', { class: 'lg-art' }, ...head, h('small', { class: 'dim', text: t('logo.art.loading') }));
+  if (!ids.length) return h('div', { class: 'lg-art' }, ...head, h('small', { class: 'dim', text: t('logo.art.none') }));
+  const at = ((R.at % ids.length) + ids.length) % ids.length, st = ids[at], set = sets[st], S = STUDIOS[st] || { name: st, principles: [] }, dir = `assets/studio-work/b${R.batch}/${code}/${st}`;
+  const nav = h('div', { class: 'row lg-art-nav' }, btn('◀', () => go({ at: at - 1 }), () => t('logo.art.prev'), 'small'), h('b', { text: `${S.name}` }), h('small', { class: 'dim', text: t('logo.art.of', { n: at + 1, of: ids.length }) }), btn('▶', () => go({ at: at + 1 }), () => t('logo.art.next'), 'small'));
+  const brief = h('small', { class: 'dim', text: [set.subject && t('logo.art.subject', { s: set.subject }), set.town && t('logo.art.town', { s: set.town })].filter(Boolean).join(' · ') });
+  const pal = h('span', { class: 'row' }, ...Object.values(set.palette || {}).map((c) => h('i', { class: 'lg-swatch', style: { background: c }, title: c })));
+  const cards = ART_KINDS.map((k) => { const id = studioArtId(R.batch, code, st, k), sp = studioArtSpec(set, k, id); if (!sp) return null; const box = svgBox(sp, 220, 'lg-art-mark');
+    box.title = t('logo.art.give'); box.onclick = () => { const c = clone(sp); commit({ ...c, from: id }); };
+    return h('div', { class: 'lg-art-card' }, box, h('b', { text: `${t(`logo.art.kind.${k}`)}${set.letters?.[k] ? ` · ${set.letters[k]}` : ''}` }), h('small', { text: set.about?.[k] || '' })); });
+  const links = h('div', { class: 'row wrap' }, h('a', { href: `${dir}/ideas.svg`, target: '_blank', text: t('logo.art.ideas') }), h('a', { href: `${dir}/notes.md`, target: '_blank', text: t('logo.art.notes') }));
+  return h('div', { class: 'lg-art' }, ...head, nav, h('small', { class: 'dim', text: S.principles.join(' ') }), h('div', { class: 'row wrap' }, brief, pal), set.pick ? h('p', { class: 'sub', text: set.pick }) : null, h('div', { class: 'lg-art-cards' }, ...cards), links);
+}
 const VIEW = 320;
 export function logoMaker(code, redraw) {
   const tm = MARKED.find((x) => x.key === code) || { name: code, code, key: code, mascot: 'bear' }, F = draftForm(D.subPath('LOGOS', code), redraw), spec = specOf(code), L = spec.layers;
@@ -77,7 +100,7 @@ export function logoMaker(code, redraw) {
     frame.onpointerup = () => { if (drag && live) { drag = null; commit(live); } };
     frame.onwheel = (e) => { e.preventDefault(); const k = e.deltaY < 0 ? 1.05 : 1 / 1.05; edit((s2) => { const x = s2.layers[sel]; if (x.k === 'shape') { x.w = Math.round((x.w ?? 1) * k * 1000) / 1000; x.h = Math.round((x.h ?? x.w) * k * 1000) / 1000; } else x.size = Math.round((x.size ?? 0.5) * k * 1000) / 1000; }); }; }
   // ---- the layers ----
-  const kindName = (x) => (x.k === 'sym' ? t('logo.symOf', { ch: x.str }) : x.k === 'shape' ? t(`logo.shape.${x.id}`) : x.k === 'art' ? t(`logo.art.${x.id}`) : `“${x.str}”`);
+  const kindName = (x) => (x.k === 'sym' ? t('logo.symOf', { ch: x.str }) : x.k === 'shape' ? t(`logo.shape.${x.id}`) : x.k === 'art' && x.art ? `${STUDIOS[x.id.split('/')[2]]?.name || ''} · ${t(`logo.art.kind.${x.id.split('/')[3]}`)}` : x.k === 'art' ? t(`logo.art.${x.id}`) : `“${x.str}”`);
   const move2 = (i, d) => edit((s2) => { const j = i + d; if (j < 0 || j >= s2.layers.length) return; [s2.layers[i], s2.layers[j]] = [s2.layers[j], s2.layers[i]]; SEL.set(code, j); });
   const layers = h('div', { class: 'lg-layers' }, ...L.map((x, i) => i).reverse().map((i) => { const x = L[i];
     return h('div', { class: `lg-layer${i === sel ? ' on' : ''}`, onclick: () => pickL(i) }, h('i', { class: 'lg-swatch', style: { background: partColour(spec, FILLS.indexOf(x.fill || 'p') + 1) } }), h('span', { class: 'lg-kind', text: t(`logo.kind.${x.k}`) }), h('b', { text: kindName(x) }),
@@ -90,7 +113,7 @@ export function logoMaker(code, redraw) {
   const fills = (k, v) => h('div', { class: 'lg-fills' }, ...FILLS.map((f, n) => h('button', { class: `lg-fill${(v || '') === f ? ' on' : ''}`, title: t(`logo.fill.${f}`), style: { background: partColour(spec, n + 1) }, onclick: () => setL(k, f) })));
   const props = !cur ? [] : [
     ...(cur.k === 'shape' ? [row('shapeId', pick(SHAPE_IDS.map((x) => [x, t(`logo.shape.${x}`)]), cur.id, (v) => setL('id', v), { parse: (x) => x })), row('w', slider('w', cur.w ?? 1, 0.05, 1.6, 0.01)), row('h', slider('h', cur.h ?? cur.w ?? 1, 0.05, 1.6, 0.01))] : []),
-    ...(cur.k === 'art' ? [row('artId', pick(ART_IDS.map((x) => [x, t(`logo.art.${x}`)]), cur.id, (v) => setL('id', v), { parse: (x) => x })), row('size', slider('size', cur.size ?? 0.6, 0.05, 1.6, 0.01)), row('flip', checkIn(!!cur.flip, (v) => setL('flip', v))), row('detail', fills('detail', cur.detail || 'w'))] : []),
+    ...(cur.k === 'art' && !cur.art ? [row('artId', pick(ART_IDS.map((x) => [x, t(`logo.art.${x}`)]), cur.id, (v) => setL('id', v), { parse: (x) => x })), row('size', slider('size', cur.size ?? 0.6, 0.05, 1.6, 0.01)), row('flip', checkIn(!!cur.flip, (v) => setL('flip', v))), row('detail', fills('detail', cur.detail || 'w'))] : []),
     // GT-6j the club's letter with its animal built in: the letter, its face, and which parts of the animal go into it
     ...(cur.k === 'sym' ? [row('str', textIn(cur.str ?? '', (v) => setL('str', [...String(v)][0] || '?'))), row('face', pick(FACE_IDS.map((x) => [x, LOGO_FACES[x].name]), cur.font, (v) => setL('font', v), { parse: (x) => x })), row('size', slider('size', cur.size ?? 0.7, 0.05, 1.6, 0.01)), row('flip', checkIn(!!cur.flip, (v) => setL('flip', v))), row('detail', fills('detail', cur.detail || 'w')),
       row('treat', h('div', { class: 'row wrap' }, ...SYM_KINDS.map((k) => h('label', { class: 'lg-col' }, checkIn((cur.treat || []).some((x) => x.t === k), (on) => setL('treat', on ? [...(cur.treat || []), { t: k }] : (cur.treat || []).filter((x) => x.t !== k))), h('span', { text: t(`logo.sym.${k}`) })))))] : []),
@@ -106,7 +129,7 @@ export function logoMaker(code, redraw) {
   const N = draftForm(D.subPath('CLUB_NAMES', code), redraw), named = (k, n = 24) => (v) => { const was = tm.name, cur0 = D.CLUB_NAMES?.[code] || {}, nx = { place: cur0.place, nick: cur0.nick, abbr: cur0.abbr, [k]: (k === 'abbr' ? String(v ?? '').toUpperCase() : String(v ?? '')).trim().slice(0, n) || undefined };
     N.set([], nx.place || nx.nick || nx.abbr ? nx : null); renameTeam(tm.league, was, tm.name); };
   const names = h('div', { class: 'row wrap' }, h('label', { class: 'lg-col' }, h('span', { text: t('logo.place') }), textIn(tm.place ?? '', named('place'))), h('label', { class: 'lg-col' }, h('span', { text: t('logo.nick') }), textIn(tm.nick ?? '', named('nick'))), h('label', { class: 'lg-col' }, h('span', { text: t('logo.abbr') }), textIn(tm.code ?? '', named('abbr', 4))));
-  return h('div', { class: 'b-maker lg-maker' }, h('div', { class: 'b-fields' }, h('h4', { text: t('logo.names') }), names, studioPanel(code, tm, redraw, edit), h('p', { class: 'sub', text: t('logo.about') }), templates, h('h4', { text: t('logo.colours') }), colours,
+  return h('div', { class: 'b-maker lg-maker' }, h('div', { class: 'b-fields' }, h('h4', { text: t('logo.names') }), names, studioReview(code, tm, redraw, commit), studioPanel(code, tm, redraw, edit), h('p', { class: 'sub', text: t('logo.about') }), templates, h('h4', { text: t('logo.colours') }), colours,
     h('h4', { text: t('logo.layers') }), layers, adds, cur ? h('h4', { text: t('logo.this', { what: kindName(cur) }) }) : null, ...props),
     h('div', { class: 'lg-side' }, h('span', { class: 'cap', text: t('logo.asIs') }), frame, h('small', { class: 'dim', text: t('logo.drag') }),
       h('span', { class: 'cap', text: t('logo.onTv') }), h('div', { class: 'row lg-tvs' }, ...[[6, 6, true], [11, 5], [24, 3], [48, 2]].map(([n, z, bare]) => h('div', { class: 'lg-tvsize' }, tvPicture(spec, n, z, bare),

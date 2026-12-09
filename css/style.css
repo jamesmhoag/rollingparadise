@@ -2168,3 +2168,11 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .lg-tip { gap: 6px; align-items: center; }
 .kt-side { display: flex; flex-direction: column; gap: 8px; }
 .kt-size canvas { image-rendering: pixelated; margin-right: 6px; }
+
+/* GT-6n the studios' symbols at full size, one studio at a time */
+.lg-art { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line, #444); }
+.lg-art-nav { align-items: center; gap: 8px; }
+.lg-art-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.lg-art-card { display: flex; flex-direction: column; gap: 3px; }
+.lg-art-mark { cursor: pointer; background: repeating-conic-gradient(#2a2a30 0 25%, #34343c 0 50%) 0 0 / 20px 20px; line-height: 0; border-radius: 4px; }
+.lg-art-mark:hover { outline: 2px solid var(--accent, #e2b13c); }
