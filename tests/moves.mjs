@@ -1,7 +1,7 @@
 // Moves on the sport rig (js/ui/moves.js) and Kickball's own (js/ui/kbmoves.js): docs/ANIMATION.md, "Kickball: the roll".
 // Every delivery at every speed, by either hand: the planted feet held on their prints, nothing under the ground, every
 // joint in its range, nothing faster than a body moves; the roll let go low and on through to the target.
-import { rollMove, kickMove, KICK_START, KICK_AT, catchUpper, groundPose, throwMove, THROW_START, catcherPose, divePose } from '../js/ui/kbmoves.js';
+import { rollMove, kickMove, KICK_START, KICK_AT, catchUpper, groundPose, throwMove, THROW_START, catcherPose, divePose, upPose, UPS, upSecs, reachPose } from '../js/ui/kbmoves.js';
 import { gaitRun } from '../js/ui/sportbody.js';
 import { fk, check, bodyOf } from '../js/ui/body.js';
 import { pivotOf, lowOf, sited } from '../js/ui/bodyanim.js';
@@ -137,6 +137,23 @@ for (const n of ['crouch', 'scoop']) {
     ok(!check(P).length && Math.abs(lean) < 20 && gap(J) < 0.3 && J.knucklesL[0] > J.crown[0], `MV-16 laid out: the trunk ${lean.toFixed(0)}° off level, the hands together (${gap(J).toFixed(2)} m) past the head`); }
   { const { P, J } = at('chest'), hy = Math.min(J.knucklesL[1], J.knucklesR[1]) / M;
     ok(!check(P).length && J.notch[1] / M < 0.3 && hy > 0.2 && gap(J) < 0.3, `MV-16 down on the chest (${(J.notch[1] / M).toFixed(2)} m), the ball held up (${hy.toFixed(2)} m) in both hands (${gap(J).toFixed(2)} m apart)`); } }
+// MV-18 down and up (AN-12): every way up starts from the pose it was down in and ends standing, each step in the
+// body's ranges and set down on the dirt; on hands and knees the knees and hands down under hips and shoulders; the
+// kneel on the back knee with the front foot flat; the pop-up risen over the tucked foot; the hips over the same spot all
+// the way (no positional pop: under 0.3 m off it)
+{ const at = (n) => { const P = sited(upPose(n), body); return { P, J: fk(P, body).joints }; }, mm = (v) => v / M;
+  for (const [kind, keys] of Object.entries(UPS)) { const all = keys.map(([n]) => at(n)), drift = Math.max(...all.map(({ J }) => Math.hypot(mm(J.pelvis[0]), mm(J.pelvis[2]))));
+    ok(all.every(({ P }) => !check(P).length) && mm(all.at(-1).J.notch[1]) > 1.3 && drift < 0.3 && upSecs(kind) > 0.4, `MV-18 up off the dirt (${kind}): in range, ends standing, the hips ${drift.toFixed(2)} m off their spot`); }
+  { const { J } = at('push'); ok(Math.max(mm(J.kneeL[1]), mm(J.kneeR[1])) < 0.1 && Math.max(mm(J.knucklesL[1]), mm(J.knucklesR[1])) < 0.1, `MV-18 hands and knees: the knees (${mm(J.kneeL[1]).toFixed(2)} m) and hands down`); }
+  { const { J } = at('kneel'); ok(mm(J.kneeR[1]) < 0.1 && Math.abs(mm(J.heelL[1]) - mm(J.toeL[1])) < 0.05 && mm(J.kneeL[1]) > 0.4, `MV-18 the kneel: the back knee down (${mm(J.kneeR[1]).toFixed(2)} m), the front foot flat`); }
+  { const { J } = at('pop'); ok(Math.abs(mm(J.ankleR[0] - J.pelvis[0])) < 0.25 && mm(J.pelvis[1]) > 0.6, `MV-18 the pop-up: up over the tucked foot (${mm(J.ankleR[0] - J.pelvis[0]).toFixed(2)} m from under the hips)`); } }
+// MV-19 the catch at any angle (FS-3): for a ball anywhere a fielder can reach standing (ahead of them, from the dirt to
+// over the head, out to either side a long step away) the glove is at it (within a ball's width and a bit), in the
+// body's ranges, the feet on the dirt (not under it by more than a few centimetres)
+{ let worst = 0, bad = 0, sunk = 0;
+  for (const a of [0.2, 0.5, 0.8]) for (const u of [0, 0.4, 0.8, 1.2, 1.6]) for (const r of [-1, -0.5, 0, 0.5, 1]) { const P = reachPose([a, u, r], 'L'), J = fk(P, body).joints, g = J.knucklesL;
+    worst = Math.max(worst, Math.hypot(g[0] / M - a, g[1] / M - u, g[2] / M - r)); if (check(P).length) bad++; if (Math.min(J.heelL[1], J.toeL[1], J.heelR[1], J.toeR[1]) / M < -0.11) sunk++; }
+  ok(worst < 0.4 && !bad && !sunk, `MV-19 the glove to the ball wherever it is in reach (the furthest off ${worst.toFixed(2)} m; ${bad} out of range, ${sunk} feet in the dirt)`); }
 // MV-17 the gaits made ahead in the TV's spare time (idle.js, gaits.js warmGaits): in slices of a few milliseconds, none
 // over 60 ms (the whole was about 800 at once at the first runner), and the same gaits as made at once
 { const A = gaitSet(bodyOf('packing')), body2 = bodyOf('packing'), now = () => performance.now(); let worst = 0, n = 0;

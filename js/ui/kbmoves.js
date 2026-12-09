@@ -311,11 +311,15 @@ function throwFrom(len, hand, build) {
 //   crouch, scoop: the poses, their legs placed (the feet flat where they are, the hips set at their height)
 // a pose stood with its hips at hy (metres) and its feet set flat at fx ahead and fz out either side (metres), the knees
 // out over the toes by out (the catcher's wide, a fielder's a little)
+// each foot turned flat on the ground (the ankle that puts heel and toe level, in steps of `step` degrees)
+function flatFeet(Q, body, step) {
+  for (const s of ['L', 'R']) { let best = null; for (let a = -25; a <= 40; a += step) { const T = { ...Q, [`ankle${s}`]: { ...Q[`ankle${s}`], flex: a } }, J = fk(T, body).joints, d = Math.abs(J[`heel${s}`][1] - J[`toe${s}`][1]); if (!best || d < best[0]) best = [d, a]; } Q = { ...Q, [`ankle${s}`]: { ...Q[`ankle${s}`], flex: best[1] } }; }
+  return Q;
+}
 function planted(Q, body, hy, fx, fz, out) {
   Q = { ...Q, root: { ...Q.root, y: hy * M } };
   for (const s of ['L', 'R']) Q = legTo(Q, body, s, [fx * M, 0.075 * M, (s === 'R' ? 1 : -1) * fz * M], [1, 0.3, (s === 'R' ? 1 : -1) * out]);
-  for (const s of ['L', 'R']) { let best = null; for (let a = -25; a <= 40; a += 1) { const T = { ...Q, [`ankle${s}`]: { ...Q[`ankle${s}`], flex: a } }, J = fk(T, body).joints, d = Math.abs(J[`heel${s}`][1] - J[`toe${s}`][1]); if (!best || d < best[0]) best = [d, a]; } Q = { ...Q, [`ankle${s}`]: { ...Q[`ankle${s}`], flex: best[1] } }; } // (each foot turned flat on the ground)
-  return Q;
+  return flatFeet(Q, body, 1);
 }
 const CATCH = {
   crouch: { root: { tilt: 16 }, spine: { flex: 8 }, look: { flex: -14 }, hip: { flex: 100, abd: 30, rot: -20 }, knee: { flex: 120 }, ankle: { flex: 30 }, shoulder: { flex: 40, abd: 6, rot: 20 }, elbow: { flex: 60 }, fore: { pron: -20 }, wrist: { flex: -20 }, hand: 'open' },
@@ -507,3 +511,114 @@ export function readyAt(tau, infield) {
   return mixOld(R, S, infield ? d : d * 0.6);
 }
 export const fieldOld = (name) => F_(name);
+
+// THE CATCH AT ANY ANGLE (docs/ANIMATION.md "Kickball: the fielding", FS-3). From infield and outfield coaching: the
+// ball taken where it comes, out in front with the eyes on it. Close to the body only the arms and shoulders go to it;
+// further to a side a step out to that side, the body down and over the stepping knee, the trunk leaning to it (the
+// further, the longer the step and the lower the hips); low, down in the legs with the glove at the dirt, the back flat;
+// at the chest, the hands out in front; above the head, both arms up (higher still is a leap: fieldPose('leapUp')). The
+// glove hand leads; the throwing hand joins it on a ball close enough to the middle to take with both.
+//   rel: where the ball is against the fielder, metres: [ahead, up, to the right]; glove: the glove's side ('L' for a
+//   right-handed thrower). → a rig pose
+const REACH = new Map();
+export function reachPose(rel, glove = 'L') {
+  const q = (v) => Math.round(v * 10) / 10, [fx, fy, fz] = [q(clamp(rel[0], 0.1, 1.3)), q(clamp(rel[1], 0.05, 2.3)), q(clamp(rel[2], -1.6, 1.6))], key = `${fx},${fy},${fz},${glove}`;
+  let P = REACH.get(key); if (P) return P;
+  const body = bodyOf('kickball'), sg = Math.sign(fz) || 1, wide = Math.max(0, Math.abs(fz) - 0.35), low = clamp((0.7 - fy) / 0.6, 0, 1), high = clamp((fy - 1.5) / 0.6, 0, 1);
+  // (the hips: down for a low one and for a long step, up for a high one; over toward the side it is on)
+  const hy = clamp(0.84 - 0.26 * low - 0.18 * Math.min(1, wide) + 0.1 * high, 0.48, 0.95), sh = Math.min(0.42, wide * 0.55) * sg;
+  // (a ball wide on the throwing hand's side is a backhand: the hips and the chest turned to it so the glove reaches across)
+  const across = (glove === 'L' ? sg > 0 : sg < 0) ? Math.min(1, wide * 1.4) : 0;
+  const spec = { root: { tilt: 10 + 26 * low + 10 * Math.min(1, wide), z: sh * M, roll: -6 * Math.min(1, wide) * sg, yaw: -sg * 28 * across }, spine: { flex: 8 + 22 * low - 12 * high, side: -14 * Math.min(1, wide) * sg, twist: -sg * 36 * across }, look: { flex: -10 - 30 * high + 18 * low }, hand: { [glove]: 'spread', [glove === 'L' ? 'R' : 'L']: 'open' } };
+  let Q = pose(spec); Q = { ...Q, root: { ...Q.root, y: hy * M } };
+  // (the feet: square for one in front; for one to a side, the foot on that side stepped out to it, the other pushing)
+  const near = sg > 0 ? 'R' : 'L', far = near === 'R' ? 'L' : 'R', zs = (s) => (s === 'R' ? 1 : -1);
+  const feet = { [near]: [0.04 + 0.1 * Math.min(1, wide), zs(near) * (0.28 + Math.min(0.85, wide * 1.15))], [far]: [-0.04, zs(far) * (0.2 - Math.min(0.12, wide * 0.2))] };
+  const replant = (R) => { for (const s of ['L', 'R']) R = legTo(R, body, s, [feet[s][0] * M, 0.075 * M, feet[s][1] * M], [1, 0.3, zs(s) * 0.5]); return flatFeet(R, body, 2); };
+  Q = replant(Q);
+  // (the hands to the ball: the glove's wrist a hand's length short of it, toward the body; the other alongside when
+  // the ball is close enough to the middle for both)
+  const ball = [fx * M, fy * M, fz * M], J = fk(Q, body).joints, both = Math.abs(fz) < 0.5 && fy > 0.25, other = glove === 'L' ? 'R' : 'L';
+  const toward = (s) => { const sh2 = J[`shoulder${s}`], d = [ball[0] - sh2[0], ball[1] - sh2[1], ball[2] - sh2[2]], l = Math.hypot(...d) || 1, k = Math.min(l - 0.1 * M, 0.58 * M) / l; return [sh2[0] + d[0] * k, sh2[1] + d[1] * k, sh2[2] + d[2] * k]; }; // (a hand's length short of it, and no further than the arm reaches: straight out at it)
+  Q = armBest(Q, body, glove, toward(glove));
+  // (short of it: the hips carried on toward it, down for a low one, over the planted feet (a lean, a deeper knee), and the
+  // arm reached again; up to a third of a metre either way)
+  const base = { ...Q.root };
+  for (let it = 0; it < 4; it++) { const J2 = fk(held(Q), body).joints, g = J2[`knuckles${glove}`], e = [ball[0] - g[0], ball[1] - g[1], ball[2] - g[2]]; if (Math.hypot(...e) < 0.08 * M) break;
+    const r = { ...Q.root, x: (Q.root.x ?? 0) + e[0] * 0.6, y: Q.root.y + Math.min(0, e[1]) * 0.6, z: (Q.root.z ?? 0) + e[2] * 0.6 };
+    r.x = clamp(r.x, (base.x ?? 0) - 0.33 * M, (base.x ?? 0) + 0.33 * M); r.z = clamp(r.z, (base.z ?? 0) - 0.33 * M, (base.z ?? 0) + 0.33 * M); r.y = clamp(r.y, 0.45 * M, base.y);
+    Q = replant({ ...Q, root: r });
+    const J3 = fk(Q, body).joints; Object.assign(J, J3); Q = armBest(Q, body, glove, toward(glove)); }
+  // (a foot that can't lie flat under a deep knee: up on its toes, the ankle lifted until the toes are on the dirt)
+  for (const s2 of ['L', 'R']) { const J4 = fk(Q, body).joints, lo = Math.min(J4[`heel${s2}`][1], J4[`toe${s2}`][1]); if (lo < -0.01 * M) { Q = legTo(Q, body, s2, [J4[`ankle${s2}`][0], J4[`ankle${s2}`][1] - lo, J4[`ankle${s2}`][2]], [1, 0.3, zs(s2) * 0.5]); } }
+  if (both) { const t = toward(other); Q = armBest(Q, body, other, [t[0], t[1], t[2] + zs(other) * 0.12 * M]); }
+  P = held(Q); REACH.set(key, P); if (REACH.size > 600) REACH.delete(REACH.keys().next().value); return P;
+}
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+// (the arm to a point, its elbow whichever way gets the wrist there inside the body's ranges: down and back for one in
+// front or low, out to the side for one up, across for one over the other shoulder)
+const POLES = [[-0.3, -0.6, 1], [0.15, -0.35, 1], [0, -0.5, -0.4], [-0.6, 0.2, 0.8], [0.4, -0.6, 0.2]];
+function armBest(Q, body, s, want) { const zs = s === 'R' ? 1 : -1; let best = null;
+  for (const [a, b, c] of POLES) { const T = armTo(Q, body, s, want, [a, b, c * zs]), J = fk(held(T), body).joints, w = J[`wrist${s}`], e = Math.hypot(w[0] - want[0], w[1] - want[1], w[2] - want[2]); if (!best || e < best[0] - 1e-6) best = [e, T]; if (e < 0.02 * M) break; }
+  return best[1]; }
+// … as a pose for the picture (the eleven points carrying it)
+const REACH_OLD = new Map();
+export function reachOld(rel, glove = 'L') { const P = reachPose(rel, glove); let o = REACH_OLD.get(P); if (!o) { o = asOld(P); REACH_OLD.set(P, o); if (REACH_OLD.size > 600) REACH_OLD.delete(REACH_OLD.keys().next().value); } return o; }
+
+// GETTING UP (docs/ANIMATION.md "Kickball: down and up", AN-12). From references (baseball coaching on the pop-up slide:
+// the bent leg tucked under drives the body straight up over it, the lead foot on the bag; a head-first slider or a
+// diving fielder pushes up off both hands, gets the knees under the hips, brings one foot through and stands off it; a
+// player on their back sits up, hands back on the dirt, rolls over a knee to the kneel; off the belly with the thighs
+// splayed wide, up onto the knees and pivoting round on one as the other foot comes through). Each starts from the pose
+// it was down in and ends standing, the hips over the same spot all the way (the player stays where they are: no
+// positional pop), set down on their lowest point (feet, knees or hands) at each moment. Facing +x.
+//   push:    hands and knees: the trunk flat, arms straight down, thighs down, the shins back along the dirt
+//   kneel:   on one knee, the other foot planted ahead, the trunk up
+//   splay:   up on the knees off the belly, the thighs splayed wide, the hands down in front
+//   pivot:   the kneel turned a quarter as they come round on the knee
+//   pop:     rising over the tucked leg, the lead foot down toward the bag, the trunk forward over it
+//   sit:     sat up off the back, the hands behind on the dirt, the knees up
+//   stand:   up, the knees soft
+const UP_RIG = {
+  push: { root: { tilt: 74 }, spine: { flex: 4 }, look: { flex: -34 }, hip: { flex: 78, abd: 8 }, knee: { flex: 92 }, ankle: { flex: -40 }, shoulder: { flex: 88, abd: 8 }, elbow: { flex: 6 }, wrist: { flex: -60 }, hand: 'open' },
+  kneel: { root: { tilt: 6 }, spine: { flex: 8 }, look: { flex: -6 }, hip: { L: { flex: 92, abd: 6 }, R: { flex: -8, abd: 4 } }, knee: { L: { flex: 92 }, R: { flex: 94 } }, ankle: { L: { flex: 4 }, R: { flex: -32 } }, shoulder: { L: { flex: 34, abd: 12 }, R: { flex: 20, abd: 14 } }, elbow: { flex: 50 }, hand: 'relaxed' },
+  splay: { root: { tilt: 40 }, spine: { flex: 12 }, look: { flex: -24 }, hip: { flex: 66, abd: 42, rot: 28 }, knee: { flex: 118 }, ankle: { flex: -36 }, shoulder: { flex: 64, abd: 10 }, elbow: { flex: 12 }, wrist: { flex: -55 }, hand: 'open' },
+  pivot: { root: { tilt: 10, yaw: -50 }, spine: { flex: 10, twist: 14 }, look: { flex: -8, twist: 20 }, hip: { L: { flex: 88, abd: 14 }, R: { flex: -4, abd: 10 } }, knee: { L: { flex: 96 }, R: { flex: 96 } }, ankle: { L: { flex: 6 }, R: { flex: -30 } }, shoulder: { L: { flex: 40, abd: 20 }, R: { flex: 14, abd: 24 } }, elbow: { flex: 46 }, hand: 'relaxed' },
+  pop: { root: { tilt: 30 }, spine: { flex: 18 }, look: { flex: -10 }, hip: { L: { flex: 62, abd: 6 }, R: { flex: 96, abd: 14, rot: -10 } }, knee: { L: { flex: 54 }, R: { flex: 118 } }, ankle: { L: { flex: 10 }, R: { flex: 26 } }, shoulder: { flex: 46, abd: 14 }, elbow: { flex: 44 }, hand: 'relaxed' },
+  sit: { root: { tilt: -40 }, spine: { flex: 40 }, look: { flex: 10 }, hip: { flex: 92, abd: 12 }, knee: { flex: 112 }, ankle: { flex: 14 }, shoulder: { flex: -22, abd: 26 }, elbow: { flex: 26 }, wrist: { flex: 60 }, hand: 'open' },
+  stand: { spine: { flex: 6 }, look: { flex: -4 }, hip: { flex: 8, abd: 5 }, knee: { flex: 10 }, ankle: { flex: 4 }, shoulder: { flex: 10, abd: 8 }, elbow: { flex: 24 }, hand: 'relaxed' },
+};
+// (the kneels and the hands and knees placed, not written: the hips set at their height, the knee down on the dirt under
+// them with the shin back along it, the front foot flat ahead; the hands under the shoulders)
+function kneeling(name, yaw = 0) {
+  const body = bodyOf('kickball'), P = pose(UP_RIG[name]); P.root = { ...P.root, y: 0.5 * M };
+  let Q = legTo(P, body, 'L', [0.4 * M, 0.09 * M, -0.12 * M], [1, 0.3, -0.2]); Q = legTo(Q, body, 'R', [-0.38 * M, 0.11 * M, 0.12 * M], [1, 0, 0]);
+  Q = flatFeetL(Q, body); return yaw ? { ...Q, root: { ...Q.root, yaw } } : Q;
+}
+function allFours() {
+  const body = bodyOf('kickball'), P = pose(UP_RIG.push); P.root = { ...P.root, y: 0.5 * M };
+  let Q = P; for (const s of ['L', 'R']) Q = legTo(Q, body, s, [-0.42 * M, 0.1 * M, (s === 'R' ? 1 : -1) * 0.13 * M], [1, 0, 0]);
+  const J = fk(Q, body).joints; for (const s of ['L', 'R']) Q = armTo(Q, body, s, [J[`shoulder${s}`][0] + 0.05 * M, 0.08 * M, J[`shoulder${s}`][2]]);
+  return Q;
+}
+const flatFeetL = (Q, body) => { const R0 = Q.ankleR; const F = flatFeet(Q, body, 2); return { ...F, ankleR: R0 }; }; // (only the front foot flat: the back one is on its toes)
+const UP_FROM = { hook: () => groundPose('hook'), headfirst: () => groundPose('headfirst'), flat: () => groundPose('flat'), chest: () => divePose('chest'), push: allFours, kneel: () => kneeling('kneel'), pivot: () => kneeling('kneel', -50) };
+// each way up: its keys and when each is reached (seconds from the start of the get-up)
+export const UPS = {
+  hook: [['hook', 0], ['pop', 0.22], ['stand', 0.5]], // (the pop-up: straight up over the tucked leg)
+  belly: [['headfirst', 0], ['push', 0.28], ['kneel', 0.62], ['stand', 0.95]], // (the belly scramble)
+  splay: [['headfirst', 0], ['splay', 0.32], ['pivot', 0.66], ['stand', 1.0]], // (thighs out, up on the knees, round and up)
+  back: [['flat', 0], ['sit', 0.3], ['kneel', 0.68], ['stand', 1.02]], // (off the back: sat up, over a knee)
+  chest: [['chest', 0], ['push', 0.22], ['kneel', 0.5], ['stand', 0.8]], // (a fielder up off a dive)
+};
+export const upSecs = (kind) => UPS[kind].at(-1)[1];
+const UP_OLD = new Map();
+function upKey(name) { let o = UP_OLD.get(name); if (!o) { o = asOld(sited(upPose(name), bodyOf('kickball'))); UP_OLD.set(name, o); } return o; } // (each set down where it lies first, so one blended into the next keeps its height)
+// the get-up of this kind τ seconds in → the pose (eleven points carrying the rig, each step eased into the next)
+export function upOld(kind, tau) {
+  const K = UPS[kind]; let i = 0; while (i < K.length - 2 && tau > K[i + 1][1]) i++;
+  const [a, ta] = K[i], [b, tb] = K[i + 1];
+  return mixOld(upKey(a), upKey(b), smooth((tau - ta) / (tb - ta)));
+}
+// … and the rig poses themselves, for the sheets and the checks
+export const upPose = (name) => (UP_FROM[name] ? UP_FROM[name]() : held(pose(UP_RIG[name])));

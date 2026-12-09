@@ -159,7 +159,7 @@ A kicker who reads the pace off the arm but not the spin times it to the pace it
 - **spin off the foot:** under the ball, backspin, carrying a little further and checking where it lands; over the top, topspin, dipping and running on.
 - **the chopper:** a fifth kick to mean, for the quick with little power.
 
-Slow rollers and bunts are charged and taken barehanded (`pickupSlow`), so a dribbler is no longer a sure hit.
+Slow rollers and bunts are charged and taken barehanded (the charge, below), so a dribbler is no longer a sure hit.
 
 **The wall** is physical. The fence is 7.5 ft tall. A fly's path is a thrown one from its hang time, so where it crosses the fence and how high are known.
 - Below the top, it hits the wall and comes back off it as far as its pace takes it: 0.35 of its speed along the ground into the wall, for the 0.9 s it takes (14–23 ft, a hard liner furthest). It's played off the wall (about 0.4 a match), or caught against the wall by a fielder who got there.
@@ -170,27 +170,59 @@ About one ball in ten past the fence comes over low enough to leap for: a leap a
 
 **The balance** (400 matches). The sides' strength enters the kicker's read (`readEdge`), the launch (`kickEdge`) and every fielding matchup (`fieldEdge`), so a stronger side is better in the field as well as at the plate. The Book's calibration, its lines and the players' history were read again off the new games (`tools/calibrate-book.mjs`, `js/sport/lines.js`, `tools/player-base.mjs`).
 
-| | Before (odds) | The engine | The kick from the matchups | The roller's approach, the wider kick |
-| --- | --- | --- | --- | --- |
-| Runs a match | 9.09 | 8.70 | 9.28 | 9.77 |
-| Hits | 28.8 | 29.2 | 30.8 | 31.2 |
-| Square kicks | 33.2 | 32.7 | 29.3 | 30.1 |
-| Dingers | 1.81 | 1.27 | 1.79 | 1.32 |
-| Doubles | | 3.78 | 2.23 | 3.41 |
-| Robbed | 0.09 | 0.02 | 0.01 | 0.01 |
-| Strikeouts | 11.2 | 15.1 | 10.8 | 7.4 |
-| Walks | | 0.48 | 0.52 | 0.20 |
-| Errors | 2.01 | 1.54 | 1.72 | 1.89 |
-| Fly-outs | 17.7 | 22.5 | 22.6 | 18.4 |
-| Doubled off | 0.69 | 1.28 | 2.04 | 1.77 |
-| Steals | | 1.30 | 1.71 | 0.98 |
-| Win chance across the strengths | 0.06 … 0.94 | 0.12 … 0.89 | 0.20 … 0.83 | 0.12 … 0.90 |
+| | Before (odds) | The engine | The kick from the matchups | The roller's approach, the wider kick | The read an edge, fielding by where it is |
+| --- | --- | --- | --- | --- | --- |
+| Runs a match | 9.09 | 8.70 | 9.28 | 9.77 | 7.55 |
+| Hits | 28.8 | 29.2 | 30.8 | 31.2 | 19.2 |
+| Square kicks | 33.2 | 32.7 | 29.3 | 30.1 | 19.9 |
+| Dingers | 1.81 | 1.27 | 1.79 | 1.32 | 2.55 |
+| Doubles | | 3.78 | 2.23 | 3.41 | 2.99 |
+| Robbed | 0.09 | 0.02 | 0.01 | 0.01 | 0.01 |
+| Strikeouts | 11.2 | 15.1 | 10.8 | 7.4 | 10.7 |
+| Walks | | 0.48 | 0.52 | 0.20 | 6.39 |
+| Errors | 2.01 | 1.54 | 1.72 | 1.89 | 1.76 |
+| Fly-outs | 17.7 | 22.5 | 22.6 | 18.4 | 16.9 |
+| Doubled off | 0.69 | 1.28 | 2.04 | 1.77 | 1.43 |
+| Steals | | 1.30 | 1.71 | 0.98 | 1.50 |
+| Win chance across the strengths | 0.06 … 0.94 | 0.12 … 0.89 | 0.20 … 0.83 | 0.12 … 0.90 | 0.05 … 0.95 |
+
+With the read an edge the league bats about .26 with an on-base of .32 (it had been about .35), close to the majors' .24–.25, and walks are drawn by the count and the situation.
 
 The read table now fools a kicker half the time, part-reads three in eight and reads one in eight in full (only off the heat and the quick roll). With a quarter read in full, square kicks were 50 a match and runs 13.
+
+**The read is an edge, not a verdict** (8 December, later). The owner's note: reading was overdone; a read pitch can still look like a strike, and reading it only gives the kicker details that improve their chance and the kick. The read table's result now moves the kicker's guess toward the roll, never to it:
+- **read in full** (COUNTER): the guess steps one toward the roll's line and pace, the delivery is picked up, and the launch gets a small edge (`readBonus`, 0.15);
+- **part read** (ESCAPE): the one thing read (by the winning play: the line, the pace, or the delivery) steps one toward it;
+- **fooled** (LOSE): the guess is the kicker's own, sat on by what they mean to do.
+
+Whether it looks like a strike is separate: read or not, a roll on the black is the kicker's eye (`blackEye`), a late-moving one fools a lesser eye (`chaseEye`), and the count decides the take. 3-0 is taken; the first roll is taken by a patient eye (`patience`); a table-setter, a kicker with little power whose job is to get on (`workPow`), works the count and takes until there is a strike on them unless they have it read; with two strikes anything close is protected.
+
+**More situational balls.** The roller's lines by approach spread wider: attacking, the edges of the zone come in more often; working the edges, two in three off it. Walks went from 0.2 to about 6 a match and the zone rate to 53%, as the count and the situation (the pitch-around, the chase ahead in the count, nibbling at the big kickers) would have it.
+
+**The quick kickers' own kick.** The chopper (`wantChop`) is now the quickest kickers' first choice on the ground: a high hop to beat out. A grounder is for the quick with little power (`wantQuick`, scaled by speed over power).
+
+**Fielding by where the ball is against the fielder** (`FIELD_STYLE`, FS-1, FS-2). How a ball is fielded decides how hard the take is (the field or catch matchup's hardness), what going wrong can mean, how long until a throw can go (the gather and the release), and how true that throw can be (added to the throw matchup's hardness):
+
+| Way | When | Take | The throw |
+| --- | --- | --- | --- |
+| set | there early (`setEarly`, 0.45 s) in front of it, in the ready | the surest; a bad one is only a juggle short of a wicked hop | released in 0.4 s, on line |
+| step | a step or two to it | a little harder | 0.42 s |
+| charge | a slow one coming in (under `chargeV`, 26 ft/s): in on it and taken barehanded on the run | quick to gather | 0.36 s, off balance (`hard` +0.15) |
+| range | further to a side, on the run | harder; missed, it's past them to the next | 0.5 s, off balance |
+| dive | laid out for one they can't reach on their feet, if it stops it a good deal sooner (`diveWorth`) | the hardest; up off the ground first | 0.95 s to gather, 0.45 to release |
+| in the air: set, run, back, dive | under it early; on the run; going back (a drift or the drop step); laid out | set the surest | a diving catch can't stop a runner tagging up: up off the grass first |
+
+A fielder who can reach a ground ball a little later (`setWait`) and be set in front of it there takes it there rather than lunging at the first point they could touch. The glove reaches a step either side of where they stand (`reachGround`).
+
+**The rules round the ball** (FR-1 … FR-3):
+- **The lead runner held.** On a ball in the infield, a runner on second or third who is not forced is looked back until the ball is away (`lookBack`). An infielder holding it at a bag with nobody going holds it; it is not thrown away to a cut-off. Of runners on third on a ground ball thrown to first with fewer than two out, almost none now score on it (1 of 47; it had been nearly all).
+- **Backups.** Every throw to a base is backed up by the one whose job it is (the right fielder or the catcher at first, the centre or left fielder at second, the left fielder or the shortstop at third, the roller or the first baseman at the plate), set `backupDist` behind the bag on the throw's line.
+- **A throw away is an error that has to be run down.** It runs on past the cover (`overrun`, further off a stronger arm), the nearest fielder (the backup first) goes and gets it, and the runners go on it.
+- **Wild rolls** come from the trick deliveries' drift, a tired arm (`blockTired`) and the block matchup.
+- **Down in a slide, up before going on.** A runner who slid into a base can't leave it again until they have got up (the slide's hold and the get-up's time).
 
 ### Kickball: still open
 1. The base coach's decision is a matchup between the runner's reading and the fielder's arm; the coaches themselves carry no PAST.
 2. The roller's approach and pitch are weighted picks from the situation, as Grid Iron's calls are: a choice, not a meeting of two players. Once rollers and kickers carry a book on each other, it could become the call against the read.
-3. Walks are rare (0.20 a match) and strikeouts down to 7.4: a square kick now always stays fair, so fewer fouls run counts to two strikes: a kicker who sees the zone kicks only what is in it, and the pitches off the plate are mostly the chase and the pitch-around.
-4. Grounders are hits half the time: the infielders' first step and throw still give a quick kicker the base on most balls not hit right at someone.
-5. Doubled-off is 1.6 a match: runners who strayed on a catch that looked hard, a rule kept as it was.
+3. The leadoff kickers reach base about as often as the bottom of the order (.33 against .33) and less than the boopers, who are walked more (pitched around and nibbled at). On the balls they put in play they reach far more (.32 against .26): the speed is there; the walks are not, since their eye is only average.
+4. Doubled-off is 1.4 a match: runners who strayed on a catch that looked hard, a rule kept as it was.

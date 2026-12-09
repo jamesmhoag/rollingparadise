@@ -302,9 +302,11 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
   const after = ev.field.map((x) => R.clubStats(x.name)), w = ev.winner;
   ok(after[w].w === before[w].w + 1 && after[1 - w].l === before[1 - w].l + 1, 'GC-3 the winner gains a win, the loser a loss');
   ok(after[0].gf - before[0].gf === ev.match.score[0] && after[1].gf - before[1].gf === ev.match.score[1], 'GC-3 the goals count');
-  const saved = JSON.parse(mem.get('rollingparadise.clubs.v1'));
-  const { gamesOn, calendar } = await import('../js/content/calendar.js'), day = calendar().day ?? 0, n = gamesOn('globall', day); // (SL-2 the league plays the day's games: on a day with others than yours, their clubs too)
-  ok(Object.keys(saved).length >= 2, `GC-4 the rest of the day's league games played too (${Object.keys(saved).length} clubs, ${n} games today)`);
+  // (GC-4 since the season's calendar (SL-1) the league plays by the day's games: the early ones as the day begins, the
+  // rest on the Book's slates, played when a floor is left if nobody bet them)
+  for (let fl = 1; fl <= 4; fl++) { const r2 = R.newRun('hustler', 'standard', 52), sl = R.slateFor(r2.day ?? 0, fl).filter((g) => g.sport === 'globall'); if (!sl.length) continue;
+    r2.phase = 'floor'; R.enterFloor(r2, fl); const names = sl.flatMap((g) => g.pair), b4 = names.map((n) => R.clubStats(n)); R.closeSlate(r2); const af = names.map((n) => R.clubStats(n));
+    ok(names.every((n, i) => af[i].w + af[i].l === b4[i].w + b4[i].l + 1), 'GC-4 the rest of the league played too: the slate\'s games nobody bet on, as the floor is left'); break; }
   delete globalThis.localStorage; }
 
 // GB: the broadcast's order
