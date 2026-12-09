@@ -16,12 +16,13 @@ import { pose, bodyOf, fk, legTo, armTo, held } from './body.js';
 import { move, layer } from './moves.js';
 import { sited } from './bodyanim.js';
 import { toOld } from './sportbody.js';
+import { hsh, smooth, mixOld, planOf, playPlan } from './idleplan.js';
 import { BUILDS } from './athlete.js';
 
 const M = 23 / 1.8; // (body units a metre)
 // a pose written for the right hand, turned to the left hand: each side's for the other's, the turns and lean mirrored
 const SIDES = ['hip', 'knee', 'ankle', 'toe', 'clav', 'shoulder', 'elbow', 'fore', 'wrist', 'hand'];
-function mirrored(spec) {
+export function mirrored(spec) {
   const o = JSON.parse(JSON.stringify(spec));
   for (const j of SIDES) if (o[j] && (o[j].L !== undefined || o[j].R !== undefined)) { const L = o[j].L, R = o[j].R; o[j] = { L: R, R: L }; }
   for (const j of ['spine', 'look', 'lumbar', 'chest', 'neck', 'head']) if (o[j]) { if (o[j].twist != null) o[j].twist = -o[j].twist; if (o[j].side != null) o[j].side = -o[j].side; }
@@ -459,6 +460,7 @@ const IDLE = {
   talkB: { spine: { flex: 2, twist: 10 }, look: { flex: 2, twist: 24 }, hip: { flex: 4, abd: 6 }, knee: { flex: 8 }, shoulder: { L: { flex: 8, abd: 8 }, R: { flex: 28, abd: 34, rot: 20 } }, elbow: { L: { flex: 30 }, R: { flex: 70 } }, fore: { R: { pron: -80 } }, hand: { L: 'relaxed', R: 'spread' } },
   mouth: { spine: { flex: 6, twist: 10 }, look: { flex: 4, twist: 26 }, hip: { flex: 4, abd: 6 }, knee: { flex: 10 }, shoulder: { R: { flex: 8, abd: 10 } }, elbow: { R: { flex: 35 } }, hand: { L: 'open', R: 'relaxed' } },
 };
+export const IDLE_SPECS = IDLE; // (Grid Iron's standing about borrows the word with a neighbour)
 const IPOSES = new Map();
 export function idlePose(name) {
   if (IPOSES.has(name)) return IPOSES.get(name);
@@ -471,19 +473,9 @@ export function idlePose(name) {
 }
 // the idle acts, and how often each comes up
 const ACTS = [['sway', 4], ['punch', 2], ['dirt', 1.5], ['knees', 1.5], ['talk', 2], ['mouth', 1], ['hips', 1.5]];
-const hsh = (n) => { const x = Math.sin(n * 91.7 + 17.3) * 43758.5453; return x - Math.floor(x); };
-const SCHED = new Map();
-function schedule(seed) {
-  let S = SCHED.get(seed); if (S) return S;
-  const tot = ACTS.reduce((a, x) => a + x[1], 0), list = []; let t = 0, prev = null;
-  for (let i = 0; i < 14; i++) { let r = hsh(seed * 13.1 + i * 7.7) * tot, act = ACTS[0][0]; for (const [a, w] of ACTS) { if ((r -= w) < 0) { act = a; break; } }
-    if (act === prev) act = 'sway'; const dur = 2.2 + 2.6 * hsh(seed * 5.3 + i * 3.1); list.push({ t, act, dur }); t += dur; prev = act; }
-  S = { list, period: t }; SCHED.set(seed, S); if (SCHED.size > 200) SCHED.delete(SCHED.keys().next().value); return S;
-}
+const ACT_LIST = ACTS; // (shared plans: idleplan.js)
 // a mix of two rig poses (w of b), as a pose for the picture (the eleven points carry the rig's own)
 const asOld = (P) => toOld(P, bodyOf('kickball'), BUILDS.kickball), OLD = new Map(), old = (name, P) => { let o = OLD.get(name); if (!o) { o = asOld(P); OLD.set(name, o); } return o; };
-function mixOld(a, b, w) { if (w <= 0.001) return a; if (w >= 0.999) return b; const o = a.map((p, i) => [p[0] + (b[i][0] - p[0]) * w, p[1] + (b[i][1] - p[1]) * w]); o.free = true; o.pitch = (w < 0.5 ? a : b).pitch; o.pair = [a, b, w]; return o; }
-const smooth = (u) => { const v = Math.max(0, Math.min(1, u)); return v * v * (3 - 2 * v); };
 const F_ = (n) => old(`f:${n}`, fieldPose(n)), I_ = (n) => old(`i:${n}`, idlePose(n));
 // one act at τ seconds into it (k: this player's own pace, 0.85 … 1.15)
 function actAt(act, tau, k, seed) {
@@ -496,13 +488,7 @@ function actAt(act, tau, k, seed) {
   return I_(act); // (mouth, hips)
 }
 // a player standing about at sec (their own seed) → { pose, act }: the act they are in, eased into from the last
-export function idleAt(sec, seed) {
-  const S = schedule(seed), k = 0.85 + 0.3 * hsh(seed * 2.9), t = (((sec * k) % S.period) + S.period) % S.period;
-  let i = S.list.length - 1; while (i > 0 && S.list[i].t > t) i--;
-  const cur = S.list[i], prev = S.list[(i + S.list.length - 1) % S.list.length], tau = t - cur.t, BL = 0.5;
-  const now = actAt(cur.act, tau, k, seed);
-  return { pose: tau < BL ? mixOld(actAt(prev.act, prev.dur + tau, k, seed), now, smooth(tau / BL)) : now, act: cur.act };
-}
+export function idleAt(sec, seed) { return playPlan(planOf(`kb:${seed}`, seed, ACT_LIST), sec, seed, (act, tau, k) => actAt(act, tau, k, seed)); }
 // a fielder's stance on the play at τ seconds from the kick: the ready (or the outfielder's), down into the split step
 // as it is kicked and back up out of it; → the pose
 export function readyAt(tau, infield) {

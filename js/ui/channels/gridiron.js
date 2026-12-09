@@ -15,6 +15,7 @@ import { GRID, QB, RB, WR1, WR2, WR3, TE, K_AT, P_AT } from '../../content/gridt
 import { logoMask, logoSpec } from '../../content/gridlogos.js';
 import { toneOfPart, drawLogoSmall, drawLogo } from '../marks.js';
 import { DEBUG } from '../debugflags.js';
+import { standAt, bandAt, crewAt, cheerAt } from '../gridmoves.js';
 import { BUILDS, HEIGHT } from '../athlete.js';
 import { GEAR } from '../heads3d.js';
 import { shotNote, seen, seen as noteSeen } from '../intents.js';
@@ -721,6 +722,25 @@ const feetCam = (b) => { const side = b[1] > 0 ? 1 : -1, x = clamp(b[0], -ENDL -
 const kickCam = (sgn, b) => camera([b[0] - sgn * 13, 4.2, b[1] + 1.5], [b[0] + sgn * 22, 3.2, 0], 0.68);
 const close = (at, look, fov = 0.8) => camera(at, look, fov);
 
+// 1–2 of the catalog: who is standing about (or sat), and so which acts he has (gridmoves.js standAt): a player on the
+// field between plays or in the line before it (not in his stance: that is the play's), a man on the sideline, a coach
+// or a trainer, an official, a man on the bench
+function standerOf(a) {
+  if (a.key === 'sit') return 'bench';
+  if (a.key !== 'set' || a.po?.pre || a.po?.live) return null; // (in the play itself a man stood still is watching it, not standing about)
+  if (a.team >= 0) return a.raw ? 'side' : 'player';
+  return a.look === REF ? 'ref' : 'staff';
+}
+function standing(a, sec, who, n) {
+  const seed = a.team >= 0 ? (a.team + 1) * 23 + (a.i ?? 0) + (a.raw ? 300 : 0) : 600 + n * 7 + Math.round((a.at[0] + 99) * 3);
+  return standAt(sec, seed, who, a.po?.tired ?? 0).pose;
+}
+// a bench: a plank on four legs, its length along the sideline, drawn under whoever sits on it
+function bench3(scr, c, at, ax) {
+  const SEAT = 0.5, x = at[0], z = at[1], ex = [ax[0] * 1.6, ax[1] * 1.6], out = [ax[1] * -0.22, ax[0] * 0.22];
+  for (const d of [-1, 1]) for (const e of [-1, 1]) line3(scr, c, [x + ex[0] * d + out[0] * e, 0, z + ex[1] * d + out[1] * e], [x + ex[0] * d + out[0] * e, SEAT, z + ex[1] * d + out[1] * e], K);
+  for (const h2 of [SEAT, SEAT - 0.04]) for (const e of [-1, -0.3, 0.3, 1]) line3(scr, c, [x - ex[0] + out[0] * e, h2, z - ex[1] + out[1] * e], [x + ex[0] + out[0] * e, h2, z + ex[1] + out[1] * e], e === 1 || h2 < SEAT ? S : M);
+}
 // draw the field from a camera with the people on it: A: [{ team (−1 the officials), i, at: [x, z], key, head: [x, z]
 // (what they face), look (else the kit), gear, v, up, size }]; ball: [x, z, height] or null
 // net: the kicking net raised at one end ({ sg: which end, hit: where a kick went into it, and when: kickNet })
@@ -744,8 +764,10 @@ function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null, net = 
     const head = a.head || (ball ? [ball[0], ball[1]] : [0, 0]), heading = [head[0] - a.at[0], head[1] - a.at[1]];
     { const hh = (c.F * 2.05 * (a.size || 1)) / s[2]; if ((a.team >= 0 || a.subject != null) && hh > 40) seen(scr, 'part', s[0], s[1] - hh * 0.9, { side: a.team >= 0 ? a.team : a.subject }); } // (a close-up's head: what a graphic must keep off, A-13)
     if ((a.team >= 0 || a.subject != null) && scr.note('actor', s[0], s[1] - Math.max(6, (c.F * 2.05 * (a.size || 1)) / s[2] * 0.6), { side: a.team >= 0 ? a.team : a.subject, id: a.i, animal: g.animal, bench: (!!c.re || a.raw) && Math.abs(a.at[1]) > MID + 2, h: (c.F * 2.05 * (a.size || 1)) / s[2] })) continue; // (left out for the camera check, tools/cams.mjs; bench: on the sideline, not in play: A-13)
-    const hd = Math.hypot(heading[0], heading[1]) > 0.05 ? heading : [1, 0], ps = blended(a, sec, (a.team + 1) * 23 + (a.i ?? 0));
-    put(a, s[2], () => stood(scr, c, a.at[0], a.at[1], hd, UNIT * (a.size || 1), ps, a.look || g.look, { animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, print: a.look ? null : g.print, build: BUILD, up: a.up || 0, headGear: a.bare ? null : g.gear, lookAt: eyes })); /* (bare: the helmet off, under his arm: the anthem) */
+    const hd = Math.hypot(heading[0], heading[1]) > 0.05 ? heading : [1, 0], who = standerOf(a), ps = who ? standing(a, sec, who, A.indexOf(a)) : a.key === 'horn' ? bandAt(sec, A.indexOf(a)) : a.key === 'shoot' ? crewAt(sec, A.indexOf(a)) : a.key === 'clap' ? cheerAt(sec, (a.team + 1) * 23 + (a.i ?? 0) + A.indexOf(a)) : blended(a, sec, (a.team + 1) * 23 + (a.i ?? 0));
+    if (a.key === 'sit') { const lz = hd[0] * 0.55, lx = -hd[1] * 0.55; put(a, s[2] + 0.02, () => bench3(scr, c, a.at, [lx, lz])); } // (the bench under a man sat on it)
+    if (DEBUG.keys) { const k = `${a.team >= 0 ? 'player' : 'other'}:${a.key}${a.key === 'run' ? (a.v > 6 ? ':fast' : a.v > 3 ? ':run' : ':walk') : ''}${a.po?.ball ? ':ball' : ''}`; DEBUG.keys[k] = (DEBUG.keys[k] || 0) + tall; } // (the tools' tally: weighted by how big he is on the picture)
+    put(a, s[2], () => stood(scr, c, a.at[0], a.at[1], hd, UNIT * (a.size || 1), ps, a.look || g.look, { animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, print: a.look ? null : g.print, build: BUILD, rig: true, up: a.up || 0, headGear: a.bare ? null : g.gear, lookAt: eyes })); /* (bare: the helmet off, under his arm: the anthem) */
     // (GA-5 loose kit, close up: the quarterback's and the linemen's towels tucked in at the waist, trailing as they
     // move and swinging on the stride)
     if (a.team >= 0 && tall > 16 && (a.i === 0 || (a.i >= 6 && a.i <= 10)) && !['down', 'pile', 'tumble', 'dive', 'sprawl'].includes(a.key)) {
@@ -797,7 +819,7 @@ function drawBall(scr, c, ball) {
   }
 }
 // (lying down with it: the ball is under him, not in his arm)
-const LYING = new Set(['down', 'pile', 'tumble', 'sprawl', 'dive', 'kneel']);
+const LYING = new Set(['down', 'pile', 'tumble', 'sprawl', 'dive', 'kneel']); // ('sit': upright, on the bench)
 // the benches and their people on the two sidelines (GF-4): the home side's on the near one, the visitors' across the field
 // GA-6 the field's edges: the chain crew on the far sideline (the box at the line of scrimmage, the two rods ten
 // yards apart ending at the line to gain, in white bibs, each with his pole up), and the home side's cheerleaders in
@@ -852,7 +874,7 @@ function sidelines(sd, sec, hype, cheer, only = null, ctx = null) {
       if (j === K_AT && next && (next.act === 'fg' || next.act === 'kick' || (next.down ?? 0) >= 3)) { const ph = (sec * 0.45) % 1; A.push({ team, i: j, raw: true, at: [-22 + (ph < 0.6 ? ph * 2 : 1.2), z + sz * 1.2], key: 'kick', po: { u: ph * 1.8 - 0.7 }, head: [-26, z + sz * 1.2], bare: true }); continue; } // (warming up into the net)
       // (the rest: a front row stood along the team area, a second behind it, and those sat on the bench at the back)
       const sit = (j % 3 === 2) && bench < 10;
-      if (sit) { const x = -14 + bench * 2.8; bench++; A.push({ team, i: j, raw: true, at: [x, z + sz * 2.4], key: 'kneel', head: [x, 0], bare: hash(j + team * 7) < 0.6 }); continue; }
+      if (sit) { const x = -14 + bench * 2.8; bench++; A.push({ team, i: j, raw: true, at: [x, z + sz * 2.4], key: 'sit', head: [x, 0], bare: hash(j + team * 7) < 0.6 }); continue; }
       const x = -16 + (row % 15) * 2.2 + hash(j * 7 + team) * 0.8, depthRow = Math.floor(row / 15); row++;
       const up = cheer === team && hype > 0.7 && Math.sin(sec * 7 + j) > 0.3;
       A.push({ team, i: Math.min(squadN + (tm.bench?.length || 0) - 1, j), raw: true, at: [x, z + depthRow * 1.3 * sz - sz * 0.3], key: up ? 'up' : 'set', head: [x, 0], up: up ? 0.25 : 0, bare: hash(j * 3 + team) < 0.35 });
@@ -1070,7 +1092,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     const pass = e.act === 'snap' && !!e.states?.[0]?.includes('t'), runner = e.runner ?? e.car;
     s.list.forEach((a, n) => { if (n >= A.length) return;
       const off = a.team === e.off, role = e.act !== 'snap' ? 'back' : (n >= 6 && n <= 10) || (n >= 11 && n <= 14) || n === 5 ? 'line' : n === 0 ? 'qb' : 'back';
-      const po = { tk: Math.floor(hash((e.t * 10 | 0) * 7 + n * 131 + 3) * 3), role, off, pass, pre: tt <= 0, tired: clamp(((e.q ?? 1) - 1) / 3, 0, 1) * (b.settle || tt > (e.rt ?? 3) ? 1 : 0), punt: e.act === 'punt', hold: e.act === 'fg' && n === 1, u: s.us?.[n] };
+      const po = { tk: Math.floor(hash((e.t * 10 | 0) * 7 + n * 131 + 3) * 3), role, off, pass, pre: tt <= 0, live: tt > 0 && !(b.settle || tt > (e.rt ?? 3)), tired: clamp(((e.q ?? 1) - 1) / 3, 0, 1) * (b.settle || tt > (e.rt ?? 3) ? 1 : 0), punt: e.act === 'punt', hold: e.act === 'fg' && n === 1, u: s.us?.[n] };
       if (a.key === 'throw' && e.states?.[n]) { const st = e.states[n], at = clamp(Math.floor(tt / 0.1), 0, st.length - 1); let r0 = at, r1 = at; while (r0 > 0 && st[r0 - 1] === 't') r0--; while (r1 < st.length - 1 && st[r1 + 1] === 't') r1++; po.u = clamp((tt / 0.1 - r0) / (r1 - r0 + 1), 0, 1);
         // (GA-4 a throw by how far it goes: a flick for a short one, the whole arm back for a long one)
         const land = playAt(e, (r1 + 1) * 0.1 + 1.2, e.q).ball; po.far = clamp((Math.hypot(land[0] - a.at[0], land[1] - a.at[1]) - 6) / 30, 0, 1); }

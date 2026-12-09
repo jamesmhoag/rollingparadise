@@ -1369,3 +1369,152 @@ The owner's note: in some camera angles the crowd was drawn at the wrong scale a
 Now (`parkBeyond` in `js/ui/channels/kickball.js`) the stands rise back from the wall: an 8 ft walkway behind its top, then rows 1.8 ft up and 3 ft back each, behind the outfield fence and along both foul sides. Each ray past the wall is followed until it meets them, so every face is as far off as its seat: they shrink up the stand, and a camera at the wall looks up at them. Where one pixel covers more than a seat (across: a seat's width at that distance; up the stand: as many rows as a low camera sees edge on), the stand is a speckle of seats fixed to the seats, coarser by powers of two, never a moiré of rows sampled a pixel apart.
 
 The marks (`js/ui/marks.js`, from Grid Iron's channel): each Kickball side's mark by its code in the score box, and either side of its name on the card before a match.
+
+## Grid Iron: the catalog (December 2026)
+
+Kickball's playbook (above, "The playbook, for the next sport") applied to Grid Iron, **every move, not only the common
+ones**: worked through in order of how much of the screen each takes, starting with the most seen. The share is
+measured, not guessed: every field beat of two games drawn once a second, each figure counted by how tall it is on the
+picture (`DEBUG.keys`, js/ui/debugflags.js), so a man filling a close-up counts for more than a dot on the wide shot.
+
+Grid Iron's players are on the sport rig from this pass (`rig: true` in the field camera's `stood`), their shirts
+printed on the rig as on the old figure (GT-4c). The review tool is `tools/beat-review.mjs gridiron field/<camera>`
+(cameras: main, low, coach, huddle, bench, endzone, crowd, kick, tunnel, toss).
+
+### How much each is seen (two games, by size on the picture)
+
+| Key | Share | What it is now | Where |
+| --- | --- | --- | --- |
+| set (others) | 34.5% | stood still | sideline staff, coaches, officials between plays |
+| set (players) | 27.0% | stood still (a hint of a stand verb) | between plays, the sideline's front rows |
+| kneel (players) | 14.6% | kneeling | **the bench: men "sat" are drawn kneeling** |
+| horn | 8.9% | the band's two-pose sway | the stands' band |
+| shoot | 3.5% | a crouch | the camera crew |
+| clap | 2.5% | two poses flicked | the sideline cheering |
+| coach | 1.7% | stood, a whistle now and then | the head coaches |
+| push | 1.4% | one drive pose | the line in its blocks |
+| run (walk) | 1.4% | the reference run slowed | the walk back, jogging on and off |
+| low | 0.9% | one stance | the line and the passer before the snap |
+| run (fast / run) | 1.4% | the reference run | every run in a play |
+| huddle | 0.7% | one bent pose | the huddle |
+| kick | 0.5% | a place kick by its time | the kicker, warming up on the sideline |
+| up, lunge, down, pile, dive, tumble, sprawl, throw, catch, jump, pocket, fair, signals | under 0.3% each | single poses or two-pose flicks | the plays themselves |
+
+So the order of work is the standing figure first (61% between them), the bench, the sideline's business, then the
+line and the stances, the walk and the run, the huddle, and on through every play move to the rarest.
+
+### The catalog
+
+Each line: the move, what a real one looks like (the reference keys), and the source. *Solo* is one body; *combo* is
+two or more in contact (AN-30); *transition* is the way out of one and into the next.
+
+**1. Standing about (solo; 61%)**
+- *Between plays, a player*: weight on one leg and over to the other every few seconds, hands on the hips, hands on
+  the knees bent over (tired, late), a hand to the helmet or the chin strap, pulling at the gloves, a slap on a
+  team-mate's pads or helmet, a clap, a hop on the spot, talking, pointing out the next thing. Never two in step,
+  never the same act twice running (AN-7, AN-8). Source: broadcast observation; Kickball's idle (kbmoves.js `idleAt`).
+- *The sideline*: the same plus arms folded, a hand on a team-mate's shoulder, leaning on the knees, the helmet in
+  the hand or on the hip, drinking from a cup or a bottle, the towel over the head. The head coach: the play sheet
+  over his mouth, arms folded, a step up the line, the challenge flag. Officials: hands on the knees, arms behind
+  the back, a step either way.
+
+**2. Sitting (solo; 14.6%)**: on the bench, the thighs level and the feet flat, forearms on the knees, leaning back,
+the helmet beside or on the knee, a towel; up off it (a hand on the knee, weight forward over the feet) and down on to
+it (back to it, a look, down). Source: the get-up references already on the rig (kbmoves.js `UPS`, AN getting up).
+
+**3. The sideline's business (solo)**: the band (a horn up, the bell swaying, marching in time), the camera crew (the
+camera on the shoulder, crouched, tracking with the play), cheering (claps on the beat, arms up, a fist pump, a
+jump), the trainers (kneeling by a man, a hand on him).
+
+**4. The stances (solo; the line, the passer, the backs)**
+- *Three-point* (the line; most common): feet shoulder width, the foot on the down hand's side back, knees and waist
+  bent until the thighs and the back are nearly level, the down hand an anchor with little weight (offence) or more
+  weight forward on it (defence: a push forward). Eyes up. Source:
+  [Stance (American football)](https://en.wikipedia.org/wiki/Stance_(American_football)).
+- *Two-point* (backers, receivers, ends): upright, knees and waist a little bent, weight off the heels, the outside
+  foot back (receivers). Source: the same.
+- *Four-point* (short yardage, the inside of the defensive line): both hands down, as much weight on them as the feet.
+- *Under centre and the gun*: the passer's hands under the centre, knees flexed, feet shoulder width; in the gun 4.5
+  yards back, hands up for the ball, the eyes over the defence. A defensive back's: staggered, chest and chin over the
+  toes, hands near the hips, relaxed. Source: [VIQTORY: backpedal](https://www.viqtorysports.com/how-to-backpedal-in-football/).
+
+**5. Walking and jogging (solo; transitions in and out)**: the walk back to the huddle, jogging on and off, the
+personnel change; the walk of a tired man (head down, hands on hips as he walks). The gaits on the rig (AN-20 … 28)
+by the speed the scene gives (`gaitRun`).
+
+**6. The huddle (combo)**: a ring, bent forward, hands on the knees, the passer at the front of it, heads in; the break
+(a clap together, out of it at a jog). Source: broadcast observation.
+
+**7. The line (combo)**: *pass set*: from the stance a kick-slide back and out, staying square, feet outside the
+hips, knees over the ankles, the post foot carrying about 70% of the weight on its instep, the punch up and out
+off the kick foot without locking the elbows, the chin tucked; anchor and mirror after contact. *Run block*: off the
+ball low, hands inside, driving the legs, the hips under. *The rush*: get-off, the swim, the rip, the spin, the bull
+rush, the long arm. Sources: [Coaches Insider: the elements of pass protection](https://coachesinsider.com/football/the-elements-of-pass-protection-article/),
+[USA Football: OL fundamentals](https://blogs.usafootball.com/blog/714).
+
+**8. The passer (solo)**: *the drop*: three steps (a separation step on the throwing side, a crossover, the plant;
+the release on the third), five (two crossovers, the plant, a hitch up), seven (one more), always straight back; from
+the gun a one-step drop for a three, three for a five. *The set*: ball up at the chest in both hands, feet shuffling
+under him. *The throw*: compared with a pitch, a shorter stride and a more upright trunk, the arm rotating more slowly
+(the ball's mass), the shoulder turning earlier, the elbow leading (more elbow flexion and horizontal adduction
+through cocking and release), less trunk and knee flexion after. *Play action and the handoff*: the ball out to the
+back's belly and pulled back. Sources: [VIQTORY: 3, 5 and 7 step drops](https://www.viqtorysports.com/3-5-7-step-drops/),
+[Fleisig et al. 1996, pitching against passing](https://coachsci.sdsu.edu/csa/vol133/fleisig.htm).
+
+**9. Running with the ball (solo; a layer over the run)**: tucked high and tight, the fingers over the nose (the
+bear claw), the ball against the bicep, the elbow in; both hands on it in traffic. The moves: the *juke* (head,
+shoulders and trunk sell one way without slowing), the *spin* (a full turn round the tackler, the ball held in
+tight), the *stiff arm* (an open palm out to the tackler's helmet or shoulder), the *high step* (the knees up away
+from a dive at the heels), the hurdle, lowering the shoulder. Sources: [Human Kinetics: special moves](https://us.humankinetics.com/blogs/excerpt/special-moves-and-skills),
+[Rudi Johnson's five pressure points](https://www.teamsnap.com/community/skills-drills/football/rushing/724-Rudi-Johnson-5-Pressure-Points-for-Carrying-a-Football).
+
+**10. Coverage (solo)**: the *backpedal* (low, knee bend, the chest over the thighs, arms at 90 degrees in quick short
+motions, short quick steps close to the ground, "not a backward run", a little faster than half speed), the *break*
+(two to three steps at most: a plant and a directional step, the back foot anchored, hips square), the *turn and run*,
+the *shuffle* and the jam. Sources: [STACK: backpedalling with Cal](https://www.stack.com/?p=90264),
+[VIQTORY: backpedal](https://www.viqtorysports.com/how-to-backpedal-in-football/).
+
+**11. The catch (solo, often a combo with the cover)**: at the chest or above, the hands shot out from the run with
+the elbows tucked, thumbs and forefingers in a diamond, arms out so the ball stays in sight, a little give; below the
+chest, a basket with the pinkies together, attacking it with the hands, the knees bent for a low one; from the side,
+hands firm and the ball out in front; over the shoulder, late hands, high; the eyes on it into the hands; then the
+tuck. Source: [USA Football: coaching the receiver, catching](https://blogs.usafootball.com/blog/6924/coaching-the-wide-receiver-catching).
+
+**12. The tackle and being tackled (combo; by direction, speed, power and angle)**: track, prepare (the breakdown:
+feet chopping, hips down, eyes up), connect (the shoulder on the thigh board, the head across and out of it), accelerate
+(the hips through, arms rip up and clamp), finish (driving the feet, or the roll to the ground with the clamp). Head on,
+from the side, from behind; high and low; the dive at the legs; the gang tackle and the pile; the runner's side of it:
+driven back, spun down, falling forward, the ball held as he goes. The play's own rules (GM-36, MX-25) say which. Source:
+[USA Football: tackling](https://usafootball.com/coaches-organizations/shoulder-tackling) (the five fights: track,
+prepare, connect, accelerate, finish; thigh and drive, thigh and roll).
+
+**13. Down and getting up (solo)**: lying the way the tackle put him (front, back, side), the roll to the knees, a hand
+on the grass, up; helped up by a team-mate's hand (combo); slow up when hurt; the trainer's knee beside him. The
+get-ups already on the rig (kbmoves.js `UPS`) by how he lies.
+
+**14. The kicking game (solo)**: the *long snap* (the ball through the legs to the punter about 15 yards back in
+about 0.65 to 0.75 seconds, at his waist; 7 to 8 yards to the holder; the snapper's head down, then up to block and
+cover: [Long snapper](https://en.wikipedia.org/wiki/Long_snapper)); the *hold* (on one knee, the hands out, the ball
+down and spun laces out); the *place kick* (on the rig from Kickball: kbmoves.js `kickMove`); the *punt* (two steps,
+the drop, the leg through at full extension; support knee about 40 to 50 degrees at its deepest, kick knee about 64
+degrees bent at contact, foot speed about 18 m/s, the follow-through high:
+[Peacock et al. on the drop punt](https://pmc.ncbi.nlm.nih.gov/articles/PMC7657536)); the *fair catch* (an arm up and
+waved); the kickoff's lines held then away.
+
+**15. The officials (solo)**: the signals as the NFL's guide draws them: touchdown (both arms straight up), first down
+(an arm out toward the goal), holding (a hand round the other wrist below the fist), personal foul (one wrist striking
+the other above the head), pass interference, offside, false start, face mask, incomplete (arms crossed and swept), time
+out, declined (arms folded); marking the spot, running with the play. Source:
+[NFL: guide to the officials' signals](https://operations.nfl.com/the-rules/signals-intelligence).
+
+**16. Celebrations (solo and combo)**: arms up and a jump, the spike, a finger to the sky, the flex, a dance the team
+joins, the chest bump (combo), the hug and the helmet slap (combo); the crowd's.
+
+**17. Before the game and practice (solo)**: warming up (high knees, a stretch, the kicker into the net, the passer
+throwing on the sideline), the anthem (hand on heart, helmet under the arm), the coin toss, running out of the tunnel.
+
+**18. Transitions (all of them)**: every key into every other blends from where the body is (AN-1) over a time by the
+size of the move (AN-2), on the rig (AN-3), feet held (AN-4), turns through the angles in between (AN-5), with
+anticipation and settle (AN-6), and three variants of anything that repeats (AN-7). The moments that pop now: the
+snap (stance to run, every man at once), the throw (set to cock), the catch (run to hands up), the tackle (run to
+wrap to ground), down to up, the whistle (run to walk), the huddle break (bent to jog).
