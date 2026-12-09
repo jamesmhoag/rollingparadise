@@ -43,6 +43,20 @@ const STAND = {
   pump: { spine: { flex: -6 }, look: { flex: -16 }, hip: { flex: 5, abd: 8 }, knee: { flex: 14 }, ankle: { flex: 8 }, shoulder: { L: { flex: 10, abd: 14 }, R: { flex: 150, abd: 30 } }, elbow: { L: { flex: 30 }, R: { flex: 40 } }, hand: { L: 'fist', R: 'fist' } },
   pumpDown: { spine: { flex: 4 }, look: { flex: -4 }, hip: { flex: 8, abd: 8 }, knee: { flex: 20 }, ankle: { flex: 10 }, shoulder: { L: { flex: 10, abd: 14 }, R: { flex: 60, abd: 30 } }, elbow: { L: { flex: 30 }, R: { flex: 110 } }, hand: { L: 'fist', R: 'fist' } },
   armsUp: { spine: { flex: -8 }, look: { flex: -24 }, hip: { flex: 4, abd: 8 }, knee: { flex: 10 }, ankle: { flex: 6 }, shoulder: { flex: 168, abd: 22 }, elbow: { flex: 12 }, hand: 'spread' },
+  // 4. THE STANCES (the catalog, item 4). Three-point: feet about shoulder width, the foot on the down hand's side back,
+  // knees and waist bent until the thighs and the back are nearly level, the down hand an anchor (the offence's light,
+  // the defence's leaning on it, the hips higher), the eyes up; four-point: both hands down. Two-point: upright, knees
+  // and waist a little bent, weight off the heels (a receiver's outside foot back; a backer square and wide, the hands
+  // up). A defensive back's: staggered, the chest and chin over the toes, the hands near the hips. The passer under the
+  // centre (knees flexed, the hands under him) and in the gun (upright, the hands up for the ball).
+  st3: { root: { tilt: 80 }, spine: { flex: 2 }, look: { flex: -76 }, hip: { L: { flex: 122, abd: 16 }, R: { flex: 104, abd: 12 } }, knee: { L: { flex: 112 }, R: { flex: 106 } }, ankle: { L: { flex: 30 }, R: { flex: 26 } }, toe: { R: { up: 34 } }, hand: { L: 'relaxed', R: 'spread' } },
+  st3D: { root: { tilt: 84 }, spine: { flex: 0 }, look: { flex: -80 }, hip: { L: { flex: 112, abd: 16 }, R: { flex: 92, abd: 12 } }, knee: { L: { flex: 98 }, R: { flex: 86 } }, ankle: { L: { flex: 30 }, R: { flex: 22 } }, toe: { L: { up: 30 }, R: { up: 44 } }, hand: { L: 'fist', R: 'spread' } },
+  st4: { root: { tilt: 86 }, spine: { flex: 0 }, look: { flex: -82 }, hip: { flex: 108, abd: 16 }, knee: { flex: 96 }, ankle: { flex: 26 }, toe: { up: 40 }, hand: 'spread' },
+  st2WR: { root: { tilt: 26 }, spine: { flex: 14 }, look: { flex: -32 }, hip: { L: { flex: 42, abd: 6 }, R: { flex: -6, abd: 6 } }, knee: { L: { flex: 48 }, R: { flex: 26 } }, ankle: { L: { flex: 20 }, R: { flex: 10 } }, toe: { R: { up: 28 } }, shoulder: { L: { flex: 28, abd: 10 }, R: { flex: -10, abd: 10 } }, elbow: { flex: 70 }, hand: 'open' },
+  st2LB: { root: { tilt: 30 }, spine: { flex: 16 }, look: { flex: -38 }, hip: { flex: 46, abd: 18 }, knee: { flex: 54 }, ankle: { flex: 24 }, toe: { up: 16 }, shoulder: { flex: 34, abd: 18 }, elbow: { flex: 84 }, hand: 'open' },
+  stDB: { root: { tilt: 24 }, spine: { flex: 12 }, look: { flex: -30 }, hip: { L: { flex: 40, abd: 8 }, R: { flex: 10, abd: 8 } }, knee: { L: { flex: 44 }, R: { flex: 32 } }, ankle: { L: { flex: 22 }, R: { flex: 14 } }, toe: { up: 22 }, shoulder: { flex: 10, abd: 14 }, elbow: { flex: 60 }, hand: 'open' },
+  under: { root: { tilt: 22 }, spine: { flex: 14 }, look: { flex: -30 }, hip: { flex: 32, abd: 14 }, knee: { flex: 42 }, ankle: { flex: 18 }, hand: 'open' },
+  gun: { root: { tilt: 10 }, spine: { flex: 8 }, look: { flex: -12 }, hip: { flex: 16, abd: 12 }, knee: { flex: 24 }, ankle: { flex: 12 }, hand: 'spread' },
   // sitting on the bench: the thighs level, the shins down to the grass, the feet flat; forward on the knees, or back
   sitFwd: { root: { tilt: 18 }, spine: { flex: 22 }, look: { flex: -14 }, hip: { flex: 92, abd: 12 }, knee: { flex: 92 }, ankle: { flex: 2 }, hand: 'relaxed' },
   sitBack: { root: { tilt: -6 }, spine: { flex: -4 }, look: { flex: 2 }, hip: { L: { flex: 84, abd: 14 }, R: { flex: 70, abd: 10 } }, knee: { L: { flex: 92 }, R: { flex: 64 } }, ankle: { L: { flex: 2 }, R: { flex: -10 } }, shoulder: { flex: -12, abd: 18 }, elbow: { flex: 30 }, hand: 'relaxed' },
@@ -65,6 +79,12 @@ const REACH = {
   helmet: (Q, J) => armTo(Q, BODY, 'R', at(J, 'pelvis', 0.02, 0.0, 0.3), [-0.2, -0.3, 1]),
   hornA: (Q, J) => horn(Q, J), hornB: (Q, J) => horn(Q, J),
   cam: (Q, J) => camera(Q, J), camLow: (Q, J) => camera(Q, J),
+  st3: (Q, J) => armTo(armTo(Q, BODY, 'R', ground(J, 'shoulderR', 0.08, 0.02), [0.2, 0.6, 1]), BODY, 'L', at(J, 'kneeL', 0.05, 0.08, 0.02), [0, 0.2, -1]),
+  st3D: (Q, J) => armTo(armTo(Q, BODY, 'R', ground(J, 'shoulderR', 0.2, 0.0), [0.2, 0.6, 1]), BODY, 'L', at(J, 'kneeL', 0.18, 0.12, 0.04), [0, 0.4, -1]),
+  st4: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, ground(J, `shoulder${s}`, 0.12, 0.02 * sg(s)), [0.2, 0.6, sg(s)]), Q),
+  under: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'pelvis', 0.42, -0.1, sg(s) * 0.03), [0, -0.5, sg(s)]), Q),
+  gun: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'notch', 0.3, -0.16, sg(s) * 0.09), [0, -1, sg(s)]), Q),
+  stDB: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'pelvis', 0.14, 0.12, sg(s) * 0.22), [0, -0.5, sg(s)]), Q),
   sitFwd: (Q, J) => onKnees(Q, J, 0.06, 0.05, 0.04), sitDown: (Q, J) => onKnees(Q, J, 0.12, -0.02, 0.08),
 };
 // (the forearms on the knees, sat)
@@ -73,6 +93,8 @@ const onKnees = (Q, J, dx, dy, dz) => ['L', 'R'].reduce((P, s) => armTo(P, BODY,
 const camera = (Q, J) => armTo(armTo(Q, BODY, 'R', at(J, 'head', 0.02, -0.02, 0.17), [0, -1, 1]), BODY, 'L', at(J, 'head', 0.3, -0.06, 0.12), [0, -1, -1]);
 // (a horn: both hands up in front of the mouth, the right on the valves a little ahead of the left)
 const horn = (Q, J) => armTo(armTo(Q, BODY, 'R', at(J, 'head', 0.3, -0.08, 0.04), [0, -1, 1]), BODY, 'L', at(J, 'head', 0.22, -0.1, -0.04), [0, -1, -1]);
+// (a point on the grass under a joint, d metres on ahead of it and to the side)
+const ground = (J, j, fwd, side) => [J[j][0] + fwd * M, 0.03 * M, J[j][2] + side * M];
 const at = (J, j, ...d) => J[j].map((v, i) => v + d[i] * M); // (a point d metres off a joint)
 const RIGS = new Map(), OLDS = new Map();
 // a pose by name on the rig, the hands placed; a sitting one set down on its seat (the bench's height) rather than its

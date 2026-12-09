@@ -15,7 +15,7 @@ import { GRID, QB, RB, WR1, WR2, WR3, TE, K_AT, P_AT } from '../../content/gridt
 import { logoMask, logoSpec } from '../../content/gridlogos.js';
 import { toneOfPart, drawLogoSmall, drawLogo } from '../marks.js';
 import { DEBUG } from '../debugflags.js';
-import { standAt, bandAt, crewAt, cheerAt } from '../gridmoves.js';
+import { standAt, bandAt, crewAt, cheerAt, gridOld } from '../gridmoves.js';
 import { BUILDS, HEIGHT } from '../athlete.js';
 import { GEAR } from '../heads3d.js';
 import { shotNote, seen, seen as noteSeen } from '../intents.js';
@@ -596,8 +596,18 @@ const SIG_OF = { hold: 'sigHold', dhold: 'sigHold', dpi: 'sigPush', rough: 'sigC
 const tucked = (p) => { const q = p.map((x) => x.slice()); q[5] = [q[1][0] + 0.5, q[1][1] + 5]; q[6] = [q[1][0] + 2, q[1][1] + 2.5]; return q; };
 const stiff = (p) => { const q = p.map((x) => x.slice()); q[3] = [q[1][0] + 3.5, q[1][1] + 0.5]; q[4] = [q[1][0] + 7, q[1][1] + 0.5]; return q; };
 // GA-2 a player's pose, eased out of the move he was in (po.from: { key, w }) over BLEND seconds
-const BLEND = 0.14, smooth = (w) => w * w * (3 - 2 * w);
-function blended(a, sec, n) { const o = a.po || {}, now = poseOf(a.key, sec, n, a.v ?? 6, a.dist ?? 0, o); return o.from && o.from.w < 1 ? mix(poseOf(o.from.key, sec, n, a.v ?? 6, a.dist ?? 0, { ...o, from: null }), now, smooth(o.from.w)) : now; }
+const BLEND = 0.14, BLEND_MAX = 0.4, smooth = (w) => w * w * (3 - 2 * w);
+// AN-2 how long a change of move takes, by how far the body goes: up off the grass or down on to it the longest, out of
+// a stance into the first drive a quarter of a second, a run to a stop or a stop to a run a fifth, the rest (an arm,
+// the hands) the old seventh
+const DOWN_KEYS = new Set(['down', 'pile', 'tumble', 'sprawl', 'dive', 'kneel']);
+function blendOf(from, to) {
+  if (DOWN_KEYS.has(from) !== DOWN_KEYS.has(to)) return 0.36;
+  if (from === 'low' || from === 'set') return to === 'run' || to === 'push' || to === 'pocket' ? 0.24 : 0.18;
+  if ((from === 'run') !== (to === 'run')) return 0.2;
+  return BLEND;
+}
+function blended(a, sec, n) { const o = a.po || {}, now = poseOf(a.key, sec, n, a.v ?? 6, a.dist ?? 0, o); return o.from && o.from.w < 1 ? mix(poseOf(o.from.key, sec, n, a.v ?? 6, a.dist ?? 0, { ...o, from: null, pre: o.pre || o.from.pre }), now, smooth(o.from.w)) : now; } // (from the stance he held set, at the snap)
 // a pose for a key at this moment (n: who, so no two move in step; v: how fast they are going; o: { role ('line',
 // 'qb', 'back'), pass (a passing play), u (how far into a throw or a tackle, 0 … 1), ball (carrying it), stiff (a
 // stiff arm thrown) })
@@ -619,6 +629,16 @@ const UM = 1 / ((BUILDS.gridiron.thigh + BUILDS.gridiron.shin + BUILDS.gridiron.
 // (for the tests: a Grid Iron player's run at v yards a second, dist yards along)
 export const gridRun = (v, dist, n = 0) => poseOf('run', 0, n, v, dist);
 export const GRID_UM = () => UM;
+// the stance his place in the play gives him (the snap's list: the offence 0 QB, 1 RB, 2–4 WR, 5 TE, 6–10 the line; the
+// defence 11–14 the line, 15–17 the backers, 18–21 the backs); down: in the line's (the 'low' key) or stood in his
+// two-point (the 'set' key before the snap)
+function stanceOf(o, down) {
+  const n = o.idx ?? 0;
+  if (n === 0) return gridOld(o.gun ? 'gun' : 'under');
+  if (n <= 10) return gridOld(n >= 5 && (down || n >= 6) ? 'st3' : n === 1 ? 'st2LB' : 'st2WR');
+  if (n <= 14) return gridOld(o.short && (n === 12 || n === 13) ? 'st4' : 'st3D');
+  return gridOld(n <= 17 ? 'st2LB' : 'stDB');
+}
 function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
   // (the run from reference, runcycle.js, by the speed in metres a second and the ground covered, at the scale of this
   // build's legs: a pose unit along them is legS of its units, each UNIT yards, so the foot down stays down)
@@ -629,9 +649,10 @@ function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
   if (key === 'pocket') { if (v < 0.5) return GP.passSet; const g = runPoseM(Math.min(2.2, v * 0.9144), (dist * 0.9144) / cycleM(Math.max(0.05, Math.min(2.2, v * 0.9144))) + n * 0.37, { um: UM }); return GP.passSet.map((p, i) => (i >= 7 ? [g[i][0] - g[2][0] + GP.passSet[2][0], g[i][1] - g[2][1] + GP.passSet[2][1]] : p)); }
   if (key === 'tumble') return F.tumble;
   if (key === 'push') return o.role === 'line' && o.pass && o.off ? GP.passSet : GP.drive;
-  if (key === 'low') return o.role === 'qb' ? GP.under : GP.stance3;
+  // (4 of the catalog: each in his own stance, on the rig, gridmoves.js)
+  if (key === 'low') return stanceOf(o, true);
   // (GA-5 worn down late in the game: between the snaps more and more of them stood with their hands on their hips)
-  if (key === 'set') return o.pre && o.role !== 'qb' ? GP.stance2 : o.tired && hash(n * 31 + 7) < o.tired * 0.6 ? GP.hips : verbPose('stand', sec, n);
+  if (key === 'set') return o.pre && o.idx != null ? stanceOf(o, false) : o.pre && o.role !== 'qb' ? GP.stance2 : o.tired && hash(n * 31 + 7) < o.tired * 0.6 ? GP.hips : verbPose('stand', sec, n);
   if (key === 'throw') { const u = o.u ?? 0.5, cock = mix(GP.passSet, GP.cock, 0.45 + 0.55 * (o.far ?? 0.6)); return u < 0.45 ? mix(GP.stance2, cock, Math.min(1, u / 0.2)) : u < 0.7 ? mix(cock, GP.release, (u - 0.45) / 0.25) : mix(GP.release, GP.follow, Math.min(1, (u - 0.7) / 0.2)); }
   // a place kick by its time from contact (o.u): the last strides in, the plant and the leg drawn back, the knee
   // driving through, the foot into the ball at 0, the follow-through high, and down out of it
@@ -1092,7 +1113,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     const pass = e.act === 'snap' && !!e.states?.[0]?.includes('t'), runner = e.runner ?? e.car;
     s.list.forEach((a, n) => { if (n >= A.length) return;
       const off = a.team === e.off, role = e.act !== 'snap' ? 'back' : (n >= 6 && n <= 10) || (n >= 11 && n <= 14) || n === 5 ? 'line' : n === 0 ? 'qb' : 'back';
-      const po = { tk: Math.floor(hash((e.t * 10 | 0) * 7 + n * 131 + 3) * 3), role, off, pass, pre: tt <= 0, live: tt > 0 && !(b.settle || tt > (e.rt ?? 3)), tired: clamp(((e.q ?? 1) - 1) / 3, 0, 1) * (b.settle || tt > (e.rt ?? 3) ? 1 : 0), punt: e.act === 'punt', hold: e.act === 'fg' && n === 1, u: s.us?.[n] };
+      const po = { tk: Math.floor(hash((e.t * 10 | 0) * 7 + n * 131 + 3) * 3), role, off, pass, idx: n, gun: e.form === 'gun', short: (e.dist ?? 10) <= 1, pre: tt <= 0, live: tt > 0 && !(b.settle || tt > (e.rt ?? 3)), tired: clamp(((e.q ?? 1) - 1) / 3, 0, 1) * (b.settle || tt > (e.rt ?? 3) ? 1 : 0), punt: e.act === 'punt', hold: e.act === 'fg' && n === 1, u: s.us?.[n] };
       if (a.key === 'throw' && e.states?.[n]) { const st = e.states[n], at = clamp(Math.floor(tt / 0.1), 0, st.length - 1); let r0 = at, r1 = at; while (r0 > 0 && st[r0 - 1] === 't') r0--; while (r1 < st.length - 1 && st[r1 + 1] === 't') r1++; po.u = clamp((tt / 0.1 - r0) / (r1 - r0 + 1), 0, 1);
         // (GA-4 a throw by how far it goes: a flick for a short one, the whole arm back for a long one)
         const land = playAt(e, (r1 + 1) * 0.1 + 1.2, e.q).ball; po.far = clamp((Math.hypot(land[0] - a.at[0], land[1] - a.at[1]) - 6) / 30, 0, 1); }
@@ -1104,10 +1125,11 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
       const fwd = ((s.ball[0] - a.at[0]) * hd[0] + (s.ball[1] - a.at[1]) * hd[1]) / l; A[n].po.target = [clamp(fwd / UNIT, -2, 11), -clamp((s.ball[2] ?? 1) / UNIT, 2, 25)]; });
     // GA-2 every change of move blended over BLEND seconds, never switched: the move each was in a moment ago, and how
     // far they are through the change (found by halving the time between)
-    const s0 = tt > BLEND ? sceneAt(tt - BLEND) : null;
-    if (s0) s.list.forEach((a, n) => { const was = s0.list[n]?.key; if (!was || was === a.key || n >= A.length) return;
-      let lo = tt - BLEND, hi = tt; for (let r = 0; r < 4; r++) { const m = (lo + hi) / 2; if (sceneAt(m).list[n].key === a.key) hi = m; else lo = m; }
-      A[n].po.from = { key: was, w: clamp((tt - hi) / BLEND, 0, 1) }; });
+    // (AN-2 timed by how far the body has to go: blendOf; out of the stance at the snap too, from the pose he held set)
+    const back = Math.min(BLEND_MAX, Math.max(0, tt)), s0 = back > 0.01 ? sceneAt(tt - back) : null;
+    if (s0) s.list.forEach((a, n) => { const was = s0.list[n]?.key, t0 = tt - back; if (!was || was === a.key || n >= A.length) return;
+      let lo = t0, hi = tt; for (let r = 0; r < 5; r++) { const m = (lo + hi) / 2; if (sceneAt(m).list[n].key === a.key) hi = m; else lo = m; }
+      const bl = blendOf(was, a.key), w = clamp((tt - hi) / bl, 0, 1); if (w < 1) A[n].po.from = { key: was, w, pre: hi <= 0.02 }; });
     const cr = s.car != null ? A.slice(0, s.list.length).find((a) => a.i === s.car && a.team === (s.carTeam ?? s.team)) : null; if (cr && !LYING.has(cr.key)) cr.carry = true; // (down with it: the ball is under him, on the grass)
     if (s.ball) { const nb = sceneAt(tt + 0.05).ball, v = [(nb[0] - s.ball[0]) / 0.05, (nb[2] - s.ball[2]) / 0.05, (nb[1] - s.ball[1]) / 0.05], sp = Math.hypot(...v), air = s.ball[2] > 0.6 && !cr && sp > 3;
       const kicked = e.act === 'kick' || e.act === 'punt' || e.act === 'fg', hv = Math.hypot(v[0], v[2]) || 1, fw = [v[0] / hv, 0, v[2] / hv];

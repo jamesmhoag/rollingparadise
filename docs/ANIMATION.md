@@ -1518,3 +1518,23 @@ size of the move (AN-2), on the rig (AN-3), feet held (AN-4), turns through the 
 anticipation and settle (AN-6), and three variants of anything that repeats (AN-7). The moments that pop now: the
 snap (stance to run, every man at once), the throw (set to cock), the catch (run to hands up), the tackle (run to
 wrap to ground), down to up, the whistle (run to walk), the huddle break (bent to jog).
+
+### Grid Iron: built so far (8 December, evening)
+
+- **Standing about** (1): players between plays, the sideline, coaches and trainers, officials, each with their own
+  acts from a seed (gridmoves.js `standAt`; the plan of acts shared with Kickball, idleplan.js). Not while the play is
+  live: a man stood still in a play is watching it.
+- **Sitting** (2): the bench men sat on a bench (drawn under them), forward on the knees, back, or head down.
+- **The sideline's business** (3): the band marking time with the horn up, the camera crew (on the shoulder or down
+  on a knee), cheering (claps, a fist pumped, both arms up).
+- **The stances** (4): three-point for the offence's line and the end, the defence's with its weight forward,
+  four-point for the tackles on short yardage, two-point for the receivers, the back and the backers, the defensive
+  backs' own, the passer under the centre or in the gun.
+- **Transitions** (18, first part): every change of key blended over a time by the size of the move (AN-2: up off the
+  grass or down on to it 0.36 s, out of the stance into the drive 0.24 s, into or out of a run 0.2 s, the rest 0.14 s),
+  and the snap now blends out of the stance the man held set rather than switching in the first frame.
+
+Next, in order: the walk and the run on the rig's gaits (5), the huddle (6), the line's blocks (7), the passer's drop,
+set and throw (8), the carrier's tuck and moves (9), coverage (10), the catch (11), the tackle and being tackled by
+direction (12), down and up (13), the kicking game (14), the officials' signals (15), celebrations (16), the pre-game and
+practice (17), and the rest of the transitions (18).
