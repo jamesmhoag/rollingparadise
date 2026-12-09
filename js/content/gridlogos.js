@@ -8,6 +8,7 @@ import { GRID } from './gridteams.js';
 import { TEAMS as KB_TEAMS } from './teams.js';
 import { MASCOT_ART } from './logoart.js';
 import { LOGO_FACES } from './logofonts.js';
+import { MORE_HOUSES } from './markconcepts.js';
 import { parsePath, bounds, apply, mul, move, scale, turn, fill as fillMask, grow, ngon, star, reversed, pathOf } from './vector.js';
 
 // ---- the pieces ----
@@ -55,20 +56,24 @@ function glyphOf(face, ch) { const k = `${face}:${ch}`; if (GLYPHS.has(k)) retur
 // → { polys (the fill), detail (the light parts), cut (cut out) }
 export function layerShape(L) {
   const at = (m) => mul(move(L.x ?? 0.5, L.y ?? 0.5), mul(turn(L.r || 0), m));
-  if (L.k === 'shape') { const S = SHAPES[L.id] || SHAPES.circle; return { polys: apply(S, at(mul(scale(L.w ?? 1, L.h ?? L.w ?? 1), move(-0.5, -0.5)))), detail: [], cut: [] }; }
-  if (L.k === 'art') { const A = artOf(L.id); if (!A) return { polys: [], detail: [], cut: [] };
+  if (L.k === 'shape') { const S = SHAPES[L.id] || SHAPES.circle; return { polys: apply(S, at(mul(scale(L.w ?? 1, L.h ?? L.w ?? 1), move(-0.5, -0.5)))), detail: [], cut: [], top: [] }; }
+  if (L.k === 'art') { const A = artOf(L.id); if (!A) return { polys: [], detail: [], cut: [], top: [] };
     const [x0, y0, x1, y1] = A.b, k = (L.size ?? 0.7) / Math.max(x1 - x0, y1 - y0), m = at(mul(scale(L.flip ? -k : k, k), move(-(x0 + x1) / 2, -(y0 + y1) / 2)));
-    const of = (kind) => A.parts.filter(([, x]) => x === kind).flatMap(([p]) => apply(p, m)); return { polys: of('f'), detail: of('d'), cut: of('x') }; }
+    const of = (kind) => A.parts.filter(([, x]) => x === kind).flatMap(([p]) => apply(p, m)); // (seq: the parts in their order, so a cut takes out only what is drawn before it, and 'o' (the animal's colour
+    // again) sits over the light detail: a nose on a muzzle)
+    const seq = []; for (const [p, x] of A.parts) { const q = apply(p, m); if (seq.length && seq[seq.length - 1][0] === x) seq[seq.length - 1][1].push(...q); else seq.push([x, q]); }
+    return { polys: of('f'), detail: of('d'), cut: of('x'), top: of('o'), seq }; }
   if (L.k === 'text') {
-    const face = LOGO_FACES[L.font] ? L.font : 'graduate', F = LOGO_FACES[face], k = (L.size ?? 0.2) / (F.cap || 700), str = [...String(L.str ?? '')], track = (L.track ?? 0.06) * (F.cap || 700);
+    const face = LOGO_FACES[L.font] ? L.font : 'graduate', F = LOGO_FACES[face], str = [...String(L.str ?? '')], track = (L.track ?? 0.06) * (F.cap || 700);
     const gl = str.map((ch) => glyphOf(face, ch)), total = gl.reduce((a, g) => a + g.adv, 0) + track * Math.max(0, gl.length - 1);
+    const k = Math.min((L.size ?? 0.2) / (F.cap || 700), L.fit ? L.fit / Math.max(1, total) : Infinity); // (fit: no wider than that)
     const polys = []; let pen = -total / 2; const R = L.arc ? 1 / Math.abs(L.arc) : 0, up = (L.arc || 0) > 0 ? 1 : -1;
     for (const g of gl) { const mid = (pen + g.adv / 2) * k; let m;
       if (!R) m = at(mul(move(pen * k, (F.cap * k) / 2), scale(k)));
       else { const a = mid / R; /* (round a circle of radius R: each letter turned to it, its foot on the circle) */ m = mul(move(L.x ?? 0.5, L.y ?? 0.5), mul(turn(L.r || 0), mul(move(0, up * R), mul(turn((up * a * 180) / Math.PI), mul(move(0, -up * R), mul(move(-mid + pen * k, (F.cap * k) / 2), scale(k))))))); }
       polys.push(...apply(g.polys, m)); pen += g.adv + track; }
-    return { polys, detail: [], cut: [] }; }
-  return { polys: [], detail: [], cut: [] };
+    return { polys, detail: [], cut: [], top: [] }; }
+  return { polys: [], detail: [], cut: [], top: [] };
 }
 
 // ---- the marks ----
@@ -108,8 +113,9 @@ export const HOUSES = {
   // Blockhaus: the hexagon, the animal in action small up top, the code big in inline block letters
   block: (tm) => [R_('shape', { id: 'hexagon', w: 1, fill: 's', line: 0.03, lineFill: 'p' }), ...animal(tm, 'action', { size: 0.5, y: 0.32 }), fit(R_('text', { str: tm.code, font: 'bungee', size: 0.24, y: 0.68, track: 0.02, fill: 'a' }), 0.72)],
 };
+Object.assign(HOUSES, MORE_HOUSES);
 export const HOUSE_IDS = Object.keys(HOUSES);
-// each club's colours (p the animal, s the ground, a the trim) and its house
+// each club's colours (p the animal, s the ground, a the trim), its house, and the house's options for it (its face …)
 const CLUB = {
   PAR: ['#e2b13c', '#1d2742', '#f4f1e6', 'varsity'], BWK: ['#d8c29a', '#1f3d2c', '#f4f1e6', 'heritage'], NEO: ['#7ff3ff', '#120a24', '#ff4fd8', 'pro'],
   MAR: ['#86c25a', '#0e4a5a', '#f4f1e6', 'script'], CAN: ['#5a2f1e', '#e8b36a', '#2a1510', 'frontier'], VEL: ['#c9ccd6', '#3d1f4f', '#e2b13c', 'deco'],
@@ -119,21 +125,38 @@ const CLUB = {
   PKS: ['#1b1d24', '#b7c9e2', '#f4f1e6', 'comic'], FRG: ['#2b2b30', '#cfe8e0', '#1f4d3a', 'varsity'], TER: ['#7a3a1a', '#f2c27a', '#3a1d0c', 'deco'],
   WEL: ['#2f7a3a', '#cdeeea', '#0f3a4a', 'script'], BLO: ['#f2d24a', '#1a1a1a', '#f4a6c8', 'pro'], BRB: ['#16161a', '#c0392b', '#f4f1e6', 'comic'],
   PDY: ['#f4f1e6', '#3d5a2a', '#e0a030', 'varsity'], CNL: ['#1f6a3a', '#f4f1e6', '#c8a040', 'heritage'], CRL: ['#16304a', '#f2a08a', '#f4f1e6', 'block'],
-  // Kickball's twenty-four (content/teams.js)
-  BRN: ['#e06a2c', '#1e2a3a', '#f4f1e6', 'pro'], HAV: ['#8a5a32', '#cfe3e8', '#1c2a30', 'frontier'], ROY: ['#3a2a1a', '#d8b04a', '#6a1f2a', 'guild'],
-  ALY: ['#2c2c34', '#b8483a', '#f4f1e6', 'comic'], LUN: ['#f2d25a', '#1b2140', '#d9483a', 'deco'], MOL: ['#ff7aa8', '#2a1a24', '#ffb44a', 'script'],
-  FLT: ['#2f6a3a', '#e8dcb8', '#1a2a1a', 'heritage'], SAT: ['#b86a3a', '#f2e6d0', '#3a2418', 'varsity'], POL: ['#16161a', '#bfe4f2', '#f4f1e6', 'block'],
-  URB: ['#e6e6e6', '#3a3f4a', '#e8b84a', 'guild'], BAS: ['#c47a3a', '#20242c', '#f4f1e6', 'comic'], JAK: ['#1a1a1a', '#e2b13c', '#a02a2a', 'varsity'],
-  ROO: ['#9a8a7a', '#2a3a4a', '#f0c060', 'frontier'], MID: ['#16161a', '#f29a2a', '#5ac8e8', 'pro'], ARC: ['#f0a0b0', '#26204a', '#7af0e0', 'deco'],
-  LAN: ['#f4f1e6', '#2a3a2a', '#f2c24a', 'heritage'], RIV: ['#2a6a4a', '#e6d8b0', '#c8602a', 'script'], BAK: ['#3a3a3a', '#d8d2c4', '#d04a3a', 'block'],
-  BAL: ['#2a1a2a', '#e8c8a8', '#c04a8a', 'deco'], BLV: ['#6a4a2a', '#a8d8a0', '#1a2a1a', 'comic'], ORC: ['#7a4a8a', '#e8e0a0', '#2a4a1a', 'guild'],
-  CHR: ['#4aa8d8', '#1a2230', '#d8dce4', 'pro'], GAS: ['#c8382a', '#16161a', '#f2b84a', 'frontier'], COB: ['#7a5a3a', '#c8c0b0', '#2a1a12', 'heritage'],
+  // Kickball's twenty-four (content/teams.js): each from one of the houses that work its letters in (markconcepts.js),
+  // with its own face and view
+  BRN: ['#e06a2c', '#1e2a3a', '#f4f1e6', 'perch', { font: 'cinzel' }],
+  HAV: ['#8a5a32', '#cfe3e8', '#1c2a30', 'letterman', { font: 'graduate' }],
+  ROY: ['#3a2a1a', '#d8b04a', '#6a1f2a', 'crest', { font: 'cinzel' }],
+  ALY: ['#2c2c34', '#b8483a', '#f4f1e6', 'lockup', { font: 'bungee' }],
+  LUN: ['#f2d25a', '#1b2140', '#d9483a', 'stamp', { font: 'limelight', detail: 'a' }],
+  MOL: ['#ff7aa8', '#2a1a24', '#ffb44a', 'signature', { font: 'lobster' }],
+  FLT: ['#2f6a3a', '#e8dcb8', '#1a2a1a', 'monogram', { font: 'didact', shape: 'octagon', detail: 'a' }],
+  SAT: ['#b86a3a', '#f2e6d0', '#3a2418', 'pennant', { font: 'rye' }],
+  POL: ['#16161a', '#bfe4f2', '#f4f1e6', 'breakout', { font: 'limelight', text: 'p' }],
+  URB: ['#1b1d24', '#f4f1e6', '#2fb3a0', 'wordmark', { font: 'didact' }],
+  BAS: ['#c47a3a', '#20242c', '#f4f1e6', 'sun', { view: 'front', detail: 'a' }],
+  JAK: ['#1a1a1a', '#e2b13c', '#a02a2a', 'monogram', { font: 'pirata', shape: 'shield' }],
+  ROO: ['#9a8a7a', '#2a3a4a', '#f0c060', 'behind', { font: 'bungee' }],
+  MID: ['#16161a', '#f29a2a', '#5ac8e8', 'pennant', { font: 'bangers' }],
+  ARC: ['#f0a0b0', '#26204a', '#7af0e0', 'breakout', { font: 'bungee', detail: 'a' }],
+  LAN: ['#f4f1e6', '#2a3a2a', '#f2c24a', 'stamp', { font: 'cinzel', detail: 'a' }],
+  RIV: ['#4a2c1a', '#e6d8b0', '#c8602a', 'perch', { font: 'rye', shape: 'shield' }],
+  BAK: ['#3a3a3a', '#d8d2c4', '#d04a3a', 'monogram', { font: 'bangers', shape: 'circle' }],
+  BAL: ['#2a1a2a', '#e8c8a8', '#c04a8a', 'signature', { font: 'lobster', view: 'body' }],
+  BLV: ['#6a4a2a', '#a8d8a0', '#1a2a1a', 'lockup', { font: 'didact' }],
+  ORC: ['#7a4a8a', '#e8e0a0', '#2a4a1a', 'sun', {}],
+  CHR: ['#4aa8d8', '#1a2230', '#d8dce4', 'wordmark', { font: 'limelight' }],
+  GAS: ['#c8382a', '#16161a', '#f2b84a', 'crest', { font: 'rye', shape: 'shield', detail: 'a' }],
+  COB: ['#7a5a3a', '#c8c0b0', '#2a1a12', 'letterman', { font: 'cinzel' }],
 };
 export const houseOf = (code) => CLUB[code]?.[3] || 'varsity';
 // a team's default mark by its code (a side not in the list: its mascot on a roundel, or its letter)
 export function defaultLogo(code) {
   const tm = MARKED.find((x) => x.code === code); if (!tm) return null; const c = CLUB[code] || ['#e2b13c', '#1d2742', '#f4f1e6', 'varsity'];
-  return { colours: { p: c[0], s: c[1], a: c[2] }, layers: HOUSES[c[3]](tm) };
+  return { colours: { p: c[0], s: c[1], a: c[2] }, layers: HOUSES[c[3]](tm, c[4] || {}) };
 }
 // every team with a mark, by league (Grid Iron's, Kickball's): codes are kept apart across the leagues
 export const MARKED = [...GRID.map((x) => ({ ...x, league: 'gridiron' })), ...KB_TEAMS.map((x) => ({ ...x, league: 'kickball' }))];
@@ -164,8 +187,10 @@ export function logoMask(spec, n, { bare = false } = {}) {
   for (const L of layers) {
     const S = layerShape(L), f = fillMask(S.polys, G), was = S.cut.length ? buf.slice() : null;
     if (L.line > 0) { const d = S.detail.length ? fillMask(S.detail, G) : null, all = d ? f.map((v, i) => v | d[i]) : f, g2 = grow(all, G, L.line * G), c = CODE[L.lineFill] || 5; for (let i = 0; i < g2.length; i++) if (g2[i]) buf[i] = c; }
-    const c = CODE[L.fill] || 1; for (let i = 0; i < f.length; i++) if (f[i]) buf[i] = c;
-    if (S.detail.length) { const d = fillMask(S.detail, G), c2 = CODE[L.detail] || 4; for (let i = 0; i < d.length; i++) if (d[i]) buf[i] = c2; }
+    const c = CODE[L.fill] || 1, c2 = CODE[L.detail] || 4;
+    if (S.seq) { for (const [k, polys] of S.seq) { const m = fillMask(polys, G); if (k === 'x') { for (let i = 0; i < m.length; i++) if (m[i]) buf[i] = was[i]; } else { const v = k === 'd' ? c2 : c; for (let i = 0; i < m.length; i++) if (m[i]) buf[i] = v; } } continue; } // (a mascot's parts in their order)
+    for (let i = 0; i < f.length; i++) if (f[i]) buf[i] = c;
+    if (S.detail.length) { const d = fillMask(S.detail, G); for (let i = 0; i < d.length; i++) if (d[i]) buf[i] = c2; }
     if (was) { const x = fillMask(S.cut, G); for (let i = 0; i < x.length; i++) if (x[i]) buf[i] = was[i]; }
   }
   const out = new Uint8Array(n * n), cnt = new Uint16Array(6);
@@ -182,6 +207,7 @@ export function logoSvg(spec, w = 22) {
   spec = spec.layers ? spec : fromOld(spec); const col = (k) => FIXED[k] || spec.colours?.[k] || '#888', D = (polys) => pathOf(polys, w); let body = '';
   for (const L of spec.layers || []) { const S = layerShape(L); if (!S.polys.length) continue; let g = '';
     if (L.line > 0) g += `<path d="${D([...S.polys, ...S.detail])}" fill="${col(L.lineFill || 'k')}" stroke="${col(L.lineFill || 'k')}" stroke-width="${(L.line * 2 * w).toFixed(2)}" stroke-linejoin="round"/>`;
+    if (S.seq) { for (const [k, polys] of S.seq) { if (k !== 'x') { g += `<path d="${D(polys)}" fill="${col(k === 'd' ? L.detail || 'w' : L.fill || 'p')}"/>`; continue; } const m = `lgm${++MASKS}`; g = `<mask id="${m}"><rect width="${w}" height="${w}" fill="#fff"/><path d="${D(polys)}" fill="#000"/></mask><g mask="url(#${m})">${g}</g>`; } body += g; continue; }
     g += `<path d="${D(S.polys)}" fill="${col(L.fill || 'p')}"/>`; if (S.detail.length) g += `<path d="${D(S.detail)}" fill="${col(L.detail || 'w')}"/>`;
     if (S.cut.length) { const m = `lgm${++MASKS}`; /* (an id of its own on the page: every mark's mask is its own) */ body += `<mask id="${m}"><rect width="${w}" height="${w}" fill="#fff"/><path d="${D(S.cut)}" fill="#000"/></mask><g mask="url(#${m})">${g}</g>`; } else body += g; }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${w}" viewBox="0 0 ${w} ${w}">${body}</svg>`;

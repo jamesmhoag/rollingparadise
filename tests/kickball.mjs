@@ -9,7 +9,8 @@ import { screen, TV_W, TV_H } from '../js/ui/pix.js';
 import { kickballChannel, kickballStudio } from '../js/ui/channels/kickball.js';
 import { TEAMS, ORDER } from '../js/content/teams.js';
 import { MASCOT_ART } from '../js/content/logoart.js';
-import { LOGOS } from '../js/content/gridlogos.js';
+import { LOGOS, logoMask, HOUSES, houseOf } from '../js/content/gridlogos.js';
+import { MORE_HOUSES } from '../js/content/markconcepts.js';
 import { GRID } from '../js/content/gridteams.js';
 import { KIT_PATTERNS } from '../js/content/clubs.js';
 import { ANIMALS } from '../js/content/packers.js';
@@ -38,7 +39,7 @@ ok(ORDER.length === 9 && new Set(ORDER).size === 9 && ORDER.every((p) => KB.STAT
 ok(new Set(TEAMS.map((x) => x.squad.map((p) => p.pos).join())).size >= 10, 'KP-6 the sides do not all field their order the same way');
 ok(TEAMS.every((x) => x.squad.slice(0, 2).every((p) => ['CF', 'SS', '2B', 'LF'].includes(p.pos)) && x.squad.slice(2, 5).every((p) => ['1B', '3B', 'LF', 'RF', 'C'].includes(p.pos))), 'KP-6 the quick kickers up the middle or in left, the boopers at the corners or catching');
 ok(TEAMS.every((x, k) => ORDER.every((pos) => x.squad[KB.slotOf(k, pos)].pos === pos)), 'KP-6 every position is somebody\'s');
-ok(TEAMS.length === 24 && new Set(TEAMS.map((x) => x.name)).size === 24 && new Set(TEAMS.map((x) => x.code)).size === 24 && TEAMS.every((x) => x.code.length === 3) && new Set(TEAMS.map((x) => x.mascot)).size === 24 && TEAMS.every((x) => MASCOT_ART[x.mascot] && LOGOS[x.code]?.layers?.some((L) => L.k === 'art' && L.id === x.mascot)) && !TEAMS.some((x) => GRID.some((g) => g.code === x.code || g.mascot === x.mascot || g.name.split(' ')[0] === x.name.split(' ')[0])), 'KC-1 twenty-four teams, each a place and its own mascot, none of Grid Iron\'s places, codes or mascots, its mark from the mark builder with its mascot in it');
+ok(TEAMS.length === 24 && new Set(TEAMS.map((x) => x.name)).size === 24 && new Set(TEAMS.map((x) => x.code)).size === 24 && TEAMS.every((x) => x.code.length === 3) && new Set(TEAMS.map((x) => x.mascot)).size === 24 && TEAMS.every((x) => MASCOT_ART[x.mascot] && LOGOS[x.code]?.layers?.some((L) => L.k === 'art' && L.id.split('.')[0] === x.mascot)) && !TEAMS.some((x) => GRID.some((g) => g.code === x.code || g.mascot === x.mascot || g.name.split(' ')[0] === x.name.split(' ')[0])), 'KC-1 twenty-four teams, each a place and its own mascot, none of Grid Iron\'s places, codes or mascots, its mark from the mark builder with its mascot in it');
 for (const tm of TEAMS) {
   const all = [...tm.squad, ...tm.pen];
   ok(tm.squad.length === 9 && tm.pen.length === 2 && tm.squad.map((p) => p.pos).sort().join() === ORDER.slice().sort().join() && tm.squad[8].pos === 'R' && tm.pen.every((p) => p.pos === 'R'), `KC-1 ${tm.name}: a nine in kicking order and two relief rollers`);
@@ -54,6 +55,15 @@ ok(KB.contact(0, 0).q === 'square' && KB.contact(1, 0).q === 'off' && KB.contact
 ok(KB.contact(0, 1).dir === 1 && KB.contact(0, -1).dir === -1 && KB.contact(0, 1).q === 'off', 'KR-1 aimed a step outside the ball, pulled; inside it, pushed');
 ok([[2, 0], [-2, 0], [0, 2], [0, -2], [1, 2], [0, 3]].every(([a, b]) => KB.contact(a, b).q === 'miss'), 'KR-1 two steps off on either is a miss');
 ok(KB.contact(1, 1).q === 'hook' && KB.contact(-1, -1).q === 'hook' && KB.contact(1, -1).q === 'weak' && KB.contact(-1, 1).q === 'weak', 'KR-1 a step off on both: hooked the same way, weak contact opposite ways');
+// KC-1 the mascots not the building's own animals, nor their near kin (the twelve heads everyone wears: packers.js)
+const KIN = ['owl', 'hog', 'pig', 'boar', 'fox', 'wolf', 'dog', 'ant', 'bee', 'wasp', 'fly', 'yak', 'bison', 'bull', 'cow', 'goat', 'sheep', 'emu', 'ostrich', 'kiwi', 'rhea', 'olm', 'salamander', 'axolotl', 'newt', 'eel', 'cod', 'piranha', 'seahorse', 'fish', 'bat', 'asp', 'snake', 'viper', 'cobra'];
+ok(ANIMALS.every((a) => KIN.includes(a)) && !TEAMS.some((x) => KIN.includes(x.mascot)), 'KC-1 no mascot is one of the building\'s twelve animals or its near kin');
+// KC-1 each mascot three ways (its body side on, its head side on, its head face on), each drawn at the bug's size
+ok(TEAMS.every((x) => ['', '.side', '.front'].every((v) => MASCOT_ART[x.mascot + v] && logoMask({ colours: {}, layers: [{ k: 'art', id: x.mascot + v, x: 0.5, y: 0.5, size: 0.9, fill: 'p' }] }, 24).some(Boolean))), 'KC-1 every mascot whole, its head side on and its head face on');
+// KC-1 the marks each their own studio's: many concepts, many faces, the letters in most
+{ const fonts = new Set(TEAMS.flatMap((x) => LOGOS[x.code].layers.filter((L) => L.k === 'text').map((L) => L.font))), views = new Set(TEAMS.flatMap((x) => LOGOS[x.code].layers.filter((L) => L.k === 'art').map((L) => L.id.split('.')[1] || 'body')));
+  ok(fonts.size >= 7 && views.size === 3 && TEAMS.filter((x) => LOGOS[x.code].layers.some((L) => L.k === 'text')).length >= 18, `KC-1 the marks in ${fonts.size} faces and all three views, words or letters in most`);
+  ok(Object.keys(MORE_HOUSES).length >= 12 && Object.keys(MORE_HOUSES).every((k) => HOUSES[k]?.(TEAMS[0]).some((L) => L.k === 'art' && L.id.startsWith(TEAMS[0].mascot))) && new Set(TEAMS.map((x) => houseOf(x.code))).size >= 10, 'KC-1 the houses that work letters in each make a mark with the animal in it, and the league\'s are drawn by many'); }
 // KR-4: what the kicker means to do is a decision from the situation and who they are, never a draw
 { const big = TEAMS.flatMap((tm) => tm.squad).sort((a, b) => b.sk.kicking.pow - a.sk.kicking.pow)[0], quick = TEAMS.flatMap((tm) => tm.squad).sort((a, b) => b.sk.running.spd - b.sk.kicking.pow - (a.sk.running.spd - a.sk.kicking.pow))[0];
   const at = (count, o = {}) => ({ count, outs: 0, on: [-1, -1, -1], lead: 0, late: false, ...o });
@@ -197,6 +207,8 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   R.catchUp('kickball', S0 + regular + post + 1);
   const tab = R.seasonTable('kickball', 1), br = R.bracketOf('kickball'), need = (b) => Math.ceil(b / 2);
   ok(tab.every((x) => x.w + x.l === 100) && tab.reduce((a, x) => a + x.w, 0) === 1200, 'KC-4 a hundred games each over the regular season');
+  { const meet = {}, home = {}; for (let d = 1; d < 101; d++) for (const [a, b] of R.gamesToday('kickball', d)) { const k = [a, b].sort().join('|'); meet[k] = (meet[k] || 0) + 1; home[a] = (home[a] || 0) + 1; }
+    const m = Object.values(meet); ok(m.length === 276 && Math.min(...m) >= 4 && Math.max(...m) <= 5 && Object.values(home).every((n) => n === 50), 'KC-4 a round robin: every team meets every other four or five times, fifty games at home'); }
   ok(br && br.seeds.join() === tab.slice(0, 8).map((x) => x.name).join() && br.rounds.map((r) => r.series.length).join() === '4,2,1' && br.rounds.every((r) => r.series.every((x) => x.winner && Math.max(...x.wins) === need(r.best) && x.wins[0] + x.wins[1] <= r.best)) && br.champion === br.rounds[2].series[0].winner,
     `KC-6 the best eight, three rounds best of three, five and seven, a champion (${br?.champion})`);
   R.catchUp('kickball', S0 + CAL.yearOf('kickball') + 2); const A = R.annals('kickball');
