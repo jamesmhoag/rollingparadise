@@ -13,9 +13,10 @@
 // games and their reels stay.
 import { GRID, KEYS, skillsOf } from '../content/gridteams.js';
 import { FORMATIONS } from '../content/gridbook.js';
+import { archive } from '../archive.js';
 
 const KEY = 'rollingparadise.grid.save.v1', CALL_GAMES = 150, MAX_GAMES = 2000, ROSTER_SEASONS = 2;
-const store = () => { try { return globalThis.localStorage || null; } catch { return null; } };
+const store = archive; // (history: IndexedDB in a page, js/archive.js)
 let MEM = null, SV = null;
 const blank = () => ({ v: 1, dict: [], seasons: {}, games: {}, books: {}, plans: {} });
 function read() {

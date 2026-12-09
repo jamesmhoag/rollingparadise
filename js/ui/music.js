@@ -118,13 +118,52 @@ export const turnOf = (pass) => TURNS[((pass % TURNS.length) + TURNS.length) % T
 // the loop for a floor's tables or its High Roller (floor 5 is the Ascent)
 export const loopFor = (floor, boss, list = LOOPS) => list.find((L) => L.floor === floor && L.kind === (boss ? 'boss' : 'bout')) || list.find((L) => L.kind === (boss ? 'boss' : 'bout'));
 
+// What the browser holds of the loops (docs: claude/browser-memory-audit.md). A layer decoded for Web Audio is about
+// 13 MB (half a minute of stereo samples as floats); as it travels it is under half a megabyte. So:
+//   - decoded: ONE loop only, the one at the table (or last at one). Starting another lets the last one go.
+//   - in hand as bytes: that loop and its direct switches (switchesOf): the same loop in the other sound (⇄), the
+//     next loop of its kind (⏭), and the floor's other loop (its High Roller, or its tables). Anything else is let go.
+// A switch to a loop in hand is a short decode; a request from the setlist may be a fetch as well. Either way the band
+// is heard changing over (cue 'changeover', then 'tuning' until it is ready), not a silence.
 let ac = null; const buffers = new Map();
 const AC = () => globalThis.AudioContext || globalThis.webkitAudioContext;
 const audioCtx = () => ac || (ac = new (AC())());
 // a file's bytes, fetched once (prefetch, from the title's idle time, fetches ahead of need; decoding waits for the bout)
 const bytes = new Map();
 const fetched = (src, low) => { if (!bytes.has(src)) bytes.set(src, fetch(src, low ? { priority: 'low' } : undefined).then((r) => r.arrayBuffer())); return bytes.get(src); };
-const decode = (src) => { if (!buffers.has(src)) buffers.set(src, fetched(src).then((b) => { bytes.delete(src); return audioCtx().decodeAudioData(b); })); return buffers.get(src); };
+// (decoding is given a copy: browsers empty the buffer they decode, and the bytes are kept for the next switch back)
+const decode = (src) => {
+  if (!buffers.has(src)) buffers.set(src, fetched(src).then((b) => audioCtx().decodeAudioData(b.slice(0))).catch((e) => { buffers.delete(src); bytes.delete(src); throw e; }));
+  return buffers.get(src);
+};
+// a loop's files in a sound
+export const loopSrcs = (L, m) => (L ? LAYERS.map((k) => layerSrc(L, k, m)).filter(Boolean) : []);
+// the loops one press away from L in sound m: [loop, sound] pairs, L itself first
+export function switchesOf(L, m, list = LOOPS) {
+  if (!L) return [];
+  const same = list.filter((x) => x.kind === L.kind), next = same[(same.indexOf(L) + 1) % same.length];
+  const partner = list.find((x) => x.floor === L.floor && x.kind !== L.kind);
+  const other = m === 'chip' ? 'band' : 'chip';
+  const out = [[L, m], ...(L.chip ? [[L, other]] : []), [next, m], ...(partner ? [[partner, m]] : [])];
+  return out.filter(([x, s], i) => x && out.findIndex(([y, t]) => y === x && t === s) === i);
+}
+// keep decoded only these files
+function keepDecoded(srcs) { const want = new Set(srcs); for (const k of [...buffers.keys()]) if (!want.has(k)) buffers.delete(k); }
+// keep in hand only L's switches, and fetch the ones not in hand yet, quietly, one at a time
+async function stockUp(L, m) {
+  const want = new Set(switchesOf(L, m).flatMap(([x, s]) => loopSrcs(x, s)));
+  for (const k of [...bytes.keys()]) if (!want.has(k)) bytes.delete(k);
+  for (const src of want) { if (loop?.L !== L) return; await fetched(src, true).catch(() => bytes.delete(src)); }
+}
+// the band changing over while the next loop gets ready: the changeover, then a tuning figure now and then until it is
+let cue = () => {};
+export const setBandCue = (fn) => { cue = fn; };
+function changeOver(ready) {
+  let done = false; ready.then(() => { done = true; }, () => { done = true; });
+  cue('changeover'); let n = 0;
+  const id = setInterval(() => { if (done || ++n > 10) return clearInterval(id); cue('tuning'); }, 1500);
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // Fetch, one at a time and at low priority, the loop the player is most likely to hear first (their saved run's floor,
 // or the first), in the sound the band was last playing in, so the first bout's music starts with the bout.
 export async function prefetchLoops(floor = 1) {
@@ -144,9 +183,15 @@ export function boutMusic(bout, { floor, boss, where } = {}) {
 // the bout is over or left: the loop fades, and the lounge band comes back
 export function endBoutMusic() { endLoop(2.5, true); }
 
-async function startLoop(lp, at = 0) {  // at: where in the loop to come in, in seconds (a switch of sound keeps its place)
+// at: where in the loop to come in, in seconds (a switch of sound keeps its place); change: the player switched it (a
+// skip, a request, a swap): the band is heard changing over until the new loop comes in
+async function startLoop(lp, at = 0, change = false) {
   const a = audioCtx(); if (a.state === 'suspended') a.resume().catch(() => {});
-  const m = mode(), ks = LAYERS.filter((k) => layerSrc(lp.L, k, m)), bufs = await Promise.all(ks.map((k) => decode(layerSrc(lp.L, k, m)))).catch(() => null);
+  const m = mode(), ks = LAYERS.filter((k) => layerSrc(lp.L, k, m)), srcs = ks.map((k) => layerSrc(lp.L, k, m));
+  keepDecoded(srcs); // (the loop before this one is let go: only one is ever held decoded)
+  const ready = Promise.all(srcs.map(decode));
+  if (change) changeOver(ready);
+  const [bufs] = await Promise.all([ready.catch(() => null), change ? wait(1100) : null]); // (the loop comes in after the changeover, not over it)
   if (!bufs || loop !== lp || lp.live || !lounge.on() || mode() !== m) return;
   lounge.pause(at ? 0 : 0.6); // the lounge band fades out under the loop's first bar
   const master = a.createGain(), when = a.currentTime + 0.08, mix = layerMix(lp.x, lp);
@@ -162,6 +207,7 @@ async function startLoop(lp, at = 0) {  // at: where in the loop to come in, in 
   });
   lp.master = master; lp.live = true; lp.began = when - at;
   lp.timer = setInterval(() => follow(lp), 250);
+  stockUp(lp.L, m).catch(() => {}); // (its switches in hand, everything else let go)
 }
 // four times a second: ease toward the bout's tension and each Roller's stakes (about two seconds to catch up), set
 // the layers, and, just before the loop comes round, hand the tune over for the next time through
@@ -263,7 +309,7 @@ export function initMusic(stage, { run = () => null, tip = () => false } = {}) {
     const m = mode(); if (m === sounding) return mark();
     const was = sounding; sounding = m;
     if (m === 'off') { pause(); if (loop) silence(loop, 0.4); }
-    else if (loop) { const pos = loop.live ? ac.currentTime - loop.began : 0; silence(loop, 0.15); startLoop(loop, was === 'off' ? 0 : Math.max(0, pos)); }
+    else if (loop) { const pos = loop.live ? ac.currentTime - loop.began : 0; silence(loop, 0.15); startLoop(loop, was === 'off' ? 0 : Math.max(0, pos), was !== 'off'); }
     else play();
     mark();
   }
@@ -303,7 +349,7 @@ export function initMusic(stage, { run = () => null, tip = () => false } = {}) {
   const nameOf = (x) => (themed() && !loop ? `${x.title}, ${x.by}` : x.title);
   const skip = btn('⏭', () => {
     if (!on()) return; const x = upNext(); if (!charge('skip', x.title)) return;
-    if (loop) { const lp = { ...loop, L: x, live: false }; silence(loop, 0.3); loop = lp; startLoop(lp); } else if (audio) next(); else { step(); play(); }
+    if (loop) { const lp = { ...loop, L: x, live: false }; silence(loop, 0.3); loop = lp; startLoop(lp, 0, true); } else if (audio) next(); else { step(); play(); }
     mark();
   }, () => t('music.skip', { title: nameOf(upNext()) }) + (theRun() ? cost('skip', on()) : t('music.freeHere')), 'small band-btn');
   // ♫: a request from the setlist; out front, where there are only the themes, the other one of them
@@ -342,7 +388,7 @@ export function initMusic(stage, { run = () => null, tip = () => false } = {}) {
   }
   function request(x) {
     if (!on() || !pay('request', x.title)) return; closePanel();
-    if (loop) { const lp = { ...loop, L: x, live: false }; silence(loop, 0.3); loop = lp; startLoop(lp); }
+    if (loop) { const lp = { ...loop, L: x, live: false }; silence(loop, 0.3); loop = lp; startLoop(lp, 0, true); }
     else { order.splice(at + 1, 0, x); if (!audio) { at++; play(); } else next(); }
     toast(t('music.tipped', { title: x.title })); mark();
   }

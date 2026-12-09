@@ -16,7 +16,7 @@
 // Browsers only let sound start after the player touches the page. The 🔊 button turns them on or off.
 import { btn } from './core.js';
 import { t } from '../text.js';
-import { musicKey, musicMode } from './music.js';
+import { musicKey, musicMode, setBandCue } from './music.js';
 
 const KEY = 'rollingparadise.sfx', VOL = 0.36;
 const saved = () => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } };
@@ -182,6 +182,26 @@ export const SOUNDS = {
   runend: (o) => { if (o.end === 'paradise') return SOUNDS.win({ ...o, tier: 2 });
     line('muted', [[7, 0, 0.4, 0.3], [5, 0.45, 0.4, 0.28], [3, 0.9, 0.4, 0.26], [0, 1.35, 0.9, 0.26]], o); chord('strings', [0, 3], { ...o, gain: 0.16, at: 1.35, oct: -1 }); note('bass', 0, { ...o, gain: 0.35, at: 1.35, oct: -1 }); },
 };
+
+// The band changing over between loops (music.js changeOver), while the next one gets ready: these are the band's
+// own sounds, so they are heard whenever the music is, even with the 🔊 sounds off.
+Object.assign(SOUNDS, {
+  // the band stops and swaps: the cymbal caught, the bass slides off the root, brushes swept aside, a string or two retuned
+  changeover: (o) => {
+    hit('crash', { ...o, gain: 0.16, len: 0.12 }); line('bass', [[7, 0.02, 0.12, 0.34], [4, 0.14, 0.12, 0.3], [0, 0.26, 0.5, 0.32]], { ...o, oct: -1 });
+    hit('swish', { ...o, gain: 0.16, at: 0.35 }); hit('brush', { ...o, gain: 0.12, at: 0.5 });
+    line('nylon', [[7, 0.62, 0.2, 0.14], [8, 0.8, 0.2, 0.1], [7, 0.95, 0.3, 0.14]], o);
+  },
+  // still getting ready: a horn sounds the note to tune to, a string answers it, a stick tapped on a rim
+  tuning: (o) => {
+    const k = Math.floor(Math.random() * 3);
+    if (k === 0) note('horn', 7, { ...o, gain: 0.12, len: 0.9 });
+    else if (k === 1) line('guitar', [[0, 0, 0.25, 0.12], [7, 0.3, 0.5, 0.12]], o);
+    else { note('bass', 0, { ...o, gain: 0.22, len: 0.6, oct: -1 }); hit('rim', { ...o, gain: 0.06, at: 0.45, rate: 1.3 }); }
+  },
+});
+export function bandSfx(name, o = {}) { if (!SOUNDS[name] || !audio()) return; if (ctx.state !== 'running') ctx.resume?.(); SOUNDS[name](o); }
+setBandCue(bandSfx);
 
 export function sfx(name, delay = 0, o = {}) {
   if (!on || !SOUNDS[name]) return;
