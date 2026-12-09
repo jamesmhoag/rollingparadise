@@ -4,13 +4,24 @@
   "batch": 1,
   "subject": "bear",
   "town": "Paradise",
-  "letters": { "theme": "P", "subject": "P", "dual": "PB" },
-  "palette": { "p": "#1d3466", "s": "#c22f2b", "a": "#e2a53a", "w": "#f6ebcf", "k": "#151c33", "e": "#7b4a2b" },
+  "letters": {
+    "theme": "P",
+    "subject": "P",
+    "dual": "PB"
+  },
+  "palette": {
+    "p": "#1d3466",
+    "s": "#c22f2b",
+    "a": "#e2a53a",
+    "w": "#f6ebcf",
+    "k": "#151c33",
+    "e": "#7b4a2b"
+  },
   "about": {
     "action": "The Paradise grizzly at full charge in three-quarter view, jaws open, claws out, red and navy speed streaks flowing back off its hump.",
     "head": "The same grizzly close up, three-quarter roar, its neck sweeping back into a comet tail like a speed streak.",
     "theme": "A tail-script P with a Paradise sunset in its counter and a rolling die for its entry terminal, the swash underlining it all.",
-    "subject": "The script P whose stem is the bear's foreleg striking down, four cream claws raking across the swash.",
+    "subject": "The script P whose bowl is the grizzly's roaring head: the stem runs through its nape, the entry hairline arcs over its crown and the swash leaves from its throat to underline the letter.",
     "dual": "A woven tail-script monogram: the red P and the navy B interlocked over and under, one swash beneath."
   }
 }

@@ -1,0 +1,27 @@
+{
+  "studio": "guild",
+  "club": "PAR",
+  "batch": 1,
+  "subject": "bear",
+  "town": "Paradise",
+  "letters": {
+    "theme": "P",
+    "subject": "P",
+    "dual": "PB"
+  },
+  "palette": {
+    "p": "#dca437",
+    "e": "#a06a1c",
+    "w": "#f8e5a6",
+    "s": "#4b1d66",
+    "a": "#c8202e",
+    "k": "#170e1d"
+  },
+  "about": {
+    "action": "A bear rampant Or, armed and langued gules: up on the near hind foot, the far forepaw raised to strike, the near paw thrust under a roaring jaw.",
+    "head": "The same bear's head erased: roaring in profile, langued and eyed gules, the neck torn in flame-cut tufts.",
+    "theme": "A blackletter P Or on a purpure heater, the bordure studded with casino lozenges gules, under the royal crown of Royal Paradise Field.",
+    "subject": "A bear's gamb erect and erased is the P's stem: the raised paw is its head serif, the claws gules, the Gothic bowl springing from the wrist.",
+    "dual": "A crowned Gothic monogram: the B threads through the P, under its waist and over its bowl."
+  }
+}

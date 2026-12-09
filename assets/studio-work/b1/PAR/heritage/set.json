@@ -1,0 +1,16 @@
+{
+  "studio": "heritage",
+  "club": "PAR",
+  "batch": 1,
+  "subject": "bear",
+  "town": "Paradise",
+  "letters": { "theme": "P", "subject": "P", "dual": "PB" },
+  "palette": { "p": "#22325a", "s": "#6d2630", "a": "#b38b4d", "w": "#eee4cf", "k": "#131a2a", "e": "#50658c" },
+  "about": {
+    "action": "…",
+    "head": "…",
+    "theme": "…",
+    "subject": "…",
+    "dual": "…"
+  }
+}
