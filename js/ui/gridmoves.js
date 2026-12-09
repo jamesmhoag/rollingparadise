@@ -118,6 +118,16 @@ const STAND = {
   // the grass, an arm out at full stretch to the ankle)
   tBehind: { root: { tilt: 40 }, spine: { flex: 10 }, look: { flex: -30 }, hip: { L: { flex: 30, abd: 10 }, R: { flex: -6, abd: 10 } }, knee: { L: { flex: 40 }, R: { flex: 24 } }, ankle: { L: { flex: 16 }, R: { flex: -10 } }, toe: { R: { up: 40 } }, hand: 'grip' },
   tTrip: { root: { tilt: 88 }, spine: { flex: -12 }, look: { flex: -40 }, hip: { flex: -2, abd: 10 }, knee: { L: { flex: 20 }, R: { flex: 50 } }, ankle: { flex: -30 }, shoulder: { L: { flex: 170, abd: 6 }, R: { flex: 80, abd: 50 } }, elbow: { L: { flex: 4 }, R: { flex: 50 } }, hand: { L: 'grip', R: 'open' } },
+  // the line's fight, by the four (MX: power, speed, agility, technique), each shoved through in rhythm with the whole
+  // body: the bull rush (low, both hands driving into the chest, the back leg long), the dip and rip (the inside
+  // shoulder dropped under the blocker's hands, the arm ripping up), the swim (the arm over the blocker's shoulder,
+  // the hips turning past), the hand fight (the hands working at the blocker's wrists, square, the feet chopping); the
+  // blocker's anchor (sat down into the bull rush, the hands locked out, the hips under)
+  bull: { root: { tilt: 56 }, spine: { flex: 4 }, look: { flex: -50 }, hip: { L: { flex: 76, abd: 12 }, R: { flex: 12, abd: 10 } }, knee: { L: { flex: 74 }, R: { flex: 14 } }, ankle: { L: { flex: 28 }, R: { flex: 4 } }, toe: { R: { up: 44 } }, hand: 'spread' },
+  rip: { root: { tilt: 50, yaw: 14 }, spine: { flex: 10, twist: 18, side: -10 }, look: { flex: -40 }, hip: { L: { flex: 70, abd: 12 }, R: { flex: 18, abd: 10 } }, knee: { L: { flex: 76 }, R: { flex: 22 } }, ankle: { L: { flex: 30 }, R: { flex: 6 } }, toe: { R: { up: 40 } }, hand: { L: 'fist', R: 'spread' } },
+  swim: { root: { tilt: 34, yaw: -20 }, spine: { flex: 6, twist: -26 }, look: { flex: -30, twist: 20 }, hip: { L: { flex: 50, abd: 14 }, R: { flex: 20, abd: 12 } }, knee: { L: { flex: 56 }, R: { flex: 26 } }, ankle: { L: { flex: 22 } }, hand: 'open' },
+  fight: { root: { tilt: 34 }, spine: { flex: 8 }, look: { flex: -30 }, hip: { L: { flex: 54, abd: 20 }, R: { flex: 44, abd: 18 } }, knee: { L: { flex: 62 }, R: { flex: 52 } }, ankle: { flex: 24 }, hand: 'grip' },
+  anchor: { root: { tilt: 18 }, spine: { flex: 2 }, look: { flex: -16 }, hip: { L: { flex: 74, abd: 24 }, R: { flex: 60, abd: 22 } }, knee: { L: { flex: 86 }, R: { flex: 74 } }, ankle: { L: { flex: 30 }, R: { flex: 26 } }, hand: 'spread' },
   // sitting on the bench: the thighs level, the shins down to the grass, the feet flat; forward on the knees, or back
   sitFwd: { root: { tilt: 18 }, spine: { flex: 22 }, look: { flex: -14 }, hip: { flex: 92, abd: 12 }, knee: { flex: 92 }, ankle: { flex: 2 }, hand: 'relaxed' },
   sitBack: { root: { tilt: -6 }, spine: { flex: -4 }, look: { flex: 2 }, hip: { L: { flex: 84, abd: 14 }, R: { flex: 70, abd: 10 } }, knee: { L: { flex: 92 }, R: { flex: 64 } }, ankle: { L: { flex: 2 }, R: { flex: -10 } }, shoulder: { flex: -12, abd: 18 }, elbow: { flex: 30 }, hand: 'relaxed' },
@@ -164,6 +174,11 @@ const REACH = {
   tuckDown: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'notch', 0.12, -0.22, -sg(s) * 0.02), [0, -1, sg(s)]), Q),
   diveTackle: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'notch', 0.55, -0.26, sg(s) * 0.12), [0, 0.2, sg(s)]), Q),
   tBehind: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'notch', 0.42, -0.36, -sg(s) * 0.06), [0, -0.6, sg(s)]), Q),
+  bull: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'notch', 0.55, 0.02, sg(s) * 0.14), [-0.2, -1, sg(s) * 0.4]), Q),
+  rip: (Q, J) => armTo(armTo(Q, BODY, 'L', at(J, 'notch', 0.5, 0.06, -0.1), [0, -1, -0.5]), BODY, 'R', at(J, 'shoulderR', 0.3, 0.35, 0.05), [-0.5, 0, 1]),
+  swim: (Q, J) => armTo(armTo(Q, BODY, 'R', at(J, 'head', 0.36, 0.14, -0.06), [-0.6, 0.6, 1]), BODY, 'L', at(J, 'notch', 0.44, -0.04, -0.16), [0, -1, -1]),
+  fight: (Q, J) => armTo(armTo(Q, BODY, 'L', at(J, 'notch', 0.46, -0.1, -0.02), [0, -1, -1]), BODY, 'R', at(J, 'notch', 0.4, -0.02, 0.16), [0, -1, 1]),
+  anchor: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'notch', 0.56, -0.08, sg(s) * 0.13), [-0.2, -1, sg(s) * 0.4]), Q),
   sitFwd: (Q, J) => onKnees(Q, J, 0.06, 0.05, 0.04), sitDown: (Q, J) => onKnees(Q, J, 0.12, -0.02, 0.08),
 };
 // (the forearms on the knees, sat)

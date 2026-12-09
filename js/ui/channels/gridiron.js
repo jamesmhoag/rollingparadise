@@ -687,7 +687,14 @@ function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
   // as he drops and slides (the legs of a walk at his pace, the body set)
   if (key === 'pocket') { if (v < 0.5) return gridOld('qbSet'); const g = runPoseM(Math.min(2.2, v * 0.9144), (dist * 0.9144) / cycleM(Math.max(0.05, Math.min(2.2, v * 0.9144))) + n * 0.37, { um: UM }); return gridOld('qbSet').map((p, i) => (i >= 7 ? [g[i][0] - g[2][0] + GP.passSet[2][0], g[i][1] - g[2][1] + GP.passSet[2][1]] : p)); }
   if (key === 'tumble') return o.ball ? (o.reach ? lieOld('fly') : gridOld('tuckDown')) : lieOld('fly'); // (going over: with the ball tucked, curled on it; reaching, laid out with it) // (going over, laid out on his way to the grass)
-  if (key === 'push') return o.role === 'line' && o.pass && o.off ? gridOld('olSet') : o.off === false && o.role === 'line' ? gridOld('rush') : gridOld('drive');
+  // (7 of the catalog: the line's fight, each man shoving through it with his whole body in his own rhythm, never held:
+  // a pass rusher by his own move (the bull rush, the dip and rip, the swim, the hand fight), the blocker set in his
+  // pass set and sat down into his anchor as the push comes, a run blocker driving; the move his by his seed and the
+  // play's, so the four are seen across a line)
+  if (key === 'push') { const k = 0.85 + 0.3 * hash(n * 3.1), beat = 0.5 + 0.5 * Math.sin(sec * 7.5 * k + n * 1.7), mv = ['bull', 'rip', 'swim', 'fight'][Math.floor(hash(n * 13 + (o.tk ?? 0) * 7) * 4)];
+    if (o.role === 'line' && o.pass && o.off) return mix(gridOld('olSet'), gridOld('anchor'), 0.3 + 0.5 * beat);
+    if (o.off === false && o.role === 'line') return mix(gridOld('rush'), gridOld(mv), 0.45 + 0.55 * beat);
+    return mix(gridOld('drive'), gridOld('bull'), 0.25 + 0.45 * beat); }
   // (4 of the catalog: each in his own stance, on the rig, gridmoves.js)
   if (key === 'low') return stanceOf(o, true);
   // (GA-5 worn down late in the game: between the snaps more and more of them stood with their hands on their hips)
@@ -1259,7 +1266,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
         paint(scr, cam, sd, b, sec, A, null); void e; return;
       }
       const hx = los[0] - sgn * 8, hz = los[1], A = [];
-      for (let i = 0; i < 11; i++) { const a = (i / 11) * Math.PI * 2, r = i === QB ? 0.6 : 2.1; A.push({ team: tm, i, at: [hx + Math.cos(a) * r, hz + Math.sin(a) * r], key: i === QB ? 'coach' : 'huddle', head: [hx, hz] }); }
+      for (let i = 0; i < 11; i++) { const a = (i / 11) * Math.PI * 2, r = i === QB ? 0.55 : 1.2; A.push({ team: tm, i, at: [hx + Math.cos(a) * r, hz + Math.sin(a) * r], key: i === QB ? 'coach' : 'huddle', head: [hx, hz], grp: 'huddle' }); } // (6 of the catalog: shoulder to shoulder, bent in, one unit: AN-30)
       // (A-6 the huddle a different way each time: low from behind the backs, from above looking down into it, or low
       // from its other side; easing round it)
       const way = Math.floor(hash(Math.round(b.t * 10) + tm * 13 + 5) * 3), sw = (k - 0.5) * 1.6;
@@ -1314,10 +1321,10 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
         // then close on him)
         const s = playAt(e, e.rt || 2, e.q), tm = b.team, sgn = s.ball[0] > 0 ? 1 : -1, mine = s.list.filter((a) => a.team === tm), sc = mine.find((a) => a.i === (e.car ?? -1)) || mine.sort((x, y) => Math.hypot(x.at[0] - s.ball[0], x.at[1] - s.ball[1]) - Math.hypot(y.at[0] - s.ball[0], y.at[1] - s.ball[1]))[0];
         const way = Math.floor(hash(Math.round(e.t * 10) + e.q * 97) * 5), cxz = sc ? [sc.at[0] + sgn * Math.min(2, k * 3), sc.at[1]] : [sgn * (GOAL + 4), s.ball[1]], A = [], u = ease(clamp(k * 1.5, 0, 1));
-        A.push({ team: tm, i: sc?.i ?? 2, at: cxz, key: 'up', head: [cxz[0] - sgn * 4, cxz[1]], up: way === 4 ? 0 : Math.max(0, Math.sin(sec * 6)) * 0.6, po: way === 4 ? null : { way } });
-        mine.filter((a) => a !== sc).forEach((a, n) => { const near = Math.hypot(a.at[0] - cxz[0], a.at[1] - cxz[1]) < 22, ang = n * 0.9 + k * (way === 4 ? 3 : 0.6), ring = [cxz[0] + Math.cos(ang) * (2 + (n % 2)), cxz[1] + Math.sin(ang) * (2 + (n % 2))];
+        A.push({ team: tm, i: sc?.i ?? 2, at: cxz, key: 'up', grp: u >= 0.95 ? 'cele' : undefined, head: [cxz[0] - sgn * 4, cxz[1]], up: way === 4 ? 0 : Math.max(0, Math.sin(sec * 6)) * 0.6, po: way === 4 ? null : { way } });
+        mine.filter((a) => a !== sc).forEach((a, n) => { const near = Math.hypot(a.at[0] - cxz[0], a.at[1] - cxz[1]) < 22, ang = n * 0.9 + k * (way === 4 ? 3 : 0.6), ring = [cxz[0] + Math.cos(ang) * (1.0 + 0.35 * (n % 2)), cxz[1] + Math.sin(ang) * (1.0 + 0.35 * (n % 2))]; /* (gathered round him close enough to touch: the slaps, the hugs, one unit with him) */
           const p = near ? [lerp(a.at[0], ring[0], u), lerp(a.at[1], ring[1], u)] : [lerp(a.at[0], cxz[0] - sgn * 12, u * 0.4), lerp(a.at[1], cxz[1], u * 0.3)];
-          A.push({ team: tm, i: a.i, at: p, key: u < 0.95 && near ? 'run' : way === 4 && near ? (Math.floor(sec * 4 + n) % 2 ? 'up' : 'clap') : 'clap', head: cxz, v: 6, dist: u * 20 }); });
+          A.push({ team: tm, i: a.i, at: p, key: u < 0.95 && near ? 'run' : way === 4 && near ? (Math.floor(sec * 4 + n) % 2 ? 'up' : 'clap') : 'clap', head: cxz, v: 6, dist: u * 20, grp: near && u >= 0.95 ? 'cele' : undefined }); });
         const ball = way === 1 ? (k < 0.3 ? [cxz[0] + 0.3, cxz[1], 1.6] : [cxz[0] + 0.8 + (k - 0.3), cxz[1], 0.15 + Math.abs(Math.sin((k - 0.3) * 18)) * 0.6 * Math.exp(-(k - 0.3) * 6)]) : null; // (spiked: down off the grass)
         const cam = k < 0.45 ? endCam(sgn, [cxz[0], cxz[1]]) : close([cxz[0] - sgn * 7.5, 1.8, cxz[1] + 3], [cxz[0], 1.15, cxz[1]], 0.62);
         paint(scr, cam, sd, b, sec, A, ball); return;

@@ -1578,6 +1578,22 @@ wrap to ground), down to up, the whistle (run to walk), the huddle break (bent t
   low and the base wide in a cut ("flow to the ground, low"); *Bobby Wagner slow motion tackle*: the tackler low, the
   legs driving in a long stride, the head across the runner's chest, the arms wrapped round his back; the runner curled
   over the ball going down. Each is checked against the rig's poses on the model sheet (tools/grid-sheet.mjs).
+- **The tackle's full range** (12, the owner's direction: low, high, from behind, spun, tripped, at any speed): the
+  engine already knows each tackle's direction (front, side, behind), height (low, high), both men's speeds and its
+  kind (a hit through him, a spin down, a trip, even pads bouncing off); now both men's poses come from it. The
+  runner: driven back over on his back, pitched forward with the legs bound, over the top with his legs taken, rolled
+  on to his side, spun down, stumbling with the hands out for the grass, knocked back off even pads. The tackler: the
+  wrap driving through, the dive at the legs, round the waist from behind riding him down, flat out with a hand at the
+  ankle, piling on, bounced off. Both carry the momentum the engine gave them (the fall and the lie down the way the
+  two were going, GM-36); the ball as GM-39 has it.
+- **Together as one unit** (AN-30, AN-31; the owner's direction: tackles, blocks, piles, huddles and celebrations
+  are played together): every group in contact is drawn into one depth-tested layer, each body's parts numbered apart
+  (body.js `pb`), so limbs interleave where they meet and each keeps its own outline: neither body loses or gains
+  volume where they touch. The huddle is shoulder to shoulder (1.2 yards out, not 2.1) and one unit; the team-mates
+  round a scorer close enough to touch, one unit with him.
+- **The line's fight** (7): each rusher by his own move (the bull rush, the dip and rip, the swim, the hand fight),
+  the pass blocker sitting into his anchor as the push comes, the run blocker driving: shoved through with the whole
+  body in each man's own rhythm, never a held pose.
 - **The helmet** fits every head at one real size on the head's own crown (GT-4d).
 
 Next, in order: the walk and the run on the rig's gaits (5), the huddle (6), the line's blocks (7), the passer's drop,
