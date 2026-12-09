@@ -1370,6 +1370,37 @@ Now (`parkBeyond` in `js/ui/channels/kickball.js`) the stands rise back from the
 
 The marks (`js/ui/marks.js`, from Grid Iron's channel): each Kickball side's mark by its code in the score box, and either side of its name on the card before a match.
 
+### Kickball: the roll and the kick, again (9 December)
+The owner's notes: the kick chops from the stance into the move, it is rigid (the turn is the model rotating, not the body twisting; no weight in the upper body, no weight transfer); the roller has idle frames with no animation in poses that are no use, rigid instead of ready, and the ball is not in their hands; the ball does not go smoothly off the foot; and there is a wait when the camera changes.
+
+**What was wrong, found in the code:**
+- **The kicker** stood in two of the old 2D poses (a bounce between "stand" and "ready2") and swapped into the rig's kick 0.6 s before contact. The roller swayed between the old "hold" (hands on hips) and "step1" (a wide stance) and swapped into the roll at the start of the approach.
+- **The kick's poses** turned the hips with the approach (the root's yaw) but the trunk hardly at all: no counter-twist, no lean away, no arched back, and the arms held near the body.
+- **The ball** was drawn in the roller's hands only from the approach. In the set the hands are in front of the body, where the camera behind them can't see them.
+- **The kicked ball** started at its own size and on the ground, not where the roll left it (a bounce was met up off the dirt).
+- **The wait at the cut** was a 300–490 ms stall in the last frames of the roll camera: the kicker's run for first was a gaits run whose clock started at the start of the beat, so its first frame worked out three seconds of standing still. The moves themselves cost 200–370 ms at their first frame (their hip-drop table was worked out for the whole move at once). The first wide shot of a match stalled half a second making every animal's head.
+
+**What changed:**
+- **The kicker is one move on the rig from the start of the beat** (`kickMove` in `kbmoves.js`), and a take is too (kind `take`). The move starts with the ready stance: knees and hips bent, the trunk over them, arms loose, eyes on the roller, the weight rocked from foot to foot every 0.6 s. It goes straight on into the step.
+- **The kick's weight**, exaggerated:
+  - **The plant:** loaded, the support knee 50° under the weight and the hips dropped.
+  - **The tension arc at the cock:** the kicking hip pulled back while the shoulders turn 30–34° the other way against it; the trunk arched and leant 18–22° away over the support foot; the support-side arm flung out wide and high (abducted 88–92°), the other forward.
+  - **Contact:** the hips whip round (the root turned on through), and the trunk and shoulders snap after them over the ball.
+  - **The follow-through:** the arms swap, and the trunk curls over the leg (or back, for one in the air).
+- **The roller is one move from the start of the beat** (`rollMove`). They wait ready on the strip, knees soft and the weight forward, rocking foot to foot every 0.7 s, with the ball in the rolling hand at the hip, where it shows from behind. It goes into both hands at the set as the approach starts, and into the rolling hand for the swing. It is drawn with them (the prop) every frame until it is let go. A new ball from the umpire is caught first, then the move.
+- **The ball leaves the foot from where the roll brought it**, at its size and its height off the ground, and eases into its flight over the first frames.
+- **No stall at the cut:**
+  - A run that sets off partway through a beat has its own clock, started then (`onFootFrom`), for the run to first and the walk off after a strikeout.
+  - A move's hip-drop table is worked out only around the moments asked for, each sample once (`moves.js`): a move is ready in 20–45 ms, then a few samples a frame.
+  - Every animal's head is made in the TV's spare time (`warmSport`).
+  - Measured across the cut: 34–55 ms a frame, against 250–490 ms before. Beat starts: 45–90 ms, against 300–500.
+
+**Checks** (`tests/moves.mjs`, MV-18):
+- The kicker in the stance and rocking (3 cm or more), into the step with nothing jumping.
+- The tension arc at the cock: the chest turned 20° or more against the hips, leant 10° or more away from the kicking leg.
+- A kick ready in its first frame (under 120 ms).
+- The roller waiting and rocking, into the approach with the head under 6 m/s.
+
 ## Grid Iron: the catalog (December 2026)
 
 Kickball's playbook (above, "The playbook, for the next sport") applied to Grid Iron, **every move, not only the common

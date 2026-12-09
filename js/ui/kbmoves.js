@@ -36,7 +36,9 @@ function rollPoses(k, del) {
   // (every roll goes along the ground, so every one is let go low: the pace is in the swing and the approach, the body
   // only a little lower for a hard one)
   const back = lerp(-42, -64, k), lean = lerp(40, 44, k), lunge = lerp(90, 95, k);
-  const set = { spine: { flex: 6 }, look: { flex: -4 }, shoulder: { L: { flex: 28, abd: 6, rot: 40 }, R: { flex: 30, abd: 4, rot: 40 } }, elbow: { L: { flex: 95 }, R: { flex: 90 } }, fore: { pron: 10 }, hand: { L: 'grip', R: 'grip' }, knee: { flex: 10 }, hip: { flex: 14 } };
+  // (set: ready on the strip, the knees soft and the weight forward, the ball in both hands at the belt, the eyes in at
+  // the kicker)
+  const set = { spine: { flex: 14 }, look: { flex: -12 }, shoulder: { L: { flex: 22, abd: 8, rot: 42 }, R: { flex: 24, abd: 6, rot: 42 } }, elbow: { L: { flex: 88 }, R: { flex: 84 } }, fore: { pron: 10 }, hand: { L: 'grip', R: 'grip' }, knee: { flex: 32 }, hip: { flex: 34 }, ankle: { flex: 12 } };
   // (the ball pushed out in front as the first step goes, both hands on it)
   const push = { spine: { flex: 10 }, look: { flex: -8 }, shoulder: { L: { flex: 42, abd: 4, rot: 35 }, R: { flex: 48, abd: 2, rot: 30 } }, elbow: { L: { flex: 45 }, R: { flex: 25 } }, fore: { pron: 5 }, hand: { L: 'open', R: 'grip' } };
   // (the arm falling straight down past the hip; the other hand let go, out for balance)
@@ -70,7 +72,11 @@ function rollPoses(k, del) {
   ][del];
   // (gathered: up off the front knee, the arms coming down, the back foot brought up beside it)
   const after = { spine: { flex: 10 }, look: { flex: -8 }, shoulder: { L: { flex: 10, abd: 20 }, R: { flex: 30, abd: 10 } }, elbow: { L: { flex: 30 }, R: { flex: 35 } }, hand: { L: 'relaxed', R: 'relaxed' }, knee: { flex: 18 }, hip: { flex: 20 } };
-  return { set, push, drop, top, down, rel, thru, after };
+  // (waiting, before the set: the ball in the rolling hand at the side, out by the hip where it shows from behind, the
+  // other hand loose; idleB the weight rocked over, the ball swung a little forward and back in the hand)
+  const idle = { spine: { flex: 12 }, look: { flex: -10 }, shoulder: { L: { flex: 8, abd: 10 }, R: { flex: 4, abd: 22, rot: 10 } }, elbow: { L: { flex: 30 }, R: { flex: 26 } }, fore: { R: { pron: -60 } }, hand: { L: 'relaxed', R: 'grip' }, knee: { flex: 30 }, hip: { flex: 32 }, ankle: { flex: 12 } };
+  const idleB = { spine: { flex: 16, side: 3, twist: 4 }, look: { flex: -6, twist: -4 }, shoulder: { L: { flex: 14, abd: 12 }, R: { flex: 22, abd: 20, rot: 6 } }, elbow: { L: { flex: 40 }, R: { flex: 34 } }, fore: { R: { pron: -50 } }, hand: { L: 'relaxed', R: 'grip' }, knee: { L: { flex: 40 }, R: { flex: 28 } }, hip: { L: { flex: 40 }, R: { flex: 30 } }, ankle: { flex: 14 } };
+  return { set, idle, idleB, push, drop, top, down, rel, thru, after };
 }
 
 // the roll as a move: w the moment of release, A how long the approach (s), k how hard (0 … 1), del the delivery, hand
@@ -107,8 +113,10 @@ function rollFrom(A, k, del, hand, build) {
   // (the release's hips set down into the lunge, so the planted legs bend into it: stood as its legs are written it rides
   // high, the front knee short of its 90°, and the hand at the knee; the most for a soft roll, the shallowest stride)
   const rel = sited(sp(P.rel), body); rel.root = { ...rel.root, y: rel.root.y - lerp(del === 0 ? 0.1 : 0.05, del === 0 ? 0.06 : 0.03, k) * M };
-  const keys = [[at(1), sp(P.set)], [at(0.75), sp(P.push)], [at(0.5), sp(P.drop)], [-STRIDE_T - dt * 0.15, sp(P.top)], [-STRIDE_T * 0.5, sp(P.down)], [0, rel], [THRU, sp(P.thru)], [THRU + 0.48, sp(P.after)]];
-  const root = [[at(1), 0], ...land.slice(0, -1).map((t, i) => [t, (xs[i] + (i ? xs[i - 1] : 0)) / 2]), [-STRIDE_T, xBack + stride * 0.35], [0, xBack + stride * 0.55], [THRU, xBack + stride * 0.7], [THRU + 0.48, xLast + 0.6]];
+  // (before the approach, waiting ready on the strip, the weight rocked foot to foot, as long as the beat wants)
+  const rock = []; for (let t = at(1) - 4; t < at(1) - 0.35; t += 0.7) rock.push(t);
+  const keys = [...rock.map((t, i) => [t, sp(i % 2 ? P.idleB : P.idle)]), [at(1) - 0.05, sp(P.set)], [at(0.75), sp(P.push)], [at(0.5), sp(P.drop)], [-STRIDE_T - dt * 0.15, sp(P.top)], [-STRIDE_T * 0.5, sp(P.down)], [0, rel], [THRU, sp(P.thru)], [THRU + 0.48, sp(P.after)]];
+  const root = [...rock.map((t, i) => [t, (i % 2 ? 0.3 : -0.2), (i % 2 ? 0.7 : -0.7)]), [at(1), 0, 0], ...land.slice(0, -1).map((t, i) => [t, (xs[i] + (i ? xs[i - 1] : 0)) / 2]), [-STRIDE_T, xBack + stride * 0.35], [0, xBack + stride * 0.55], [THRU, xBack + stride * 0.7], [THRU + 0.48, xLast + 0.6]];
   const m = move({ body, keys, root, prints: pr, lift: 1.4 });
   return (t) => toOld(m(t), body, build);
 }
@@ -134,23 +142,32 @@ export const KICK_START = 0.62; // (how long before contact the kick's move begi
 // where the ball is met, against where the kicker started (the move's own space): ahead and to the kicking side
 export const KICK_AT = [0.95 * M, 0.3 * M];
 function kickPoses(kind) {
-  const loft = { air: -10, line: -3, low: 8, push: 4 }[kind], hi = { air: 120, line: 105, low: 85, push: 24 }[kind];
-  const arms = (l, r) => ({ shoulder: { L: l, R: r }, elbow: { L: { flex: 35 }, R: { flex: 40 } }, hand: 'relaxed' });
-  const set = { spine: { flex: 12 }, look: { flex: -10 }, hip: { flex: 26 }, knee: { flex: 22 }, ...arms({ flex: 20, abd: 18 }, { flex: 20, abd: 18 }) };
-  const step = { spine: { flex: 10 }, look: { flex: -8 }, ...arms({ flex: 28, abd: 16 }, { flex: -18, abd: 14 }) };
-  // (the plant: the support foot down beside the ball, its knee taking the weight; the kicking leg drawn back, the heel up
-  // behind, the hips turned back with it; the arm on the support side out and forward, the other back)
-  const plant = { spine: { flex: 4 + loft * 0.4, twist: -10 }, look: { flex: -6 }, hip: { L: { flex: 32 }, R: { flex: -24 } }, knee: { L: { flex: 28 }, R: { flex: 96 } }, ankle: { R: { flex: -30 } }, ...arms({ flex: 40, abd: 48 }, { flex: -30, abd: 26 }) };
-  // (cocked: the thigh coming through to under the hips, the shin still trailing: the knee leads)
-  const cock = { spine: { flex: 4 + loft * 0.6, twist: -6 }, look: { flex: -4 }, hip: { L: { flex: 34 }, R: { flex: -4 } }, knee: { L: { flex: 30 }, R: { flex: 112 } }, ankle: { R: { flex: -28 } }, ...arms({ flex: 36, abd: 58 }, { flex: -24, abd: 30 }) };
-  // (met: the leg all but straight through the ball, the ankle pointed; leant back to loft it, over it to keep it down)
-  const meet = { spine: { flex: loft, twist: 4 }, look: { flex: -loft * 0.5 }, hip: { L: { flex: 30 }, R: { flex: 22 } }, knee: { L: { flex: 30 }, R: { flex: 26 } }, ankle: { R: { flex: -14 } }, ...arms({ flex: 24, abd: 62 }, { flex: -12, abd: 34 }) };
-  // (on through and up: chest height for one in the air, hip height for one kept down; the body up off the plant foot)
-  const thru = { spine: { flex: loft * 1.3, twist: 12 }, look: { flex: -loft * 0.6 }, hip: { L: { flex: 18 }, R: { flex: hi * 0.6, abd: -10 } }, knee: { L: { flex: 22 }, R: { flex: 12 } }, ankle: { R: { flex: -10 } }, ...arms({ flex: 10, abd: 55 }, { flex: 20, abd: 30 }) };
-  const high = { spine: { flex: loft * 1.6, twist: 16 }, look: { flex: -loft * 0.7 }, hip: { L: { flex: 14 }, R: { flex: hi, abd: -16 } }, knee: { L: { flex: kind === 'air' ? 34 : 20 }, R: { flex: 8 } }, ankle: { R: { flex: -6 } }, ...arms({ flex: -6, abd: 50 }, { flex: 34, abd: 26 }) };
-  // (down onto the kicking foot ahead, and off: the first step for first)
-  const land = { spine: { flex: 14, twist: 6 }, look: { flex: -10 }, hip: { L: { flex: -6 }, R: { flex: 34 } }, knee: { L: { flex: 30 }, R: { flex: 32 } }, ...arms({ flex: -20, abd: 20 }, { flex: 30, abd: 16 }) };
-  return { set, step, plant, cock, meet, thru, high, land };
+  const loft = { air: -8, line: 4, low: 16, push: 8, take: 0 }[kind], hi = { air: 125, line: 105, low: 85, push: 24, take: 0 }[kind];
+  const arms = (l, r, el = 40, er = 45) => ({ shoulder: { L: l, R: r }, elbow: { L: { flex: el }, R: { flex: er } }, hand: 'relaxed' });
+  // (ready, on the balls of the feet: knees and hips bent, the trunk forward over them, the arms loose and a little out,
+  // the head up at the roller. Two of them, the weight over one foot and then the other, to breathe and rock between)
+  const set = { spine: { flex: 20 }, look: { flex: -18 }, hip: { flex: 34 }, knee: { flex: 32 }, ankle: { flex: 10 }, ...arms({ flex: 26, abd: 20 }, { flex: 24, abd: 20 }, 55, 55) };
+  const setB = { spine: { flex: 24, side: 3 }, look: { flex: -21, side: -3 }, hip: { L: { flex: 40 }, R: { flex: 36 } }, knee: { L: { flex: 40 }, R: { flex: 34 } }, ankle: { flex: 12 }, ...arms({ flex: 30, abd: 22 }, { flex: 22, abd: 18 }, 62, 50) };
+  // (the step in: leaning into it, the arm opposite the stepping foot forward)
+  const step = { spine: { flex: 18, twist: -6 }, look: { flex: -14 }, hip: { L: { flex: 30 } }, knee: { L: { flex: 34 } }, ...arms({ flex: -22, abd: 18 }, { flex: 40, abd: 14 }, 50, 60) };
+  // (the plant, loaded: the support knee deep under the weight, the hips dropped; the kicking leg drawn right back, the
+  // heel up behind; the tension arc: the kicking hip pulled back, the shoulders turned the other way against it, the
+  // trunk arched and leant away over the support foot, the arm on that side flung out wide and high, the other forward)
+  const plant = { spine: { flex: -6 + loft * 0.2, side: -18, twist: 30 }, look: { flex: 24, side: 12, twist: -18 }, hip: { L: { flex: 46 }, R: { flex: -24 } }, knee: { L: { flex: 50 }, R: { flex: 96 } }, ankle: { R: { flex: -30 }, L: { flex: 18 } }, ...arms({ flex: 20, abd: 88 }, { flex: 45, abd: 22 }, 22, 70) };
+  // (cocked: the thigh driving through, the shin still trailing (the knee leads); the arc at its tightest)
+  const cock = { spine: { flex: -2 + loft * 0.4, side: -22, twist: 34 }, look: { flex: 22, side: 14, twist: -20 }, hip: { L: { flex: 48 }, R: { flex: -6 } }, knee: { L: { flex: 52 }, R: { flex: 128 } }, ankle: { R: { flex: -30 }, L: { flex: 20 } }, ...arms({ flex: 26, abd: 92 }, { flex: 35, abd: 26 }, 18, 65) };
+  // (met: the leg all but straight through the ball, the ankle pointed; the hips whipped round, the shoulders and the
+  // trunk snapping after them over the ball (leant back only to loft it); the wide arm sweeping across, the other back)
+  const meet = { spine: { flex: loft + 8, side: -14, twist: -10 }, look: { flex: 14, side: 6 }, hip: { L: { flex: 44 }, R: { flex: 22 } }, knee: { L: { flex: 44 }, R: { flex: 22 } }, ankle: { R: { flex: -16 } }, ...arms({ flex: 55, abd: 62 }, { flex: -30, abd: 34 }, 25, 30) };
+  // (on through and up: chest height for one in the air, hip height for one kept down; the body rising off the plant
+  // foot, the trunk curled over the leg (back, for one in the air), the arms swapped round)
+  const thru = { spine: { flex: loft * 1.3 + 8, side: -6, twist: -14 }, look: { flex: 4 }, hip: { L: { flex: 26 }, R: { flex: hi * 0.6, abd: -10 } }, knee: { L: { flex: 26 }, R: { flex: 14 } }, ankle: { R: { flex: -10 } }, ...arms({ flex: 60, abd: 30 }, { flex: -42, abd: 32 }, 40, 25) };
+  const high = { spine: { flex: loft * 1.6 + 6, side: -4, twist: -16 }, look: { flex: kind === 'air' ? -14 : 0 }, hip: { L: { flex: 16 }, R: { flex: hi, abd: -16 } }, knee: { L: { flex: kind === 'air' ? 34 : 18 }, R: { flex: 10 } }, ankle: { R: { flex: -6 } }, ...arms({ flex: 40, abd: 26 }, { flex: -40, abd: 36 }, 60, 30) };
+  // (down onto the kicking foot ahead, leaning into the first step for first)
+  const land = { spine: { flex: 22, twist: -4 }, look: { flex: -14 }, hip: { L: { flex: -8 }, R: { flex: 40 } }, knee: { L: { flex: 34 }, R: { flex: 40 } }, ...arms({ flex: 40, abd: 16 }, { flex: -30, abd: 16 }, 80, 80) };
+  // (a take: still in the stance as it goes by, the weight back off it, the head turned to watch it into the catcher)
+  const watch = { spine: { flex: 12, twist: -8 }, look: { flex: 10, twist: -16 }, hip: { flex: 26 }, knee: { flex: 24 }, ...arms({ flex: 18, abd: 18 }, { flex: 16, abd: 18 }, 50, 50) };
+  return { set, setB, step, plant, cock, meet, thru, high, land, watch };
 }
 // (the approach: from behind and to the support side, 35° off the line to the target (an instep kick's, under 45°),
 // the body facing along its run; turned through to the target as it plants and kicks, and on past it after, the leg
@@ -168,16 +185,23 @@ function kickFrom(kind, h, foot, pace, build) {
   const supP = [[-9, q(-0.33), ...along(0, -0.15 * M)], [q(-0.12), hop ? q(0.1) : 99, ...plant], ...(hop ? [[q(0.3), 99, plant[0] + 0.22 * M, plant[1] + 0.02 * M]] : [])];
   const flipZ = (ps) => ps.map((p) => [p[0], p[1], p[2], p[3] * sg, p[4]]);
   const prints = { [foot]: flipZ(kickP), [sup]: flipZ(supP) };
-  const hipAt = [[q(-0.62), ...along(0, 0)], [q(-0.38), ...along(0.3 * M, 0)], [q(-0.12), plant[0] - 0.18 * M, plant[1] + 0.12 * M], [0, plant[0] - 0.06 * M, plant[1] + 0.14 * M], [q(0.22), plant[0] + 0.1 * M, plant[1] + 0.12 * M], [q(0.46), bx + 0.25 * M, bz - 0.05 * M]];
+  // (before the step, waiting in the stance: the weight rocked from one foot to the other, as long as the beat wants)
+  const PRE = 4, rock = []; for (let t = -PRE; t < q(-0.62) - 0.3; t += 0.6) rock.push(t);
+  const hipAt = [...rock.map((t, i) => [t, ...along(0, (i % 2 ? 0.035 : -0.035) * M)]), [q(-0.62), ...along(0, 0)], [q(-0.38), ...along(0.3 * M, 0)], [q(-0.12), plant[0] - 0.2 * M, plant[1] + 0.08 * M], [0, plant[0] - 0.08 * M, plant[1] + 0.12 * M], [q(0.22), plant[0] + 0.1 * M, plant[1] + 0.12 * M], [q(0.46), bx + 0.25 * M, bz - 0.05 * M]];
   const root = hipAt.map(([t, x, z]) => [t, x, z * sg]);
   // (which way the hips face, by key: along the run, turning through to the target, and past it)
   const turn = (spec, f) => ({ ...spec, root: { ...(spec.root || {}), yaw: -APPROACH_DEG * f } }), A = (spec, f) => sp(turn(spec, f));
   // (the contact pose: its kicking leg reached so the foot's top is behind the ball's middle at h, the hips where they are then)
-  const meet = sited(A(P.meet, 0.1), body), legs = (Q) => fk(Q, body).joints; meet.root = { ...meet.root, x: hipAt[3][1], z: hipAt[3][2] * sg };
+  const meet = sited(A(P.meet, 0.1), body), legs = (Q) => fk(Q, body).joints; const hm = hipAt.find(([t]) => t === 0); meet.root = { ...meet.root, x: hm[1], z: hm[2] * sg };
   { const r = 0.11 * M, aim = [bx - r - 0.06 * M, Math.max(r, h) + 0.05 * M, bz * sg]; let Q = meet; for (let it = 0; it < 3; it++) { const J = legs(Q), off = [J[`ankle${foot}`][0] - J[`ball${foot}`][0], J[`ankle${foot}`][1] - J[`ball${foot}`][1], J[`ankle${foot}`][2] - J[`ball${foot}`][2]]; Q = legTo(Q, body, foot, [aim[0] + off[0], aim[1] + off[1], aim[2] + off[2]]); } Object.assign(meet, Q); }
-  const keys = push
-    ? [[q(-0.62), A(P.set, 1)], [q(-0.38), A(P.step, 1)], [q(-0.12), A({ ...P.plant, hip: { L: { flex: 30 }, R: { flex: -6 } }, knee: { L: { flex: 28 }, R: { flex: 40 } } }, 0.5)], [0, meet], [q(0.18), A(P.thru, 0)], [q(0.42), A(P.land, -0.2)]]
-    : [[q(-0.62), A(P.set, 1)], [q(-0.38), A(P.step, 1)], [q(-0.12), A(P.plant, 0.7)], [q(-0.065), A(P.cock, 0.55)], [0, meet], [q(0.1), A(P.thru, -0.25)], [q(0.22), A(P.high, -0.45)], [q(0.46), A(P.land, -0.3)]];
+  // (the hips' own turn on top of the approach's: pulled back on the kicking side at the plant, whipped through after)
+  const pre = rock.map((t, i) => [t, A(i % 2 ? P.setB : P.set, 1)]);
+  const keys = kind === 'take'
+    ? [...pre, [q(-0.62), A(P.set, 1)], [-0.25, A(P.setB, 1)], [0.05, A(P.watch, 1)], [0.6, A(P.watch, 1)], [1.2, A(P.set, 1)]]
+    : push
+    ? [...pre, [q(-0.62), A(P.set, 1)], [q(-0.38), A(P.step, 1)], [q(-0.12), A({ ...P.plant, spine: { flex: 14, twist: 8 }, hip: { L: { flex: 40 }, R: { flex: -6 } }, knee: { L: { flex: 44 }, R: { flex: 40 } } }, 0.5)], [0, meet], [q(0.18), A(P.thru, 0)], [q(0.42), A(P.land, -0.2)]]
+    : [...pre, [q(-0.62), A(P.set, 1)], [q(-0.38), A(P.step, 1)], [q(-0.12), A(P.plant, 1.15)], [q(-0.065), A(P.cock, 0.95)], [0, meet], [q(0.1), A(P.thru, -0.55)], [q(0.22), A(P.high, -0.75)], [q(0.46), A(P.land, -0.4)]];
+  if (kind === 'take') { const stay = { [foot]: [[-9, 99, ...along(0, 0.15 * M)].map((v, i) => (i === 3 ? v * sg : v))], [sup]: [[-9, 99, ...along(0, -0.15 * M)].map((v, i) => (i === 3 ? v * sg : v))] }; const mv = move({ body, keys, root: rock.map((t, i) => [t, ...along(0, (i % 2 ? 0.035 : -0.035) * M)]).map(([t, x, z]) => [t, x, z * sg]).concat([[0.05, along(0, 0)[0] - 0.05 * M, along(0, 0)[1] * sg]]), prints: stay }); return (t) => toOld(mv(t), body, build); }
   const mv = move({ body, keys, root, prints, lift: 1.1 });
   return (t) => toOld(mv(t), body, build);
 }

@@ -135,6 +135,7 @@ export function drawSport(scr, pose, look, o = {}) {
 import { locomotion, pitchOf as footPitch, pivotOf, pitchTo, lowOf, flatten, unflatten, sited } from './bodyanim.js';
 import { gaitSet, warmGaits, M_UNIT } from './gaits.js';
 import { idleTask } from './spare.js';
+import { HEADS3, roundVolume } from './heads3d.js';
 import { stepRate, FOOT } from './runcycle.js';
 const RUNS = new Map(), RUN_FPS = 120; // (a run worked out 60 times a second, and mixed between: the TV shows 24)
 export function gaitRun(vAt, o = {}) {
@@ -171,4 +172,7 @@ export function toOld(P, body, B = BUILDS.globall) {
 
 // a sport's runs made ready in the TV's spare time (spare.js): its body's gaits laid out a slice a frame from when its
 // channel is made, so the first runner on air does not stall for them (about 0.8 s at once)
-export const warmSport = (B) => { if (RIG.on) idleTask(`gaits:${kindOf(B)}`, (ms) => warmGaits(bodyFor(B), ms)); };
+export const warmSport = (B) => { if (RIG.on) idleTask(`gaits:${kindOf(B)}`, (ms) => warmGaits(bodyFor(B), ms));
+  // (and every animal's head in the round, sized by how much of it there is: worked out at the first sight of each, a
+  // wide shot of the field with a score of them at once stalled for half a second the first time)
+  idleTask('heads', (ms) => { const t0 = Date.now(); for (const a of Object.keys(HEADS3)) { if (Date.now() - t0 > ms) return false; roundVolume(a); } return true; }); };

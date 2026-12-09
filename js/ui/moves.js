@@ -74,11 +74,13 @@ export function move(o) {
     return d; };
   // (worked out ahead, a 120th of a second apart, and eased: the hips go down into a stride before it lands, never with
   // a drop in one frame; widened by a twentieth either side first, so the eased drop is never short of what is needed)
-  const DT = 1 / 120, t0 = keys[0][0], t1 = keys[keys.length - 1][0], n = Math.ceil((t1 - t0) / DT) + 1, raw = [];
-  for (let i = 0; i < n; i++) raw.push(need(t0 + i * DT));
-  const R = 6, wide = raw.map((_, i) => { let m = 0; for (let j = Math.max(0, i - R); j <= Math.min(n - 1, i + R); j++) m = Math.max(m, raw[j]); return m; });
-  const eased = wide.map((_, i) => { let a = 0, wsum = 0; for (let j = -R; j <= R; j++) { const q = wide[Math.max(0, Math.min(n - 1, i + j))], wt = R + 1 - Math.abs(j); a += q * wt; wsum += wt; } return a / wsum; });
-  const dropAt = (t) => { const f = Math.max(0, Math.min(n - 1, (t - t0) / DT)), i = Math.floor(f), u = f - i; return eased[i] + ((eased[Math.min(n - 1, i + 1)] ?? eased[i]) - eased[i]) * u; };
+  // (worked out only around the moments asked for, each sample once: a move costs a few samples a frame, never the
+  // whole of it at its first frame)
+  const DT = 1 / 120, t0 = keys[0][0], t1 = keys[keys.length - 1][0], n = Math.ceil((t1 - t0) / DT) + 1, R = 6, raw = new Float64Array(n).fill(NaN), wd = new Float64Array(n).fill(NaN), ez = new Float64Array(n).fill(NaN);
+  const cl = (i) => Math.max(0, Math.min(n - 1, i)), rawAt = (i) => { i = cl(i); if (Number.isNaN(raw[i])) raw[i] = need(t0 + i * DT); return raw[i]; };
+  const wideAt = (i) => { i = cl(i); if (Number.isNaN(wd[i])) { let m = 0; for (let j = Math.max(0, i - R); j <= Math.min(n - 1, i + R); j++) m = Math.max(m, rawAt(j)); wd[i] = m; } return wd[i]; };
+  const easedAt = (i) => { i = cl(i); if (Number.isNaN(ez[i])) { let a = 0, wsum = 0; for (let j = -R; j <= R; j++) { const wt = R + 1 - Math.abs(j); a += wideAt(i + j) * wt; wsum += wt; } ez[i] = a / wsum; } return ez[i]; };
+  const dropAt = (t) => { const f = Math.max(0, Math.min(n - 1, (t - t0) / DT)), i = Math.floor(f), u = f - i; return easedAt(i) + (easedAt(i + 1) - easedAt(i)) * u; };
   return (t) => {
     let P = posed(t); P.root = { ...P.root, y: P.root.y - dropAt(t) };
     // (a planted foot's pitch no steeper than its toes can bend flat under it: past that the toes would go into the ground)
