@@ -10,18 +10,19 @@ assignment, your own studio's brief, and the art director's checklist at the end
 2. **Letters.** The theme letter and the subject letter are the town's initial (the first word of the town). The dual
    is the town's initial plus the name's initial, in whichever order and construction works best. If both initials
    are the same letter, make a true doubled monogram.
-3. **Broad, then review, then refine, then iterate**, as the assignment says:
-   - `ideas.svg`: at least eight genuinely different roughs per kind.
+3. **Style sheet, then broad, then review, then refine, then iterate**, as the briefs say:
+   - `style.svg`: your look for this club, done first.
+   - `ideas.svg`: at least eight genuinely different roughs per kind, risky ones included.
    - `notes.md`: the internal review, the refinement and the iteration log.
-   - The four marks.
-   - `set.json`, as in `tools/studio-art.mjs`'s header.
+   - The five marks: `action.svg`, `head.svg`, `theme.svg`, `subject.svg`, `dual.svg`.
+   - `set.json`, as in `tools/studio-art.mjs`'s header ("about" has one line per mark).
 4. **Draw well.** Generate the paths with a script kept in the scratchpad folder the prompt gives you, never in the
    repo. Use careful cubic Béziers. Mirror the halves of symmetric forms. Paint in layers: keyline, body, shadow,
    highlights, cuts.
 5. **Look at what you made.** Run `node tools/studio-art.mjs check <your folder>` and
    `node tools/studio-art.mjs preview <your folder> <scratch png>`, then open the PNG with the Read tool. Critique and
-   redraw. Do at least one real redraw per mark.
-6. **The art-direction round.** Before you finish, hold all four marks to the art director's checklist (points 1–8)
+   redraw. Do at least two real redraws per mark. Hold the set to the bar in the briefs: would a major-league club buy this?
+6. **The art-direction round.** Before you finish, hold all five marks to the art director's checklist (points 1–8)
    as if you were a stranger seeing them for the first time. Redraw whatever fails, at minimum the weakest mark. Add
    an "Art direction round" section to `notes.md`.
 7. **Touch nothing else in the repo.** Write only into your own folder.

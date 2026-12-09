@@ -16,7 +16,7 @@ import { PICKS, MARK_NOTES, NOTE_CODES } from '../content/marklib.js';
 import { SYM_KINDS } from '../content/marksym.js';
 import { SIZES, studioMark, logoSpec, logoSvg, logoMask, partColour, lightOf, defaultLogo, HOUSES, HOUSE_IDS, SHAPE_IDS, ART_IDS, FACE_IDS, FILLS, MARKED } from '../content/gridlogos.js';
 import { LOGO_FACES } from '../content/logofonts.js';
-import { KINDS as ART_KINDS, BATCHES, studioSets, studioArtSpec, artId as studioArtId } from '../content/studioart.js';
+import { KINDS as ART_KINDS, BATCHES, studioSets, studioArtSpec, artId as studioArtId, STUDIO_MOOD } from '../content/studioart.js';
 
 const GREENS = ['#0f1f14', '#2b4a2e', '#4f7a4a', '#7fa673', '#b6d29b', '#e6f2cf']; // (the TV's six, darkest first)
 const tvTone = (hex) => { const l = lightOf(hex); return l > 0.78 ? GREENS[5] : l > 0.55 ? GREENS[4] : l > 0.35 ? GREENS[3] : GREENS[2]; };
@@ -64,7 +64,7 @@ function studioPanel(code, tm, redraw, edit) {
   return h('div', {}, h('h4', { text: t('logo.lib') }), h('div', { class: 'row wrap' }, h('small', { text: t('logo.lib.from') }), pickFrom), on, h('div', { class: 'lg-studios' }, ...cells));
 }
 // GT-6n the studios' symbols at full size, one studio at a time: the batch (1 the club's own, 2 the studio's own pick
-// of subject for the town, 3 the club's subject for another town), the studio, its four marks big (in action, the
+// of subject for the town, 3 the club's subject for another town), the studio, its five marks big (in action, the head close up, the
 // letter in its theme, the letter with the subject in it, the two letters), what it says of each, its ideas and its
 // notes; a click on a mark gives it to the club (copied whole into its own mark, its drawing and the studio's colours with it)
 const REVIEW = new Map(); // (by team: { batch, at (the studio's place in the line) })
@@ -82,8 +82,8 @@ function studioReview(code, tm, redraw, commit) {
   const cards = ART_KINDS.map((k) => { const id = studioArtId(R.batch, code, st, k), sp = studioArtSpec(set, k, id); if (!sp) return null; const box = svgBox(sp, 220, 'lg-art-mark');
     box.title = t('logo.art.give'); box.onclick = () => { const c = clone(sp); commit({ ...c, from: id }); };
     return h('div', { class: 'lg-art-card' }, box, h('b', { text: `${t(`logo.art.kind.${k}`)}${set.letters?.[k] ? ` · ${set.letters[k]}` : ''}` }), h('small', { text: set.about?.[k] || '' })); });
-  const links = h('div', { class: 'row wrap' }, h('a', { href: `${dir}/ideas.svg`, target: '_blank', text: t('logo.art.ideas') }), h('a', { href: `${dir}/notes.md`, target: '_blank', text: t('logo.art.notes') }));
-  return h('div', { class: 'lg-art' }, ...head, nav, h('small', { class: 'dim', text: S.principles.join(' ') }), h('div', { class: 'row wrap' }, brief, pal), set.pick ? h('p', { class: 'sub', text: set.pick }) : null, h('div', { class: 'lg-art-cards' }, ...cards), links);
+  const links = h('div', { class: 'row wrap' }, h('a', { href: `${dir}/style.svg`, target: '_blank', text: t('logo.art.style') }), h('a', { href: `${dir}/ideas.svg`, target: '_blank', text: t('logo.art.ideas') }), h('a', { href: `${dir}/notes.md`, target: '_blank', text: t('logo.art.notes') }));
+  return h('div', { class: 'lg-art' }, ...head, nav, h('small', { class: 'dim', text: STUDIO_MOOD[st] || S.principles.join(' ') }), h('div', { class: 'row wrap' }, brief, pal), set.pick ? h('p', { class: 'sub', text: set.pick }) : null, h('div', { class: 'lg-art-cards' }, ...cards), links);
 }
 const VIEW = 320;
 export function logoMaker(code, redraw) {

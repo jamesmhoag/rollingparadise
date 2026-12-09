@@ -1,13 +1,13 @@
 // GT-6n the studios' symbols at 512: checks a studio's set, draws it as the game draws it (sharp at 512, 128, 48 and
 // 24, and as the TV's pixels), and writes every set into the game's files.
 //   node tools/studio-art.mjs check   assets/studio-work/b1/PAR/varsity        → what breaks the assignment's rules
-//   node tools/studio-art.mjs preview assets/studio-work/b1/PAR/varsity [out.png]  → a sheet of the four as the game draws them
+//   node tools/studio-art.mjs preview assets/studio-work/b1/PAR/varsity [out.png]  → a sheet of the five as the game draws them
 //   node tools/studio-art.mjs raw     some.svg [out.png]                         → any SVG (an ideas sheet) as a picture
 //   node tools/studio-art.mjs build                                              → assets/studioart/b<n>/<CLUB>.json, index.json
 // A set's folder: set.json ({ studio, club, batch, subject, town, letters: { theme, subject, dual }, palette: { p, s, a,
-// w?, k?, e? }, about: { action, theme, subject, dual }, pick?: why the studio chose the subject or the town }), the four
-// marks (action.svg, theme.svg, subject.svg, dual.svg), ideas.svg (the broad first pass) and notes.md (the review and
-// the iteration). The rules (docs/STUDIO-BRIEFS.md): viewBox 0 0 512 512; <path> only, absolute, no groups, transforms,
+// w?, k?, e? }, about: { action, head, theme, subject, dual }, pick?: why the studio chose the subject or the town }), the five
+// marks (action.svg, head.svg, theme.svg, subject.svg, dual.svg), style.svg (the studio's style sheet for this
+// problem, first), ideas.svg (the broad pass) and notes.md (the review and the iteration). The rules (docs/STUDIO-BRIEFS.md): viewBox 0 0 512 512; <path> only, absolute, no groups, transforms,
 // strokes, gradients, text or images; every fill one of the palette's; data-cut="1" cuts through what is under it;
 // everything at least 16 inside the edge.
 import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync, statSync } from 'node:fs';
@@ -47,7 +47,7 @@ export function readSet(dir) {
   if (!Object.keys(pal).length) bad.push('no palette'); for (const [k, v] of Object.entries(pal)) if (!/^#[0-9a-f]{6}$/i.test(v)) bad.push(`palette ${k} ${v} is not #rrggbb`);
   for (const k of ['studio', 'club', 'batch', 'subject', 'town', 'letters']) if (meta[k] == null) bad.push(`set.json has no ${k}`);
   const marks = {}; for (const k of KINDS) { const f = join(dir, `${k}.svg`); if (!existsSync(f)) { bad.push(`no ${k}.svg`); continue; } const m = readMark(readFileSync(f, 'utf8'), pal); bad.push(...(m.bad || []).map((x) => `${k}: ${x}`)); if (m.parts) marks[k] = { parts: m.parts, b: m.b, bytes: m.bytes }; }
-  if (!existsSync(join(dir, 'ideas.svg'))) bad.push('no ideas.svg (the broad first pass)'); if (!existsSync(join(dir, 'notes.md'))) bad.push('no notes.md (the review and the iteration)');
+  if (!existsSync(join(dir, 'style.svg'))) bad.push('no style.svg (the style sheet, first)'); if (!existsSync(join(dir, 'ideas.svg'))) bad.push('no ideas.svg (the broad first pass)'); if (!existsSync(join(dir, 'notes.md'))) bad.push('no notes.md (the review and the iteration)');
   return { meta, marks, bad: [...new Set(bad)] };
 }
 

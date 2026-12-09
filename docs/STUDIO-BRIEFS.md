@@ -1,224 +1,212 @@
-# The studios' briefs (GT-6n)
+# The studios' briefs (GT-6n, second direction: 9 December)
 
-Every club symbol in Grid Iron and Kickball is designed by ten studios. Each studio works to its own written brief,
-below, and to the assignment that every studio shares. The briefs cover every part of a mark: palette, line,
-shape, how the subject is drawn, how letters are built, composition, detail at scale, and what the studio never
-does. Each studio chooses its own colours for every set, within its palette rules. A studio does not take the
-club's colours because they are the club's.
+Ten studios design every Grid Iron and Kickball club's symbols. A studio is defined by its **aesthetic**: its mood,
+its palette, its form and value, the themes and eras that drive its work, and the kind of major-league identity it is
+known for. A studio is not defined by a construction method. No studio is limited to "tubes" or "geometry only". Every
+studio draws real, polished, professional sports marks; what differs is the taste behind them.
 
-## The assignment (every studio)
+## The bar
 
-**The bar.** A mark must hold up beside the primary marks and secondary iconography of a major-league club at full
-resolution. That means a full-size crest drawing, not an app icon. The mark is designed at 512 × 512 and has to
-hold up when drawn at 48 px, but it is not designed down to the small size. Detail that only shows at full size
-is allowed, provided the silhouette and the big shapes still read when the mark is small.
+The work is presented to a major-league club as a pitch. It must sit beside the primary marks of NFL, NBA, MLB, NHL and
+top-flight football clubs and look like it belongs there. That means:
 
-**No words.** Never draw the club's name, its town, or any word. Names are added in the Logo maker. Letters are
-allowed only where the mark *is* a letter (the letterized marks).
+- **A commanding silhouette.** Readable as a shape before any detail, with one clear focal point (the eyes, the
+  weapon, the letter's spine).
+- **Confident illustration.** Correct, stylised anatomy; attitude in the face and pose; a dynamic angle (three-quarter
+  views and leaning poses are the norm, flat side-on is the exception).
+- **A value system.** A clear light, mid and shadow structure (two or three values per colour region), highlights
+  placed on purpose, shadows that describe form. Not flat cut-outs.
+- **A keyline system.** One consistent outline logic across the whole set (a single dark keyline, or a double
+  keyline, or none if the studio's look calls for it), with even weight and clean joins.
+- **A limited, owned palette.** Three to five colours that feel like a brand, with contrast that holds on light and
+  dark grounds.
+- **Custom letterforms.** Drawn for the club, with proper weight, contrast, serifs or terminals, and spacing. A letter
+  must look designed, never typed.
+- **A system.** The five marks share one character, one palette, one keyline and one letter style. They look like the
+  primary mark, the alternate and the monograms of one identity.
 
-**Four marks per set:**
+**No words.** The club's name and its town are never drawn. They are added in the Logo maker. Letters appear only where
+the mark is a letter.
+
+**Take risks.** Bold ideas are wanted. A risky idea with potential is developed, not dropped for safety. Polish comes
+from iteration, not from playing safe.
+
+## The five marks
 
 | Kind | File | What it is |
 | --- | --- | --- |
-| In action | `action.svg` | The subject in action, close up: a head-on or profile view of the subject doing what it is known for (the charge, the snarl, the strike, the dive). "Mascot" does not have to mean an animal. Use the subject the brief gives. This is not a full-body side-on silhouette; get close. |
-| Letter in theme | `theme.svg` | The club's letter built from the club's *theme*: the world of the town and the club, meaning its place, era, materials and trade. It does not use the animal. |
-| Letter in subject | `subject.svg` | The club's letter built with the *subject* combined into it: a part of the subject becomes a stroke of the letter, or the letter becomes the subject's form. It is not a letter with a picture stuck on it. |
-| Two letters | `dual.svg` | The club's two letters (the town's and the name's), interlocked or stacked, in whichever of the two techniques (theme or subject) suits this pair best. |
+| In action | `action.svg` | The subject in action: the body (or most of it) doing what it is known for, at full energy (the charge, the pounce, the strike, the leap, the dive). The primary mark. |
+| Head | `head.svg` | The same character close up: its head (and shoulders, if wanted), in profile or head on. The alternate mark: the cap, the helmet, the centre ice. It must be visibly the same character as the action mark. |
+| Letter in theme | `theme.svg` | The club's letter built from the club's theme (its town, its place, its era, its world), without the animal. |
+| Letter with subject | `subject.svg` | The club's letter with the subject combined into it. A part of the subject becomes part of the letter, or the letter takes the subject's form. |
+| Two letters | `dual.svg` | The club's two letters (the town's and the name's) as one designed monogram (an interlock, a ligature, a stack), in whichever technique suits the pair. |
 
-**The frame.** The canvas is 512 × 512. Every pixel of the mark stays at least 16 px inside the edge, keylines and
-shadows included, so nothing is ever cut off. The mark is sized by its own bounds, so a wide mark is wide and a
-tall mark is tall. Do not pad it into a square.
+## The process
 
-**The file.** Each SVG uses `viewBox="0 0 512 512"` and contains only `<path>` elements with absolute coordinates.
-It has no groups, transforms, strokes, gradients, filters, text or images. Each path is filled with one of the
-set's palette colours. Paths are painted in order, later over earlier. A path with `data-cut="1"` cuts a hole
-through everything under it; use it for an eye or a mouth that shows the background. Fill rule is nonzero.
-A keyline is drawn as a filled shape behind the art, not as a stroke.
+1. **The style sheet first** (`style.svg`). Before any mark, the studio sets out its look for this club: three or four
+   mood words; the palette as swatches with their roles (body, shadow, highlight, keyline, accent); a value study (how
+   light falls on the subject, in simple tones); the form vocabulary (the shapes, angles and curves this identity
+   lives in); the letter direction (a few drawn sample letters); and one line on the league identity it would sit
+   beside.
+2. **Broad** (`ideas.svg`). At least eight different ideas for each of the five kinds, rough. They must be different
+   ideas, not variations of one. Include the risky ones.
+3. **Internal review** (`notes.md`). Judge every idea against the style sheet and the bar. Develop the best ones, risky
+   ones included, and say why each one lives or dies.
+4. **Refine.** Draw the five properly at 512.
+5. **Iterate.** Render them (`node tools/studio-art.mjs preview …`) and look at them at 512, 128, 48 and 24. Critique
+   them against the bar and the art director's checklist, then redraw, more than once. Log what changed and why.
+6. **Art-direction round.** Look at the set as a stranger seeing the pitch, and fix what would not sell.
 
-**The process.**
-
-1. **Broad.** Sketch at least eight distinct directions for each kind as rough thumbnails on a contact sheet
-   (`ideas.svg`). The directions must be different ideas, not variations of one idea.
-2. **Internal review.** Hold every direction up to the studio's brief and to the bar. Write down which ones go
-   forward and why, and which ones die and why (`notes.md`).
-3. **Refine.** Draw the four marks properly at 512.
-4. **Iteration pass.** Render them (`node tools/studio-art.mjs preview …`) at 512, 128, 48 and 24 px. Critique
-   them against the brief: silhouette, balance, weight, tangents, whether the letter reads, whether the subject
-   reads, and whether the mark looks like another studio's. Then redraw. Record what changed and why.
-5. Only then are they put up for the owner.
-
-**Batches.**
+**Batches**, each started fresh, never looking at any studio's earlier work:
 
 - **Batch 1:** the club's own subject and town.
-- **Batch 2:** the studio's own pick of mascot for the town. The studio chooses the subject it thinks the town
-  should have and argues for it in its notes.
-- **Batch 3:** the club's subject for a *different* town, which the studio chooses and names in its notes. The
-  letters follow the new town.
-
-Every batch is started fresh. A studio does not look at its own earlier batch or at any other studio's work.
+- **Batch 2:** the subject the studio thinks the town should have. Argue for it in `set.json` "pick".
+- **Batch 3:** the club's subject for a different town of the studio's choosing. The letters follow the new town.
 
 ## The studios
 
-Each brief covers: **Palette**, **Line**, **Shape**, **Subject**, **Letters**, **Composition**, **Scale**,
-**Never**.
+Each studio is described by its **mood**, **palette**, **form and value**, **influences** (the themes and eras that
+drive it, and the identities it sits beside), **letters**, **with the subject**, the **risks it takes** and the
+**pitfalls it avoids**.
 
 ### Varsity Works
-- **Palette:** three flat colours plus a keyline colour, saturated and collegiate (cardinal, royal, forest, gold,
-  navy, cream). Never more than four inks. The darkest ink is always the outer keyline.
-- **Line:** a double keyline on everything. The inner keyline is the light trim (about 6 px at 512). The outer
-  keyline is the dark (about 10 px). Corners are mitred, not rounded.
-- **Shape:** heavy and sturdy, with slab-serif geometry. The silhouette is compact and wide-shouldered.
-- **Subject:** full of effort: muscles bunched, jaw set, three-quarter head-on. Interior shapes are cut with clean
-  flat planes of shadow (one shadow tone).
-- **Letters:** block slab letters, outlined twice. In the subject letter, the subject bursts *through* the letter
-  or wraps around it.
-- **Composition:** the letter is the largest thing in any letter mark. The marks are centred and stable.
-- **Scale:** big shapes; the shadow planes merge cleanly into the body at 48 px.
-- **Never:** thin lines, gradients, script.
+- **Mood:** proud, tough, traditional, hometown muscle.
+- **Palette:** saturated collegiate primaries and metallics (cardinal, royal, navy, forest, old gold, silver) with
+  white or cream trim.
+- **Form and value:** heavy, compact, wide-shouldered forms; bold two-value shading; a strong double keyline (trim,
+  then dark).
+- **Influences:** the great American college and pro primary marks of the 1990s and 2000s, with their snarling mascot
+  heads and block-letter alternates.
+- **Letters:** slab and block athletic capitals with outlines and drop shadows, built for a jersey chest.
+- **With the subject:** fierce and determined, a fighter's face. It reads as tough rather than cartoon.
+- **Risks it takes:** oversized mascot heads breaking out of letters; aggressive cropping.
+- **Pitfalls:** clutter, thin lines, a cute register.
 
 ### Proline
-- **Palette:** two colours plus black and white. One of the two is a hot accent (volt, blaze orange, electric
-  blue), used on no more than 15% of the mark.
-- **Line:** one heavy keyline, about 12 px, in black or the ground colour. Ends are cut to points.
-- **Shape:** forward-leaning at about 12°, with angular faceted planes, speed cuts, and negative-space slashes.
-- **Subject:** at its most aggressive. Its weapon (horn, claw, tooth, fin) is pushed toward the viewer. Eyes are
-  narrowed and the brow is hard.
-- **Letters:** italic, sheared, with bevelled terminals. The subject's weapon *is* a stroke of the letter.
-- **Composition:** asymmetric with diagonal energy. Never contained in a badge.
-- **Scale:** facets are big enough to survive at 48 px. There are at most three interior cuts.
-- **Never:** badges, rounded cuteness, symmetry for its own sake.
+- **Mood:** fast, modern, aggressive, premium.
+- **Palette:** a tight palette of one dominant team colour, black, white or silver, and one hot accent (volt, blaze,
+  electric blue) used sparingly.
+- **Form and value:** sharp, angular, forward-leaning. Sculpted, faceted shading with crisp highlights; speed cuts;
+  a heavy single keyline.
+- **Influences:** modern pro rebrands, with their sleek predator heads, eyes that cut, and italic slab monograms.
+- **Letters:** sheared italic customs with bevelled and cut terminals, which feel engineered.
+- **With the subject:** predatory, mid-attack, the weapon foremost; three-quarter views with intense eyes.
+- **Risks it takes:** extreme dynamism, asymmetric compositions, negative-space cuts.
+- **Pitfalls:** badges for their own sake, softness, period nostalgia.
 
 ### Heritage & Co.
-- **Palette:** two inks on a third, muted and old (oxblood, bottle green, navy, old gold, bone). Never a pure white
-  or a pure black.
-- **Line:** fine and even. Detail is engraved with hatched parallel cuts instead of tonal shading. There is no
-  keyline; the mark sits on a roundel or a plain field.
-- **Shape:** classical proportion and symmetry wherever it can be had, like a coin or a medal.
-- **Subject:** the head in strict profile, noble and calm, with detail carved in parallel lines. A medal struck,
-  not a cartoon.
-- **Letters:** Roman inscriptional capitals with bracketed serifs. The subject enters a letter as an engraved
-  emblem *within* its counter, or as a refined terminal.
-- **Composition:** a roundel or medallion, centred, with generous margin.
-- **Scale:** at 48 px the hatching becomes a tone. The profile silhouette must carry the mark on its own.
-- **Never:** aggression, italics, fat outlines, more than three inks.
+- **Mood:** timeless, dignified, understated, old-money sport.
+- **Palette:** muted classics (navy, oxblood, bottle green, old gold, bone). Never neon.
+- **Form and value:** balanced and often symmetrical; refined shading with engraved-line detail where it helps; a
+  fine keyline or none; roundels and medallions used when they serve the mark.
+- **Influences:** historic baseball and hockey identities, coinage, pre-war athletic clubs, team crests that have not
+  changed in a century.
+- **Letters:** Roman and classic serif capitals, finely drawn, with real contrast; elegant monograms.
+- **With the subject:** noble, composed, sculptural; power held in reserve.
+- **Risks it takes:** restraint as a statement (a single elegant line or a quiet profile), letting craftsmanship carry
+  the mark.
+- **Pitfalls:** gimmicks, cartoon expressions, trendy effects.
 
 ### Splash Studio
-- **Palette:** three bright candy colours plus black. They should be cheerful and contrasting (cherry, sky,
-  sunflower, mint, grape).
-- **Line:** a black outline on everything, about 10 px, with rounded joins. There is one white highlight shape on
-  each big form.
-- **Shape:** puffy, bouncy and round, with exaggerated proportions: a big head, a small body.
-- **Subject:** face on, full of personality: a grin, big eyes, one trait exaggerated hugely.
-- **Letters:** fat, inflated, cartoon letters with a black outline and a drop shadow cast down and to the right.
-  The subject's part becomes the bouncy letter itself.
-- **Composition:** a burst or a splat may sit behind. The marks are lively and slightly off-kilter.
-- **Scale:** the outline holds everything together at 48 px.
-- **Never:** menace, thin lines, heraldry.
+- **Mood:** joyful, loud, irresistible, the mascot everyone buys a cap for.
+- **Palette:** bright and fun, three or four saturated colours with a dark outline colour and white highlights.
+- **Form and value:** round, bouncy, exaggerated proportions; glossy two-tone shading with bold highlights; a thick
+  outline.
+- **Influences:** the best minor-league and spring-league character brands, mascot logos that are cheeky but
+  professionally illustrated.
+- **Letters:** fat, bouncy display letters with weight and personality, shadows and a hint of 3D.
+- **With the subject:** a big personality and expression (a grin, a roar with attitude, a wink), one trait pushed
+  far.
+- **Risks it takes:** humour, surprise and attitude.
+- **Pitfalls:** childishness, sloppy shapes, menace without charm.
 
 ### Banner & Script
-- **Palette:** three colours, old-ballpark (navy, red, cream, kelly green, gold), plus the cream ground of a
-  ribbon.
-- **Line:** a ground-colour keyline about 8 px. A thin inner pinstripe on ribbons.
-- **Shape:** swept and flowing, with motion lines trailing back.
-- **Subject:** in motion, swept back for speed, in three-quarter profile. Its trailing part (tail, mane, wing) is
-  the swash.
-- **Letters:** a connecting script capital with a swash that sweeps back under, like ballpark tail-script. The
-  subject's part is the swash or the tail of the letter.
-- **Composition:** a ribbon or an underline is allowed. Never a shield. The marks are horizontal and dynamic.
-- **Scale:** the swashes stay thick enough (at least 14 px at 512) to read at 48 px.
-- **Never:** blocky geometry, badges with corners.
+- **Mood:** nostalgic, warm, motion and summer evenings, Americana.
+- **Palette:** ballpark classics (navy, red, cream, kelly green, gold).
+- **Form and value:** flowing, swept and horizontal; the subject in motion with trailing strokes; vintage two-tone
+  shading; a cream keyline with a dark edge.
+- **Influences:** classic baseball tail scripts, swash-and-underline wordmarks, vintage pennants and patches.
+- **Letters:** connecting script capitals with tails and swashes, and athletic serifs.
+- **With the subject:** caught at full speed or in a swing, three-quarter view, with energy flowing backwards.
+- **Risks it takes:** big expressive swashes; subject and letter flowing as one line.
+- **Pitfalls:** stiffness, blocky geometry, cluttered underlines.
 
 ### Deco House
-- **Palette:** a gold or metallic tone on a deep ground (jet, ink blue, emerald, burgundy), plus one hairline
-  colour.
-- **Line:** an inline (a thin light line inside the thick strokes). Thick stems contrast with hairlines. No outer
-  keyline.
-- **Shape:** strict symmetry, stepped and fanned geometry, octagons and sunrays, with cut corners.
-- **Subject:** face on, as a stylised medallion: geometric planes and fanned rays (a mane, feathers, horns made
-  into rays).
-- **Letters:** deco capitals, tall and narrow, with high-waisted crossbars and inline stems. Square-sitting letters
-  are preferred.
-- **Composition:** centred and stacked, inside an octagon, a stepped frame or a sunburst, and symmetric about the
-  vertical.
-- **Scale:** the inline drops out below about 64 px, and the mark must not depend on it.
-- **Never:** asymmetry, organic roughness, script.
+- **Mood:** glamorous, luxurious, metropolitan, the club as a grand hotel.
+- **Palette:** metals (gold, champagne, chrome) on deep jewel grounds (jet, emerald, burgundy, midnight blue).
+- **Form and value:** strong symmetry, stepped and fanned geometry, sunrays, chevrons; polished metal shading with
+  bright highlights; a thin inline.
+- **Influences:** 1920s and 1930s art deco architecture, ocean liners, cinema palaces, luxury badges.
+- **Letters:** tall deco capitals with high waists and inlines; elegant stacked monograms.
+- **With the subject:** stylised and heroic, like a hood ornament or a building's relief.
+- **Risks it takes:** the subject turned into architecture, radical symmetry.
+- **Pitfalls:** fussiness, flat cut-outs with no metal, illegibility.
 
 ### Frontier Signs
-- **Palette:** earthy and weathered (rust, saddle brown, sage, sand, faded red), with at most three inks.
-- **Line:** cut like a woodcut: gouge marks, chisel-edged highlights. No keyline. The edges are hand-cut, not
-  mechanical.
-- **Shape:** rugged and sturdy, with flared, Tuscan-serif forms.
-- **Subject:** side on, like a brand burnt into leather or a carved trade sign. The detail is chisel cuts.
-- **Letters:** Tuscan or Clarendon western capitals with flared, split terminals. The subject comes in as a
-  carved part (a horn, a tail) or as a brand-iron mark.
-- **Composition:** a plank, a star, horseshoe forms, a brand. Grounded and horizontal.
-- **Scale:** the chisel cuts merge at 48 px, so the big masses must carry the mark.
-- **Never:** neon, slick gloss, perfect geometry.
+- **Mood:** rugged, weathered, independent, outdoors.
+- **Palette:** earth and leather (rust, saddle brown, sage, sand, faded red, slate), with at most four colours.
+- **Form and value:** sturdy, grounded forms; texture from carved or etched cuts that describe the form; hand-cut
+  edges; plank, star and brand shapes when they help.
+- **Influences:** western trade signs, national park posters, branding irons, rodeo and outdoor-goods badges.
+- **Letters:** Tuscan, Clarendon and western capitals with flared and split serifs; ranch-brand ligatures.
+- **With the subject:** wild and powerful in its landscape; strong anatomy; carved detail.
+- **Risks it takes:** texture, rough edges, rustic warmth in a slick league.
+- **Pitfalls:** neon, gloss, mechanical perfection.
 
 ### Old Guild
-- **Palette:** heraldic tinctures only: one metal (or as gold, argent as silver-white) and one or two colours
-  (gules red, azure blue, vert green, sable black, purpure purple). Colour is never placed on colour and metal is
-  never placed on metal.
-- **Line:** a dark contour line about 5 px, with interior detail in fine heraldic lines.
-- **Shape:** the heraldic stylisation: spiky, flamelike, emblematic, with every part clearly separated.
-- **Subject:** in a heraldic attitude (rampant, a head erased with torn edges, displayed), with tongue, claws and
-  horns in a contrasting tincture (armed and langued).
-- **Letters:** blackletter or broad-nib capitals with pointed flares. The subject is set as a charge *on* the
-  letter, or the letter is set on a field behind it.
-- **Composition:** an escutcheon (shield) or a free-standing charge, upright.
-- **Scale:** the parts are clearly separated so the mark stays legible at 48 px.
-- **Never:** cute, soft, gradients, colour on colour.
+- **Mood:** ancient, proud, ceremonial, centuries of honour.
+- **Palette:** heraldic tinctures: one metal (gold or silver-white) with one or two colours (red, blue, green, black,
+  purple). Colour is never placed on colour.
+- **Form and value:** heraldic stylisation, spiky and flamelike; parts clearly separated; a dark contour with fine
+  interior lines; shields and free-standing charges.
+- **Influences:** European football crests, civic and royal arms, guild badges.
+- **Letters:** blackletter and broad-nib capitals; crowned monograms.
+- **With the subject:** heraldic attitudes (rampant, salient, a head erased), fierce, with tongue and claws in a
+  contrasting tincture.
+- **Risks it takes:** full heraldic drama.
+- **Pitfalls:** softness, gradients, the wrong animal (a bear is not a lion).
 
 ### Blockhaus
-- **Palette:** two flat colours with high contrast, from a modernist palette (signal red, black, off-white, cobalt,
-  ochre).
-- **Line:** none. Shapes meet edge to edge or are separated by gaps of an even width (about 12 px).
-- **Shape:** pure geometry: circles, squares, 45° angles and even stroke weight.
-- **Subject:** reduced to the fewest geometric pieces that still read. Built from parts with even gaps.
-- **Letters:** geometric sans built on a grid with even stroke widths. The subject is *cut into* the letter
-  (stripes, pips, notches) or the letter is built from the subject's geometric parts.
-- **Composition:** a hexagon, square or circle, or no ground at all. Grid-aligned.
-- **Scale:** the reduction makes these the best at 24 px. The gaps never drop below 10 px at 512.
-- **Never:** outlines, texture, ornament, more than two inks plus the ground.
+- **Mood:** clever, modern, confident, reduced.
+- **Palette:** two or three flat colours with strong contrast (signal red, black, off-white, cobalt, ochre).
+- **Form and value:** bold geometric simplification with smart negative space; an even weight; flat or a single
+  shadow value. Reduction, never primitiveness.
+- **Influences:** modernist identity design, Olympic pictograms, minimal contemporary club rebrands.
+- **Letters:** geometric grotesk capitals, perfectly constructed; monograms that share strokes.
+- **With the subject:** the fewest shapes that still read instantly as that exact animal, with real anatomy reduced,
+  not invented.
+- **Risks it takes:** a single clever idea (a negative-space reveal, a letter that is also the animal).
+- **Pitfalls:** robot faces, icons that could be anything, clip-art.
 
 ### Tubeworks
-- **Palette:** two neon tube colours (hot pink, cyan, lime, amber, violet) on night (deep navy or black), plus the
-  glow (a darker tint of each tube colour around it).
-- **Line:** every line is a tube of even width (about 18 px at 512) with rounded ends and a thin white core down
-  its middle. There is a glow halo behind each tube.
-- **Shape:** continuous bent lines, as a sign-maker would bend glass.
-- **Subject:** drawn as an outline in tubes. Its features are made from the fewest continuous bends.
-- **Letters:** monoline neon script or sans built from one continuous tube where possible. The subject's part is
-  one continuous bend of the letter.
-- **Composition:** a night ground plate (a rounded rectangle or a circle) is always behind, as a sign's backboard.
-- **Scale:** tubes thick enough to read at 48 px. At most about five separate tubes.
-- **Never:** filled solid masses with no tube, hard angular facets.
+- **Mood:** electric, nocturnal, retro-futurist, the city after dark.
+- **Palette:** electrics (hot pink, cyan, violet, lime, amber) on deep night (navy, black, purple), with chrome.
+- **Form and value:** sleek, fast forms; chrome and glow shading; neon lines as accents and rim light on solid,
+  well-drawn forms; speed streaks.
+- **Influences:** 1980s synth and arcade culture, neon nightlife signage, retro-futurist expansion-team identities.
+- **Letters:** chrome italic and neon script capitals; letters with glow and gleam.
+- **With the subject:** sleek and powerful, lit by neon from the side, fierce in shadow.
+- **Risks it takes:** a full night-time palette, glow, cinematic lighting.
+- **Pitfalls:** stick-figure line drawings, weak forms hidden behind glow.
 
-## The art director's checklist (from the Paradise Bears pilot)
+## The file rules
 
-Every set gets one art-direction round before it goes to the owner. The pilot's corrections were the same few
-mistakes, again and again. Hold every mark to these:
+The canvas is 512 × 512. Every part stays at least 16 px inside the edge, so nothing is ever cut off. Use
+`viewBox="0 0 512 512"` and `<path>` elements only, in absolute coordinates: no groups, transforms, strokes, gradients,
+text or images. Each path is filled with one of the set's palette colours, at most six inks. Shading and highlights are
+separate shapes painted in order. `data-cut="1"` cuts through what is under it. The fill rule is nonzero.
 
-1. **The subject is that subject, not a cousin.** Check the silhouette against the real animal or thing. The pilot's
-   misses:
-   - a bear with a mane reads as a lion;
-   - a long flat snout reads as a boar or a dog;
-   - trailing swashes off a body read as tentacles;
-   - an octagon head with triangle brows reads as a robot or an owl.
+## The art director's checklist
 
-   Get the defining anatomy right (skull shape, muzzle length, ear placement, the hump, the beak, the horns).
-2. **The subject letter is built, not decorated.** A part of the subject *becomes* a stroke, or the letter *becomes*
-   the subject's form. Ears or a crown sat on top of a letter is a picture stuck on a letter. The letter must still
-   read first at 48 px, so keep a counter.
-3. **An ornament joins the letter's outline.** A crown, rays or ears that belong to a letter grow out of its strokes:
-   one silhouette, one keyline. They do not float as a separate object.
-4. **The two-letter mark is a designed monogram.** Shared stems, a true interlock, or a deliberate stack. Never one
-   letter laid over another.
-5. **Four distinct ideas.** The four marks of a set are four different ideas in one hand. Do not reuse the theme's
-   motif for the dual unless it is clearly the strongest option.
-6. **The action mark is big and clear.** The head fills the frame. Parts that compete (a paw over the face, a jaw
-   against a fist) are separated so each has its own silhouette. Use fewer, bigger details: a fringe of many small
-   tufts or teeth turns to noise at 48 px.
-7. **Nothing swallows the letter at 24 px.** A splash, a burst or a sunburst sits behind or below the letter, smaller
-   than it, and the letter's silhouette stays clean.
-8. **Tell parts apart.** A claw is thick at the root and hooked. A feather is thin and straight. A fang is not a beak.
+1. **It sells.** Would a club's board buy it as a major-league mark, beside the league's best? If not, what would make
+   it?
+2. **The right subject.** The anatomy is that animal's, not a cousin's: skull, muzzle, ears, hump, horns, beak, tail.
+   A bear with a mane is a lion.
+3. **A strong silhouette and a focal point.** It reads as a shape at 48 px, with the eye drawn to one place.
+4. **A real value structure.** Light, mid and shadow describe the form, and the highlights are placed on purpose. Not
+   flat cut-outs.
+5. **One system.** The action mark and the head are the same character. The letters share one hand. The palette and
+   keyline are consistent.
+6. **Built, not stuck on.** In the subject letter, the subject is structural. Ornaments grow from the letter's outline.
+7. **A designed monogram.** The two letters interlock or share strokes; they are not laid over each other.
+8. **Clean at 24 px.** The main shape survives. Nothing swallows the letter.
