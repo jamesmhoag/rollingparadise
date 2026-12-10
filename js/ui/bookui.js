@@ -5,7 +5,7 @@ import { DEBUG } from './debugflags.js';
 import { h, btn, tip } from './core.js';
 import { tv } from './tv.js';
 import { beforeBet, liveGame, cutAt, snow, forgetStudios } from './channels/index.js';
-import { statNetChannel } from './channels/statnet.js';
+import { sportnetChannel } from './channels/sportnet.js';
 import { playedOn, forgetPlayed } from '../played.js';
 import { devOn } from './dev.js';
 import { ready, soon } from './channels/soon.js';
@@ -130,7 +130,7 @@ export function betTracker(run, keys, nowOf) {
 export function remoteEl(getRow, step, dev = false, o = {}) {
   const set = () => getRow()?.set, b = (txt, fn, tipKey, cls = '') => btn(txt, () => { const s0 = set(); if (s0) fn(s0, getRow()); upd(); }, () => tx(tipKey), `rm-b ${cls}`);
   const pp = b('❚❚', (s0) => (s0.remote.paused ? s0.remote.play() : s0.remote.pause()), 'book.rm.pause.tip', 'rm-round'), liveB = b(tx('book.rm.live'), (s0) => s0.remote.live(), 'book.rm.live.tip', 'rm-live');
-  const statB = b(tx('book.rm.stats'), (s0, r) => { if (s0.channel?.statNet) { if (r.live) s0.tune(...r.live); return; } r.statCh ??= statNetChannel(r.ev); s0.tune(r.statCh, () => (Date.now() / 1000) % 1e6); }, 'book.rm.stats.tip', 'rm-stats');
+  const statB = b(tx('book.rm.stats'), (s0, r) => { if (s0.channel?.statNet) { if (r.live) s0.tune(...r.live); return; } r.statCh ??= sportnetChannel({ events: o.events || (() => [r.ev]) }, { game: r.ev }); s0.tune(r.statCh, () => (Date.now() / 1000) % 1e6); }, 'book.rm.stats.tip', 'rm-stats');
   const pg = (dp, ds, txt, tipKey, cls) => b(txt, (s0) => s0.channel?.statNet && s0.channel.nav(dp, ds), tipKey, `rm-pad ${cls}`);
   const pad = h('div', { class: 'rm-dpad' }, pg(0, -1, '▲', 'book.rm.scroll.tip', 'up'), pg(-1, 0, '◀', 'book.rm.page.tip', 'lt'), h('span', { class: 'rm-ok', text: 'PG' }), pg(1, 0, '▶', 'book.rm.page.tip', 'rt'), pg(0, 1, '▼', 'book.rm.scroll.tip', 'dn'));
   const chans = h('div', { class: 'rm-chans' });
@@ -144,7 +144,7 @@ export function remoteEl(getRow, step, dev = false, o = {}) {
     statB, pad, h('div', { class: 'rm-brand', text: 'PARADISE' }));
   let chSig = '';
   const upd = () => { const r = getRow(), s0 = r?.set, onStats = !!s0?.channel?.statNet; pp.textContent = s0?.remote.paused ? '▶' : '❚❚'; liveB.classList.toggle('on', !!s0 && !s0.remote.behind);
-    const can = r?.ev?.done && r.ev.sport === 'gridiron' && r.ev.match; statB.disabled = !can; statB.classList.toggle('off', !can); statB.textContent = onStats ? tx('book.rm.game') : tx('book.rm.stats');
+    const can = !!r?.ev?.match || onStats; statB.disabled = !can; statB.classList.toggle('off', !can); statB.textContent = onStats ? tx('book.rm.game') : tx('book.rm.stats');
     pad.classList.toggle('off', !onStats); pad.querySelectorAll('button').forEach((x) => { x.disabled = !onStats; });
     const list = o.channels?.() || [], sig = list.map((c) => `${c.key}:${c.on}:${c.bet ? 1 : 0}:${c.locked ? 1 : 0}`).join('|');
     if (sig !== chSig) { chSig = sig; chans.replaceChildren(...list.map((c) => h('button', { class: `btn rm-ch${c.on ? ' on' : ''}${c.bet ? ' bet' : ''}${c.locked ? ' locked' : ''}${c.net ? ' net' : ''}`, ...(c.locked ? { 'aria-disabled': 'true' } : {}), onclick: () => { o.tune?.(c.key); upd(); }, tip: () => `<b>${c.num}. ${c.name}</b><p>${c.status || ''}</p>` }, h('i', { text: String(c.num) }), h('span', { text: c.name })))); } };

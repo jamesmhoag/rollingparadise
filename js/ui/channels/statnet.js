@@ -11,8 +11,11 @@ const LINE = 7, TOP = 24, ROWS = Math.floor((SH - TOP - 9) / LINE);
 const pad = (s, n) => String(s).padStart(n), cut = (s, n) => String(s).toUpperCase().slice(0, n);
 const clock = (q, secs) => { const left = Math.max(0, Math.round(GI.quarterSecs(q) - secs)); return `${q > 4 ? 'OT' : `Q${q}`} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; };
 // the game's sheet: every page's lines ({ text, tone })
-function sheetOf(ev) {
-  const m = GI.script(ev.match.seed, ev.field, false, true), teams = ev.field.map((x) => GRID[x.team ?? 0]), code = (k) => teams[k].code;
+const sheetOf = (ev) => gridSheet(GI.script(ev.match.seed, ev.field, false, true), ev.field.map((x) => x.team ?? 0));
+// (a Grid Iron game's sheet from its playing and its two teams' places in the league: SportNet's game pages read its
+// play by play, quarter by quarter)
+export function gridSheet(m, sides) {
+  const teams = sides.map((i) => GRID[i ?? 0]), code = (k) => teams[k].code;
   const who = (k, i) => (i != null && i >= 0 ? (teams[k].squad[i] || teams[k].bench?.[i - teams[k].squad.length])?.name ?? '?' : '?');
   const P = m.players, S = m.stats, plays = m.ev.filter((e) => e.act === 'snap' && !e.try && e.res !== 'pen');
   // (each man's longest run and catch, from the plays)

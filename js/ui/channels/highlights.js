@@ -337,6 +337,16 @@ export function matchSeg(rec, tag = null) {
   return { kind: 'match', dur: r.length, rec, segs, draw: (scr, into, sec) => r.draw(scr, Math.min(into, r.length - 1e-3)) };
 }
 
+// TV-23 a game SportNet's ledger keeps, as a rec: a league game played again from its seed and field as the league played
+// it (r.k 'L'), or a Book game from its match as the Book kept it (r.k 'B', its sides r.c), its plays from its seed
+export function keptRec(sport, r, key) {
+  if (!r || !SCRIPTS[sport]) return null; const as = sport === 'globall' ? 'clubs' : 'teams';
+  if (r.k === 'L' && r.f) return { sport, key, match: leagueGame(sport, r.seed, r.f), who: { [as]: r.f.map((x) => x.club ?? x.team) } };
+  if (r.k === 'B' && r.m) return { sport, key, match: r.m, who: { [as]: r.c || r.m.teams || [0, 1], records: r.m.records, forms: r.m.forms, streaks: r.m.streaks } };
+  return null;
+}
+// a Prize Packing bout SportNet keeps (its seed and the two, with their chances), as a rec
+export const boutRec = (b, key) => ({ sport: 'packing', key, match: costly(`bout:${b.seed}:${b.f.map((x) => x.name).join('|')}`, () => pkScript(b.seed, b.f.map((x) => ({ p: x.p })))), who: { names: b.f.map((x) => x.name), animals: b.f.map((x) => x.animal) } });
 // A game from around the league, for the shows before a bet (HL-11): two sides picked by the seed (a race: the field
 // the seed draws, FastCar on the day's track), played from the seed. → a rec, as recOf() gives for the Book's games
 export const leagueRec = (sport, seed, track = null, side = null) => costly(`league:${sport}:${seed >>> 0}:${track}:${side}`, () => playLeague(sport, seed, track, side));

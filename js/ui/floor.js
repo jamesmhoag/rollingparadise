@@ -2,7 +2,7 @@
 import { h, syncList, openPanel, closePanel, toast, btn, tween, pulse, swapText, guided, tip } from './core.js';
 import { tv } from './tv.js';
 import { devShopRow, devOn } from './dev.js';
-import { statNetChannel } from './channels/statnet.js';
+import { sportnetChannel } from './channels/sportnet.js';
 import { follow, finishIfOver, startAtFor, gameNow, betTracker, remoteEl, ticketEl, draftEl, parlayChain, historyHtml, liftable, loungeScreens, ticketsOn, putBack, bookWallet, warmBook, openBook } from './bookui.js';
 import { holdUp } from './spin.js';
 import { sfx } from './sfx.js';
@@ -475,11 +475,12 @@ function bookPanel() {
   const chans = (list, big2) => [{ key: 'net', num: 0, name: tx('book.rm.net'), net: true, on: big2 && view === 'big' && netOn, bet: false, status: tx('book.rm.net.tip') },
     ...list.map((r, n) => ({ key: r.ev.key, num: n + 1, name: r.sp.name, on: big2 && view === 'big' && !netOn && r.ev.key === focus, bet: mine(r), locked: !mine(r), status: mine(r) ? statusOf(r.ev) : tx('book.rm.locked') }))];
   let netOn = false;
-  // (the network: the latest Grid Iron game on the board with its box score to show, over or going on, on the set in view)
-  const tuneNet = () => { const r = [...rows].reverse().find((x) => x.ev.sport === 'gridiron' && x.ev.match && x.ev.done) || [...rows].reverse().find((x) => x.ev.sport === 'gridiron' && x.ev.match && mine(x));
-    if (!r) { toast(tx('book.rm.net.none'), 'warn'); return; } netOn = true; goView('big', r.ev.key); r.set.tune(statNetChannel(r.ev), () => (Date.now() / 1000) % 1e6); };
+  // (TV-23 the network: SportNet's front page, on the set in view, or the first on the board)
+  const bookEvents = () => run.fs?.book?.events || [];
+  const tuneNet = () => { const r = rowOf.get(focus) || rows[0];
+    if (!r) { toast(tx('book.rm.net.none'), 'warn'); return; } netOn = true; goView('big', r.ev.key); r.netCh ??= sportnetChannel({ events: bookEvents }); r.set.tune(r.netCh, () => (Date.now() / 1000) % 1e6); };
   const tuneTo = (key) => { if (key === 'net') return tuneNet(); const r = rowOf.get(key); if (!r || !mine(r)) { toast(tx('book.rm.locked'), 'warn'); return; } if (netOn && r.live) r.set.tune(...r.live); netOn = false; goView('big', key); };
-  const remote = remoteEl(() => rowOf.get(focus), (d) => step(d), devOn(), { channels: () => chans(rows, true), tune: tuneTo });
+  const remote = remoteEl(() => rowOf.get(focus), (d) => step(d), devOn(), { channels: () => chans(rows, true), tune: tuneTo, events: bookEvents });
   // (BK-31 the big screen as tall as the window lets it be, top to bottom; the remote and the bet tracker down its left,
   // your receipts down its right; the board to bet on under it)
   void bbTrack; const big = h('div', { class: 'bigboard' }, bbPick, h('div', { class: 'bb-stage' }, h('div', { class: 'bb-side bb-left' }, remote.el), h('div', { class: 'bb-screen' }, bbFrame), h('div', { class: 'bb-side bb-right' }, bbWallet, bbTickets)),

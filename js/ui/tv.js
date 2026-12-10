@@ -49,6 +49,7 @@ function glScreen(canvas) {
   const U = Object.fromEntries(['src', 'time', 'power', 'flick'].map((n) => [n, gl.getUniformLocation(pr, n)]));
   gl.uniform2f(U.src, TV_W, TV_H);
   return {
+    src(w, h) { gl.uniform2f(U.src, w, h); }, // (a channel drawn finer than the broadcast's pixels: TV-23)
     upload(img) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); },
     // let the GPU have the context back (a browser keeps only so many: the Book's wall and the lounge's screens would use them up)
     dispose() { try { gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* already gone */ } },
@@ -80,19 +81,22 @@ const wake = (set) => { live.add(set); if (!looping && typeof requestAnimationFr
 export function tv({ gl: useGl = true, label = '' } = {}) {
   let pic = h('canvas', { class: 'tv-picture', width: TV_W * 4, height: TV_H * 4 });
   const el = h('div', { class: 'tv' }, h('div', { class: 'tv-bezel' }, h('div', { class: 'tv-screen' }, pic, h('div', { class: 'tv-glass' })), h('i', { class: 'tv-led' }), label ? h('span', { class: 'tv-badge', text: label }) : null));
-  const scr = screen(TV_W, TV_H), low = document.createElement('canvas'); low.width = TV_W; low.height = TV_H;
-  const lctx = low.getContext('2d'), img = lctx.createImageData(TV_W, TV_H);
+  // (TV-23 the picture's resolution is the channel's: the broadcasts' 160 × 120, or finer for a channel that asks (res 2:
+  // SportNet's pages, 320 × 240), the tube's own curve, scanlines and mask over it either way)
+  let res = 1, scr = screen(TV_W, TV_H); const low = document.createElement('canvas'); low.width = TV_W; low.height = TV_H;
+  const lctx = low.getContext('2d'); let img = lctx.createImageData(TV_W, TV_H);
   let crt = useGl ? glScreen(pic) : null, lost = false; const flat = crt ? null : pic.getContext('2d'); el.classList.toggle('nogl', !crt);
+  const resize = (r) => { r = Math.max(1, Math.round(r || 1)); if (r === res) return; res = r; scr = screen(TV_W * r, TV_H * r); low.width = TV_W * r; low.height = TV_H * r; img = lctx.createImageData(low.width, low.height); crt?.src(low.width, low.height); fit(); };
   // (a set given back its context while off the page (moved off the wall a while) gets a fresh picture when it is on the
   // page again: a new canvas and context in the old one's place, rather than a dead white tube)
-  const revive = () => { if (!lost || !el.isConnected) return; const np = h('canvas', { class: 'tv-picture', width: pic.width, height: pic.height }); np.style.cssText = pic.style.cssText; pic.replaceWith(np); pic = np; crt = glScreen(pic); lost = false; fresh = true; lastPic = -1; if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(pic); };
+  const revive = () => { if (!lost || !el.isConnected) return; const np = h('canvas', { class: 'tv-picture', width: pic.width, height: pic.height }); np.style.cssText = pic.style.cssText; pic.replaceWith(np); pic = np; crt = glScreen(pic); crt?.src(low.width, low.height); lost = false; fresh = true; lastPic = -1; if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(pic); };
   let view = { off: 0, held: null }; // (TV-20 the remote: what the viewer is watching against the live clock: paused, rewound, caught up)
   let channel = null, clock = () => 0, onEnd = null, ended = false, on = false, power = 0, lastPic = -1, paused = false, fresh = true, glowAt = -1, glowKey = '';
   const phase = (phases++ * 0.381966) % 1; // (its moment in each 24th of a second)
   // (the glass is drawn near the size it is shown, two to four of its pixels to one of the picture's, a whole number so
   // every pixel is the same size: a set on the wall is a third the size of one held up close, and the CRT pass is paid
   // per pixel)
-  const fit = () => { const r = pic.getBoundingClientRect(); if (!r.width) return; const W = TV_W * Math.max(2, Math.min(4, Math.round((r.width * Math.min(2, globalThis.devicePixelRatio || 1)) / TV_W)));
+  const fit = () => { const r = pic.getBoundingClientRect(); if (!r.width) return; const PW = TV_W * res, W = PW * Math.max(2, Math.min(4, Math.round((r.width * Math.min(2, globalThis.devicePixelRatio || 1)) / PW)));
     if (W !== pic.width) { pic.width = W; pic.height = Math.round((W * TV_H) / TV_W); fresh = true; } };
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(pic);
   // (a set out of sight, scrolled off the wall or behind the page's own tab, draws nothing: its clock runs on, and its
@@ -100,8 +104,22 @@ export function tv({ gl: useGl = true, label = '' } = {}) {
   let seen = true, movedAt = -1;
   if (typeof IntersectionObserver !== 'undefined') new IntersectionObserver((es) => { const was = seen; seen = es.some((e) => e.isIntersecting); if (seen && !was) { lastPic = -1; fresh = true; revive(); if (on) wake(set); } }).observe(el); // (back in sight, perhaps put back on the page: drawing again)
   const hidden = () => !seen || (typeof document !== 'undefined' && document.hidden);
+  // TV-23 a channel that can be used, not only watched (SportNet): the pointer on the glass is taken back through the
+  // tube's curve to the picture's own pixel and handed to it (pointer(kind, x, y): 'move', 'click', 'wheel' (dy), 'leave'),
+  // and the picture drawn again at once; the channel says where it is a link (cursor(x, y)), for the hand
+  const curveBack = (fx, fy) => { let x = fx * 2 - 1, y = fy * 2 - 1; const cx = x * (1 + y * y * 0.045), cy = y * (1 + x * x * 0.045); x = (cx / 1.045) * 0.5 + 0.5; y = (cy / 1.045) * 0.5 + 0.5; return [x * scr.w, y * scr.h]; };
+  const point = (kind, e, extra) => {
+    if (!channel?.pointer) return; const r = pic.getBoundingClientRect(); if (!r.width) return;
+    const [x, y] = crt ? curveBack((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height) : [((e.clientX - r.left) / r.width) * scr.w, ((e.clientY - r.top) / r.height) * scr.h];
+    if (channel.pointer(kind, Math.floor(x), Math.floor(y), extra) && kind !== 'move') e.preventDefault?.();
+    if (kind === 'move') el.style.cursor = channel.cursor?.(Math.floor(x), Math.floor(y)) ? 'pointer' : ''; else lastPic = -1;
+  };
+  el.addEventListener('click', (e) => point('click', e));
+  el.addEventListener('pointermove', (e) => point('move', e));
+  el.addEventListener('pointerleave', (e) => { if (channel?.pointer) { channel.pointer('leave', -1, -1); el.style.cursor = ''; } void e; });
+  el.addEventListener('wheel', (e) => { if (channel?.pointer) { point('wheel', e, e.deltaY); e.preventDefault(); } }, { passive: false });
   const set = {
-    el, scr,
+    el, get scr() { return scr; },
     get channel() { return channel; }, get on() { return on; },
     // what it shows: a channel, the clock it reads (seconds into it) and what to do when it ends
     // TV-20 the remote: pause, play, back a few seconds, back to live (dev: on to the next segment, live or not)
@@ -114,7 +132,7 @@ export function tv({ gl: useGl = true, label = '' } = {}) {
       live() { view = { off: 0, held: null }; lastPic = -1; },
       skip(to) { const now = view.held ?? clock() + view.off; view.held = null; view.off = Math.max(view.off, to - clock()); void now; lastPic = -1; },
     },
-    tune(ch, clk, end) { revive(); view = { off: 0, held: null }; channel = ch; clock = clk || (() => 0); onEnd = end || null; ended = false; lastPic = -1; fresh = true; if (on) wake(set); return set; },
+    tune(ch, clk, end) { revive(); resize(ch?.res); if (!ch?.pointer) el.style.cursor = ''; view = { off: 0, held: null }; channel = ch; clock = clk || (() => 0); onEnd = end || null; ended = false; lastPic = -1; fresh = true; if (on) wake(set); return set; },
     // turn it on or off (instant: no tube animation, as when a screen is already on when you walk up)
     power(want, instant) { revive(); on = !!want; if (instant) power = on ? 1 : 0; el.classList.toggle('on', on); wake(set); return set; },
     pause(p) { paused = !!p; },

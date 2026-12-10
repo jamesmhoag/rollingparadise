@@ -27,7 +27,7 @@ import { GRID } from './content/gridteams.js';
 import { DRIVERS } from './content/drivers.js';
 import { CIRCUIT, TRACKS, REF_LAP } from './sport/track.js';
 import * as BR from './sport/beastrace.js';
-import { playedOn } from './played.js';
+import { playedOn, once, simKey } from './played.js';
 import { BEASTS, styleOf } from './content/beasts.js';
 import { JOCKEYS, SILKS } from './content/jockeys.js';
 import { archive } from './archive.js';
@@ -963,6 +963,7 @@ function recordMatch(field, winner, all = savedRecords(), save = true) {
 // A league day: everyone wrestles someone of their weight class, paired at random, but for 2, 4, 6 or 8 who sit it out (so lifetime match
 // counts drift apart). `played`: the names already in a match today (the one on your TV), left out of the draw. Each
 // winner is drawn from the real chances. Seeded by the run, the floor and the day, so it costs the run's dice nothing.
+const netBouts = [];
 export function leagueDay(run, played = [], day = 0) {
   if (!store()) return 0; // (nowhere to keep it: nothing to play for)
   const rng = new RNG(((run.seed >>> 0) + Math.imul(run.floor || 1, 7919) + Math.imul(day + 1, 104729)) >>> 0), all = savedRecords();
@@ -972,9 +973,10 @@ export function leagueDay(run, played = [], day = 0) {
   const go = rng.shuffle(pairs).slice(0, Math.max(0, pairs.length - out / 2));
   for (const [a, b] of go) {
     // (each of them a match played, shoot by shoot, not a draw: sport/packing.js)
-    const p = packingChance(packingPrice(a.name, b.name));
-    recordMatch([a, b], scriptPacking(rng.int(2 ** 31), [{ p }, { p: 1 - p }]).winner, all, false);
+    const p = packingChance(packingPrice(a.name, b.name)), sd = rng.int(2 ** 31), M = scriptPacking(sd, [{ p }, { p: 1 - p }]);
+    recordMatch([a, b], M.winner, all, false); netBouts.push({ f: [a, b].map((x, k) => ({ name: x.name, animal: x.animal, p: k ? 1 - p : p })), w: M.winner, seed: sd, cls: D.classOf(a) });
   }
+  netEvent({ sport: 'packing', league: true, day: CAL.calendar().day ?? 0, bouts: netBouts.splice(0) }); // (TV-23 the league's day, for SportNet)
   try { store()?.setItem(RECORD_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ }
   return go.length;
 }
@@ -1050,10 +1052,12 @@ function league(key, list, tune, G, markets, [pf, pd]) {
   // SL-2 one game of the day played out where nobody bet on it (or before the Book opened): from a seed, never drawn
   const playOne = (seed, names) => {
     if (!store()) return null; const go = names.map((n) => list.find((x) => x.name === n)), rng = new RNG(seed >>> 0), all = saved(), p = chance(price(names[0], names[1]));
-    const m = G.play(rng.int(2 ** 31), go.map((x, k) => ({ name: x.name, [G.as]: list.indexOf(x), p: k ? 1 - p : p })));
+    const inner = rng.int(2 ** 31), fld = go.map((x, k) => ({ name: x.name, [G.as]: list.indexOf(x), p: k ? 1 - p : p })), m = G.play(inner, fld);
+    last = { seed: inner, field: fld }; // (TV-23 what plays it again: SportNet's game pages and highlights)
     record(names, m.score, m.winner, all, false); if (G.id) seasonGame(G.id, names, m, go.map((x) => list.indexOf(x))); keep(all); return m;
   };
-  return { stats, price, chance, field, record, day, playOne, list, home: G.home ?? 0 };
+  let last = null;
+  return { stats, price, chance, field, record, day, playOne, list, home: G.home ?? 0, get last() { return last; } };
 }
 const GLL = league('rollingparadise.clubs.v1', CLUBS, () => D.TUNING.globall, { id: 'globall', play: GL.script, as: 'club' }, GL.GL_MARKETS, [6271, 92821]);
 export const clubStats = GLL.stats, globallPrice = GLL.price, globallChance = GLL.chance, clubDay = GLL.day;
@@ -1071,6 +1075,7 @@ export function seasonGame(sport, names, match, idx = null) {
   if (!store() || !['globall', 'kickball', 'dribblehoops', 'gridiron'].includes(sport)) return;
   const sheet = sheetOf(sport, match, { clubs: idx }); if (!sheet) return;
   try { store().setItem(SEASON_KEY, JSON.stringify(addSeason(season(), sport, names, sheet))); } catch { /* storage unavailable */ }
+  netSeasonGame(sport, names, sheet);
 }
 // a side's key players this season, best first ({ name, num, gp, say }), for the pregame and the desk
 export const keyPlayers = (sport, team, n = 2) => keyOf(season(), sport, team, n);
@@ -1274,7 +1279,7 @@ function toAnnals(sport, st) {
 // the table and the bracket are whole before today's games are drawn up
 export function catchUp(sport, today) {
   if (!keeps(sport) || !store()) return 0; const ph = CAL.phaseOf(sport, today), from = Math.max(CAL.seasonStart(sport, ph.season), today - CAL.yearOf(sport)); let n = 0;
-  for (let d = from; d < today; d++) gamesToday(sport, d).forEach((pair, j) => { if (played(sport, d, j)) return; opened(sport, d); const m = LEAGUES[sport]().playOne(gameSeed(d, { sport, j, pair }), pair); if (m) { noteResult(sport, d, j, pair, m.score, m.winner); n++; } });
+  for (let d = from; d < today; d++) gamesToday(sport, d).forEach((pair, j) => { if (played(sport, d, j)) return; if (playKept(sport, d, j, pair, gameSeed(d, { sport, j, pair }))) n++; });
   return n;
 }
 // where a kept league stands on a day, for the screens: { phase, season, week, day, table, bracket }
@@ -1287,12 +1292,50 @@ export function dayGames(day) { return CAL.TEAM_SPORTS.flatMap((sport) => { cons
 // the slate's games a floor's Book offers (the day's slate dealt round the four floors, the fourth's share on every one after it)
 export function slateFor(day, floor) { const sl = dayGames(day).filter((g) => !g.early); return sl.filter((_, i) => (i % 4) + 1 === Math.min(4, Math.max(1, floor | 0))); }
 const gameSeed = (day, g) => seedOf(g.sport, day, g.j, ...g.pair);
+// a game of a league's day played (nobody's bet on it): its season opened, the game played from its seed, counted for a
+// kept league's season, and into SportNet's ledger with what plays it again (TV-23)
+function playKept(sport, day, j, pair, seed) {
+  opened(sport, day); netAt = day; const L = LEAGUES[sport](), m = L.playOne(seed, pair); netAt = null;
+  if (m) { noteResult(sport, day, j, pair, m.score, m.winner); netGame(sport, day, j, pair, m, { k: 'L', seed: L.last?.seed, f: L.last?.field }); }
+  return m;
+}
+// ---------- TV-23 SportNet's ledger: every league game played, by season, kept in this browser ----------
+// For each team league, a season's games as a kept league's season store has them ({ 'day:j': { p, s, w } }: the
+// standings are read off them the same way, sport by sport) and, for each, what plays it again (r: a league game's
+// seed and field, or a Book game's match). The seasons before the last two are let go. Every finished game on the
+// Book of every other sport (a card of bouts, a race, a card of races) goes in its events, the newest first, as do the
+// Prize Packing league's matches; and each team league's players' numbers by season (seasonGame), so the leaders and
+// the team stats are this season's.
+const NET_KEY = (sport) => `rollingparadise.league.net.${sport}`, NET_EVENTS = 'rollingparadise.league.net.events', NET_STATS = 'rollingparadise.league.net.stats', NET_KEEP = 2, NET_EVENTS_MAX = 120;
+let netAt = null; // (the day of the game being played, for its players' numbers' season)
+export const netLedger = (sport) => readJSON(NET_KEY(sport), { seasons: {} });
+const keepRecent = (o, n) => { for (const k of Object.keys(o).map(Number).sort((a, b) => b - a).slice(n)) delete o[k]; return o; };
+function netGame(sport, day, j, pair, m, r) {
+  if (!store() || !m) return; const ph = CAL.phaseOf(sport, day); if (!ph.on) return;
+  const L = netLedger(sport), S = (L.seasons[ph.season] ||= { games: {} }); S.games[`${day}:${j}`] = { p: pair, s: m.score, w: m.winner, r };
+  keepRecent(L.seasons, NET_KEEP); writeJSON(NET_KEY(sport), L);
+}
+export const netEvents = () => readJSON(NET_EVENTS, []);
+function netEvent(e) { if (!store()) return; const all = netEvents(); all.unshift({ ...e, at: Date.now() }); writeJSON(NET_EVENTS, all.slice(0, NET_EVENTS_MAX)); }
+// a team league's players' numbers in a season ({ [team]: { [player]: line } }); null where none are kept
+export const netStats = (sport, season) => readJSON(NET_STATS, {})[sport]?.[season] || null;
+function netSeasonGame(sport, names, sheet) {
+  const day = netAt ?? CAL.calendar().day ?? 0, ph = CAL.phaseOf(sport, day); if (!ph.on) return;
+  const all = readJSON(NET_STATS, {}), S = (all[sport] ||= {}); S[ph.season] = addSeason(S[ph.season] ? { [sport]: S[ph.season] } : {}, sport, names, sheet)[sport] || {};
+  keepRecent(S, NET_KEEP); writeJSON(NET_STATS, all);
+}
+// a team league as SportNet reads it: its sides, where it is kept, which is at home
+export const leagueOf = (sport) => LEAGUES[sport]?.() || null;
+// a kept league's own season store (Kickball's: every game of its season, as its table reads them), and Grid Iron's men
+// in a season (the off-season played: gridyear.js), for SportNet's pages
+export const keptSeason = (sport) => (keeps(sport) ? readJSON(SEASON_STORE(sport), null) : null);
+export const gridRosters = (n) => GY.rostersFor(n);
 // the early games: played once (kept against the day in the calendar, so a reload or a second run that day does not play them again)
-export function startDay(run) { for (const sp of CAL.TEAM_SPORTS) catchUp(sp, run.day ?? 0); const c = CAL.calendar(); c.played ??= {}; for (const g of dayGames(run.day ?? 0)) { const k = `${g.sport}:${run.day}:${g.j}`; if (!g.early || c.played[k] || played(g.sport, run.day ?? 0, g.j)) continue; opened(g.sport, run.day ?? 0); const m = LEAGUES[g.sport]().playOne(gameSeed(run.day, g), g.pair); if (m) noteResult(g.sport, run.day ?? 0, g.j, g.pair, m.score, m.winner); c.played[k] = true; } CAL.saveCalendar(c); }
+export function startDay(run) { for (const sp of CAL.TEAM_SPORTS) catchUp(sp, run.day ?? 0); const c = CAL.calendar(); c.played ??= {}; for (const g of dayGames(run.day ?? 0)) { const k = `${g.sport}:${run.day}:${g.j}`; if (!g.early || c.played[k] || played(g.sport, run.day ?? 0, g.j)) continue; playKept(g.sport, run.day ?? 0, g.j, g.pair, gameSeed(run.day, g)); c.played[k] = true; } CAL.saveCalendar(c); }
 // a floor left: its slate games nobody bet on are played (bet ones are played by their broadcast, finishGame)
 export function closeSlate(run) {
   const evs = run.fs?.book?.events || [], c = CAL.calendar(); c.played ??= {};
-  for (const ev of evs) { if (!ev.slate || ev.bet || ev.done) continue; const k = `${ev.sport}:${ev.slate.day}:${ev.slate.j}`; if (c.played[k] || played(ev.sport, ev.slate.day, ev.slate.j)) continue; opened(ev.sport, ev.slate.day); const m = LEAGUES[ev.sport]().playOne(gameSeed(ev.slate.day, ev.slate), ev.slate.pair); if (m) noteResult(ev.sport, ev.slate.day, ev.slate.j, ev.slate.pair, m.score, m.winner); c.played[k] = true; }
+  for (const ev of evs) { if (!ev.slate || ev.bet || ev.done) continue; const k = `${ev.sport}:${ev.slate.day}:${ev.slate.j}`; if (c.played[k] || played(ev.sport, ev.slate.day, ev.slate.j)) continue; playKept(ev.sport, ev.slate.day, ev.slate.j, ev.slate.pair, gameSeed(ev.slate.day, ev.slate)); c.played[k] = true; }
   CAL.saveCalendar(c);
 }
 // ---------- FastCar's drivers, and its circuit ----------
@@ -1619,6 +1662,7 @@ function betHits(ev, bet) {
 // the league's day. Nothing is paid: tickets wait to be checked. → whether it finished just now
 export function finishGame(run, ev) {
   if (!ev || ev.done || !ev.bet) return false;
+  netAt = ev.slate?.day ?? run.day ?? null; // (its players' numbers count for the season it was played in: TV-23)
   const winner = ev.match ? ev.match.winner : run.rng.weighted(ev.field.map((_, i) => i), (i) => ev.field[i].p); ev.done = true; ev.winner = winner; ev.doneAt = Date.now();
   if (ev.sport === 'packing' && ev.match?.bouts) ev.match.bouts.forEach((M, k) => recordMatch(boutField(ev, k), M.winner)); // (PP-14: every bout on the card counts)
   else if (ev.sport === 'packing') recordMatch(ev.field, winner);
@@ -1631,7 +1675,22 @@ export function finishGame(run, ev) {
   if (ev.sport === 'kickball' && ev.match) { KBL.record(ev.field.map((x) => x.name), ev.match.score, winner); if (ev.slate && !played('kickball', ev.slate.day, ev.slate.j)) noteResult('kickball', ev.slate.day, ev.slate.j, ev.field.map((x) => x.name), ev.match.score, winner); } // (SL-5 a slate game watched or bet on counts for the season)
   if (ev.sport === 'dribblehoops' && ev.match) { DHL.record(ev.field.map((x) => x.name), ev.match.score, winner); }
   if (ev.sport === 'gridiron' && ev.match) { GIL.record(ev.field.map((x) => x.name), ev.match.score, winner); if (ev.match.season != null) GSV.settle(ev.match.season, ev.match.seed, ev.field.map((x) => x.team)); }
+  netBook(run, ev); netAt = null;
   return true;
+}
+// TV-23 a Book game into SportNet's ledger: a team game with its season's (and its players' numbers, Grid Iron's too),
+// what plays it again (its match, as the Book keeps it); a card or a race into its events, with who finished where
+function netBook(run, ev) {
+  if (!ev.match) return; const day = ev.slate?.day ?? run.day ?? 0, names = ev.field.map((x) => x.name);
+  if (LEAGUES[ev.sport]) {
+    if (ev.sport === 'gridiron') { netAt = day; const sh = sheetOf('gridiron', { ...ev.match, ...once(simKey('gridiron', ev.match.seed, ev.match.s, ev.match.teams), () => GI.keptSim(ev.match.seed, ev.match.s, ev.match.teams)) }, { teams: ev.match.teams }); if (sh) netSeasonGame('gridiron', names, sh); }
+    netGame(ev.sport, day, ev.slate?.j ?? 1000 + (ev.key | 0), names, ev.match, { k: 'B', m: ev.match, c: ev.field.map((x) => x.club ?? x.team) }); return;
+  }
+  const base = { sport: ev.sport, day, key: ev.key };
+  if (ev.sport === 'packing') { const bouts = ev.match.bouts ? ev.match.bouts.map((M, k) => [M, boutField(ev, k)]) : [[ev.match, ev.field]];
+    netEvent({ ...base, bouts: bouts.map(([M, f]) => ({ f: f.map((x) => ({ name: x.name, animal: x.animal, p: x.win ?? x.p })), w: M.winner, seed: M.seed, cls: D.classOf(D.PACKERS.find((y) => y.name === f[0].name) || { lb: 0 }), end: M.end ?? null })) }); return; }
+  if (ev.sport === 'fastcar') { netEvent({ ...base, track: ev.track, season: ev.season ?? null, order: (ev.match.order || []).map((i) => ev.field[i]?.name), d: ev.field.map((x) => x.driver), seed: ev.match.simSeed ?? ev.match.seed }); return; }
+  if (ev.sport === 'beast' && ev.card) netEvent({ ...base, races: ev.card.races.map((c, k) => ({ title: raceName(c, k), order: (ev.match.races[k]?.order || []).slice(0, 4).map((i) => raceField(ev, k)[i]?.name) })) });
 }
 // a ticket is ready to check when every game on it has finished
 // TK-12 how a leg stands now: 'won' / 'lost' once its game is over; while it is on, a side's bet (the win, the line) by
