@@ -32,7 +32,7 @@ export function mirrored(spec) {
 const lerp = (a, b, t) => a + (b - a) * t;
 
 // the roller's poses, by how hard it is rolled (k: 0 slow … 1 fast) and the delivery
-function rollPoses(k, del) {
+export function rollPoses(k, del) {
   // (every roll goes along the ground, so every one is let go low: the pace is in the swing and the approach, the body
   // only a little lower for a hard one)
   const back = lerp(-42, -64, k), lean = lerp(40, 44, k), lunge = lerp(90, 95, k);
@@ -141,7 +141,7 @@ export function kickMove(tc, kind, h, foot = 'R', pace = 1, build = BUILDS.kickb
 export const KICK_START = 0.62; // (how long before contact the kick's move begins: the step in)
 // where the ball is met, against where the kicker started (the move's own space): ahead and to the kicking side
 export const KICK_AT = [0.95 * M, 0.3 * M];
-function kickPoses(kind) {
+export function kickPoses(kind) {
   const loft = { air: -8, line: 4, low: 16, push: 8, take: 0 }[kind], hi = { air: 125, line: 105, low: 85, push: 24, take: 0 }[kind];
   const arms = (l, r, el = 40, er = 45) => ({ shoulder: { L: l, R: r }, elbow: { L: { flex: el }, R: { flex: er } }, hand: 'relaxed' });
   // (ready, on the balls of the feet: knees and hips bent, the trunk forward over them, the arms loose and a little out,
@@ -349,14 +349,42 @@ function planted(Q, body, hy, fx, fz, out) {
 const CATCH = {
   crouch: { root: { tilt: 16 }, spine: { flex: 8 }, look: { flex: -14 }, hip: { flex: 100, abd: 30, rot: -20 }, knee: { flex: 120 }, ankle: { flex: 30 }, shoulder: { flex: 40, abd: 6, rot: 20 }, elbow: { flex: 60 }, fore: { pron: -20 }, wrist: { flex: -20 }, hand: 'open' },
   scoop: { root: { tilt: 44 }, spine: { flex: 22 }, look: { flex: -40 }, hip: { flex: 100, abd: 26, rot: -16 }, knee: { flex: 100 }, ankle: { flex: 26 }, shoulder: { flex: 70, abd: 4 }, elbow: { flex: 14 }, fore: { pron: -60 }, wrist: { flex: -10 }, hand: 'spread' },
+  // (the crouch's weight moving: over to one side, the hands working; the other side, the head turned to the kicker)
+  crouchB: { root: { tilt: 14, roll: 3 }, spine: { flex: 6, side: 4 }, look: { flex: -12, twist: 10 }, hip: { flex: 100, abd: 30, rot: -20 }, knee: { flex: 120 }, ankle: { flex: 30 }, shoulder: { L: { flex: 34, abd: 10, rot: 24 }, R: { flex: 46, abd: 4, rot: 16 } }, elbow: { L: { flex: 70 }, R: { flex: 52 } }, fore: { pron: -20 }, wrist: { flex: -14 }, hand: 'open' },
+  crouchC: { root: { tilt: 20, roll: -3 }, spine: { flex: 12, side: -3 }, look: { flex: -18, twist: -6 }, hip: { flex: 100, abd: 30, rot: -20 }, knee: { flex: 120 }, ankle: { flex: 30 }, shoulder: { L: { flex: 48, abd: 4, rot: 14 }, R: { flex: 36, abd: 8, rot: 22 } }, elbow: { L: { flex: 48 }, R: { flex: 66 } }, fore: { pron: -24 }, wrist: { flex: -18 }, hand: 'open' },
+  // (the call given: the throwing hand down between the thighs, the fingers showing it; the other hand on the knee)
+  sign: { root: { tilt: 22 }, spine: { flex: 16 }, look: { flex: -10 }, hip: { flex: 100, abd: 26, rot: -20 }, knee: { flex: 120 }, ankle: { flex: 30 }, shoulder: { L: { flex: 30, abd: 26, rot: 0 }, R: { flex: 6, abd: -18, rot: 40 } }, elbow: { L: { flex: 24 }, R: { flex: 70 } }, fore: { R: { pron: 60 } }, hand: { L: 'open', R: 'open' } },
+  // (the target: both hands out low in front, the palms to the roll, sunk a little lower)
+  target: { root: { tilt: 18 }, spine: { flex: 12 }, look: { flex: -16 }, hip: { flex: 100, abd: 32, rot: -22 }, knee: { flex: 124 }, ankle: { flex: 32 }, shoulder: { flex: 62, abd: 2, rot: 10 }, elbow: { flex: 24 }, fore: { pron: -50 }, wrist: { flex: -20 }, hand: 'spread' },
+  targetB: { root: { tilt: 22, roll: 2 }, spine: { flex: 16, side: 2 }, look: { flex: -20, twist: 4 }, hip: { flex: 100, abd: 33, rot: -22 }, knee: { flex: 126 }, ankle: { flex: 33 }, shoulder: { L: { flex: 56, abd: 6, rot: 12 }, R: { flex: 66, abd: 0, rot: 8 } }, elbow: { L: { flex: 30 }, R: { flex: 18 } }, fore: { pron: -55 }, wrist: { flex: -26 }, hand: 'spread' },
+  signB: { root: { tilt: 24 }, spine: { flex: 18, twist: -4 }, look: { flex: -14, twist: 4 }, hip: { flex: 100, abd: 26, rot: -20 }, knee: { flex: 120 }, ankle: { flex: 30 }, shoulder: { L: { flex: 34, abd: 24, rot: 0 }, R: { flex: 10, abd: -16, rot: 46 } }, elbow: { L: { flex: 30 }, R: { flex: 80 } }, fore: { R: { pron: 40 } }, hand: { L: 'open', R: 'point' } },
+  // (taken: pulled in to the chest in both hands, the trunk coming up with it)
+  pull: { root: { tilt: 10 }, spine: { flex: 4 }, look: { flex: -10 }, hip: { flex: 90, abd: 26, rot: -18 }, knee: { flex: 105 }, ankle: { flex: 26 }, shoulder: { flex: 28, abd: 4, rot: 40 }, elbow: { flex: 110 }, fore: { pron: 10 }, hand: 'grip' },
 };
 export function catcherPose(name) {
-  const body = bodyOf('kickball'), [hy, fx, fz] = { crouch: [0.42, 0.06, 0.24], scoop: [0.44, 0.08, 0.27] }[name];
+  const body = bodyOf('kickball'), [hy, fx, fz] = { crouch: [0.42, 0.06, 0.24], scoop: [0.44, 0.08, 0.27], crouchB: [0.42, 0.06, 0.24], crouchC: [0.43, 0.06, 0.24], sign: [0.41, 0.06, 0.24], target: [0.4, 0.06, 0.26], pull: [0.5, 0.06, 0.25], targetB: [0.39, 0.06, 0.26], signB: [0.41, 0.06, 0.24] }[name];
   // (the feet: ankles over flat feet a little ahead of the hips and out to either side, the knees out over the toes)
   let Q = planted(pose(CATCH[name]), body, hy, fx, fz, 0.8);
   if (name === 'scoop') { const J = fk(Q, body).joints; for (const s of ['L', 'R']) Q = armTo(Q, body, s, [J.kneeL[0] + 0.22 * M, 0.08 * M, (s === 'R' ? 1 : -1) * 0.08 * M]); }
   return held(Q);
 }
+
+// THE UMPIRE behind the catcher (AN-0: never one pose, never two): set over the catcher's shoulder for the roll, hands on
+// the thighs, the weight moving; up out of it for the call: the strike punched out to the side, the out a fist up, a foul
+// both arms up and out, a kicker called up with an arm out at them; stood between rolls, shifting about.
+const UMP = {
+  set: { spine: { flex: 32 }, look: { flex: -26 }, hip: { flex: 58, abd: 14 }, knee: { flex: 62 }, ankle: { flex: 22 }, shoulder: { flex: 26, abd: 12, rot: 20 }, elbow: { flex: 22 }, hand: 'open' },
+  setB: { spine: { flex: 36, side: 3 }, look: { flex: -28, twist: 6 }, hip: { L: { flex: 62, abd: 14 }, R: { flex: 54, abd: 14 } }, knee: { L: { flex: 66 }, R: { flex: 58 } }, ankle: { flex: 22 }, shoulder: { L: { flex: 30, abd: 12, rot: 20 }, R: { flex: 22, abd: 14, rot: 20 } }, elbow: { flex: 24 }, hand: 'open' },
+  stand: { spine: { flex: 4 }, look: { flex: -4 }, hip: { flex: 6 }, knee: { flex: 8 }, shoulder: { flex: 6, abd: 8 }, elbow: { flex: 20 }, hand: 'relaxed' },
+  standB: { spine: { flex: 2, side: -2, twist: 6 }, look: { flex: -8, twist: -10 }, hip: { L: { flex: 4 }, R: { flex: 10 } }, knee: { L: { flex: 4 }, R: { flex: 14 } }, shoulder: { L: { flex: -14, abd: 12, rot: -20 }, R: { flex: -14, abd: 12, rot: -20 } }, elbow: { flex: 70 }, hand: 'relaxed' },
+  punch: { spine: { flex: 6, twist: -24, side: 4 }, look: { flex: -2, twist: 30 }, hip: { flex: 10 }, knee: { L: { flex: 12 }, R: { flex: 24 } }, shoulder: { L: { flex: 10, abd: 10 }, R: { flex: 10, abd: 88, rot: 10 } }, elbow: { L: { flex: 30 }, R: { flex: 96 } }, hand: { L: 'relaxed', R: 'fist' } },
+  punchB: { spine: { flex: 4, twist: -30, side: 6 }, look: { flex: 0, twist: 36 }, hip: { flex: 12 }, knee: { L: { flex: 10 }, R: { flex: 30 } }, shoulder: { L: { flex: 6, abd: 14 }, R: { flex: 4, abd: 92, rot: 0 } }, elbow: { L: { flex: 36 }, R: { flex: 20 } }, hand: { L: 'relaxed', R: 'fist' } },
+  out: { spine: { flex: 2 }, look: { flex: -6 }, hip: { flex: 8 }, knee: { flex: 10 }, shoulder: { L: { flex: 8, abd: 10 }, R: { flex: 150, abd: 8 } }, elbow: { L: { flex: 24 }, R: { flex: 70 } }, hand: { L: 'relaxed', R: 'fist' } },
+  foul: { spine: { flex: 2 }, look: { flex: -10 }, hip: { flex: 6 }, knee: { flex: 8 }, shoulder: { flex: 120, abd: 40 }, elbow: { flex: 14 }, hand: 'open' },
+  point: { spine: { flex: 6, twist: 10 }, look: { flex: -6, twist: -14 }, hip: { flex: 6 }, knee: { flex: 8 }, shoulder: { L: { flex: 6, abd: 8 }, R: { flex: 84, abd: 30 } }, elbow: { L: { flex: 22 }, R: { flex: 6 } }, hand: { L: 'relaxed', R: 'point' } },
+};
+const UPOSES = new Map();
+export function umpPose(name) { let o = UPOSES.get(name); if (!o) { o = held(sited(pose(UMP[name]), bodyOf('kickball'))); UPOSES.set(name, o); } return o; }
 
 // THE DIVING CATCH (docs/ANIMATION.md, "Kickball: the diving catch"), out of a sprint, facing +x. From references (an
 // outfielder's layout dive, side on in slow motion): launched off the last stride's foot, the body going out low and

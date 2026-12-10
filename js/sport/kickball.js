@@ -34,7 +34,7 @@ import { once, simKey } from '../played.js';
 import { ANIMALS } from '../content/packers.js';
 import { TEAMS, ORDER } from '../content/teams.js';
 import * as BALL from './ball.js';
-import { meet, thing, past, mover, reachTime, covered, Track, fielderAt, LOSE, COUNTER, ESCAPE } from './kbplay.js';
+import { meet, thing, past, mover, reachTime, covered, timeFor, Track, fielderAt, LOSE, COUNTER, ESCAPE } from './kbplay.js';
 export { fielderAt } from './kbplay.js';
 
 const K = () => TUNING.kickball;
@@ -295,6 +295,11 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
     for (const r of R) r.pos = r.id === going ? T.stealJump : T.leadoff; // (off the base as it is rolled; further, for one stealing)
     const me = { id: who, p: kicker, from: 0, base: 0, pos: 0, go: true, forced: true, legs: [], trips: [], out: null, home: null, kicker: true, t0: T.jump }; R.push(me);
     const alive = (r) => !r.out && r.home == null;
+    const coverT = {}; // (FR-4 who is going to each bag, and when they get there)
+    // (a cover's run to a bag is a sprint to a spot he knows, at a runner's pace, from a stand: no ball to read)
+    const sprint = (f, a, b) => { const d = dist(a, b), v = run(f.p) * 0.95, ta = 0.45; return d <= (v * ta) / 2 ? Math.sqrt((2 * d * ta) / v) : ta + (d - (v * ta) / 2) / v; };
+    // (when a bag can take a throw: its cover there; a cover not yet on his way goes from where he is now)
+    const coverAt = (base, holder, x, tNow) => { const c = coverT[base % 4]; if (c && c.pos !== holder) return c.t; const pos = coverOf(base, holder, x), f = F[pos]; if (!f) return Infinity; const at = posAt(pos, tNow), d = dist(at, BASES[base % 4]); return d < 1.5 ? tNow : tNow + 0.15 + sprint(f, at, BASES[base % 4]); };
     let t = 0, third = null, hold = null, fl = null, tf, spot, by, caught = false, hard = false, hop = null, ready = { rel: T.release, off: 0 }, loose = null; // (third: how the third out was made; hold, fl: who has the ball, or the throw in the air)
     const putOut = (r, base, how, when = t) => {
       r.out = { t: when, base, how }; if (r.go) r.legs.push({ t0: r.t0, t1: Math.max(when, r.t0 + 0.1), a: r.base, b: r.base + 1, part: clamp(r.pos / BASE, 0, 1) });
@@ -425,6 +430,9 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
             if (inf && rr < 130 && !(dive && dive.t <= tb)) { const nd = toward(pt, f, T.reachGround + dl); if (when(f, nd) + T.diveLaunch <= tb) { dive = { pos, t: tb, pt, near: nd, rr, margin: 0, dive: true }; } } } }
         return dive && dive.t < foot.t - T.diveWorth ? dive : foot; };
       let best = scan();
+      // (FR-4 the first baseman keeps to the bag: a ball the roller or the second baseman can field nearly as soon is
+      // theirs, and he stays to take the throw)
+      if (best.pos === '1B') { const alt = scan('1B'); if (alt && (alt.pos === 'R' || alt.pos === '2B') && alt.t - best.t < T.firstStays) best = alt; }
       // (how it was fielded, from where they were when it got there: set in front of it early, a step to it, charging a
       // slow one in and taking it on the run, ranging to it on the run, or laid out for it. That sets how hard the take
       // is, what a miss means, how long until the throw is away and how true it can be: FS-1)
@@ -439,6 +447,10 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
         play.ball.at(-1).t1 = next.t; play.ball.at(-1).b = next.pt; track.run(next.pos, F[next.pos].delay, F[next.pos].at, next.near, 'ball'); best = next; how = next.margin >= T.setEarly ? 'set' : 'range';
         track.act(next.pos, next.t - 0.15, 'field', { res: LOSE, at: next.pt, how }); play.fieldRes = LOSE;
       } else play.fieldRes = how === 'set' && fr.rel === COUNTER && BALL.hardness(P, best.t) < 0.7 ? ESCAPE : fr.rel; // (set in front of it, a bad one is only a juggle, short of a wicked hop)
+      // (FR-4 the bags covered as it is kicked: first by the first baseman, or by the roller when the first baseman has
+      // gone for it; second by the middle infielder not fielding it; third by the third baseman, or the shortstop)
+      for (const [base, pos] of [[1, best.pos === '1B' ? 'R' : '1B'], [2, best.pos === '2B' || (best.pos !== 'SS' && best.pt[0] > 0) ? 'SS' : '2B'], [3, best.pos === '3B' ? 'SS' : '3B']]) {
+        if (pos === best.pos || coverT[base] != null) continue; const f = F[pos], go = pos === 'R' ? Math.min(f.delay, T.react * 0.5) : f.delay, secs = sprint(f, f.at, BASES[base]); coverT[base] = { pos, t: go + secs }; track.run(pos, go, f.at, BASES[base], 'cover', secs); } // (the roller breaks for first as it is kicked: drilled into them)
       const F2 = FIELD_STYLE[how]; play.how = how; hop = BALL.hardness(P, best.t); by = best.pos; spot = best.pt;
       const fr2 = play.fieldRes === LOSE && fr.rel !== LOSE ? LOSE : play.fieldRes; tf = best.t + F2.gather + (fr2 === ESCAPE && best.pos === by ? T.juggle : 0) + (fr2 === COUNTER && best.pos === by ? F2.miss : 0); if (fr2 === COUNTER && best.pos === by && !play.err) play.err = 'bobble';
       ready = { rel: F2.rel, off: F2.off };
@@ -472,13 +484,14 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
     }
     const coaches = () => { let any = false; for (const r of R) any = consider(r) || any; return any; };
     const throwTo = (b, to, cover, far) => {
-      const sp = thr(F[hold.pos].p) / (far ? 1.12 : 1), t0 = t + (hold.rel ?? T.release), d = dist(hold.at, b);
+      // (FR-4 never at an empty bag: held until the cover will be on it as it arrives)
+      const sp = thr(F[hold.pos].p) / (far ? 1.12 : 1), d = dist(hold.at, b), t0 = Math.max(t + (hold.rel ?? T.release), to === 'cut' ? 0 : coverAt(to, hold.pos, hold.at[0], t) + T.coverSet - d / sp);
       // (the throw against how hard a throw it is: on the bag, off line (the cover pulled off it a moment), or away)
       const r = to === 'cut' ? { rel: LOSE } : meet(rng, 'throw', F[hold.pos].p, thing('throwing', clamp(T.throwHard + d / T.throwFar + (hold.run ?? 0), 0, 1)), fe); // (harder off balance, on the run, from the knees: the take's own)
       fl = { t0, t1: t0 + d / sp + (r.rel === ESCAPE ? T.offLine : 0), a: hold.at, b, to, from: hold.pos, by: cover, wild: r.rel === COUNTER, res: r.rel };
       track.act(hold.pos, t0, 'throw', { to, res: r.rel, at: hold.at, b }); if (F[cover]) { track.run(cover, Math.max(0, t0 - 1.2), track.F[cover].runs.at(-1)?.b ?? F[cover].at, b, 'cover'); track.act(cover, fl.t1, 'take', { at: b, res: r.rel }); }
       // (FR-2 backed up: the one whose job it is behind the bag on the line of the throw, there before it if they can be)
-      const bu = to === 'cut' ? null : backupOf(to, hold.pos, cover); if (bu && F[bu]) { const u = unitV([b[0] - hold.at[0], b[1] - hold.at[1]]), spot2 = inField([b[0] + u[0] * T.backupDist, b[1] + u[1] * T.backupDist]); fl.backup = { pos: bu, at: spot2 }; track.run(bu, Math.max(F[bu].delay, t), posAt(bu, t), spot2, 'back'); track.act(bu, fl.t1, 'back', { at: spot2 }); }
+      const bu0 = to === 'cut' ? null : backupOf(to, hold.pos, cover), bu = bu0 && Object.values(coverT).some((c) => c.pos === bu0) ? null : bu0; if (bu && F[bu]) { /* (FR-4 never one holding a bag of his own) */ const u = unitV([b[0] - hold.at[0], b[1] - hold.at[1]]), spot2 = inField([b[0] + u[0] * T.backupDist, b[1] + u[1] * T.backupDist]); fl.backup = { pos: bu, at: spot2 }; track.run(bu, Math.max(F[bu].delay, t), posAt(bu, t), spot2, 'back'); track.act(bu, fl.t1, 'back', { at: spot2 }); }
       hold = null;
       play.ball.push({ t0: fl.t0, t1: fl.t1, a: fl.a, b: fl.b, h: Math.min(8, dist(fl.a, fl.b) / 14), kind: 'throw', to, by: cover, from: fl.from });
     };
@@ -486,7 +499,9 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
     function decide() {
       if (!hold || fl || dead || hold.until > t) return;
       const sp = thr(F[hold.pos].p), going = R.filter((r) => r.go && alive(r));
-      const plays = going.map((r) => { const base = r.base + 1, d = dist(hold.at, BASES[base % 4]); return { r, base, d, by: eta(r) - (t + T.release + d / sp) - (r.forced ? 0 : T.tag) }; });
+      // (FR-4 the first baseman with it near the bag takes it there himself when that is quicker than a throw to a cover)
+      const selfAt = (base) => (base === 1 && hold.pos === '1B' ? t + 0.15 + timeFor(F['1B'].m, dist(hold.at, BASES[1]) * F['1B'].m.line) : Infinity);
+      const plays = going.map((r) => { const base = r.base + 1, d = dist(hold.at, BASES[base % 4]), self = selfAt(base); return { r, base, d, self: self < Math.max(t + T.release + d / sp, coverAt(base, hold.pos, hold.at[0], t) + T.coverSet), by: eta(r) - Math.min(self, Math.max(t + T.release + d / sp, coverAt(base, hold.pos, hold.at[0], t) + T.coverSet)) - (r.forced ? 0 : T.tag) }; });
       const live = plays.filter((x) => x.by > -T.tryFor), surest = live.slice().sort((a, b) => b.by - a.by)[0];
       // the out worth most that is sure: the runner furthest round. With none sure: a run that matters is tried for at
       // the plate; otherwise the surest (first, as a rule). With two out, the surest: any out ends it.
@@ -498,9 +513,12 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
         return;
       }
       const tgt = BASES[pick.base % 4];
+      if (pick.self) { // (carried to the bag: the ball in his hand all the way, the bag touched as the runner comes)
+        const t1 = selfAt(1); fl = { t0: t, t1, a: hold.at, b: tgt, to: 1, from: '1B', by: '1B', wild: false, res: LOSE, carry: true }; track.run('1B', t, hold.at, tgt, 'ball'); track.act('1B', t1, 'take', { at: tgt, res: LOSE });
+        play.ball.push({ t0: t, t1, a: hold.at, b: tgt, h: 0, kind: 'carry', to: 1, by: '1B', from: '1B' }); hold = null; coaches(); return; }
       // a long throw goes through the cut-off (who can turn and throw elsewhere), unless there is no time for it
       if (pick.d > T.cutDist && pick.by > 0.5) throwTo([tgt[0] + (hold.at[0] - tgt[0]) * 0.45, tgt[1] + (hold.at[1] - tgt[1]) * 0.45], 'cut', cutOf(hold.at[0]));
-      else throwTo(tgt, pick.base, coverOf(pick.base, hold.pos, hold.at[0]), pick.d > T.cutDist);
+      else throwTo(tgt, pick.base, coverT[pick.base % 4] && coverT[pick.base % 4].pos !== hold.pos ? coverT[pick.base % 4].pos : coverOf(pick.base, hold.pos, hold.at[0]), pick.d > T.cutDist);
       coaches(); // (someone may go on the throw)
     }
     for (let guard = 0; !dead && guard < 700; guard++) {
@@ -516,12 +534,13 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
           // back to their bases (they tag up); one who went too far on a catch that looked hard can be thrown out going back
           let off2 = null;
           for (const r of R) if (alive(r)) { const back = tf + r.pos / run(r.p) + 0.15; const far = r.pos > T.leadoff + 1; if (far) r.trips.push({ t0: Math.min(0.15, tf - r.pos / run(r.p)), t1: tf, back, a: r.base, part: r.pos / BASE }); /* (off with the roll: as far as they got by the catch, at their own speed) */ r.late = far ? back : 0;
-            const tb = tf + T.release + dist(spot, BASES[r.base]) / thr(F[by].p); if (r.late && tb < back - 0.45 && (!off2 || tb - back < off2.m)) off2 = { r, tb, m: tb - back };
+            const cv = coverOf(r.base, by, spot[0]), tb = Math.max(tf + T.release + dist(spot, BASES[r.base]) / thr(F[by].p), F[cv] ? when(F[cv], BASES[r.base]) + T.coverSet : Infinity); if (r.late && tb < back - 0.45 && (!off2 || tb - back < off2.m)) off2 = { r, tb, m: tb - back }; // (FR-4 only to a bag its cover has got to)
             r.pos = 0; r.go = false; r.forced = false; }
-          if (off2) { const r = off2.r, cover = coverOf(r.base, by, spot[0]); t = r.late; play.ball.push({ t0: tf + T.release, t1: off2.tb, a: spot, b: BASES[r.base], h: 4, kind: 'throw', to: r.base, by: cover, from: by }); putOut(r, r.base, 'doubled'); if (third) break; hold = { pos: cover, at: BASES[r.base] }; }
+          if (off2) { const r = off2.r, cover = coverOf(r.base, by, spot[0]), fly2 = dist(spot, BASES[r.base]) / thr(F[by].p); t = r.late; track.run(cover, F[cover].delay, F[cover].at, BASES[r.base], 'cover'); play.ball.push({ t0: off2.tb - fly2, t1: off2.tb, a: spot, b: BASES[r.base], h: 4, kind: 'throw', to: r.base, by: cover, from: by }); putOut(r, r.base, 'doubled'); if (third) break; hold = { pos: cover, at: BASES[r.base] }; }
           // a liner snagged in the infield can catch a runner off the base
           const off = R.find((r) => alive(r) && r.base >= 1);
-          if (off && (k.kind === 'liner' || k.kind === 'slice') && dist(spot, [0, 0]) < 95 && meet(rng, 'send', off.p, thing('throwing', T.linerRead)).rel === COUNTER) { t += 1.1; play.ball.push({ t0: tf + T.release, t1: t, a: spot, b: BASES[off.base], h: 3, kind: 'throw', to: off.base, by: coverOf(off.base, by, spot[0]), from: by }); putOut(off, off.base, 'doubled'); if (third) break; hold = { pos: coverOf(off.base, by, spot[0]), at: BASES[off.base] }; }
+          const offCv = off ? coverOf(off.base, by, spot[0]) : null, offAt = offCv && F[offCv] ? when(F[offCv], BASES[off.base]) + T.coverSet : Infinity;
+          if (off && offAt <= t + 1.1 && (k.kind === 'liner' || k.kind === 'slice') && dist(spot, [0, 0]) < 95 && meet(rng, 'send', off.p, thing('throwing', T.linerRead)).rel === COUNTER) { t += 1.1; track.run(offCv, F[offCv].delay, F[offCv].at, BASES[off.base], 'cover'); play.ball.push({ t0: tf + T.release, t1: t, a: spot, b: BASES[off.base], h: 3, kind: 'throw', to: off.base, by: coverOf(off.base, by, spot[0]), from: by }); putOut(off, off.base, 'doubled'); if (third) break; hold = { pos: coverOf(off.base, by, spot[0]), at: BASES[off.base] }; }
         }
         coaches(); decide();
       }
@@ -1006,7 +1025,7 @@ export function broadcast(m) {
     // matters across the plate, a catch in the outfield, any other run across, the last close call at a base
     const across = star && open ? { cam: 'home', t0: star.home - 1.4, t1: star.home + (win ? 4.4 : lift === 'add' ? 1.2 : 1.6), at: star.home, id: star.id } : null, cands = []; // (across and a step or two on: not the plate left empty)
     if (p.res === 'dinger') cands.push({ cam: 'fence', t0: p.hang - 1, t1: p.hang + 1.3, at: p.hang });
-    else if (plate) cands.push({ cam: 'base', t0: plate.t - 1, t1: plate.t + (win ? 4 : 1.3), at: plate.t, c: plate });
+    else if (plate && !p.dp) cands.push({ cam: 'base', t0: plate.t - 1, t1: plate.t + (win ? 4 : 1.3), at: plate.t, c: plate });
     if (across && lift !== 'add') cands.push(across);
     if (p.robbed) cands.push({ cam: 'fence', how: 'rob', t0: p.hang - 1.1, t1: p.hang + 1.6, at: p.hang }); // (a dinger taken back at the wall: the leap, the glove over the top, the ball in it)
     else if (p.res === 'caught' && OUTFIELD.has(p.by)) cands.push({ cam: 'catch', t0: p.hang - 0.9, t1: p.hang + 1.1, at: p.hang });

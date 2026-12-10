@@ -160,7 +160,9 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   ok(changes.length > N * 0.8 && M.every((x) => x.rollers.every((r) => r.length <= 3 && r.every((id, i) => id === 8 + i))), 'KR-32 managers go to the pen: two relief rollers a side at most, and nobody comes back');
   const first = (x) => x.rollers.map((_, team) => x.ev.filter((e) => e.act === 'change' && e.team === team).length);
   ok(new Set(M.map((x) => first(x).join())).size > 2, 'KR-32 relief is not on a fixed count');
-  const tired = rolls.filter((e) => e.arm < 0.3 && !e.take), fresh = rolls.filter((e) => e.arm > 0.7 && !e.take), sq = (xs) => xs.filter((e) => e.q === 'square').length / Math.max(1, xs.length);
+  // (a small effect, a few points: measured over 480 matches, as the season's 120 hold too few tired rolls to show it past the noise)
+  const big = rolls.concat(...Array.from({ length: 360 }, (_, i) => KB.simulate(Math.imul(i + 1000, 7919) >>> 0, [0, 0], [i % 24, (i + 5) % 24]).ev.filter((e) => e.act === 'roll')));
+  const tired = big.filter((e) => e.arm < 0.3 && !e.take), fresh = big.filter((e) => e.arm > 0.7 && !e.take), sq = (xs) => xs.filter((e) => e.q === 'square').length / Math.max(1, xs.length);
   ok(sq(tired) > sq(fresh), `KR-31 a tired arm is squared up more (${sq(tired).toFixed(2)} against ${sq(fresh).toFixed(2)})`); }
 // KP-5: the order (volume at the top, power at 3 to 5), KS-7: the numbers a match makes
 // (KP-5 is what the order is for, not a number to reach: the report prints each spot's on-base, slugging, dingers and
@@ -424,5 +426,10 @@ ok(named('tuner.kickball') && named('tuner.kickball.about'), 'KS-6 the tuner has
     const c = reframe(camera(at, look, 0.62), ball), d = Math.hypot(c.f[0], c.f[2]), pitch = Math.atan2(c.f[1], d), fov = 2 * Math.atan(c.w / 2 / c.F), g = Math.atan2(-at[1], Math.max(15, Math.hypot(ball[0] - at[0], ball[2] - at[2])));
     if (pitch > g + fov * 0.1 + 0.005 || g < pitch - fov / 2) bad++; }
   ok(!bad, `KB-44 every field camera keeps the ground under the ball in the picture (${bad} looking at sky)`); }
+// FR-4 every throw to first (or any bag) gets there with its cover on the bag; the first baseman stays home for the roller
+{ const { fielderAt } = await import('../js/sport/kbplay.js'); let n = 0, empty = 0, worst = 0;
+  for (let seed = 1; seed <= 25; seed++) for (const e of KB.simulate(seed).ev) { const p = e.play; if (!p?.ball || !p.track) continue;
+    for (const b of p.ball) { if (b.kind !== 'throw' || !(b.to >= 1 && b.to <= 3) || !p.track[b.by]) continue; n++; const at = fielderAt(p.track[b.by], b.t1), d = Math.hypot(at[0] - KB.BASES[b.to][0], at[1] - KB.BASES[b.to][1]); worst = Math.max(worst, d); if (d > 4) empty++; } }
+  ok(n > 300 && !empty, `FR-4 no throw to an empty bag (${empty} of ${n}; the cover at most ${worst.toFixed(1)} ft off it)`); }
 if (fails.length) { console.log('FAIL ' + [...new Set(fails)].join('\nFAIL ')); process.exit(1); }
 console.log('ok, Kickball: the field, the teams, the roll and the kick, the ball in play, the innings, the bets and the broadcast');

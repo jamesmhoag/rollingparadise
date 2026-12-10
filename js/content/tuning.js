@@ -547,6 +547,8 @@ export const TUNING = {
     bang: 0.1, // how close a force has to be for the umpire's call to go either way (seconds)
     tryFor: 0.25, // how far behind the runner a fielder still throws (seconds)
     cutDist: 105, // a throw longer than this goes through the cut-off, unless there is no time
+    firstStays: 0.8, // FR-4 the first baseman leaves a ball the roller or second baseman can field within this much later (seconds)
+    coverSet: 0.08, // FR-4 a cover on the bag this long before the throw arrives (seconds)
     sendMargin: 0.04, // how safe a base coach wants a runner to be before sending them (seconds)
     rollSecs: 1.15, // seconds a moderate roll takes to the plate, on screen
     windMin: 1.3, // shortest wait before a roll
