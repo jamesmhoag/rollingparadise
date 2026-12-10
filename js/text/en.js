@@ -6779,6 +6779,8 @@ export default {
   "help.tuner.gridiron.easeMin": "A man with no hurry in his job (not carrying, rushing, running a route or chasing the ball) moves at least this share of his top speed.",
   "tuner.gridiron.easeYds": "Easing: over (yards)",
   "help.tuner.gridiron.easeYds": "Over how many yards from where he is going an unhurried man eases from flat out to his slowest pace.",
+  "tuner.gridiron.escMove": "Escaped, still moved",
+  "help.tuner.gridiron.escMove": "A man who gets off a run block has still been moved away from the gap: this part of the move the blocker was making.",
   "tuner.gridiron.zip": "A pass's pace (yards/s)",
   "help.tuner.gridiron.zip": "How fast a pass travels, yards a second, from the weakest arm …",
   "tuner.gridiron.zipArm": "… and more by arm",

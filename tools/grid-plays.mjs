@@ -6,7 +6,8 @@
 //   sacked, picked, short), the big plays (runs of 10+, passes of 20+), first downs, third downs and conversions,
 //   and how varied the calls were (concepts, formations, personnel, the share of snaps on the side's most-called play).
 //   turnovers, punts, drives without a first down and three-and-outs (no first down, then the punt); every stat with
-//   its mean, its lowest and highest game, the 10th / median / 90th, and the best and worst team's average.
+//   tackles for loss and passes defensed (each side's defence), runs that got to the line and when, catches by read
+//   (the first, the second, the check-down) and when; every stat with its mean, its lowest and highest game, the 10th / median / 90th, and the best and worst team's average.
 //   node tools/grid-plays.mjs [weeks = 6] [camp games = 20] [seed = 1] [--overrides <a build mode export>]
 //   (--overrides: the TUNING lines of an exported overrides file put on first, as the browser that made it plays)
 import { GRID } from '../js/content/gridteams.js';
@@ -42,6 +43,10 @@ const stat = (m, k) => {
   return { runOk: run.filter((e) => yd(e) > 1).length, runFail: run.filter((e) => yd(e) <= 1).length, passOk: pass.filter((e) => yd(e) >= 3).length, passFail: pass.filter((e) => yd(e) < 3).length,
     run10: run.filter((e) => yd(e) >= 10).length, pass20: pass.filter((e) => yd(e) >= 20).length, first: m.stats[k].first, third: third.length, thirdConv: third.filter((e) => e.first || e.td).length,
     ...drivesOf(m, k), to: m.stats[k].to, punts: m.stats[k].punts,
+    // (GS-8 its defence's tackles for loss and passes defensed; its runs to the line; its catches by which read)
+    tfl: (m.players[k] || []).reduce((a, p) => a + (p.tfl || 0), 0), pd: (m.players[k] || []).reduce((a, p) => a + (p.pd || 0), 0),
+    hole: run.filter((e) => e.holeT != null).map((e) => e.holeT), noHole: run.filter((e) => e.holeT == null && !e.td).length,
+    c0: pass.filter((e) => e.thr?.res === 'catch' && e.thr.read === 0).map((e) => e.thr.t + e.thr.air), c1: pass.filter((e) => e.thr?.res === 'catch' && e.thr.read === 1).map((e) => e.thr.t + e.thr.air), cx: pass.filter((e) => e.thr?.res === 'catch' && !(e.thr.read >= 0)).map((e) => e.thr.t + e.thr.air),
     pts: m.score[k], yds: m.stats[k].yds, plays: snaps.length, concepts: Object.keys(conc).length, forms: Object.keys(count(snaps.map((e) => e.formation))).length, pers: Object.keys(count(snaps.map((e) => e.pers))).length, topShare: snaps.length ? top / snaps.length : 0 };
 };
 for (let wk = 0; wk < WEEKS; wk++) {
@@ -60,7 +65,7 @@ const G = sides.length / 2, per = (f) => sides.reduce((a, s) => a + f(s), 0) / s
 console.log(`\n${G} games, ${WEEKS} weeks of random matchups after camp (${CAMP} games' worth) and the preseason${ovr ? ', with the overrides' : ''}; a side, per game:\n`);
 const ROWS = [['runs', (s) => s.runOk + s.runFail], ['  worked (2+ yards)', (s) => s.runOk], ['  failed (1 yard or less)', (s) => s.runFail], ['  10+ yards', (s) => s.run10],
   ['passes', (s) => s.passOk + s.passFail], ['  worked (3+ yards)', (s) => s.passOk], ['  failed (under 3)', (s) => s.passFail], ['  20+ yards', (s) => s.pass20],
-  ['first downs', (s) => s.first], ['third downs', (s) => s.third], ['  converted', (s) => s.thirdConv], ['turnovers', (s) => s.to], ['punts', (s) => s.punts],
+  ['first downs', (s) => s.first], ['third downs', (s) => s.third], ['  converted', (s) => s.thirdConv], ['turnovers', (s) => s.to], ['punts', (s) => s.punts], ['tackles for loss (its defence)', (s) => s.tfl], ['passes defensed (its defence)', (s) => s.pd], ['runs to the line', (s) => s.hole.length], ['runs stopped short of it', (s) => s.noHole], ['catches: first read', (s) => s.c0.length], ['catches: second read', (s) => s.c1.length], ['catches: check-down / other', (s) => s.cx.length],
   ['drives', (s) => s.drives], ['  no first down', (s) => s.noFirst], ['  three and out', (s) => s.threeOut], ['points', (s) => s.pts], ['yards', (s) => s.yds], ['plays', (s) => s.plays]];
 const TEAMS = [...new Set(sides.map((s) => s.team))], teamAvg = (f) => TEAMS.map((t) => { const L = sides.filter((s) => s.team === t); return [GRID[t].code, L.reduce((a, s) => a + f(s), 0) / L.length]; }).sort((x, y) => x[1] - y[1]);
 const pad = (x, n) => String(x).padStart(n), f1 = (x) => x.toFixed(1);
@@ -68,6 +73,8 @@ console.log(`${'stat'.padEnd(26)}${pad('mean', 7)}${pad('low', 6)}${pad('high', 
 for (const [name, f] of ROWS) { const v = sides.map(f).sort((a, b) => a - b), q = [0.1, 0.5, 0.9].map((p) => v[Math.floor(p * (v.length - 1))]).join('/'), T = teamAvg(f);
   console.log(`${name.padEnd(26)}${pad(f1(per(f)), 7)}${pad(v[0], 6)}${pad(v.at(-1), 6)}${pad(q, 16)}   ${T[0][0]} ${f1(T[0][1])} … ${T.at(-1)[0]} ${f1(T.at(-1)[1])}`); }
 console.log(`\nrates: runs failed ${pct((s) => s.runFail, (s) => s.runOk + s.runFail)}, passes failed ${pct((s) => s.passFail, (s) => s.passOk + s.passFail)}, third downs ${pct((s) => s.thirdConv, (s) => s.third)}, drives with no first down ${pct((s) => s.noFirst, (s) => s.drives)}, three and outs ${pct((s) => s.threeOut, (s) => s.drives)}`);
+const all = (f) => sides.flatMap(f), tq = (L) => { const v = L.slice().sort((a, b) => a - b); return v.length ? `${(v.reduce((a, b) => a + b, 0) / v.length).toFixed(2)} s (${[0.1, 0.5, 0.9].map((p) => v[Math.floor(p * (v.length - 1))].toFixed(1)).join(' / ')})` : '-'; };
+console.log(`timing, from the snap (mean, 10th / median / 90th): the runner to the line ${tq(all((s) => s.hole))}; the first read's catch ${tq(all((s) => s.c0))}, the second's ${tq(all((s) => s.c1))}, the check-down's ${tq(all((s) => s.cx))}`);
 console.log(`the calls: ${f1(per((s) => s.concepts))} concepts, ${f1(per((s) => s.forms))} formations, ${f1(per((s) => s.pers))} personnel groups a side a game; the most-called concept ${(100 * per((s) => s.topShare)).toFixed(0)}% of snaps`);
 const L = [...Array(N).keys()].map((ti) => learnOf(ti)), kept = L.map((l) => Object.keys(l?.bad || {}).length), rew = L.map((l) => Object.keys(l?.tweak || {}).length);
 console.log(`learnt: plays kept out of a situation class ${(kept.reduce((a, b) => a + b, 0) / N).toFixed(0)} a team; reworks taken on ${(rew.reduce((a, b) => a + b, 0) / N).toFixed(1)} a team`);

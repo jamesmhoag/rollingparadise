@@ -765,6 +765,7 @@ export const TUNING = {
     gPow: 0.8, // GM-3 ground a power win drives (yards, at power 1)
     gSpd: 1, // GM-3 ground a speed win gets past him (yards, at speed 1)
     gAgi: 0.9, // GM-3 ground an agility win gets beside him (yards, at agility 1)
+    escMove: 0.5, // GM-9i a man who escapes a run block is still moved off the gap: this part of the blocker's move (more when the blocker had the better of it)
     powHold: 0.7, // GM-3 a loser keeps this part of the ground by his power (at power 1)
     spdHold: 0.6, // … by his speed, against speed (he keeps up)
     agiHold: 0.6, // … by his agility, against agility (he mirrors)

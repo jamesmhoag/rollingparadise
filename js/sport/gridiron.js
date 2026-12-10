@@ -82,7 +82,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // the lineup: each squad place's player now (his index: the squad's, or 24 on for the bench), changed by injuries
   // (GR-20); every count is the player's, by his index
   const lu = [0, 1].map(() => Array.from({ length: 24 }, (_, i) => i)), hurt = [], outFor = [new Map(), new Map()];
-  const PL = TM.map((tm) => [...tm.squad, ...tm.bench].map(() => ({ att: 0, cmp: 0, pyd: 0, ptd: 0, int: 0, car: 0, ryd: 0, rtd: 0, rec: 0, tgt: 0, cyd: 0, ctd: 0, tkl: 0, sk: 0, pick: 0, ff: 0, fgm: 0, fga: 0, xp: 0 })));
+  const PL = TM.map((tm) => [...tm.squad, ...tm.bench].map(() => ({ att: 0, cmp: 0, pyd: 0, ptd: 0, int: 0, car: 0, ryd: 0, rtd: 0, rec: 0, tgt: 0, cyd: 0, ctd: 0, tkl: 0, tfl: 0, sk: 0, pick: 0, pd: 0, ff: 0, fgm: 0, fga: 0, xp: 0 })));
   let q = 1, t = 0, off = 0, yl = 25, down = 1, togo = 10, w = MID, running = false, warned = false, hurry = false, otPoss = [0, 0], over = false, lastScore = -1, pc = 40, ran = false, tempo = 'huddle', setPc = 16, admin = false, pc0 = 40;
   const lateHalf = () => (q === 2 && left() <= 120) || (q >= 4 && left() <= 300);
   const flagOf = (x) => (x ? { ref: x.ref, ft: x.ft, fd: x.fd, fw: x.fw } : {});
@@ -611,6 +611,11 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     const thrown = r.kind === 'pass' && !!r.thr;
     if (thrown) { ps(k, QB).att++; if (r.thr.tgt >= 0) ps(k, r.thr.tgt).tgt++; }
     if (r.tk >= D && !turned) ps(dk, r.tk).tkl++;
+    // (GS-8 a tackle for loss: the man with it brought down behind the line, a sack among them, as the league counts it; a
+    // pass defensed: broken up, tipped or picked)
+    if (r.tk >= D && !turned && r.res !== 'inc' && r.d < 0) ps(dk, r.tk).tfl++;
+    if (r.thr && ['pbu', 'tip', 'int'].includes(r.thr.res) && r.thr.by >= D) ps(dk, r.thr.by).pd++;
+    if (r.holeT != null) e.holeT = r.holeT;
     tick(Math.ceil(r.tt));
     if (turned) { // the ball is theirs: picked, or a fumble they came up with (GM-11); where their man was downed, or in for six
       const spot = clamp(yl + r.d, 1, 99);

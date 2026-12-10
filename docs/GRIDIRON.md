@@ -619,6 +619,26 @@ export (`--overrides`: its run-block and tackle tables, `runblock.pow` LCEE, `ru
 | points | 23.1 (0 … 59) | 19.3 (0 … 45) |
 | yards | 330 (159 … 566) | 288 (115 … 487) |
 
+## Stage 38 — The 9 December (evening) blocking list
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-9g | **A blocker's move by how he is moving**: stood (the base block, the down block, the man over him) he brings technique, agility and power and no speed; on the move (a puller, the reach, the wrap round, the kick out) speed and power, so the line's moving parts hit with what their motion gives them and a pulling play is sound and strong by its make-up. | Report |
+| GM-9h | **A double team**: each of the two picks his own move by his own numbers; the same move as the other's lands as one effect half again as big, a different move lands both effects; the man doubled has no counter against two (at best he holds his ground). | Report |
+| GM-9i | **An escape from a run block frees him, moved**: nobody won it, so he gets off the block, but it has moved him away from the gap the line is securing (tuning *Escaped, still moved*: half the move the blocker was making, more when the blocker had the better of it) and he needs his reaction to get going again; he has to come back to the hole, so the free man at the point of attack is the backer the play leaves unblocked. A man still in a block cannot make the tackle (GM-9f). | Report |
+| GS-8 | **Tackles for loss and passes defensed** are each player's (a sack is a tackle for loss, as the league counts it; a pick is a pass defensed): in the game's lines, the box score's player of the game, the Stat Network's defense page (TKL TFL SK PD INT FF) and the season's defense columns. The plays report (GS-7) shows each defence's, and **when**: the runner through the line from the snap, the first read's catch, the second read's and the check-down's (mean, 10th / median / 90th). | Auto · Report |
+| GB-3f | **A tackle from where he stands is not a dive**: in place the tackler drives the man back out of his stance (power), wraps him and turns him down (technique) or spins him down (agility), the two going over together; low from a stand he goes into the legs driving; the dive is only the flight of a man who launched from a run, and it ends at the hit. Missed from a stand on power, he is knocked back on his feet, not laid out. | Auto (GB-3f) · Lab |
+
+**As built (Stage 38)**: over 40 games runs gain 4.0 yards a carry against a zone or man and 3.7 into a stacked box
+(football's about 4.3); run tackles by the backers 48%, the line 28%, the backs 22%; 10% of runs for a loss (7% by the
+line). A double the man only holds stays on him (only a single block is escaped). Dives drawn in place: 3 of 74 frames
+(from 286 of 460). Over 72 games (`tools/grid-plays.mjs 6 20`), a side per game, stock / the owner's build export: runs
+failed 34% / 43%; runs of 10+ 2.4 / 1.6; passes failed 48% / 47%; passes of 20+ 3.0 / 3.2; first downs 16.4 / 15.5;
+third downs 46% / 43%; turnovers 1.3 / 1.5; punts 4.5 / 5.1; three-and-outs 2.5 / 3.1 of 10.7 / 11.4 drives; tackles for
+loss by its defence 7.8 / 8.6 (sacks among them); passes defensed 2.9 / 3.4; points 20.2 / 19.9; yards 308 / 294. From
+the snap: the runner through the line 1.5 s (1.1 … 2.0); the first read's catch 2.2 s, the second's and the
+check-down's 2.8–2.9 s.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
