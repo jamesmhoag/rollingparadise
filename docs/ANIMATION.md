@@ -44,6 +44,7 @@ drawn profile heads in `js/ui/channels/packing.js` (`headFor`, `pixelsOf`), the 
 | AN-5 | **Turning is animated.** Facing never flips in a frame. A figure turns through the angles in between: the head first, then the shoulders, then the hips, the feet stepping round; a quarter turn about 0.2 s, a half turn about 0.35 s, longer walking, quicker in a scramble (tuner). The in-between frames are the athlete seen three-quarters on (it already draws from any side), with the round head (AN-11). | Auto (no frame where facing changes by more than 45°) · Lab |
 | AN-6 | **Anticipation and settle.** A move from rest gets a small wind-up (weight shifts the other way first); a move that ends gets a settle (the hips and arms carry a touch past the end pose and come back). Sized to the move: none for a hand fight, plenty for a slam or a dunk landing. | Lab |
 | AN-7 | **No two the same.** Every move that repeats in a match has at least three variants, picked by the seed and never the same one twice running, with its timing varied ±15%. Coming back to a ready pose blends from whatever came before (AN-1), so the return looks different each time too. | Auto (spread) · Lab |
+| AN-0 | **Two states is not an animation.** Every figure on the screen goes through more than two shapes in every 1.5 seconds it is there: one shape is a still, two is a flip between drawings, and neither can ease, anticipate, follow through or settle. Counted, not judged: `node tools/anim-states.mjs <sport> <seed> <from> <to>` plays the broadcast at 24 frames a second, takes each figure's joints against its hips every frame, and lists every window with two shapes or fewer as a gap. A gap is unfinished work, whatever else the move does; nothing with one is called done. | Auto (`tools/anim-states.mjs`) |
 | AN-8 | **Nobody freezes.** Between moves every figure on a close camera breathes, shifts its weight or looks about; the idle blends in under the pose rather than replacing it. | Lab |
 | AN-9 | **The transition bench** in `tv.html`: pick any two poses (or a move and the ready pose) and watch the blend at speed and slowed, with the frames laid side by side. | Lab |
 
@@ -1858,3 +1859,24 @@ that says there is not enough exaggeration, and the monitor held up close can be
 | The production's timeline | What the broadcast will need is made ahead in the TV's spare time, ahead of the league's practice and anything else waiting: the cameras' following over the whole game (worked out a slice at a time; a moment asked for before it is reached is worked out only that far), the gaits and the heads on the rig, every shirt's texture. Measured shot by shot over a game in Node: the first frame of a shot now costs about what the rest of it does (the first pre-game card is the one left, once a session, the code's first run). | `spare.js` (soon), `follow.js` followTrackAhead, `gridiron.js` |
 | Exaggeration by size | The weight layer's wind-ups, leans, settles, contact sway, landings and moving holds are pushed further the smaller a man is drawn: 1× at 32 pixels tall and over, up to 1.6× at a dozen. At a dozen pixels the change is a pixel or two of silhouette (a deeper crouch, a further lean); most of what the principles do lives in the close shots and the replays. | `weight.js` X, `sportbody.js` |
 | The monitor held up close | Held, the set now fills up to 88% of the screen's height (it was 75%): every pixel of the picture larger. | `bookui.js` lift |
+
+## Kickball: the plate on one clock (9 December 2026)
+
+The roller, the catcher and the umpire each go through an at-bat as one timeline (`js/ui/kbplate.js`, the catcher's and
+the umpire's plans in `js/ui/channels/kickball.js`), from the umpire calling the kicker up to the last roll; the roll
+camera, the call after it and the close-ups between are cameras on it, so nobody is put back into a stance at a cut.
+Checked with `tools/anim-states.mjs` (AN-0): no figure at the plate holds one or two shapes over any 1.5 seconds.
+
+- **The roller**: takes the ball back from the catcher (hands up to it, pulled in), walks back to the top of the strip
+  (turned round, or backing up when short of time), over to this roll's line, a fidget by their manner, rubs it up,
+  leans in for the call with the ball hidden behind the hip, a nod (now and then one shaken off first), checks a runner
+  who might go (their running speed and power) once or twice and then quickens to the plate, sets, and rolls. The ball
+  is in their hands throughout, by hand. Each roller's routine is their own (methodical, quick, restless: something
+  different each time), from their name and number.
+- **The catcher**: the crouch's weight never still (three shapes in turn), the call given with the fingers, the target
+  worked, down on the roll as it comes with the ball going into both hands, pulled in, up and thrown back on the rig,
+  set up on the next roll's line while up.
+- **The umpire**: stood shifting between rolls, set over the catcher for each roll, up for the call: a strike punched
+  out, the out a fist up, a foul both arms up, ball four an arm to first, a kicker called up with an arm out.
+- **Open**: the kicker is next (his own routine between rolls, out of the box and back, no stance swapped in at a cut);
+  then the rest of the broadcast's figures, sport by sport, through the same check.
