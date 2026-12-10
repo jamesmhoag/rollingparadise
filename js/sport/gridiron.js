@@ -18,7 +18,7 @@ import { clamp, RNG } from '../util.js';
 import { tvBreaks, teamBets, signOff } from './teamgame.js';
 import { KINDS as BEASTS } from '../content/beasts.js';
 import { playSnap, PLAYS_OF, PASSES, RUNS as RUN_PLAYS, FB_FORMS, shoot1, trialOf, thing } from './gridsim.js';
-import { PLAYBOOK, playbook, playOf, defDesigns, PERSONNEL, fits, DEF_BOOK, defFits, downSays } from '../content/gridplaybook.js';
+import { PLAYBOOK, playbook, playOf, defDesigns, PERSONNEL, fits, DEF_BOOK, defFits, downSays, sitKey } from '../content/gridplaybook.js';
 import { defenceBook, PACKAGES, packagesFor, sided, FORMATIONS, OFF_PERS } from '../content/gridbook.js';
 import { teamBook, planOf, resetStaff, staffPin, withPin, learnOf, sitClass } from './gridstaff.js';
 import { applySeason, seasonOn } from './gridyear.js';
@@ -26,6 +26,7 @@ import * as SAVE from './gridsave.js';
 import { specialCall } from '../content/gridspecial.js';
 import { playsFor } from '../content/gridplaybook.js';
 import { GRID_MATCH } from '../content/gridmatch.js';
+import * as SR from './gridread.js';
 import { CALIBRATION } from '../content/calibration.js';
 import { previewOf, sideLine } from './preview.js';
 
@@ -99,8 +100,9 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // (BK-30 each play's part in the players' lines, kept on it, so a bet can be judged as the game stands at any play:
   // e.cr = [[side, player, stat, by] …], what the play added between it and the next)
   const was = new Map(), credit = () => { const e = ev[ev.length - 1]; if (!e) return; const d = []; PL.forEach((side, k) => side.forEach((x, w2) => { for (const st in x) { const key = `${k}.${w2}.${st}`, v = x[st], b = was.get(key) ?? 0; if (v !== b) { d.push([k, w2, st, v - b]); was.set(key, v); } } })); if (d.length) e.cr = (e.cr || []).concat(d); };
+  const today = SR.newToday(); // (GK-40 this game's own film and outcomes, both sides)
   const push = (act, o = {}) => { credit(); const e = { act, q, t, dt: 0, rt: 0, off, down, togo, yl, w, ...o }; ev.push(e); return e; };
-  const fin = (e) => { if (e.q === q) { const ran2 = Math.max(0, Math.floor((t - e.t) * 10 + 1e-9) / 10); e.dt = e.dt ? Math.min(e.dt, ran2) : ran2; } /* (never more than the clock ran: it stops at the two-minute warning) */ e.score = score.slice(); e.tos = tos.slice(); e.spot = yl; e.next = off; e.nw = w; e.down1 = down; e.togo1 = togo; return e; };
+  const fin = (e) => { if (e.act === 'snap' && !e.try && e.pid && e.dplay && e.res !== 'pen') SR.noteSnap(today, e.off, sitClass(e), playOf(e.pid), defById(e.dplay), e.yds, e.down, e.togo); /* (GK-40 what both staffs have seen today) */ if (e.q === q) { const ran2 = Math.max(0, Math.floor((t - e.t) * 10 + 1e-9) / 10); e.dt = e.dt ? Math.min(e.dt, ran2) : ran2; } /* (never more than the clock ran: it stops at the two-minute warning) */ e.score = score.slice(); e.tos = tos.slice(); e.spot = yl; e.next = off; e.nw = w; e.down1 = down; e.togo1 = togo; return e; };
   const points = (k, n) => { score[k] += n; lines[k][q - 1] = (lines[k][q - 1] || 0) + n; lastScore = k; };
   const tire = (k, idx, amt) => { for (const i of idx) wind[k][i] = Math.max(0.35, wind[k][i] - amt / (0.6 + 0.8 * pl(k, i).stam)); };
   const rest = (amt) => { for (const k of [0, 1]) wind[k] = wind[k].map((x) => Math.min(1, x + amt)); };
@@ -202,39 +204,61 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     else { const rd = (dz.pass?.reads || []).map((sl) => manAt(k, p, sl)); v = 0.45 * avg4(pl(k, QB).sk?.passing) + 0.55 * (rd.length ? rd.reduce((a, x) => a + (avg4(x?.sk?.running) + avg4(x?.sk?.catching)) / 2, 0) / rd.length : 0.5); }
     ABIL.set(key, v); if (ABIL.size > 6000) ABIL.clear(); return v; };
   const SHELL = (S) => (S.togo >= 8 || S.chase ? 'twoHigh' : S.togo <= 4 || S.protect ? 'singleHigh' : null);
-  const expectOf = (S) => { const r = trialOf(rng, T, 'call', thing('calling', 0.5), thing('calling', downSays(S)), 'calling', 'calling'); return { fams: DEF_BOOK_KEYS.filter((d) => DEF_BOOK[d] === r.c && defFits(d, S)), shell: SHELL(S) }; };
-  const sheets = [null, null];
+  // ---- GK-40 the offence's call: what the defence will call (its film here, what it has called today, and what the down
+  // says), each of our plays' worth against each of its families (the week's practice against its film, today's snaps,
+  // the call table until there are reps), the plays' worth against the defence it expects; the best four of one
+  // personnel group, one of them called ----
+  const DEF_BY = new Map(); const defById = (id) => { if (!DEF_BY.size) for (const x of [...defenceBook(), ...SR.FAMS.flatMap((f) => defDesigns(f))]) DEF_BY.set(x.id, x); return DEF_BY.get(id) || null; };
+  const allowedOff = (p, S) => { // (what the offence will not do whatever it expects: the heave only at the last play, no route with no room behind the defence, the big groups only for a yard or the goal line or the clock, the clock's own needs late)
+    const toGoal = 100 - S.yl, run = RUNS.has(p.o);
+    if (p.hail) return !!S.last && toGoal > 25; if (S.last && toGoal > 25) return false;
+    if (p.room && p.room > toGoal + 8) return false;
+    if (p.formation && (['13', '23', '30', '31'].includes(p.pers) || ['jumbo', 'jumbo6', 'goalLine'].includes(p.formation)) && !(S.togo <= 2 || toGoal <= 5 || S.protect)) return false;
+    if (p.inches && !(S.togo <= 1)) return false;
+    if (S.chase) return !run || S.togo <= 2 || !!p.passLook; // (behind late: the clock has to stop)
+    if (S.protect) return run || (p.o === 'quick' && S.down >= 3); // (ahead late: the clock has to run)
+    return true; };
+  const offRead = (S, k) => { const dk = 1 - k, plan = planOf(teams[k], teams[dk]), rd = plan?.read, cls = sitClass(S), says = downSays(S), fams = SR.FAMS.filter((f) => defFits(f, S));
+    return { cls, db: SR.dbOf(S.down, S.togo), P: SR.expected(rd?.film?.def, today.def[dk], SR.famPrior(says, fams), cls), ov: rd?.ov, tov: today.ovs[k], ob: rd?.ob, tob: today.obs[k], plan }; };
+  const playWorth = (p, R, k) => { // (its worth against the defence expected: each family's chance times its worth against it, at this down and distance)
+    const kind = SR.kindAt(R.ob, R.tob, `${p.o}|${R.db}`), base = (kind ?? 0.55) + 0.6 * (ability(k, p) - 0.5) + (R.plan?.off?.[p.id] ?? 0) * 0.5, key = p.concept || p.sim; // (the kind of play's own record here, the men it is for, the week's grade of it)
+    let v = 0; for (const [f, pr] of Object.entries(R.P)) v += pr * SR.worth(R.ov, R.tov, `${key}|${f}|${R.db}`, base + SR.PRIOR_EDGE * SR.edgeOf(p.call, f)); return v; };
+  const sheets = [null, null], reads = [null, null];
   const offCall = (S) => {
-    // (GK-33 GK-34 the situation looked up in the index, kept to the team's own book)
-    const k = off, X = expectOf(S), own = teamBook(teams[k]).off, mine = (pers) => playsFor(S).filter((p) => (own.has(p.id) || !p.gen) && fits(p, S) && persOk(k, p.pers, p) && (!pers || p.pers === pers));
-    let pool = mine(S.pers); if (!pool.length) pool = mine(null); if (!pool.length) pool = callable(S, k, S.pers); if (!pool.length) pool = callable(S, k);
-    { const L = learnOf(teams[k]), cls = sitClass(S), ok = (p) => !L?.bad?.[p.id]?.includes(cls); if (L && pool.some(ok)) pool = pool.filter(ok); } // (GK-37 not a play the staff has seen lose ground here, if it has others)
-    const bad = (p) => X.fams.some((d) => countered(p, d)); if (pool.some((p) => !bad(p))) pool = pool.filter((p) => !bad(p)); // (nothing the staff expects to be countered, if it can help it)
-    const fit = (p) => (p.o === 'screen' && X.fams.includes('blitz') ? 1 : 0) + (X.fams.some((d) => callBeats(p.id, d)) ? 1 : 0) + (p.beats?.some((b) => X.fams.includes(b)) ? 1 : 0) + (X.shell && p.beats?.includes(X.shell) ? 0.5 : 0) - (p.beatenBy?.some((b) => X.fams.includes(b) || b === X.shell) ? 0.75 : 0) + 1.5 * ability(k, p) + (planOf(teams[k], teams[1 - k])?.off?.[p.id] ?? 0) * 1.5 + /* (GL-4 the week's plan against them) */ (p.grade != null ? clamp((p.grade - 3) * 0.15, -0.3, 0.3) : 0); // (and how it went in practice)
-    const ranked = pool.map((p) => [p, fit(p) + 1.1 * rng.next()]).sort((a, b) => b[1] - a[1]), seen = new Set(), top = []; // (the staff's own feel for it on the day: a little either way)
-    // (the sheet keeps the situation's own balance: two runs and two passes where the situation has both, GK-14 having
-    // already said which it allows; in the order the staff likes them, the first called unless the call matchup says no)
-    // (how many runs: the down and distance's own lean, GK-2; a yard or two, second and short, first down in its own half,
-    // the clock to run out: three; a long way, the clock to stop: one; else two)
-    const nRun = S.togo <= 3 || S.protect || S.yl < 10 || (S.down === 2 && S.togo <= 7) || (S.down === 1 && S.togo <= 10 && S.yl < 50) ? 3 : S.togo >= 10 || S.chase || (S.down >= 2 && S.togo >= 8) ? 1 : 2;
-    const isRun = (p) => RUNS.has(p.o), both = pool.some(isRun) && pool.some((p) => !isRun(p)), want = (p) => !both || top.filter((x) => isRun(x) === isRun(p)).length < (isRun(p) ? nRun : 4 - nRun);
-    for (const [p] of ranked) { const c = p.concept || p.sim; if (seen.has(c) || !want(p)) continue; seen.add(c); top.push(p); if (top.length >= 4) break; }
-    sheets[k] = top; return pickPlay(S, k, downSays(S), S.pers, null, rng.shuffle(top.slice()));
+    const k = off, own = teamBook(teams[k]).off, R = offRead(S, k), L = learnOf(teams[k]), cls = R.cls;
+    let pool = playsFor(S).length ? playbook().filter((p) => (own.has(p.id) || !p.gen) && allowedOff(p, S) && (!S.pers || p.pers === S.pers) && persOk(k, p.pers, p)) : [];
+    if (!pool.length) pool = callable(S, k, S.pers); if (!pool.length) pool = callable(S, k);
+    { const ok = (p) => !L?.bad?.[p.id]?.includes(cls); if (L && pool.some(ok)) pool = pool.filter(ok); } // (GK-37 not a play the staff has seen lose ground here, if it has others)
+    // (each personnel group's best four, the group with the best four on; all four from it: one personnel on for the snap)
+    const val = new Map(pool.map((p) => [p, playWorth(p, R, k)])), by = new Map(); for (const p of pool) { const g = p.pers || '11'; if (!by.has(g)) by.set(g, []); by.get(g).push([p, val.get(p), p.concept || p.sim]); }
+    let best = null; for (const [g, list] of by) { const top = SR.bestFour(list), score = top.reduce((a, x) => a + x[1], 0) / Math.max(1, top.length) - (top.length < 4 ? 0.02 * (4 - top.length) : 0); if (!best || score > best.score) best = { g, top, score }; }
+    const top = best ? best.top.map((x) => x[0]) : pool.slice(0, 4); sheets[k] = top; reads[k] = { P: R.P, vals: best ? best.top.map((x) => [x[0].id, Math.round(x[1] * 100) / 100]) : [] };
+    return top.length ? top[rng.int(top.length)] : pickPlay(S, k, downSays(S)); // (one of the four: each expected to work against what is coming)
   };
   // the defence's: its personnel against the offence's (GK-27), its book's calls that fit the situation, what it expects
   // from what it sees (the call matchup: the family it wants), down to about four, one rolled
   const lastDPers = [null, null], dpkgs = [['base43'], ['base43']];
+  // ---- GK-40 the defence's call, the same way round: it sees the offence's personnel come on, so it expects that
+  // personnel's plays (the offence's film here in it, what it has run today, and what the league's book has for this
+  // situation in it); each of its calls' worth against each family of play (the week's practice against their film,
+  // today's snaps, the call table until there are reps); the best four (each its own front and cover) of the packages
+  // that answer the personnel, one of them called ----
+  const OS_PRIOR = new Map();
+  const offPrior = (S, pers) => { const key = `${sitKey(S)}|${pers}`; let o = OS_PRIOR.get(key); if (o) return o; o = Object.fromEntries(SR.OS.map((x) => [x, 0]));
+    const L = playsFor(S).filter((p) => p.pers === pers), M = L.length ? L : playsFor(S); for (const p of M) o[p.o] = (o[p.o] || 0) + 1; if (!M.length) for (const x of SR.OS) o[x] = 1; OS_PRIOR.set(key, o); return o; };
   const defCall = (S, opers = '11', canSub = true) => {
-    const dk = 1 - off, pks = (canSub || !lastDPers[dk] ? packagesFor(opers, S) : [lastDPers[dk]]).filter((pk) => fillDef(dk, pk)), dps = pks.length ? pks : ['base43'];
-    const ok = DEF_BOOK_KEYS.filter((d) => defFits(d, S)), r = trialOf(rng, T, 'call', thing('calling', 0.5), thing('calling', downSays(S)), 'calling', 'calling'), want = ok.filter((d) => DEF_BOOK[d] === r.c);
-    const fam = (want.length ? want : ok.length ? ok : ['zone'])[rng.int((want.length ? want : ok.length ? ok : ['zone']).length)];
-    const spread = ['10', '11', '20'].includes(String(opers)), heavy = ['13', '22', '21'].includes(String(opers)), sees = [...(spread ? ['spread', 'quick', 'deep'] : []), ...(heavy ? ['in', 'short', 'pa'] : []), ...(S.togo <= 2 ? ['short', 'inches'] : S.togo >= 8 ? ['deep', 'quick'] : [])];
-    const ownD = teamBook(teams[dk]).def, all0 = defenceBook().filter((x) => dps.includes(x.pkg)), own0 = all0.filter((x) => ownD.has(x.id)), mine = own0.length >= 4 ? own0 : all0, score = (x) => (x.call === fam ? 2 : want.includes(x.call) ? 1 : ok.includes(x.call) ? 0 : -5) + (x.pkg === dps[0] ? 0.2 : 0) + 0.4 * x.beats.filter((b) => sees.includes(b)).length + 1.5 * (planOf(teams[dk], teams[off])?.def?.[x.id] ?? 0) + 0.8 * rng.next(); // (GL-4 the week's plan against them)
-    const ranked = mine.map((x) => [x, score(x)]).sort((a, b) => b[1] - a[1]), seen = new Set(), top = [];
-    for (const [x] of ranked) { const c = `${x.front}/${x.cover}`; if (seen.has(c)) continue; seen.add(c); top.push(x); if (top.length >= 4) break; }
-    // (the drawn-up defences of the family are on every staff's sheet too: GK-17)
-    const drawn = defDesigns(fam); if (drawn.length && rng.int(drawn.length + 2) < drawn.length) top.splice(rng.int(Math.min(top.length, 3) + 1), 0, { ...drawn[rng.int(drawn.length)], pkg: 'base43', pers: 'base43' });
-    sheets[dk] = top; dpkgs[dk] = dps; lastDPers[dk] = top[0]?.pkg || dps[0]; return fam;
+    const dk = 1 - off, k = off, pks = (canSub || !lastDPers[dk] ? packagesFor(opers, S) : [lastDPers[dk]]).filter((pk) => fillDef(dk, pk)), dps = pks.length ? pks : ['base43'];
+    const plan = planOf(teams[dk], teams[k]), rd = plan?.read, cls = sitClass(S), pers = String(opers);
+    const film = rd?.film?.offP ? Object.fromEntries(Object.entries(rd.film.offP).filter(([key]) => key.endsWith(`|${pers}`)).map(([key, v]) => [key.split('|')[0], v])) : null, todayP = Object.fromEntries(Object.entries(today.pers[k]).filter(([key]) => key.endsWith(`|${pers}`)).map(([key, v]) => [key.split('|')[0], v]));
+    const P = SR.expected(film, todayP, offPrior(S, pers), cls); // (what they will run, in the personnel they have on)
+    const ok = (x) => SR.FAMS.includes(x.call) && (x.call !== 'prevent' || defFits('prevent', S)) && !(S.last && 100 - S.yl > 25 && x.call !== 'prevent'); // (prevent for the clock and the heave; the heave only prevent)
+    const ownD = teamBook(teams[dk]).def, all0 = defenceBook().filter((x) => dps.includes(x.pkg) && ok(x)), own0 = all0.filter((x) => ownD.has(x.id)), drawn = SR.FAMS.flatMap((f) => defDesigns(f)).filter(ok).map((x) => ({ ...x, pkg: 'base43', pers: 'base43' }));
+    const mine = [...(own0.length >= 4 ? own0 : all0), ...drawn];
+    const db = SR.dbOf(S.down, S.togo), callWorth = (x) => { const g = (plan?.def?.[x.id] ?? 0) * 0.5; let v = 0; for (const [o, pr] of Object.entries(P)) { const kind = SR.kindAt(rd?.dob, today.obs[k], `${o}|${db}`) ?? 0.55; v += pr * SR.worth(rd?.dv, today.dvs[dk], `${x.cover || x.call}|${o}|${db}`, g - kind - SR.PRIOR_EDGE * SR.edgeOf(SR.O_TRAIT[o], x.call)); } return v; }; // (the defence's worth: what it takes off the offence's at this down and distance)
+    const top = SR.bestFour(mine.map((x) => [x, callWorth(x), `${x.front}/${x.cover}`])), pickD = top.length ? top[rng.int(top.length)][0] : null;
+    sheets[dk] = top.map((x) => x[0]); reads[dk] = { P, vals: top.map((x) => [x[0].id, Math.round(x[1] * 100) / 100]) };
+    if (pickD) sheets[dk] = [pickD, ...sheets[dk].filter((x) => x !== pickD)]; // (the one called first, so it is the one played: defDesignFor takes the sheet's own of the family)
+    dpkgs[dk] = dps; lastDPers[dk] = pickD?.pkg || dps[0]; return pickD?.call || 'zone';
   };
   // the call the defence plays once the line is done: the sheet's own of that family, else the book's in its personnel
   const defDesignFor = (dk, fam) => { const sh = sheets[dk] || [], dps = dpkgs[dk]; if (sh.some((x) => x.call === fam)) return sh.find((x) => x.call === fam); const ok = defenceBook().filter((x) => x.call === fam && dps.includes(x.pkg)); return ok.length ? rng.pick(ok) : rng.pick(defenceBook().filter((x) => x.call === fam && fillDef(dk, x.pkg))) || null; }; // (none of that family in the package: the call is the family's, whatever comes on for it) // (a check at the line stays in the package on the field)

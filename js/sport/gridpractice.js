@@ -22,7 +22,7 @@ import { teamBook, offFit, defFit, setGrades, gradesOf, setBook, setPlan, BOOK_M
 import { TUNING } from '../content/tuning.js';
 import { RNG } from '../util.js';
 import { seasonOn } from './gridyear.js';
-import { tapeOf } from './gridsave.js';
+import { tapeOf, snapsOf } from './gridsave.js';
 
 export const SNAPS_A_GAME = 65;
 const T = () => TUNING.gridiron;
@@ -45,10 +45,12 @@ function rep(rng, to, p, td, d, n, info = null) {
 // as many as the time allows and says when it is done, and the tallies
 function session(seed, offTi, offPlays, defTi, defCalls, n) {
   const rng = new RNG(seed >>> 0), to = GRID[offTi], td = GRID[defTi], tally = { off: {}, def: {} }; let i = 0;
-  tally.sit = {}; // (GK-37 each play's reps by situation class: [reps, losses])
+  tally.sit = {}; tally.ovs = {}; tally.dvs = {}; tally.obs = {}; // (GK-37 each play's reps by situation class: [reps, losses]; GK-40 the matchups' outcomes)
   const step = (ms = Infinity) => { const t0 = Date.now(); while (i < n && Date.now() - t0 < ms) { const p = offPlays[i % offPlays.length], d = defCalls[(i * 7 + Math.floor(i / offPlays.length)) % defCalls.length], info = {}, v = rep(rng, to, p, td, d, i, info), pid = p.tried ?? p.id;
       (tally.off[pid] ||= [0, 0]); tally.off[pid][0] += v; tally.off[pid][1]++; (tally.def[d.id] ||= [0, 0]); tally.def[d.id][0] -= v; tally.def[d.id][1]++;
-      const sk = `${pid}|${info.cls}`; (tally.sit[sk] ||= [0, 0]); tally.sit[sk][0]++; if (info.lost) tally.sit[sk][1]++; i++; } return i >= n; };
+      const sk = `${pid}|${info.cls}`; (tally.sit[sk] ||= [0, 0]); tally.sit[sk][0]++; if (info.lost) tally.sit[sk][1]++;
+      // (GK-40 the matchup's own outcome: the offence's concept against the defence's family, the defence's cover against the play's family)
+      const db = `${info.cls.split(':')[0]}${info.cls.split(':')[1]}`, ok2 = `${p.concept || p.sim}|${d.call}|${db}`, dk2 = `${d.cover || d.call}|${p.o}|${db}`, ob2 = `${p.o}|${db}`; for (const [M2, key2, v2] of [[tally.ovs, ok2, v], [tally.dvs, dk2, -v], [tally.obs, ob2, v]]) { (M2[key2] ||= [0, 0]); M2[key2][0] += v2; M2[key2][1]++; } i++; } return i >= n; };
   return { step, tally, done: () => i >= n };
 }
 // tallies → grades (each its worth over the rest's, scaled to sit beside the men's fit; a play with few reps counts for less)
@@ -81,6 +83,13 @@ const callsOwn = (ti) => { const M = byId(); return [...teamBook(ti).def].map((i
 // gridsave.js), the plays called most run most. Nobody sees another team's book. With little film there is little to
 // scheme against: the week is built off scouting itself first (the team's own calls on film, else its own book: what
 // it does, run at it), the opponent's film mixed in by how much of it there is (FILM_FULL snaps for the film alone)
+// GK-40 the read's tallies as means ({ key: [mean worth, reps] }, two places), and the other side's film by the kind of
+// situation: its defence's families ({ cls: { family: times } }), its offence's play families ({ cls: { o: times } }) and
+// the same by the personnel it had on ({ 'cls|pers': { o: times } })
+const means = (T2) => Object.fromEntries(Object.entries(T2).map(([k, [s2, n]]) => [k, [Math.round((s2 / n) * 100) / 100, n]]));
+export function filmByCls(ti) { const M = byId(), def = {}, off = {}, offP = {}, inc = (O, k, x) => { (O[k] ||= {})[x] = (O[k][x] || 0) + 1; };
+  for (const e of snapsOf(ti)) { const cls = sitClass(e); if (e.mine === 'def') { const d = M.get(e.dcall); if (d?.call) inc(def, cls, d.call); } else { const p = M.get(e.call); if (p?.o) { inc(off, cls, p.o); if (p.pers) inc(offP, `${cls}|${p.pers}`, p.o); } } }
+  return { def, off, offP }; }
 export const FILM_FULL = 150;
 const filmOf = (W, M, n, ok) => Object.entries(W).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, n).flatMap(([id, c]) => (M.get(id) && ok(M.get(id)) ? Array(Math.min(3, c)).fill(M.get(id)) : []));
 const snapsIn = (W) => Object.values(W).reduce((a, c) => a + c, 0);
@@ -100,7 +109,7 @@ export function weekPractice(ti, opp, days = 3, games = T().dayGames ?? 3, seed 
   const sd = scoutTeam(ti, opp, 'def'), so = scoutTeam(ti, opp, 'off');
   const worst = learnOf(ti)?.worst || {}, tries = reworksOf(worst, M); // (GK-37 the plays losing ground, reworked and repped too)
   const a = session(seed * 41 + ti * 23 + opp, ti, [...tries, ...mineO], opp, sd.list, n + tries.length), d = session(seed * 43 + ti * 29 + opp, opp, so.list, ti, mineD, n);
-  return { step: (ms = Infinity) => { const t0 = Date.now(); return a.step(ms) && d.step(ms - (Date.now() - t0)); }, done: () => a.done() && d.done(), finish: () => { const plan = { off: graded(a.tally.off, 0.3), def: graded(d.tally.def, 0.3), scout: [sd.share, so.share] }; setPlan(ti, opp, plan); learned(ti, a.tally, worst); return plan; } };
+  return { step: (ms = Infinity) => { const t0 = Date.now(); return a.step(ms) && d.step(ms - (Date.now() - t0)); }, done: () => a.done() && d.done(), finish: () => { const plan = { off: graded(a.tally.off, 0.3), def: graded(d.tally.def, 0.3), scout: [sd.share, so.share], read: { ov: means(a.tally.ovs), dv: means(d.tally.dvs), ob: means(a.tally.obs), dob: means(d.tally.obs), film: filmByCls(opp) } }; /* (ob: our kinds of play at each down and distance; dob: theirs against us) */ setPlan(ti, opp, plan); learned(ti, a.tally, worst); return plan; } };
 }
 // GK-37 what the reps teach about the team's own plays (tally.sit: [reps, losses] by play and situation class):
 // a play that loses ground in a situation class at LOSS_BAR or more, over LOSS_REPS reps or more, is kept out of that

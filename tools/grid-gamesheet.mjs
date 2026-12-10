@@ -24,7 +24,10 @@ export function sideStats(m, k) {
   const rr = (e) => { const y = yd(e); return y < 0 ? 'r<0' : y === 0 ? 'r0' : y <= 2 ? 'r1-2' : y <= 4 ? 'r3-4' : y <= 9 ? 'r5-9' : y <= 19 ? 'r10-19' : 'r20+'; };
   const pr = (e) => { if (e.res === 'sack') return 'psack'; if (e.thr?.res === 'int') return 'pint'; if (!e.thr || e.thr.res !== 'catch') return e.thr ? 'pinc' : 'prun'; const y = yd(e); return y <= 0 ? 'p<=0' : y <= 4 ? 'p1-4' : y <= 9 ? 'p5-9' : y <= 19 ? 'p10-19' : y <= 39 ? 'p20-39' : 'p40+'; };
   const ranges = { ...count(run.map(rr)), ...count(pass.map(pr)) };
-  return { team: m.teams[k], ranges,
+  // (GS-7d the calls by the situation: down and distance, runs and passes, each with what worked)
+  const bucket = (e) => `${Math.min(3, e.down)}${e.togo <= 3 ? 's' : e.togo <= 7 ? 'm' : 'l'}`, ok = (e) => yd(e) >= (e.down === 1 ? 0.4 * e.togo : e.down === 2 ? 0.6 * e.togo : e.togo);
+  const bySit = {}; for (const e of snaps) { const b = bySit[bucket(e)] ||= { run: 0, pass: 0, runOk: 0, passOk: 0 }; if (GI.RUNS.has(e.o)) { b.run++; if (ok(e)) b.runOk++; } else { b.pass++; if (ok(e)) b.passOk++; } }
+  return { team: m.teams[k], ranges, bySit,
     runOk: run.filter((e) => yd(e) > 1).length, runFail: run.filter((e) => yd(e) <= 1).length, passOk: pass.filter((e) => yd(e) >= 3).length, passFail: pass.filter((e) => yd(e) < 3).length,
     run10: run.filter((e) => yd(e) >= 10).length, pass20: pass.filter((e) => yd(e) >= 20).length, runYds: run.reduce((a, e) => a + yd(e), 0),
     first: m.stats[k].first, third: third.length, thirdConv: third.filter((e) => e.first || e.td).length, to: m.stats[k].to, punts: m.stats[k].punts, ...drivesOf(m, k),
@@ -56,6 +59,9 @@ export function printSheet(sides, label) {
   const dist = (L) => { const tot = L.reduce((a, [, k2]) => a + sides.reduce((b, s) => b + (s.ranges[k2] || 0), 0), 0); return L.map(([nm, k2]) => { const n = sides.reduce((b, s) => b + (s.ranges[k2] || 0), 0); return `${nm} ${((100 * n) / Math.max(1, tot)).toFixed(0)}% (${(n / sides.length).toFixed(1)})`; }).join(', '); };
   console.log(`runs by what they gained, share (a side a game): ${dist(RR)}`);
   console.log(`dropbacks by how they ended, share (a side a game): ${dist(PR)}`);
+  { const B = ['1s', '1m', '1l', '2s', '2m', '2l', '3s', '3m', '3l'], name = { s: 'short (1-3)', m: 'medium (4-7)', l: 'long (8+)' }, sum = (b, f) => sides.reduce((a, s) => a + (s.bySit[b]?.[f] || 0), 0), pc2 = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '-');
+    console.log('the calls by down and distance (a side a game; runs called, and the share of runs and passes that made what the down needed):');
+    for (const b of B) { const r = sum(b, 'run'), p2 = sum(b, 'pass'), n = r + p2; if (!n) continue; console.log(`  ${['', '1st', '2nd', '3rd/4th'][+b[0]]} ${name[b[1]]}`.padEnd(26) + `${(n / sides.length).toFixed(1).padStart(5)} plays, runs ${pc2(r, n).padStart(4)}; success: runs ${pc2(sum(b, 'runOk'), r).padStart(4)}, passes ${pc2(sum(b, 'passOk'), p2).padStart(4)}`); } }
   const fr = ['box', 'zone', 'man', 'blitz', 'prevent'].map((d) => { const n = sides.reduce((a, s) => a + s.byFront[d][0], 0), y = sides.reduce((a, s) => a + s.byFront[d][1], 0); return n ? `${d} ${(y / n).toFixed(2)} (${n})` : null; }).filter(Boolean).join(', ');
   console.log(`runs by the defence's call, yards a carry (carries): ${fr}`);
   const dr = sides.reduce((a, s) => a + s.dRuns, 0), sh = (key) => ['DL', 'LB', 'DB'].map((g) => `${g} ${((100 * sides.reduce((a, s) => a + (s[key][g] || 0), 0)) / Math.max(1, dr)).toFixed(0)}%`).join(', ');

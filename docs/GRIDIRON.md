@@ -656,6 +656,25 @@ check-down's 2.8–2.9 s.
 | GM-12e | **They meet where their motion takes them**: when a block, a rush or any contact starts, the meeting point is set by how fast each was coming at the other: the man coming harder covers the ground, a man stood or set is met where he is. On a run the line fires out and meets the front at or past the line (over 12 games: 97% of run blocks past the line, about a yard and a quarter on the defence's side); on a pass the rusher comes to the set blocker (the pocket a yard behind the line). Before, every pair was pulled to the middle of the two, so a man in his stance lurched forward into the block. | Report · Lab |
 | GM-12f | **Pass protection stays at home**: a blocker protecting the passer goes no further than a yard past the line of scrimmage until the ball is thrown (the ineligible man downfield), digging in for the rush rather than going after it. | Report |
 
+## Stage 40 — Calling the play that beats what is coming (10 December)
+
+The owner's direction: the play is picked for how well it is expected to do against what the other side is expected to
+call, judged from what that side has called before and from the teams' own outcomes, not from rules of what is
+hypothetically good; both sides read the situation the same way and each knows the other knows it; the defence reads
+the personnel coming on; no count of runs and passes on the sheet. This replaces GK-14's filter as a rule of what may be
+called, GK-26's ranking and its runs-to-passes split, and the call matchup's roll for the offence's guess and the
+defence's family (`js/sport/gridread.js`).
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GK-40 | **What they will call**: each side expects the other's calls in proportion to what it has called in this kind of situation (down, distance short/medium/long, the field: GK-37's class) on its film (the last three games kept, GL-9) and today (each of today's snaps counting double), over a prior of the situation's own say worth four snaps: for the offence's read of the defence, the down's weights on the defence's families (box, zone, man, blitz, prevent: what the down says, as before); for the defence's read of the offence, the families of play (inside run, outside run, quick, deep, screen, play action) the league's book has for this situation. | Auto · Report |
+| GK-41 | **The defence reads the personnel**: it sees the offence's personnel come on (nobody changes twice), so it expects only that personnel's plays (its film in that personnel, today's, the book's in it), and calls from the packages that answer it (GK-32). | Report |
+| GK-42 | **What our call is worth against each**: the offence: each concept against each defensive family at this down and distance (1st, 2nd, 3rd/4th; short, medium, long); the defence: each cover against each family of play the same way. From the team's own outcomes: the week's practice against the other side's film (GL-4, the reps' worth: made what the down needed and a twentieth of the yards) and today's snaps, each over a prior worth three reps: the kind of play's own record at this down and distance (practice and today), the men the play is for (their PAST), the week's grade of the play, and the call table's word on it against that family (beats it, beaten by it). | Auto · Report |
+| GK-43 | **The sheet and the call**: each call's worth against what is expected is its worth against each thing they may call weighed by how likely each is. The offence's sheet is the best four plays of one personnel group (the group whose best four are worth most), each its own concept; the defence's the best four calls, each its own front and cover. One of the four is called (each is expected to work). No count of runs or passes: if the four best are runs, four runs. | Auto · Report |
+| GK-44 | **What a side will not call whatever it expects** (the only rules left): the heave only on the last play, nothing on the last play but the heave from out of range; no route with no room behind the defence; the big groups (13, 23, 30, 31, jumbo, goal line) only for two yards or less, the goal line or running the clock; the inches plays only at a yard; behind late, the clock has to stop (passes, short-yardage runs, draws); ahead late, it has to run (runs, the quick game on third down); prevent only for the clock and the heave. A play the staff has seen lose ground here in practice (GK-37) is still kept out. | Auto |
+
+The passer's check at the line (GK-10, GK-28) and the defence's are unchanged: they answer what the look shows.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

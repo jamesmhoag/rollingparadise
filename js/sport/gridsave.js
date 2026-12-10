@@ -67,13 +67,13 @@ function reg(box, enc) { const sv = read(), h = hashOf(enc); sv[box][h] = enc; r
 // the pin as kept: the season, each side's book and its plan against the other (gridstaff.js staffPin)
 function keepPin(pin) {
   return { n: pin.season, b: pin.teams.map((ti) => reg('books', encSet(pin.books[ti].off) + '|' + encSet(pin.books[ti].def))),
-    p: pin.teams.map((ti, k) => { const P = pin.plans[`${ti}:${pin.teams[1 - k]}`]; return P ? reg('plans', encW(P.off) + '|' + encW(P.def)) : null; }),
+    p: pin.teams.map((ti, k) => { const P = pin.plans[`${ti}:${pin.teams[1 - k]}`]; return P ? reg('plans', encW(P.off) + '|' + encW(P.def) + (P.read ? '|' + JSON.stringify(P.read) : '')) : null; }), /* (GK-40 the read: its outcomes against them and their film) */
     l: pin.teams.map((ti) => { const L = pin.learn?.[ti]; return L ? reg('plans', `L${JSON.stringify({ b: L.bad, t: L.tweak })}`) : null; }) }; // (GK-37 what its staff had learnt of its own plays)
 }
 export function pinOf(key) {
   const sv = read(), g = sv.games[key]; if (!g?.pin) return null; const { n, b, p } = g.pin, books = {}, plans = {};
   for (const [k, ti] of g.t.entries()) { const B = sv.books[b[k]]; if (B == null) return null; const [o, d] = B.split('|'); books[ti] = { off: decSet(o), def: decSet(d) };
-    const P = p[k] != null ? sv.plans[p[k]] : null; if (P != null) { const [o2, d2] = P.split('|'); plans[`${ti}:${g.t[1 - k]}`] = { off: decW(o2), def: decW(d2) }; } }
+    const P = p[k] != null ? sv.plans[p[k]] : null; if (P != null) { const [o2, d2, ...r2] = P.split('|'); let read = null; if (r2.length) { try { read = JSON.parse(r2.join('|')); } catch { read = null; } } plans[`${ti}:${g.t[1 - k]}`] = { off: decW(o2), def: decW(d2), ...(read ? { read } : {}) }; } }
   const learn = {}; for (const [k, ti] of g.t.entries()) { const L = g.pin.l?.[k] != null ? sv.plans[g.pin.l[k]] : null; if (L?.[0] === 'L') { try { const o = JSON.parse(L.slice(1)); learn[ti] = { bad: o.b || {}, tweak: o.t || {}, v: 0 }; } catch { /* (an old save) */ } } }
   return { season: n, teams: g.t, books, plans, learn };
 }
@@ -119,7 +119,7 @@ function trim(sv) {
   G.filter(([, g]) => g.c).slice(CALL_GAMES).forEach(([, g]) => delete g.c);
   if (G.length > MAX_GAMES) { G.slice(MAX_GAMES).forEach(([k]) => delete sv.games[k]); tidy(); }
 }
-function tidy() { const sv = read(), B = new Set(), P = new Set(); for (const g of Object.values(sv.games)) { g.pin?.b.forEach((h) => B.add(h)); g.pin?.p.forEach((h) => h && P.add(h)); }
+function tidy() { const sv = read(), B = new Set(), P = new Set(); for (const g of Object.values(sv.games)) { g.pin?.b.forEach((h) => B.add(h)); g.pin?.p.forEach((h) => h && P.add(h)); g.pin?.l?.forEach((h) => h && P.add(h)); } /* (the staff's lessons are kept with the plans too) */
   for (const h of Object.keys(sv.books)) if (!B.has(h)) delete sv.books[h]; for (const h of Object.keys(sv.plans)) if (!P.has(h)) delete sv.plans[h]; }
 // the games kept: [{ key, n (season), d (day), seed, s, teams, score, winner, done }], newest first (season: just its)
 export const gamesKept = (season = null) => Object.entries(read().games).filter(([, g]) => season == null || g.n === season).sort((a, b) => b[1].n - a[1].n || b[1].d - a[1].d)
@@ -132,6 +132,13 @@ export const reelKept = (key) => (read().games[key]?.r || []).map((r) => { const
 // a game's calls: [{ i, act, off, q, t, down, togo, yl, lead, call, dcall, yds, res, fake, td, concept, formation, pers, dpkg }] (null: let go)
 export const callsKept = (key) => { const c = read().games[key]?.c; return c == null ? null : c ? c.split(';').map(decCall) : []; };
 // GL-9 a team's tape: its calls in its last n games kept with calls, from its own side ({ off: { id: times }, def: {…} })
+// GK-40 a team's calls from its own side, snap by snap, in its last n games kept with calls: [{ mine: 'off' | 'def', down,
+// togo, yl, call, dcall, yds }] (the film a staff reads for what it calls in each kind of situation)
+export function snapsOf(ti, n = 3, before = Infinity) {
+  const sv = read(), G = Object.entries(sv.games).filter(([, g]) => g.c && g.t.includes(ti) && g.n * 1000 + g.d < before).sort((a, b) => b[1].n - a[1].n || b[1].d - a[1].d).slice(0, n), out = [];
+  for (const [key, g] of G) { const k = g.t.indexOf(ti); for (const e of callsKept(key)) if (e.act === 'snap') out.push({ ...e, mine: e.off === k ? 'off' : 'def' }); }
+  return out;
+}
 export function tapeOf(ti, n = 3, before = Infinity) {
   const sv = read(), G = Object.entries(sv.games).filter(([, g]) => g.c && g.t.includes(ti) && g.n * 1000 + g.d < before).sort((a, b) => b[1].n - a[1].n || b[1].d - a[1].d).slice(0, n), off = {}, def = {};
   for (const [key, g] of G) { const k = g.t.indexOf(ti); for (const e of callsKept(key)) { if (e.act !== 'snap') continue; if (e.off === k && e.call) off[e.call] = (off[e.call] || 0) + 1; else if (e.off !== k && e.dcall) def[e.dcall] = (def[e.dcall] || 0) + 1; } }
