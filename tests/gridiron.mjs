@@ -183,7 +183,8 @@ ok(games.every((m) => m.ev.filter((e) => e.act === 'end').length >= 4), 'GR-15 f
 ok(all.every((e) => e.q > 4 || (e.t >= 0 && e.t <= GI.quarterSecs(e.q) + 1e-9)), 'GR-15 the clock stays within the quarter');
 ok(games.every((m) => m.ev.filter((e) => e.act === 'warn').length === 2 || m.ev.filter((e) => e.act === 'warn').length === 2 + (m.periods > 4 ? 0 : 0)), 'GR-16 the two-minute warning in each half');
 ok(games.every((m) => { let used = [0, 0], q = 1; for (const e of m.ev) { if (e.act === 'period' && (e.q === 3 || e.q >= 5)) used = [0, 0]; if (e.act === 'to') used[e.team]++; if (used[0] > 3 || used[1] > 3) return false; } return true; }), 'GR-18 three timeouts a side a half');
-ok(all.some((e) => e.act === 'to' && e.why === 'clock') && all.some((e) => e.act === 'to' && e.why === 'call'), 'GR-18 timeouts to stop the clock and to get out of a bad call');
+ok(all.some((e) => e.act === 'to' && e.why === 'clock'), 'GR-18 timeouts to stop the clock');
+ok(!all.some((e) => e.act === 'to' && e.why === 'call') && all.filter((e) => e.act === 'to' && e.why === 'clock').every((e) => e.q === 2 || e.q >= 4), 'GR-18a no timeout to get out of a call; the clock\'s only late in a half');
 ok(snaps.some((e) => e.hurry) && all.some((e) => e.o === 'kneel'), 'GR-17 the no huddle when behind late; a knee to run it out');
 ok(games.every((m) => m.score[0] !== m.score[1] || m.periods >= 5 + T.otMax), 'GR-19 a game level after four goes to overtime');
 ok(games.every((m) => m.winner === 0 || m.winner === 1), 'GS-3 every game has a winner');

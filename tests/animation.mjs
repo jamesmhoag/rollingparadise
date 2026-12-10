@@ -50,5 +50,11 @@ console.log('ok, the animation pass: heads to scale, turns');
   const wu = [{ pose: 'stand' }, { pose: 'leap', at: 1, windup: { secs: 0.2, kind: 'crouch' } }]; ok(A.poseOf(wu, 0.95, GF)[2][1] > GF.stand[2][1] + 0.5, 'AN-6 a body sinks before it jumps');
   ok(new Set([0, 1, 2, 3, 4, 5, 6, 7].map((n) => JSON.stringify(A.variant(GF.roar2, n)))).size === 3, 'AN-7 three variants of a move');
   ok(A.DIVE.flight.every((p) => p[1] < 0) && A.DIVE.chest[2][1] > -6, 'AN-26 the dive out of a sprint: laid out flat, then down on the chest'); }
+// GB-2a the huddle: bodies that fit together, nobody's limbs through anybody's (another man's or his own)
+{ const H = await import('../js/ui/huddle.js'), B = await import('../js/ui/body.js'), W = await import('../js/ui/weight.js'), body = B.bodyOf('gridiron');
+  for (const qb of [false, true]) for (let h = 0; h <= 1.001; h += 0.1) { const b = W.heftBody(body, h), P = H.huddleRig(b, qb), sc = H.selfClip(P, b);
+    ok(!B.check(P).length, `GB-2a the huddle pose inside its joints' ranges (${qb ? 'passer' : 'man'}, heft ${h.toFixed(1)})`); ok(sc.worst <= 0.05, `GB-2a no limb through his own body in the huddle (${qb ? 'passer' : 'man'}, heft ${h.toFixed(1)}: ${sc.at} by ${sc.worst.toFixed(2)})`); }
+  for (const [lo, hi] of [[0.2, 0.5], [0.4, 1], [0.8, 1]]) { const men = Array.from({ length: 11 }, (_, i) => ({ i, qb: i === 0, h: (70 + ((i * 7) % 9)) / 36, heft: lo + (((i * 3) % 7) / 6) * (hi - lo) })), L = H.huddleLayout(men, body);
+    ok(L.worst <= H.SQUASH + 1e-6 && L.R < 2.2 && L.R > 1.1, `GB-2a the huddle shoulder to shoulder, nobody through anybody (ring ${L.R.toFixed(2)} yd, worst ${L.worst.toFixed(3)})`); } }
 if (failed) { console.log(`${failed} animation check(s) failed`); process.exit(1); }
 console.log('ok, the state animator');

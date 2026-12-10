@@ -6,7 +6,7 @@
 // home team's name in both end zones; goal posts on the end lines; the two benches on opposite sidelines; the stands
 // full round all four sides. Every player is an athlete (ui/athlete.js) padded up, in a leather helmet over one of the
 // twelve animals' heads. Everything here is a function of the moment, so the same second always draws the same picture.
-import { heftOf } from '../weight.js';
+import { heftOf, heftBody } from '../weight.js';
 import { chromeOf, captionOf, tagWord, tagBox, sourceMark } from './chrome.js';
 import { fitWords, wrapLine } from '../fitwords.js';
 import { stinger, stingerAt, replayEdges, emblem } from '../station.js';
@@ -21,7 +21,8 @@ import { toneOfPart, drawLogoSmall, drawLogo } from '../marks.js';
 import { printFor } from '../kitprint.js';
 import { DEBUG } from '../debugflags.js';
 import { standAt, bandAt, crewAt, cheerAt, gridOld, lieOld, catchAt, upFrom } from '../gridmoves.js';
-import { RIG, warmSport } from '../sportbody.js';
+import { RIG, warmSport, toOld, bodyFor } from '../sportbody.js';
+import { huddleRig, huddleLayout } from '../huddle.js';
 import { BUILDS, HEIGHT, draw3, bakeSoon } from '../athlete.js';
 import { GEAR } from '../heads3d.js';
 import { shotNote, seen, seen as noteSeen } from '../intents.js';
@@ -235,7 +236,7 @@ function grassBall(e, g) {
     GRASS.set(e, path); }
   return path[Math.min(path.length - 1, Math.floor(g / 0.02))].slice();
 }
-const STILL_KEYS = new Set(['set', 'low', 'stance', 'huddle', 'up']);
+const STILL_KEYS = new Set(['set', 'low', 'stance', 'huddle', 'huddleM', 'huddleQ', 'up']);
 function snapScene(e, tt, ballOnly = false) {
   if (!e.tracks) return kneelScene(e, tt, ballOnly);
   const { n, i0, P } = sampled(e, tt, 0, ballOnly && !e.td), up = {}; let { ball } = sampled(e, tt, 0, true);
@@ -724,6 +725,8 @@ function stanceOf(o, down) {
   if (n <= 14) return gridOld(o.short && (n === 12 || n === 13) ? 'st4' : 'st3D');
   return gridOld(n <= 17 ? 'st2LB' : 'stDB');
 }
+const HUDDLE_POSES = new Map();
+const huddlePose = (qb, heft) => { const k = `${qb}:${Math.round(heft * 10)}`; let p = HUDDLE_POSES.get(k); if (!p) { const b = heftBody(bodyFor(BUILD), heft); p = toOld(huddleRig(b, qb), b, BUILD); HUDDLE_POSES.set(k, p); } return p; };
 function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
   // (12 of the catalog: the tackle by how it came, both men: tackleOf picks the runner's fall and the tackler's hit)
   if (o.tkl && (key === 'tumble' || key === 'down' || key === 'dive' || key === 'pile' || key === 'sprawl')) { const p = tackleOf(key, o.tkl, o); if (p) return p; }
@@ -796,6 +799,7 @@ function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
   if (key === 'up') return Math.floor(sec * 3 + n) % 2 ? gridOld('armsUp') : F.leap;
   if (key === 'clap') return Math.floor(sec * 5 + n) % 2 ? F.fists : F.stand;
   if (key === 'huddle') return gridOld('huddle');
+  if (key === 'huddleM' || key === 'huddleQ') return huddlePose(key === 'huddleQ', o.heft ?? 0.45); // (GB-2a on the rig, his own flesh: huddle.js)
   if (key === 'shoot') return F.crouch;
   if (key === 'horn') { const sw = Math.sin(sec * Math.PI * 2 + n * 0.3) * 0.7; return GP.horn.map((p, i) => (i <= 1 || (i >= 3 && i <= 6) ? [p[0] + sw * (i <= 1 ? 1 : 0.6), p[1]] : p)); }
   if (key === 'sigTD') return gridOld('armsUp');
@@ -853,6 +857,10 @@ function composed(c, A, ball = null) {
 // the picture however far down the field it is, ED-6 targets in frame)
 const endCam = (sgn, b, dd = 0) => { const h = Math.max(0, (b[2] ?? 0) - 2), at = [sgn * (WALL_X - 1.2), 16, clamp(b[1] * 0.8, -(MID - 2), MID - 2)], near = h > 1 ? 0 : clamp((sgn * b[0] - (ENDL - 14)) / 10, 0, 1), look = [clamp(b[0], -ENDL - 4, ENDL - 2) - sgn * 3 * (1 - near) + sgn * dd, 1 + h * 0.8, b[1] * 0.9], d = Math.hypot(at[0] - look[0], at[1] - look[1]);
   const c = camera(at, look, clamp(0.74 * 24 / Math.max(24, d) + h * 0.025 + near * 0.35, 0.2, 0.95)); c.re = (x) => endCam(sgn, b, dd + x); return c; }; // (re: aimed further up the field or back, for the composition round the graphics, A-13) // (the play come right up under it, into the end zone: on the ball, and wider) // (a ball up in the air: the lens up after it and wider, the ball kept in the picture)
+// GB-5c the returner's camera: behind him and a little up, on him and up the field the way he will run, the ball
+// coming down into the picture from the top; it follows him (and the ball, once it is his) without a jump. sgn: the way
+// his side attacks
+const retCam = (sgn, p) => { const x = clamp(p[0], -ENDL - 6, ENDL + 6), z = clamp(p[1], -MID + 1, MID - 1); return camera([x - sgn * 13, 5.5, z * 0.85], [x + sgn * 9, 2.2, z * 0.95], 0.62); };
 // GB-4b the slow motion's camera: on the sideline at the field's level (a hand-held at the line, as the networks have
 // it), a long lens on where the ball is, a little behind it so the play comes toward it
 const lowCam = (sgn, b) => { const hb = b[2] ?? 0.9, back = Math.max(0, hb - 3) * 1.6, x = clamp(b[0], -ENDL + 4, ENDL - 4), at = [x - sgn * (7 + back), 1.5 + back * 0.15, MID + 3 + back], look = [clamp(b[0], -ENDL - 1, ENDL + 1) + sgn * 1.5 * (1 - Math.min(1, back / 4)), clamp(hb * 0.7, 0.9, 8), clamp(b[1], -MID + 2, MID - 2)], d = Math.hypot(at[0] - look[0], at[2] - look[2]);
@@ -1391,7 +1399,10 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
         paint(scr, cam, sd, b, sec, A, null); void e; return;
       }
       const hx = los[0] - sgn * 8, hz = los[1], A = [];
-      for (let i = 0; i < 11; i++) { const a = (i / 11) * Math.PI * 2, r = i === QB ? 0.55 : 1.2; A.push({ team: tm, i, at: [hx + Math.cos(a) * r, hz + Math.sin(a) * r], key: i === QB ? 'coach' : 'huddle', head: [hx, hz], grp: 'huddle' }); } // (6 of the catalog: shoulder to shoulder, bent in, one unit: AN-30)
+      // (GB-2a the ten shoulder to shoulder in a horseshoe at their own sizes, the passer in its mouth facing them with his
+      // back to the line, the ring as tight as their bodies allow and no tighter: huddle.js)
+      const men = Array.from({ length: 11 }, (_, i) => { const p = man(sd, tm, i); return { i, qb: i === QB, h: heightOf(p) / 36, heft: heftOf(p) }; }), HL = huddleLayout(men, bodyFor(BUILD));
+      for (const x of HL) { const m = men[x.i], at = [hx + sgn * x.at[0], hz + x.at[1]]; A.push({ team: tm, i: x.i, at, key: m.qb ? 'huddleQ' : 'huddleM', po: { heft: m.heft }, head: m.qb ? [hx - sgn * 3, hz] : [hx, hz], grp: 'huddle' }); }
       // (A-6 the huddle a different way each time: low from behind the backs, from above looking down into it, or low
       // from its other side; easing round it)
       const way = Math.floor(hash(Math.round(b.t * 10) + tm * 13 + 5) * 3), sw = (k - 0.5) * 1.6;
@@ -1455,6 +1466,10 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
         paint(scr, cam, sd, b, sec, A, ball); return;
       }
       const camFor = (s) => { if (b.cam === 'feet') return feetCam(s.ball); if (b.cam === 'low' && b.rp) return lowCam(GI.dirOf(s.team, e.q), s.ball); // (GB-4b the moment slowed, from the field's level)
+        // (GB-5c a kick live: the main camera for the snap and the kick, then cut, once the ball is up, to the end zone's
+        // behind the returner for it coming down, the catch and the return: never one camera swung the length of the field)
+        const kickCut = !b.rp && !b.line && !b.settle && b.kind === e.act && (e.act === 'punt' || e.act === 'kick') && tt > (e.act === 'punt' ? (e.call === 'speedpunt' ? 1.85 : 2.05) : 1.1) + 0.55;
+        if (kickCut) { const rk = e.act === 'punt' ? 1 - e.off : e.rec, rt = s.list.find((a) => a.team === rk && a.i === (e.who ?? WR3)), p = rt?.at || s.ball; return retCam(GI.dirOf(rk, e.q), p); }
         if ((b.rp || b.cam === 'endzone') && e.act !== 'fg') { const sgn = GI.dirOf(s.team, e.q) * (e.act === 'kick' || e.act === 'punt' ? 1 : 1); return endCam(sgn, s.ball); }
         if (e.act === 'fg' && e.kind === 'pat' && !b.line) { const sg = GI.dirOf(e.off, e.q), hold = at(e.off, e.q, e.yl - 7, MID); return camera([sg * (ENDL + 16), 9, 0], [hold[0], 1.4, hold[1]], 0.5); } // (the extra point: from the stands behind the net, looking back down at the kicker, the posts and the net in front)
         if (e.act === 'fg' || b.cam === 'kick') return kickCam(GI.dirOf(e.off, e.q), at(e.off, e.q, e.yl - 7, MID));

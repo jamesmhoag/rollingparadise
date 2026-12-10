@@ -110,7 +110,7 @@ animals), a way of playing, a squad, and a record from before the House started 
 | GR-15 | **Four quarters of 15:00**; the sides change ends after the first and the third. Half time after the second. | Auto |
 | GR-16 | **The clock runs** through a play and on between plays, **except**: an **incomplete pass**, a runner **out of bounds**, a **timeout**, the **two-minute warning** (at 2:00 of each half), a **score**, a **change of possession**, a penalty's flag being sorted out. Stopped, it starts again at the snap. | Auto |
 | GR-17 | **The tempo is the offence's**: from the play clock's 40, a huddle uses most of it; **behind late (or to catch the defence)**, they go **no huddle** and snap it fast; **ahead late** they bleed it and **kneel** when the clock can run out. | Auto · Report |
-| GR-18 | **Timeouts**: three a side a half. Taken by the head coach to **stop the clock** late (behind, on defence, or to save time on offence), to **ice the kicker**, or **to get out of a play** that will not work once they see the defence line up (the call is then made again). | Auto · Report |
+| GR-18 | **Timeouts**: three a side a half. Taken by the head coach to **stop the clock** late (behind, on defence, or to save time on offence), to **ice the kicker**, or ~~to get out of a play~~ (withdrawn, GR-18a). | Auto · Report |
 | GR-19 | **Overtime**, level after four quarters: a 10:00 period; both sides get the ball once (a touchdown on the first possession can be answered), then the next score wins. Still level, another. | Auto |
 | GR-20 | **Injuries**: a hit can hurt either man (the tackled or the tackler; more for the tired, less for those with stamina; tuner *A hit hurts a man*), about one or two a game. He goes down where the play ended and **the game stops for him** (the clock too). He is off **a few snaps** (2 to 7, and then back in), **the rest of the game**, or **weeks** (carted off; the weeks kept with the event, not yet carried to the next game). His group's backup comes on (GT-5); if that backup is already on, he plays through it. | Auto · Report |
 
@@ -559,6 +559,32 @@ the 40 range is a straight line from a three-point start, no pads (in a play a r
 further); height and weight are not on the roster screens yet; a play is kept out of a situation class, not out of the
 book; the rework is the play's timing (route depth and drop), not new routes; the down and distance lines use the
 picture's two extremes (dark and bright) in place of a broadcast's blue and yellow.
+
+## Stage 36 — The 9 December (evening) list
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GR-18a | **No timeout to get out of a call**: a staff eats a bad call rather than spend a timeout it may need late; timeouts are only the clock's (late in a half: the defence behind stopping it, the offence saving time, after a big first down chasing, setting up the winning kick, icing the kicker). Measured before: about 10 a game, most of them in the first and third quarters. | Auto · Report |
+| GB-5c | **A kick, not one camera swung the length of the field**: the snap and the kick on the main camera; once the ball is up, a cut to behind the returner (low, on him and up the field the way he runs), the ball coming down into the picture from the top, the coverage coming at him, the catch and the return followed without a jump. Punts and kickoffs. | Lab |
+| GB-2a | **The huddle's bodies fit together**: each man in the ring hands on his knees, bent in at the hips, head up to the passer; the passer stood in the mouth of the horseshoe facing them, his back to the line. Every body is capsules at its own height and flesh (the trunk, the pads, the helmet, each bone), and the ring is the tightest where no two men press into each other past pads squashing (3.5 cm), none of anyone's limbs through his own body, every joint in its range. | Auto (`tests/animation.mjs` GB-2a) · Lab |
+| GS-7 | **What the plays do, per game** (`node tools/grid-plays.mjs [weeks] [camp games]`): a season played as the browser plays it — camp, the preseason, then weeks of random matchups with each side's week of practice against its opponent's film and its lessons (GK-37) before the game, every game logged as the tape — and per side per game: runs and passes that worked and that failed (a run of 1 yard or less, a pass under 3 yards: incomplete, sacked, picked, short), runs of 10+ and passes of 20+, first downs, third downs tried and converted, the spread of each (10th, median, 90th) beside the mean, and how varied the calls were (concepts, formations, personnel groups, the share of the most-called concept). | Report |
+
+**As built (GS-7, 72 games: 6 weeks of random matchups of the 24 after camp and the preseason)**, a side per game:
+runs 27.8 (14.6 worked, 13.2 failed: 47%; 1.5 of 10+ yards); passes 28.8 (14.6 worked, 14.2 failed: 49%; 3.0 of 20+);
+15.0 first downs; third downs 5.1 of 12.9 (40%); 19.1 points, 281 yards on 56.6 plays. The middle game (10th / median /
+90th): runs failed 9 / 13 / 17, passes failed 9 / 14 / 20, runs of 10+ 0 / 1 / 3, passes of 20+ 1 / 3 / 5, first downs
+10 / 15 / 21, points 7 / 19 / 31. The calls: 20.6 concepts, 21 formations and 7.4 personnel groups a side a game, the
+most-called concept 15% of snaps. Learnt by week 6: about 11 plays a team kept out of a situation class, a rework taken
+on by one team in five. Against football's own (about 3 runs of 10+ and 20 first downs a side a game) the runs fail too
+often and break too seldom.
+
+**On the passer's aim** (the owner's question): the pass is aimed at where the receiver will be (GM-27a, GM-13b), and
+whether it gets there is the throw's own matchup (GM-28): the placement against the receiver expecting it, read, turned
+round, won or nothing in it (off him by the ground he makes in the part of the air time it was out by), hurried with a
+man on him (off, any way), the duck and the chop at the arm (GM-13c). Measured over 12 games (701 throws): 11% thrown
+off target by the matchup, and of those thrown on target 57% still come down more than a yard from him (38% one to two
+yards, 19% more: a bump, the cover, the route not run as drawn), where the adjustment decides them. The Stage 35 note
+said only where the ball is aimed.
 
 ## Interpretations to confirm
 

@@ -570,8 +570,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     // GK-27 new men on costs the huddle: the clock runs on a little and they are set later, with less time at the line
     const newPers = !hail && !!lastPers[k] && p0.pers !== lastPers[k]; if (newPers) { if (ran && left() > 3) tick(3); pc = Math.max(1, pc - 3); setPc = Math.max(pc, setPc - 6); }
     const call = presnap(S, p0, hail ? 'prevent' : fk ? fk.d : defCall(S, p0.pers, !S.pers), hail || !!fk); let o = call.o, d = call.d, cl = call.cl;
-    // (GR-18 a timeout to get out of it: the defence he sees counters the call and there was no time to check out of it)
-    if (!hail && countered(call.play, d) && call.pre.some((x) => x.kind === 'look' && x.res !== 'win') && tos[k] > 0 && !(h2 && mins < 2.5) && !call.pre.some((x) => x.kind === 'check')) { tos[k]--; running = false; fin(push('to', { team: k, why: 'call' })); const p2 = pickPlay(S, k, ALL1(DEF_BOOK[d])); call.play = p2; o = p2.o; cl = callOf(p2); call.ctx = { dir: cl.dir, drop: cl.drop, routes: cl.routes, design: cl.design }; call.pre = []; }
+    // (GR-18a no timeout to get out of a call: a staff eats a bad call rather than spend a timeout it may need late)
     // GR-31 the personnel: the bench men the play brings on, for this snap
     for (const [place, idx] of fillOff(k, call.play) || []) { subs.push([k, +place, lu[k][place]]); lu[k][place] = idx; } // (GK-30 the formation's men from the depth chart, for this snap)
     lastPers[k] = cl.pers;
