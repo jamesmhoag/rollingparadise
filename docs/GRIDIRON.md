@@ -648,6 +648,14 @@ loss by its defence 7.8 / 8.6 (sacks among them); passes defensed 2.9 / 3.4; poi
 the snap: the runner through the line 1.5 s (1.1 … 2.0); the first read's catch 2.2 s, the second's and the
 check-down's 2.8–2.9 s.
 
+## Stage 39 — The snap belongs to the offence (9 December, night)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-12d | **The get-off**: the offence knows the count, so it is off with the ball; every defender moves when he sees the ball move (his reaction, his PAST in reading) and is in his stance till then. A man down at the line (and any rusher) is off with the ball only by guessing the count: his reading against the passer's cadence (the *check* shoot): won, he times it; turned round (a hard count), he is caught leaning and goes late; else on his reaction. A man already moving at the snap (with a man in motion) carries on. | Report |
+| GM-12e | **They meet where their motion takes them**: when a block, a rush or any contact starts, the meeting point is set by how fast each was coming at the other: the man coming harder covers the ground, a man stood or set is met where he is. On a run the line fires out and meets the front at or past the line (over 12 games: 97% of run blocks past the line, about a yard and a quarter on the defence's side); on a pass the rusher comes to the set blocker (the pocket a yard behind the line). Before, every pair was pulled to the middle of the two, so a man in his stance lurched forward into the block. | Report · Lab |
+| GM-12f | **Pass protection stays at home**: a blocker protecting the passer goes no further than a yard past the line of scrimmage until the ball is thrown (the ineligible man downfield), digging in for the rush rather than going after it. | Report |
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
