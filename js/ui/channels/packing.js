@@ -807,10 +807,27 @@ export function recenter(b, k, from, to) {
 // the picture the further back it is) and turned with it, so the two face each other, grip, throw and break out along
 // it, whichever way it lies. The mat is a circle seen from above the near side: DEPTH is how flat it looks.
 export const DEPTH = 18 / 62;
+// Nothing is ever cut from one place to another: a beat that ends side on by the chairs or at the stands (the walk back
+// between rounds, the celebration) starts where the match left them and turns them round to it as they go, over its
+// first stretch (TURN_HOME seconds).
+const TURN_HOME = 1.2;
 export function worldOf(b, k) {
-  if (!['match', 'final'].includes(b.scene) || PAIRS[b.pose]?.home || PAIRS[b.pose]?.final) return null;
-  const fresh = PAIRS[b.from]?.home || b.from === 'out', u = stepped(k, b.dur), th0 = fresh ? b.th ?? 0 : b.thFrom ?? 0, cz0 = fresh ? b.cz ?? 0 : b.czFrom ?? 0;
+  if (!['match', 'final'].includes(b.scene)) return null;
+  const fresh = PAIRS[b.from]?.home || PAIRS[b.from]?.final || b.from === 'out', home = PAIRS[b.pose]?.home || PAIRS[b.pose]?.final;
+  if (fresh && home) return null;
+  if (home) { const u = stepped(cl((k * b.dur) / Math.min(TURN_HOME, b.dur), 0, 1), Math.min(TURN_HOME, b.dur)); return { th: (b.thFrom ?? 0) * (1 - u), cz: (b.czFrom ?? 0) * (1 - u) }; }
+  const u = stepped(k, b.dur), th0 = fresh ? b.th ?? 0 : b.thFrom ?? 0, cz0 = fresh ? b.cz ?? 0 : b.czFrom ?? 0;
   return { th: th0 + ((b.th ?? 0) - th0) * u, cz: cz0 + ((b.cz ?? 0) - cz0) * u };
+}
+// AG-2 a spin (an agility play): the body turned all the way round on the spot over the middle of the beat, eased in
+// and out, ending as it began (a whole turn), the feet stepping it round
+export const spinOf = (b, k, i) => { const s = b.spin?.[i]; if (!s) return 0; const u = cl((stepped(k, b.dur) - 0.15) / 0.7, 0, 1); return s * ease(u); };
+// AG-3 turning on the feet: a body turning (the pair's line swinging round, or a spin) steps round it, a foot up at a
+// time, two steps a quarter turn; only standing or crouched (on the mat they turn as they lie)
+function stepRound(J, fig, turned) {
+  if (!['stand', 'crouch'].includes(posture(fig)) || Math.abs(turned) < 0.05) return J;
+  const ph = turned * 4, lift = 2.2 * Z / 1.8, b = Math.max(0, Math.sin(ph)) * lift, f = Math.max(0, -Math.sin(ph)) * lift;
+  return J.map(([x, y], n) => [x, y - (n === FB ? b : n === KB ? b * 0.5 : n === FF ? f : n === KF ? f * 0.5 : 0)]);
 }
 // → each body's joints moved to its place, its ground line, how far back it is and how far it is turned
 export function onMat(J, W) {
@@ -1327,7 +1344,8 @@ export function packingChannel(bc, who, { replay = false, cams = replay } = {}) 
       if (s < taps / rate) { const ph = (s * rate) % 1, lift = ph < 0.5 ? ph * 2 : (1 - ph) * 2, at = V.tap === 1 ? J[b.att][HIP] : [J[d][HF][0], GROUND];
         J[d][HF] = [Math.round(J[d][HF][0] + (at[0] - J[d][HF][0]) * 0.8), Math.round(at[1] - 1 - lift * 4)]; }
     }
-    const M = onMat(J, worldOf(b, k)); for (const i of [0, 1]) J[i] = M.J[i]; // (MR-3 turned to where they are on the ring)
+    const Wd = worldOf(b, k), M = onMat(J, Wd); for (const i of [0, 1]) J[i] = M.J[i]; // (MR-3 turned to where they are on the ring)
+    for (const i of [0, 1]) { const sp = spinOf(b, k, i), turned = sp + (Wd ? Wd.th - (b.thFrom ?? Wd.th) : 0); M.spin[i] += sp; J[i] = stepRound(J[i], P.fig[i], turned); } // (AG-2, AG-3)
     if (Math.abs(M.back[0] - M.back[1]) > 4) order.sort((p, q) => M.back[q] - M.back[p]); // (the one further back drawn first)
     const cam = cameraFor(b, far, (J[0][HIP][0] + J[1][HIP][0]) / 2, J, k);
     const zs = Z * (cam?.zoom ?? 1), sx = (x) => (cam ? 80 + (x - cam.cx) * (cam.far ? -1 : 1) * cam.zoom : x);
@@ -1614,3 +1632,5 @@ export function studioChannel(seed) {
   return { ...show, cast };
 }
 export const packersAt = (b, k, sec = 0) => packers(b, k, sec); // (for the checks: the pair at a moment of a beat)
+// (for the checks: where the two are drawn at a moment of a beat, turned on the ring: their hips and how they face)
+export const onRingAt = (b, k, sec = 0) => { const P = packers(b, k, sec), W = worldOf(b, k), M = onMat(P.j, W); return { hips: M.J.map((J) => J[HIP]), th: W?.th ?? 0, spin: [0, 1].map((i) => M.spin[i] + spinOf(b, k, i)) }; };

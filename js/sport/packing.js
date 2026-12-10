@@ -116,6 +116,14 @@ export function simulate(seed, s = [0, 0], past = null) {
   const along = (who, d) => { x = clamp(x + sideOf(who, swap) * d * Math.cos(th), -80, 80); z = clamp(z + sideOf(who, swap) * d * Math.sin(th), -80, 80); };
   // the escaper backs off and the aggressor closes the gap: the pair moves toward the escaper's side
   const retreat = (who) => along(who, (T.retreat ?? 11) + rng.next() * 6);
+  // AG-1 agility turns things round: `who` swings round the other (the other's body stays where it is), or both round
+  // their middle (who null), through `ang`
+  const pivot = (who, ang, gap = BODY_OFF) => {
+    if (who == null) { th += ang; return; }
+    const off = sideOf(1 - who, swap) * gap, px = x + off * Math.cos(th), pz = z + off * Math.sin(th); th += ang;
+    x = clamp(px - off * Math.cos(th), -80, 80); z = clamp(pz - off * Math.sin(th), -80, 80);
+  };
+  const swing = (lo, hi) => (rng.chance(0.5) ? 1 : -1) * (lo + rng.next() * (hi - lo));
   for (let r = 0; r < T.rounds && !end; r++) {
     x = 0; z = 0; th = 0; swap = false; // (each round from the middle, side on)
     for (let i = 0; i < T.shoots && !end; i++) {
@@ -126,11 +134,15 @@ export function simulate(seed, s = [0, 0], past = null) {
           const c = [0, 1].map((w) => rng.weighted(all, (m) => taste[w][3][m])), o = circleOutcome(c[0], c[1]);
           // (MR-2 they circle round each other all the while: both technique a long way round, both agility a good way,
           // anything else a little; the same way within an exchange. Both speed run past each other)
-          const way = rng.chance(0.5) ? 1 : -1;
-          th += way * (o.how === 'circle' ? (c[0] === 2 ? Math.PI * (0.5 + rng.next() * 0.5) : Math.PI * (0.25 + rng.next() * 0.25)) : 0.15 + rng.next() * 0.35);
+          // (AG-1 agility alone: that packer swings round the other, spinning on the way; both: round each other)
+          const agi = [0, 1].filter((w) => c[w] === 3), spin = [0, 0];
+          if (o.how === 'circle' && c[0] === 2) pivot(null, swing(Math.PI * 0.5, Math.PI));
+          else if (agi.length === 2) pivot(null, swing(Math.PI * 0.25, Math.PI * 0.5));
+          else if (agi.length === 1) { const g = swing(0.5, 1.1); pivot(agi[0], g); spin[agi[0]] = Math.sign(g) * 2 * Math.PI; }
+          else pivot(null, swing(0.1, 0.3));
           if (o.how === 'runpast') swap = !swap;
           else for (const w of [0, 1]) along(1 - w, CIRCLE_STEP[c[w]] / 2); // (each moves the way they meant: speed in, toward the other's end; agility back)
-          const out = outCheck(); circ.push({ c, ...o, x, z, th, swap, out, ...(out != null ? { xOut, zOut } : {}) });
+          const out = outCheck(); circ.push({ c, ...o, x, z, th, swap, spin, out, ...(out != null ? { xOut, zOut } : {}) });
           if (out != null) { e.ringPts = (e.ringPts || 0) + (T.ptsRingOut ?? 1); }
           if (o.res === 'win') { att = o.w; break; }
         }
@@ -147,6 +159,15 @@ export function simulate(seed, s = [0, 0], past = null) {
       let res = guard === move ? 'on' : guard === COUNTER[move] ? 'counter' : 'escape';
       // PAST: stronger than the defender in the element they answered with, the aggressor takes it a step their way
       if (res !== 'on' && st(att, guard) > st(def, guard)) { e.past = res === 'counter' ? 'blunt' : 'caught'; res = res === 'counter' ? 'escape' : 'on'; }
+      // AG-1 an agility play turns them round where they are: an arm grab swings the grabber round the other; an
+      // agility answer spins the defender round on the spot and round the grabber with it (both, when both)
+      if (move === 3 || guard === 3) {
+        const gap = depth === 0 ? BODY_OFF : 8; e.spin = [0, 0];
+        if (move === 3 && guard === 3) pivot(null, swing(0.6, 1.2));
+        else if (move === 3) pivot(att, swing(0.5, 1.1), gap);
+        else { const g = swing(0.6, 1.3); pivot(def, g, gap); e.spin[def] = Math.sign(g) * 2 * Math.PI; }
+        e.xT = x; e.zT = z; e.thT = th; // (where the turn left them, before any backing off)
+      }
       if (res === 'counter') {
         // the defender takes it over: from a grab or a hold going on, into their own grip of the counter's part (T1);
         // from a finish going on, the hold that grip makes on the part worked (T2). Scored as that takedown is.
@@ -323,7 +344,7 @@ export function broadcast(m) {
   // phase 0 (CR-1): circling, an exchange a beat, each moving the way they picked, until one takes the aggression
   const circling = (e) => { for (const c of e.circ || []) {
     const won = c.res === 'win', call = won ? { key: TAKES[c.how], w: c.w } : c.how === 'runpast' ? { key: 'tv.call.runpast' } : undefined;
-    add('circle', (won ? 1.2 : 1.5) + rng.next() * 0.5, { pose: 'apart', att: won ? c.w : att, cx: c.out != null ? c.xOut : c.x, cz: c.out != null ? c.zOut : c.z, th: c.th, swap: c.swap, circ: c, hype: 0.3, ...(call ? { call } : {}) });
+    add('circle', (won ? 1.2 : 1.5) + rng.next() * 0.5, { pose: 'apart', att: won ? c.w : att, cx: c.out != null ? c.xOut : c.x, cz: c.out != null ? c.zOut : c.z, th: c.th, swap: c.swap, circ: c, spin: c.spin, hype: 0.3, ...(call ? { call } : {}) });
     if (c.out != null) ringOut(c.out, c.xOut, c.zOut);
   } };
   // who is working the match, and the commercials: a break of three before the match and after each round, no ad twice
@@ -382,7 +403,7 @@ export function broadcast(m) {
     const turns = e.swap !== swap; // (the sides as the match has them: sport rules, simulate())
     // (each in time for the attacker's move played out in full, as long as it takes when it lands, then the answer: BC-30)
     const attempt = e.depth === 0 ? 0.6 : e.depth === 1 && AIR_HOLDS.has(e.hold) ? 1.3 : 0.8, behindTD = e.res === 'takedown' && turns;
-    const mv = add('move', (rev ? attempt + 0.3 + 0.9 + 1.0 + (e.rev === 2 && AIR_HOLDS.has(e.revHold) ? 0.4 : 0) : slam ? 1.1 : lands ? attempt + 0.3 + 1.6 : e.res === 'block' ? attempt + 0.3 + 1.3 : fought ? attempt + 0.3 + 1.5 : behindTD ? 1.3 : 0.5) + rng.next() * 0.35, { swap: e.swap, pose: next, att: rev ? def : e.att, ex: e, hype: hype + 0.15, clock: [mid, c1], call: said });
+    const mv = add('move', (rev ? attempt + 0.3 + 0.9 + 1.0 + (e.rev === 2 && AIR_HOLDS.has(e.revHold) ? 0.4 : 0) : slam ? 1.1 : lands ? attempt + 0.3 + 1.6 : e.res === 'block' ? attempt + 0.3 + 1.3 : fought ? attempt + 0.3 + 1.5 : behindTD ? 1.3 : 0.5) + rng.next() * 0.35, { swap: e.swap, ...(e.thT != null ? { th: e.thT, cx: e.xT, cz: e.zT, spin: e.spin } : {}), pose: next, att: rev ? def : e.att, ex: e, hype: hype + 0.15, clock: [mid, c1], call: said });
     clock = c1; moves.push({ e, b: mv, prev, get after() { return beats[beats.indexOf(mv) + 1] || mv; } });
     if (e.res === 'block') {
       // the break: the blocker shoves off, they settle into the crouch apart, and close in again

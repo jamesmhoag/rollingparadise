@@ -5,7 +5,7 @@ import * as K from '../js/sport/packing.js';
 import * as R from '../js/run.js';
 import * as PL from '../js/sport/packleague.js';
 import { PALETTE, TONES, LADDER, darker, lighter, screen, figure } from '../js/ui/pix.js';
-import { hasPose, upright, studioChannel, packingChannel, PAIRS, F as FIG, posture, bridgeFigs, moodsOf, wideShot, faceShot, robed, headFor, FACES, packersAt, escEnd, isEscape, escapeWay, ATTEMPT } from '../js/ui/channels/packing.js';
+import { hasPose, upright, studioChannel, packingChannel, PAIRS, F as FIG, posture, bridgeFigs, moodsOf, wideShot, faceShot, robed, headFor, FACES, packersAt, escEnd, isEscape, escapeWay, ATTEMPT, onRingAt, shiftsOf, spinOf } from '../js/ui/channels/packing.js';
 import { ANIMALS, PACKERS, CLASSES, classOf, rivalsOf } from '../js/content/packers.js';
 import { t } from '../js/text.js';
 
@@ -322,3 +322,18 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
 
 if (fails.length) { console.log('FAIL ' + [...new Set(fails)].join('\nFAIL ')); process.exit(1); }
 console.log('ok, Prize Packing: rules, broadcast, palette, TV bets and the ladder of bets');
+
+// MR-4 nothing cut: from one beat to the next in the match and the celebration, every body is drawn where the last
+// left it and turned the way it was (the walk back to the chairs and the celebration turn them home as they go)
+{ let worst = 0, turnJump = 0, n = 0;
+  for (let sd = 1; sd < 25; sd++) { const bc = K.broadcast(K.script(sd * 97, [{ ...PACKERS[sd % 12], p: 0.5 }, { ...PACKERS[(sd + 3) % 12], p: 0.5 }])); shiftsOf(bc); const bb = bc.beats;
+    for (let i = 0; i + 1 < bb.length; i++) { const a = bb[i], b = bb[i + 1]; if (![a, b].every((x) => ['match', 'final'].includes(x.scene))) continue; n++;
+      const A = onRingAt(a, 1, a.t + a.dur), C = onRingAt(b, 0, b.t); worst = Math.max(worst, ...[0, 1].map((q) => Math.hypot(A.hips[q][0] - C.hips[q][0], A.hips[q][1] - C.hips[q][1]))); if (Math.abs(A.th - C.th) > 0.01) turnJump++; } }
+  ok(n > 500 && worst <= 3 && turnJump === 0, `MR-4 no body cut from one place or facing to another between beats (worst ${worst.toFixed(1)} px, ${turnJump} turns cut, ${n} joins)`); }
+// AG-1, AG-2 agility turns them: an agility play swings the line round, and a spin goes all the way round, ending as it began
+{ let pivots = 0, spins = 0;
+  for (let sd = 1; sd < 60; sd++) for (const e of K.simulate(sd, [0, 0], [PACKERS[0].past, PACKERS[1].past]).ex) {
+    if ((e.move === 3 || e.guard === 3) && e.res !== 'bell') { pivots++; ok(Math.abs(e.thT - e.th0) > 0.3, 'AG-1 an agility play turns the line round'); }
+    for (const c of e.circ || []) if (c.c.filter((x) => x === 3).length === 1) { spins++; ok(Math.abs(Math.abs(c.spin[c.c.indexOf(3)]) - 2 * Math.PI) < 1e-9, 'AG-2 agility alone in circling spins all the way round'); } }
+  ok(pivots > 50 && spins > 50, `AG-1 agility turns seen (${pivots} plays, ${spins} spins)`);
+  const b = { t: 0, dur: 1, spin: [2 * Math.PI, 0] }; ok(spinOf(b, 0, 0) === 0 && Math.abs(spinOf(b, 1, 0) - 2 * Math.PI) < 1e-9, 'AG-2 a spin starts and ends facing the same way'); }
