@@ -3,6 +3,7 @@
 // 90th and the best and worst team's average, then the rates, the timings, the runs by front, the passing, who makes the
 // run tackles, and how varied the calls were. Used by tools/grid-plays.mjs (a practised season) and the balance report
 // (tests/gridiron-report.mjs).
+import * as SR from '../js/sport/gridread.js';
 import { GRID } from '../js/content/gridteams.js';
 import * as GI from '../js/sport/gridiron.js';
 
@@ -26,8 +27,9 @@ export function sideStats(m, k) {
   const ranges = { ...count(run.map(rr)), ...count(pass.map(pr)) };
   // (GS-7d the calls by the situation: down and distance, runs and passes, each with what worked)
   const bucket = (e) => `${Math.min(3, e.down)}${e.togo <= 3 ? 's' : e.togo <= 7 ? 'm' : 'l'}`, ok = (e) => yd(e) >= (e.down === 1 ? 0.4 * e.togo : e.down === 2 ? 0.6 * e.togo : e.togo);
+  const xw = {}; for (const e of snaps) if (e.xw != null) { const b = xw[`${GI.RUNS.has(e.o) ? 'run' : 'pass'}|${bucket(e)}`] ||= [0, 0, 0, 0]; b[0] += e.xw; b[1] += SR.worthOf(e.yds, e.down, e.togo); b[2]++; b[3] += ok(e) ? 1 : 0; const o2 = (xw[`offer|${bucket(e)}`] ||= [0, 0, 0, 0]); if (e.xr > -9 && e.xp > -9) { o2[0] += e.xr; o2[1] += e.xp; o2[2]++; o2[3] += e.xr > e.xp ? 1 : 0; } } // (GS-7e expected against got)
   const bySit = {}; for (const e of snaps) { const b = bySit[bucket(e)] ||= { run: 0, pass: 0, runOk: 0, passOk: 0 }; if (GI.RUNS.has(e.o)) { b.run++; if (ok(e)) b.runOk++; } else { b.pass++; if (ok(e)) b.passOk++; } }
-  return { team: m.teams[k], ranges, bySit,
+  return { team: m.teams[k], ranges, bySit, xw,
     runOk: run.filter((e) => yd(e) > 1).length, runFail: run.filter((e) => yd(e) <= 1).length, passOk: pass.filter((e) => yd(e) >= 3).length, passFail: pass.filter((e) => yd(e) < 3).length,
     run10: run.filter((e) => yd(e) >= 10).length, pass20: pass.filter((e) => yd(e) >= 20).length, runYds: run.reduce((a, e) => a + yd(e), 0),
     first: m.stats[k].first, third: third.length, thirdConv: third.filter((e) => e.first || e.td).length, to: m.stats[k].to, punts: m.stats[k].punts, ...drivesOf(m, k),
@@ -57,6 +59,9 @@ export function printSheet(sides, label) {
   console.log(`passing: completions ${pct((s) => s.cmp, (s) => s.att)} of throws, sacks ${pct((s) => s.sacks, (s) => s.passOk + s.passFail)} of dropbacks, interceptions ${pct((s) => s.ints, (s) => s.att)} of throws; runs ${f1(per((s) => s.runYds) / Math.max(1e-9, per((s) => s.runOk + s.runFail)))} yards a carry`);
   const RR = [['lost yards', 'r<0'], ['no gain', 'r0'], ['1-2', 'r1-2'], ['3-4', 'r3-4'], ['5-9', 'r5-9'], ['10-19', 'r10-19'], ['20+', 'r20+']], PR = [['sacked', 'psack'], ['incomplete', 'pinc'], ['picked', 'pint'], ['scramble/none', 'prun'], ['caught for 0 or less', 'p<=0'], ['caught 1-4', 'p1-4'], ['caught 5-9', 'p5-9'], ['caught 10-19', 'p10-19'], ['caught 20-39', 'p20-39'], ['caught 40+', 'p40+']];
   const dist = (L) => { const tot = L.reduce((a, [, k2]) => a + sides.reduce((b, s) => b + (s.ranges[k2] || 0), 0), 0); return L.map(([nm, k2]) => { const n = sides.reduce((b, s) => b + (s.ranges[k2] || 0), 0); return `${nm} ${((100 * n) / Math.max(1, tot)).toFixed(0)}% (${(n / sides.length).toFixed(1)})`; }).join(', '); };
+  { const B = ['1s', '1m', '1l', '2s', '2m', '2l', '3s', '3m', '3l'], T2 = {}; for (const s of sides) for (const [k2, v] of Object.entries(s.xw || {})) { const t = (T2[k2] ||= [0, 0, 0, 0]); v.forEach((x, i) => (t[i] += x)); }
+    if (Object.keys(T2).length) { console.log('what the staff expected each call to be worth, against what it got (worth: 1 for making what the down needed, plus a twentieth of the yards; calls not changed at the line):');
+      for (const b of B) { const f = (kind) => { const t = T2[`${kind}|${b}`]; return t ? `${kind}s ${(t[0] / t[2]).toFixed(2)} → ${(t[1] / t[2]).toFixed(2)} (${t[2]})` : `${kind}s -`; }; const o = T2[`offer|${b}`]; console.log(`  ${['', '1st', '2nd', '3rd/4th'][+b[0]]} ${{ s: 'short', m: 'medium', l: 'long' }[b[1]]}`.padEnd(22) + f('run').padEnd(30) + f('pass').padEnd(30) + (o?.[2] ? `best on offer: run ${(o[0] / o[2]).toFixed(2)}, pass ${(o[1] / o[2]).toFixed(2)}` : '')); } } }
   console.log(`runs by what they gained, share (a side a game): ${dist(RR)}`);
   console.log(`dropbacks by how they ended, share (a side a game): ${dist(PR)}`);
   { const B = ['1s', '1m', '1l', '2s', '2m', '2l', '3s', '3m', '3l'], name = { s: 'short (1-3)', m: 'medium (4-7)', l: 'long (8+)' }, sum = (b, f) => sides.reduce((a, s) => a + (s.bySit[b]?.[f] || 0), 0), pc2 = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '-');
