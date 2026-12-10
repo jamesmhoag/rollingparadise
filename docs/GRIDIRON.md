@@ -586,6 +586,39 @@ off target by the matchup, and of those thrown on target 57% still come down mor
 yards, 19% more: a bump, the cover, the route not run as drawn), where the adjustment decides them. The Stage 35 note
 said only where the ball is aimed.
 
+## Stage 37 — The 9 December (late) list
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-3a | **A win gets what the move was after**: the winner of a shoot moves the man (or gets past him) by at least half of the move's whole ground; his number in the move against the loser's decides only the other half, so a won block always opens something. | Auto · Report |
+| GM-9e | **The blockers' win moves the man where they want him**: power drives him back off the ball, the reach (speed) and the scoop (agility) seal him away from the hole along the line, leverage (technique) some of each; the block goes with him, so the hole opens beside them. | Report |
+| GM-9f | **No tackle out of a block**: a man in a block cannot tackle the runner going by him; only one who has just turned the block round (in the last shoot, within 0.6 s) comes off it on to him. | Auto · Report |
+| GR-14c | **A punt that comes down bounces**: off its points, each hop lower at its own odd interval, out to where it stops (a touchback into the end zone, the coffin corner and the directional kick down inside the line and bounced out, a shanked one out, one let go rolling on); the punter's spin leans it (back spin checks, a dead ball pops and sits, end over end runs on, a slice runs sideways) and never steers it: every bounce scatters it. | Auto (GR-14c) · Lab |
+| GB-3c | **Joining a pile at his own pace**: the speed a man has is the engine's as the tackle goes in, never one put on him. Running (3 yd/s or more), he carries on at that pace to his place on the pile, on the side he comes from, and only the last stride (0.6 yd and more) is the dive, forward the way he was going; from a walk or a stand he steps in and goes down on to it. | Lab |
+| GB-3d | **The pose is how he really moves**: stumbled or beaten but still going (3 yd/s and more), he runs; a dive only from a run, never a stand; the tackler launches only from a run with a yard or more to cover, the dive carrying his body along at the speed he left his feet (a straight line, not eased), else he wraps and goes down; anyone lying while still moving is still going over. | Lab |
+| GB-3e | **Knocked over is not a dive**: a man put down by a collision or a block, not a tackle he made, goes down on his back the way the hit took him. | Lab |
+| GB-9b | **The run-out as a home broadcast does it**: the visitors out first, together; then the home side's starting unit (the offence when it takes the opening kickoff, else the defence) one at a time out of the tunnel, through a line of the men already out clapping him through, each with his number, name, position and side over the picture and the booth's call; then the rest of the home side together. | Lab |
+| GB-9c | **The starters in the first drives**: before a side's first snap its offence, and the first time each defence takes the field, introduced one man at a time (his picture, number, name, position, the side and the unit), the clock stood while they are on. | Lab |
+| GB-9a1 | **The anthem's faces at their heads' height**: the three tight shots framed on the face and shoulders, not the chest. | Lab |
+| GS-7a | **The report's game picture**: turnovers, punts, drives, drives without a first down and three-and-outs (no first down, then the punt) beside the rest; every stat with its mean, its lowest and highest game, the 10th / median / 90th and the best and worst team's average; `--overrides <file>` plays it with a build-mode export's tuning, as the browser that made it does. | Report |
+
+**As built (Stage 37, `node tools/grid-plays.mjs 6 20`, 72 games)**, a side per game, stock against the owner's build
+export (`--overrides`: its run-block and tackle tables, `runblock.pow` LCEE, `runblock.agi` CLEE, `tackle.pow` LCEE):
+
+| | stock | the owner's build |
+| --- | --- | --- |
+| runs failed (1 yard or less) | 9.7 of 28.2 (34%) | 11.6 of 27.8 (42%) |
+| runs of 10+ | 2.8 (0 … 8) | 1.8 (0 … 8) |
+| passes failed (under 3) | 12.9 of 27.6 (47%) | 13.4 of 28.0 (48%) |
+| passes of 20+ | 3.0 (0 … 8) | 3.0 (0 … 9) |
+| first downs | 17.2 (7 … 33) | 15.7 (5 … 24) |
+| third downs | 5.3 of 11.8 (45%) | 5.1 of 12.4 (41%) |
+| turnovers | 1.4 (0 … 6) | 1.2 (0 … 5) |
+| punts | 4.2 (0 … 10) | 5.2 (0 … 11) |
+| drives / no first down / three and out | 10.9 / 3.9 / 2.5 | 11.4 / 4.8 / 3.3 |
+| points | 23.1 (0 … 59) | 19.3 (0 … 45) |
+| yards | 330 (159 … 566) | 288 (115 … 487) |
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

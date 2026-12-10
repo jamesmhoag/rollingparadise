@@ -247,6 +247,8 @@ export function playSnap(ctx) {
   // `side` across it. A shoot's result moves them (ground) and the bodies follow, fluidly; E is free once he is along
   // past H (pastAlong) or beside him (pastSide).
   const CONTACT = new Set(['runblock', 'climb', 'stalk', 'passrush', 'tackle', 'sack']);
+  const BLOCK_KINDS = new Set(['runblock', 'climb', 'stalk']);
+  const holeW = () => (car ? car.w : BC?.w ?? w0); // (where the run is going across the field: the man with it, or the back who will have it)
   const escaperIsReader = (kind) => kind === 'runblock' || kind === 'climb' || kind === 'stalk' || kind === 'tackle' || kind === 'sack';
   const objOf = (mu) => { const E = mu.E; return mu.kind === 'passrush' ? [QB.d, QB.w] : mu.kind === 'tackle' ? [E.d + sign() * 10, E.w + E.vw * 0.5] : mu.kind === 'sack' ? [E.d + 3, E.w] : car ? [car.d, car.w] : [BC.d, BC.hole ?? BC.w]; };
   const axis = (mu) => { const o = objOf(mu), dd = o[0] - mu.c[0], dw = o[1] - mu.c[1], l = hyp(dd, dw) || 1; return [dd / l, dw / l]; };
@@ -268,14 +270,26 @@ export function playSnap(ctx) {
     else if (mu.kind === 'tackle' || mu.kind === 'passrush') { W = 'E'; f = 0.35; } /* (the engager whose target lies through the engaged, the runner's goal line, the rusher's passer: his feet keep going) */
     else { const push = (E.ef.pow - holdOf(H, 'pow')) * T.gPow * 0.25 * (mu.kind === 'runblock' || mu.kind === 'climb' ? H.length : 1); /* (GM-9a an escape against a double still gives ground: two men's weight against his) */ mu.c[0] += g[0] * push; mu.c[1] += g[1] * push; if (eAgg && s.res === 'hold' && mu.kind !== 'passrush') { mu.along = Math.max(-0.8, mu.along - T.square); mu.side *= 1 - T.square; } return; } // (read and held: only weight leans, and a holder who read him squares up again)
     const ep = E.ef, hp = { pow: holdOf(H, 'pow'), spd: holdOf(H, 'spd'), agi: holdOf(H, 'agi'), tec: holdOf(H, 'tec') }, sg = mu.side >= 0 ? 1 : -1;
+    // (GM-3a the winner gets what his move was after: at least half of the move's whole ground, his number in it against
+    // the loser's deciding only the other half, so a won block always opens something)
+    const sought = (base, mod) => base * (0.5 + 0.5 * clamp(mod, 0, 1));
     if (W === 'E') {
       const drive = (x) => { mu.c[0] += g[0] * x; mu.c[1] += g[1] * x; mu.drive += x; };
-      if (m === 'pow') { drive(T.gPow * ep.pow * (1 - T.powHold * hp.pow) * k * f); mu.along += 0.3 * T.gPow * ep.pow * k * f; }
-      else if (m === 'spd') mu.along += T.gSpd * ep.spd * (1 - T.spdHold * hp.spd) * k * f;
-      else if (m === 'agi') mu.side += sg * T.gAgi * ep.agi * (1 - T.agiHold * hp.agi) * k * f;
-      else { mu.along += 0.5 * T.gSpd * ep.tec * k * f; mu.side += sg * 0.5 * T.gAgi * ep.tec * k * f; }
+      if (m === 'pow') { drive(sought(T.gPow, ep.pow * (1 - T.powHold * hp.pow)) * k * f); mu.along += 0.3 * T.gPow * ep.pow * k * f; }
+      else if (m === 'spd') mu.along += sought(T.gSpd, ep.spd * (1 - T.spdHold * hp.spd)) * k * f;
+      else if (m === 'agi') mu.side += sg * sought(T.gAgi, ep.agi * (1 - T.agiHold * hp.agi)) * k * f;
+      else { mu.along += 0.5 * sought(T.gSpd, ep.tec) * k * f; mu.side += sg * 0.5 * sought(T.gAgi, ep.tec) * k * f; }
+    } else if (BLOCK_KINDS.has(mu.kind)) {
+      // (GM-9e the blockers win: the man moved where they wanted him — power drives him back off the ball, the reach
+      // (speed) and the scoop (agility) seal him away from the hole along the line, leverage (technique) some of each —
+      // the block going with him, so the hole opens beside them)
+      const drive = (x) => { mu.c[0] -= g[0] * x; mu.c[1] -= g[1] * x; mu.drive -= x; }, hole = holeW(), away = Math.sign(E.w - hole) || sg, seal = (x) => { mu.c[1] = clamp(mu.c[1] + away * x, 0.5, WID - 0.5); };
+      if (m === 'pow') { drive(sought(T.gPow, hp.pow * (1 - T.powHold * ep.pow)) * k * f); mu.along -= 0.2 * k * f; }
+      else if (m === 'spd') seal(sought(T.gSpd, hp.spd * (1 - T.spdHold * ep.spd)) * k * f);
+      else if (m === 'agi') seal(sought(T.gAgi, hp.agi * (1 - T.agiHold * ep.agi)) * k * f);
+      else { drive(0.5 * sought(T.gPow, hp.tec) * k * f); seal(0.5 * sought(T.gAgi, hp.tec) * k * f); }
     } else {
-      if (m === 'pow') { const x = T.gPow * hp.pow * (1 - T.powHold * ep.pow) * k * f; mu.c[0] -= g[0] * x; mu.c[1] -= g[1] * x; mu.drive -= x; mu.along -= 0.2 * k * f; }
+      if (m === 'pow') { const x = sought(T.gPow, hp.pow * (1 - T.powHold * ep.pow)) * k * f; mu.c[0] -= g[0] * x; mu.c[1] -= g[1] * x; mu.drive -= x; mu.along -= 0.2 * k * f; }
       else if (m === 'spd') mu.along -= T.gSpd * hp.spd * (1 - T.spdHold * ep.spd) * k * f;
       else if (m === 'agi') mu.side -= sg * Math.min(Math.abs(mu.side), T.gAgi * hp.agi * (1 - T.agiHold * ep.agi) * k * f);
       else { mu.along -= 0.5 * T.gSpd * hp.tec * k * f; mu.side *= 1 - 0.4 * hp.tec * f; }
@@ -530,7 +544,7 @@ export function playSnap(ctx) {
   const touch = (o, d2) => {
     const last = (o.bumped ??= new Map()).get(d2) ?? -9; if (t - last < 0.8) return; // (one meeting at a time: they part before they meet again)
     if (o === QB && !threw && !car) return; // (the rush on the passer is its own matchup: GM-13)
-    if (car === o || car === d2) { const x = car === o ? d2 : o; if (!car.eng && x.eng && x.eng !== car.eng && ['runblock', 'climb', 'stalk'].includes(x.eng.kind) && x.side !== poss && t >= x.downTo) { o.bumped.set(d2, t); const mu0 = x.eng, help = mu0.as.filter((y) => y.side === poss); release(mu0); const mu = engage('tackle', x, [car, ...help.slice(0, 2)]); moves.push({ tt: t, kind: 'pileup', by: x.i, of: car.i, n: help.length }); return mu; } return; } // (a runner into a man in a block: the tackle, with the blocker on him)
+    if (car === o || car === d2) { const x = car === o ? d2 : o; if (!car.eng && x.eng && x.eng !== car.eng && ['runblock', 'climb', 'stalk'].includes(x.eng.kind) && x.side !== poss && t >= x.downTo && !(x.eng.last === 'rev' && t - (x.eng.lastAt ?? -9) < 0.6)) { o.bumped.set(d2, t); return; } /* (GM-9f a man in a block cannot tackle the runner going by him: he is blocked; only one who has just turned the block round, at that moment, comes off it on to him) */ if (!car.eng && x.eng && x.eng !== car.eng && ['runblock', 'climb', 'stalk'].includes(x.eng.kind) && x.side !== poss && t >= x.downTo) { o.bumped.set(d2, t); const mu0 = x.eng, help = mu0.as.filter((y) => y.side === poss); release(mu0); const mu = engage('tackle', x, [car, ...help.slice(0, 2)]); moves.push({ tt: t, kind: 'pileup', by: x.i, of: car.i, n: help.length }); return mu; } return; } // (a runner into a man in a block: the tackle, with the blocker on him)
     if (d2.mark === o && d2.job === 'man' || o.eng?.kind === 'route' || d2.eng?.kind === 'route') return; // (his man and his cover: their own shoots)
     if (o.eng && d2.eng) return; // (each in his own: they only part)
     if (t < o.beatTo && BLOCKS.has(o.job)) return; // (a beaten blocker, still turning: no block in him yet, GM-8)
@@ -746,7 +760,7 @@ export function playSnap(ctx) {
       // (MX-25 a tackle is played by where it came from: from in front, from the side, from behind, or on a man still
       // stumbling from a trip; the second phase is the wrap)
       const tk2 = mu.kind !== 'tackle' ? mu.kind : mu.phase === 1 ? 'wrapped' : (mu.rs[0]?.tripTo ?? -1) > t ? 'tackleTripped' : (mu.from ??= tackleFrom(mu.as[0], mu.rs[0]));
-      const s = step(tk2 !== mu.kind ? { ...mu, kind: tk2 } : mu); mu.tk2 = tk2; /* (MX-8 the second phase of a tackle is its own: wrapped up, he can fight it but not counter-punch out of it) */ mu.last = s.res; mu.at = t + KINDS[mu.kind].secs * (1.5 - (mu.as[0].ef[s.m] + mu.rs[0].ef[s.m]) / 2) / 0.85; // (GM-31 the next as soon as the two motions are through: the kind's motions as a middling man makes them, quicker for men good in the move, slower for men poor in it)
+      const s = step(tk2 !== mu.kind ? { ...mu, kind: tk2 } : mu); mu.tk2 = tk2; /* (MX-8 the second phase of a tackle is its own: wrapped up, he can fight it but not counter-punch out of it) */ mu.last = s.res; mu.lastAt = t; mu.at = t + KINDS[mu.kind].secs * (1.5 - (mu.as[0].ef[s.m] + mu.rs[0].ef[s.m]) / 2) / 0.85; // (GM-31 the next as soon as the two motions are through: the kind's motions as a middling man makes them, quicker for men good in the move, slower for men poor in it)
       settle(mu, s);
     }
     // everyone's job

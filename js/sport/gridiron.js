@@ -702,17 +702,23 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       if (rc2.block) gap = Math.max(1, gap - 3); if (pc2.dir) gap = Math.max(1, gap - 2); // (the all-out block leaves the gunners free; to the sideline, the returner has less room)
       const rr = pl(rk, who), seen = land + (rng.next() - 0.5) * 6 * (1 - (rr.sk?.reading?.tec ?? 0.5));
       const spin = pc2.pooch || (aimAt === 9 && pk.res === 'win') ? 'back' : rng.weighted(['back', 'dead', 'roll', 'side'], (x) => (x === 'back' ? 0.4 + (Pp.tec ?? 0.5) : x === 'dead' ? 0.6 : x === 'roll' ? (1.3 - (Pp.tec ?? 0.5)) * (pc2.roll || 1) : 0.5)); // (the pooch's back spin; the rugby punt's roll)
-      if (land <= 0) { res = 'tb'; start = 20; }
-      else if ((pc2.coffin || pc2.dir) && pk.res === 'win' && land > 1) { res = 'oob'; start = Math.round(land); nw = e.t % 2 < 1 ? 1 : WID - 1; } // (GK-35 put out of bounds where he aimed it: the coffin corner, the directional kick)
+      // GR-14c a punt that comes down is a football on grass: it bounces off its points, the spin leaning it (back spin
+      // checks, a dead one pops and sits, end over end runs on, a slice runs sideways) but never steering it: every
+      // bounce scatters it a little. e.roll: how far on it goes (toward the receiving side's goal), e.rw: where across
+      // it ends up
+      const scatter = () => (rng.next() - 0.5) * 2;
+      if (land <= 0) { res = 'tb'; start = 20; e.spin = spin; e.roll = Math.round((spin === 'back' ? 0.5 + rng.next() * 2 : 1.5 + rng.next() * 6) * 10) / 10; e.rw = Math.round(clamp((e.lw ?? nw) + scatter() * 3, 1, WID - 1) * 10) / 10; e.bounce = true; }
+      else if ((pc2.coffin || pc2.dir) && pk.res === 'win' && land > 1) { res = 'oob'; nw = e.t % 2 < 1 ? 1 : WID - 1; const r = spin === 'back' ? rng.next() * 1.5 : 1 + rng.next() * 4; start = Math.max(1, Math.round(land - r)); e.spin = spin; e.roll = Math.round((land - start) * 10) / 10; e.rw = nw < MID ? -0.5 : WID + 0.5; e.bounce = true; } // (GK-35 put out of bounds where he aimed it: the coffin corner, the directional kick; down inside the line and bounced out)
       else if (seen < 10 && !(seen >= 5 && gap < T.fcGap + 2)) {
         const r = spin === 'back' ? -(1 + rng.next() * 3) : spin === 'dead' ? rng.next() * 1.2 : spin === 'roll' ? 3 + rng.next() * 9 : 1 + rng.next() * 4, tau = 0.8, tg = gap / 8, at = (t2) => r * (1 - Math.exp(-t2 / tau));
         let spot = land - r;
         if (spot <= 0) { const tz = -tau * Math.log(Math.max(1e-3, 1 - land / r)); if (tg < tz) { spot = Math.max(1, land - at(tg)); res = 'down'; } else { res = 'tb'; spot = -1; } }
         else { res = spin === 'side' ? 'oob' : 'down'; if (res === 'oob') nw = e.t % 2 < 1 ? 1 : WID - 1; } // (sliced: it runs out of bounds)
-        start = res === 'tb' ? 20 : Math.max(1, Math.round(spot)); e.spin = spin; e.roll = Math.round((res === 'tb' ? land + 2 : land - spot) * 10) / 10; e.letGo = true;
+        start = res === 'tb' ? 20 : Math.max(1, Math.round(spot)); e.spin = spin; e.roll = Math.round((res === 'tb' ? land + 2 : land - spot) * 10) / 10; e.letGo = true; e.bounce = true;
+        e.rw = Math.round((res === 'oob' ? (nw < MID ? -0.5 : WID + 0.5) : clamp((e.lw ?? nw) + scatter() * (1 + Math.abs(r) * 0.35), 1, WID - 1)) * 10) / 10; if (res === 'down') nw = e.rw; // (where across it stopped: the ball's spot)
       }
       else if (seen < 10) { res = 'fc'; start = Math.max(1, Math.round(land)); }
-      else if (pmiss === 'spd') { res = 'oob'; start = Math.round(land); nw = e.t % 2 < 1 ? 1 : WID - 1; } // (his kick got away: out)
+      else if (pmiss === 'spd') { res = 'oob'; nw = e.t % 2 < 1 ? 1 : WID - 1; const r = 1 + rng.next() * 5; start = Math.max(1, Math.round(land - r)); e.spin = 'side'; e.roll = Math.round((land - start) * 10) / 10; e.rw = nw < MID ? -0.5 : WID + 0.5; e.bounce = true; } // (his kick got away: down and bounced out)
       // GR-14 the fair catch is the returner's read of the cover: the gunners down on him as it comes down and he waves
       // for it; with room he catches it and runs
       else if (gap < T.fcGap + (land < 15 ? 4 : 0) + (rc2.safe ? 4 : 0)) { res = 'fc'; /* (the gunners on him: he waves) */ start = Math.round(land); }
@@ -891,9 +897,15 @@ export function broadcast(m) {
     { e, i, ...before(e), clock: [e.t, Math.min(quarterSecs(e.q), e.t + e.dt)], ...o }); sync(e); return b; };
   tv.fixed('pre');
   add('pre', PRE_SECS, { scene: 'card', card: 'pre', call: { key: 'tv.gi.call.shortly' } });
-  add('runout', 4.5, { cam: 'tunnel', team: 0, hype: 1, cheer: 0, call: { key: 'tv.gi.call.runout', team: 0 } }); // (GB-9 the home side runs out, the crowd up)
+  // GB-9b the run-out as football's home broadcasts do it: the visitors out first, together; then the home side's
+  // starting unit (the offence when the home side takes the opening kickoff, else the defence) one at a time out of the
+  // tunnel through the line of the men already out, each with his name, number and position; then the rest of the home
+  // side together, the crowd up
   add('runout', 3, { cam: 'tunnel', team: 1, hype: 0.4, cheer: 1, call: { key: 'tv.gi.call.runout', team: 1 } });
-  let lastSnapT = 0;
+  { const rec = E.find((x) => x.act === 'toss')?.rec, unit = rec === 0 ? 'off' : 'def', places = unit === 'off' ? [6, 7, 8, 9, 10, 5, 2, 3, 4, 1, 0] : [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
+    places.forEach((pl2, n) => add('intro', n === 10 ? 2.4 : 1.6, { cam: 'tunnel', team: 0, unit, who: pl2, n, hype: 0.6 + n * 0.03, cheer: 0, call: { key: 'tv.gi.call.introduce', team: 0, who: pl2, n: GRID[(m.teams?.[0] ?? 0) % GRID.length].squad[pl2]?.num ?? 0 } }));
+    add('runout', 3.5, { cam: 'tunnel', team: 0, hype: 1, cheer: 0, call: { key: 'tv.gi.call.runout', team: 0 } }); }
+  let lastSnapT = 0; const starters = new Set(); // (GB-9c the units introduced so far)
   let cur = null, drive = null;
   // GB-21 the drive's story on the sideline. Who: the scorer of a touchdown, the passer who threw the pick or the man
   // who put it on the ground, the drive's leading gainer on a field goal, and on a stop either the passer of a drive
@@ -975,6 +987,12 @@ export function broadcast(m) {
     if (drive && (e.act === 'kick' || (e.act === 'snap' && !e.try && e.off !== drive.k))) { benchShots(drive, i); drive = null; }
     // ---- the plays ----
     const big = isBig(e), k = e.off;
+    // GB-9c the starters, as the networks introduce them: before a side's first snap, its offence on the field, one man
+    // at a time (his picture, number, name and position), and the first time each defence takes the field the same;
+    // the clock stood while they are on (the time between plays after a kickoff or a change of possession)
+    if (e.act === 'snap' && !e.try && e.lu && e.q <= 2) for (const [tm, unit] of [[k, 'off'], [1 - k, 'def']]) { const key2 = `${tm}:${unit}`; if (starters.has(key2)) continue; starters.add(key2);
+      const places = unit === 'off' ? [6, 7, 8, 9, 10, 5, 2, 3, 4, 1, 0] : [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
+      places.forEach((pl2, n) => { const who = e.lu[tm]?.[pl2] ?? pl2; add('starter', 1.25, { cam: 'starter', team: tm, unit, who, n, ...before(e), clock: [e.t, e.t], hype: 0.3, call: n === 0 ? { key: unit === 'off' ? 'tv.gi.call.startoff' : 'tv.gi.call.startdef', team: tm } : null }); }); }
     if (e.act === 'snap' && e.res !== 'kneel' && e.o !== 'spike' && !e.try) { // GB-2 between plays: the huddle or the caller, then the line-up
       const nh = e.hurry || e.tempo === 'nohuddle', ln = Math.max(e.hurry ? 0.9 : LINE_SECS, ((e.setPc ?? 0) - (e.pc ?? 0)) * T.betweenReal), hd = nh ? 0 : HUDDLE_SECS;
       const huddleShot = (huddle, tick) => (huddle ? add('huddle', hd, { cam: 'huddle', team: k, ...before(e), ...tick, hype: 0.3 }) : add('caller', hd, { cam: 'coach', team: rng.chance(0.75) ? k : 1 - k, ...before(e), ...tick, hype: 0.3 }));

@@ -177,6 +177,7 @@ ok(all.filter((e) => e.td && e.act === 'snap' && !e.try).length > N * 2, 'GR-11 
 ok(all.some((e) => e.act === 'fg' && e.kind === 'pat') && all.some((e) => e.act === 'snap' && e.try), 'GR-11 the try: a kick for one or a play for two');
 const fgs = all.filter((e) => e.act === 'fg' && e.kind === 'fg'), rate = (lo, hi) => { const x = fgs.filter((e) => e.dist >= lo && e.dist < hi); return x.filter((e) => e.good).length / Math.max(1, x.length); };
 ok(rate(18, 40) > rate(48, 70), 'GR-12 a long field goal is missed more');
+{ const down = all.filter((e) => e.act === 'punt' && ['tb', 'oob', 'down'].includes(e.res) && !e.block); ok(down.length > 10 && down.every((e) => e.bounce && e.roll != null && e.rw != null), `GR-14c every punt that comes down bounces on to where it stops (${down.filter((e) => !e.bounce).length} of ${down.length} did not)`); }
 ok(all.filter((e) => e.act === 'punt').some((e) => e.res === 'fc') && all.filter((e) => e.act === 'punt').some((e) => e.res === 'ret') && all.filter((e) => e.act === 'punt').some((e) => e.res === 'tb'), 'GR-14 punts fair caught, returned and into the end zone');
 // GR-15 … GR-19 the clock
 ok(games.every((m) => m.ev.filter((e) => e.act === 'end').length >= 4), 'GR-15 four quarters');
@@ -220,7 +221,7 @@ const bc = GI.broadcast(GI.script(11, [{ team: 2, p: 0.5 }, { team: 7, p: 0.5 }]
   ok(fr > 1000 && close / fr < 0.03, `GM-30 nobody goes through anybody (${(close / fr).toFixed(3)} close a tenth)`);
   ok(pairs > 0 && pd / pairs > 0.5 && pd / pairs < 2.2, 'GM-30 men in a matchup together are a body apart');
   const mv = M.ev.flatMap((e) => e.moves || []);
-  ok(['ram', 'pileup', 'bump'].every((k) => mv.some((m) => m.kind === k)), 'GM-30 rams, runners into blocks and hand-fights happen'); }
+  ok(['ram', 'bump'].every((k) => mv.some((m) => m.kind === k)), 'GM-30 rams and hand-fights happen'); ok(mv.filter((m) => m.kind === 'pileup').length < mv.filter((m) => m.kind === 'ram').length, 'GM-9f a runner into a man in a block is a tackle only when that man has just turned the block round'); }
 const first = (k) => kinds.indexOf(k);
 ok(first('pre') < first('runout') && first('runout') < first('toss') && first('toss') < first('kick'), 'GB-9 the pre-game: the card, the run-out, the coin toss, the kickoff');
 ok(B.filter((b) => b.kind === 'snap').every((b) => { const n = B.indexOf(b); return B[n - 1].kind === 'line'; }), 'GB-2 every snap is lined up first');
