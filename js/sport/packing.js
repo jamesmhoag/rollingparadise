@@ -332,7 +332,8 @@ export function highlights(bc) {
 // The broadcast at `sec` seconds in: the beat, how far through it (k, 0 … 1) and the clock then. Past the end: the
 // last beat, held.
 export function frame(bc, sec) {
-  const B = bc.beats; let lo = 0, hi = B.length - 1;
+  const B = bc.beats; if (!B?.length) return { b: { t: 0, dur: 1, clock: [0, 0], kind: 'none' }, i: -1, k: 0, clock: 0, over: true }; // (no beats yet, or none at all: an empty picture, never a crash)
+  let lo = 0, hi = B.length - 1;
   while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (B[mid].t <= sec) lo = mid; else hi = mid - 1; }
   const b = B[lo], k = clamp((sec - b.t) / (b.dur || 1), 0, 1);
   return { b, i: lo, k, clock: b.clock[0] + (b.clock[1] - b.clock[0]) * k, over: sec >= bc.total };

@@ -1241,12 +1241,12 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
   const ballOf = (b, k) => { const e = b.next ?? b.e; if (b.chor) return cached(e, 0); if (e && (e.act === 'snap' || e.act === 'kick' || e.act === 'punt' || e.act === 'fg')) return cached(e, b.line ? 0 : b.settle ? e.rt + k * b.dur : b.rp ? 0 : k * b.dur); return b.off >= 0 && b.scene === 'field' && b.cam === 'main' ? at(b.off, b.q, b.yl ?? 50, b.w ?? MID) : null; };
   // (CC-1, CC-2 the main camera holds: a dead zone round the ball, eased moves, both along the field and across it,
   // worked out once (ui/follow.js); a jump between plays is a cut)
-  const ballNow = (sec) => { const f = frame(bc, sec); return ballOf(f.b, f.k); };
+  const ballNow = (sec) => { if (!bc.beats?.length) return null; const f = frame(bc, sec); return ballOf(f.b, f.k); };
   let tx = null, tz = null; void GIVE;
   // (GB-1a the camera leads a pass: from the moment the ball is thrown it goes for where the ball is going (the catch
   // point), not where it is, so a catch on the sideline or deep is in the picture when it is made; across the field it
   // moves quicker toward a sideline catch)
-  const leadNow = (sec) => { const f = frame(bc, sec), b = f.b, e = b.e; if (e?.act === 'snap' && e.thr && e.thr.res !== 'away' && !b.rp && !b.line && !b.settle && !b.chor) { const tt = f.k * b.dur, th = e.thr; if (tt >= th.t - 0.2 && tt <= th.t + th.air + 0.3) { const to = cached(e, th.t + th.air), now = ballNow(sec) || to; return [now[0] + (to[0] - now[0]) * 0.6, now[1] + (to[1] - now[1]) * 0.6]; } } return ballNow(sec); }; // (most of the way to the catch point, the ball and the man going to it still in the picture)
+  const leadNow = (sec) => { if (!bc.beats?.length) return null; const f = frame(bc, sec), b = f.b, e = b.e; if (e?.act === 'snap' && e.thr && e.thr.res !== 'away' && !b.rp && !b.line && !b.settle && !b.chor) { const tt = f.k * b.dur, th = e.thr; if (tt >= th.t - 0.2 && tt <= th.t + th.air + 0.3) { const to = cached(e, th.t + th.air), now = ballNow(sec) || to; return [now[0] + (to[0] - now[0]) * 0.6, now[1] + (to[1] - now[1]) * 0.6]; } } return ballNow(sec); }; // (most of the way to the catch point, the ball and the man going to it still in the picture)
   tx = followTrackAhead((t2) => leadNow(t2)?.[0] ?? null, 0, bc.total, { dead: 4, vmax: 38, acc: 55, jump: 6, lo: -48, hi: 48 });
   tz = followTrackAhead((t2) => leadNow(t2)?.[1] ?? null, 0, bc.total, { dead: 5, vmax: 18, acc: 30, jump: 6 });
   const aimX = (sec) => tx(sec), aimZ = (sec) => tz(sec);

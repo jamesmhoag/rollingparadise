@@ -226,11 +226,14 @@ const first = (k) => kinds.indexOf(k);
 ok(first('pre') < first('runout') && first('runout') < first('toss') && first('toss') < first('kick'), 'GB-9 the pre-game: the card, the run-out, the coin toss, the kickoff');
 ok(B.filter((b) => b.kind === 'snap').every((b) => { const n = B.indexOf(b); return B[n - 1].kind === 'line'; }), 'GB-2 every snap is lined up first');
 ok(kinds.includes('huddle') && kinds.includes('caller'), 'GB-2 the huddle and the play caller between plays');
-ok(kinds.includes('replay') && B.filter((b) => b.kind === 'replay').every((b) => b.rp && (b.cam === 'endzone' || (b.cam === 'low' && (b.slow || b.earlier)) || (b.cam === 'feet' && b.slow))), 'GB-4 replays from the end zone (their moments slowed, and earlier plays, from the field\'s level)');
+ok(kinds.includes('replay') && B.filter((b) => b.kind === 'replay').every((b) => b.rp && (b.cam === 'endzone' || (b.cam === 'low' && (b.slow || b.earlier || b.drive)) || (b.cam === 'feet' && b.slow))), 'GB-4 replays from the end zone (their moments slowed, and earlier plays, from the field\'s level)');
+// GB-4h the replays are the action: none starts before the play's action does (the wait at the line, the drop before the throw), and slow motion is the smaller part of them
+{ const R = B.filter((b) => b.kind === 'replay' && b.rp && b.e?.act === 'snap' && !b.slow && !b.earlier && !b.drive), early = R.filter((b) => b.rp.from < GI.replayWindow(b.e)[0] - 1e-6), rs = B.filter((b) => b.kind === 'replay').reduce((a, b) => a + b.dur, 0), sl = B.filter((b) => b.kind === 'replay' && b.slow).reduce((a, b) => a + b.dur, 0);
+  ok(R.length > 5 && !early.length && sl < rs * 0.3, `GB-4h replays from the start of the action to its end, slow motion under a third (${early.length} early of ${R.length}; slow ${sl.toFixed(0)} of ${rs.toFixed(0)} s)`); }
 // GB-4b after every play worth it: again at speed, then its moment slowed (from the field's level, at 0.4); after a
 // lesser one, a recent play worth it again, or a cut away (the stand, the other sideline); nothing shown again twice
 { const GIs = await import('../js/sport/gridiron.js'), bad = [], seenEarlier = new Set(); let slowed = 0, earlier = 0, away = 0;
-  B.forEach((b, n) => { if (b.kind === 'replay' && !b.slow && !b.earlier && b.e?.act !== 'fg' && GIs.playValue(b.e) >= GIs.REPLAY_BAR) { if (!B[n + 1]?.slow || B[n + 1].rp.i !== b.rp.i) bad.push(`no slow mo after ${b.rp.i}`); else slowed++; }
+  B.forEach((b, n) => { if (b.kind === 'replay' && !b.slow && !b.earlier && !b.again && !b.drive && b.e?.act !== 'fg' && GIs.playValue(b.e) >= GIs.REPLAY_BAR) { if (!B[n + 1]?.slow || B[n + 1].rp.i !== b.rp.i) bad.push(`no slow mo after ${b.rp.i}`); else slowed++; }
     if (b.slow && Math.abs((b.rp.to - b.rp.from) / b.dur - GIs.SLOW_SPEED) > 1e-6) bad.push(`slow mo at ${((b.rp.to - b.rp.from) / b.dur).toFixed(2)}`);
     if (b.earlier) { earlier++; if (seenEarlier.has(b.rp.i)) bad.push(`play ${b.rp.i} shown earlier twice`); seenEarlier.add(b.rp.i); if (GIs.playValue(b.e) < GIs.EARLIER_BAR) bad.push(`earlier play ${b.rp.i} under the bar`); }
     if (b.kind === 'after' && (B[n + 1]?.kind === 'crowd' || (B[n + 1]?.kind === 'caller' && B[n + 2]?.kind === 'back'))) away++; });
