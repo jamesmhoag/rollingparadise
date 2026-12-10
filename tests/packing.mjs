@@ -73,7 +73,7 @@ ok(JSON.stringify(K.simulate(1234, [0.3, -0.3])) === JSON.stringify(K.simulate(1
 { let fav = 0; const N = 1500; for (let i = 0; i < N; i++) { const c = CLASSES[i % 5].id, ps = PACKERS.filter((x) => classOf(x) === c), A = ps[i % 12], B = ps[(i * 7 + 1 + i % 11) % 12 === i % 12 ? (i + 1) % 12 : (i * 7 + 1 + i % 11) % 12], m = K.script(i * 977 + 5, [{ ...A, p: 0.7 }, { ...B, p: 0.3 }]); fav += m.winner === 0; ok(K.simulate(m.seed, m.s, m.past).winner === m.winner, 'PP-9 the match a bet watches is the one its seed plays'); }
   ok(Math.abs(fav / N - 0.7) < 0.06, `PP-9 the favourite at 70% wins about 70% (${(fav / N * 100).toFixed(1)}%)`); }
 // a sensible spread of endings on the shipped numbers (not every match a pin, not none)
-{ const end = { pin: 0, sub: 0, tech: 0, decision: 0 }; for (let i = 0; i < 600; i++) end[K.simulate(i * 31 + 7).end]++;
+{ const end = { pin: 0, sub: 0, tech: 0, decision: 0 }; for (let i = 0; i < 600; i++) { const ps = PACKERS.filter((x) => classOf(x) === CLASSES[i % 5].id); end[K.simulate(i * 31 + 7, [0, 0], [ps[i % 12].past, ps[(i + 1 + (i % 11)) % 12].past]).end]++; } // (real pairs: their PAST stats)
   ok(end.pin > 30 && end.sub > 30 && end.pin + end.sub < 480 && end.decision > 30, `endings spread: ${JSON.stringify(end)}`); }
 
 // PK-1: twelve animals, every one with packers of its own; every packer one animal, named to fit the overlay
@@ -115,7 +115,7 @@ ok(B[6].kind === 'walk' && B[7].kind === 'shake' && B[8].kind === 'ready' && B[8
 { const N = B.filter((b) => b.kind === 'idle' && ['stance', 'apart'].includes(b.pose)), wide = N.filter(wideShot).length;
   ok(wide > 0 && wide < N.length && B.filter((b) => ['walk', 'corner'].includes(b.kind)).every(wideShot) && !B.some((b) => ['move', 'endfight', 'end'].includes(b.kind) && wideShot(b)), `BC-24 the far camera: the walks, and some of the shoots at neutral (${wide} of ${N.length})`);
   ok(faceShot({ kind: 'endfight' }, 0.5) && faceShot({ kind: 'end' }, 0.2) && !faceShot({ kind: 'end' }, 0.8) && !faceShot({ kind: 'idle' }, 0.5), 'BC-24 the finish cuts in to the faces, then out for the referee');
-  const fin = B.find((b) => b.kind === 'endfight') || K.broadcast(K.script(7, [{ p: 0.5 }, { p: 0.5 }])).beats.find((b) => b.kind === 'endfight'), md = moodsOf(fin, 0.5);
+  const fin = B.find((b) => b.kind === 'endfight') || [...Array(40).keys()].map((sd) => K.broadcast(K.script(sd, [{ p: 0.5 }, { p: 0.5 }])).beats.find((b) => b.kind === 'endfight')).find(Boolean), md = moodsOf(fin, 0.5);
   ok(md[fin.att] === 'strain' && md[1 - fin.att] === 'agony' && moodsOf({ kind: 'idle', pose: 'stance', att: 0 }, 0.5).every((x) => x === null), 'BC-24 at the finish the held one in agony, the holder straining; nobody at neutral');
   const j = Array.from({ length: 11 }, () => [0, 0]); j[2] = [0, 20];
   ok(Object.keys(FACES).length === ANIMALS.length && ANIMALS.every((a) => ['agony', 'strain'].every((m) => JSON.stringify(headFor(a, j, 1, 'stand', 0, 1, m)) !== JSON.stringify(headFor(a, j, 1, 'stand', 0, 1)))), 'BC-24 every animal\'s face shows agony and strain'); }

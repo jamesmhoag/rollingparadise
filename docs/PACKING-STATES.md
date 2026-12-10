@@ -382,3 +382,6 @@ leg with speed, the head with technique, the arm with agility, and "blocks" (O-0
 | E-12 | Escape caught (A stronger in it) | The grab or hold goes on | {A} catches it: {move or hold} |
 | R-10 | Out of the ring (`ringout`) | Backed over the line, arms flung, caught; the other comes up tall; the referee points | {D} out of the ring! Point {A} |
 | R-11 | Back to the middle (`recenter`) | Up, walked back, down into the crouch apart | — |
+
+Every state above is drawn side on and then turned to where the pair is on the ring (MR-3): the line between the two
+at any angle, the one further back higher up the picture and drawn first.
