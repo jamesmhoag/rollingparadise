@@ -134,13 +134,14 @@ export const callsKept = (key) => { const c = read().games[key]?.c; return c == 
 // GL-9 a team's tape: its calls in its last n games kept with calls, from its own side ({ off: { id: times }, def: {…} })
 // GK-40 a team's calls from its own side, snap by snap, in its last n games kept with calls: [{ mine: 'off' | 'def', down,
 // togo, yl, call, dcall, yds }] (the film a staff reads for what it calls in each kind of situation)
+const filmGames = (ti, n, before) => Object.entries(read().games).filter(([, g]) => g.c && g.t.includes(ti) && g.n * 1000 + g.d < before).sort((a, b) => b[1].n - a[1].n || b[1].d - a[1].d).slice(0, n); // (a team's last n games kept with calls)
 export function snapsOf(ti, n = 3, before = Infinity) {
-  const sv = read(), G = Object.entries(sv.games).filter(([, g]) => g.c && g.t.includes(ti) && g.n * 1000 + g.d < before).sort((a, b) => b[1].n - a[1].n || b[1].d - a[1].d).slice(0, n), out = [];
+  const G = filmGames(ti, n, before), out = [];
   for (const [key, g] of G) { const k = g.t.indexOf(ti); for (const e of callsKept(key)) if (e.act === 'snap') out.push({ ...e, mine: e.off === k ? 'off' : 'def' }); }
   return out;
 }
 export function tapeOf(ti, n = 3, before = Infinity) {
-  const sv = read(), G = Object.entries(sv.games).filter(([, g]) => g.c && g.t.includes(ti) && g.n * 1000 + g.d < before).sort((a, b) => b[1].n - a[1].n || b[1].d - a[1].d).slice(0, n), off = {}, def = {};
+  const G = filmGames(ti, n, before), off = {}, def = {};
   for (const [key, g] of G) { const k = g.t.indexOf(ti); for (const e of callsKept(key)) { if (e.act !== 'snap') continue; if (e.off === k && e.call) off[e.call] = (off[e.call] || 0) + 1; else if (e.off !== k && e.dcall) def[e.dcall] = (def[e.dcall] || 0) + 1; } }
   return { games: G.length, off, def };
 }
