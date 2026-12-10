@@ -7,7 +7,7 @@ import { stopPlan, shotIn } from '../cutaway.js';
 import { W, E, S, K, H, M, darker, shadeOf, TV_W as SW, TV_H as SH, place, mix, snap, figure, HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF, textWidth, screen, SAFE_X, SAFE_Y } from '../pix.js';
 import { athlete, unplace, BUILDS } from '../athlete.js';
 import { head3, roundHeight, roundVolume } from '../heads3d.js';
-import { frame, AD_SECS, ADS, script, broadcast, highlights, PARTS, OVER_SHOULDER } from '../../sport/packing.js';
+import { frame, AD_SECS, ADS, script, broadcast, highlights, PARTS, OVER_SHOULDER, PAST } from '../../sport/packing.js';
 import { ANIMALS, PACKERS, classOf, rivalsOf } from '../../content/packers.js';
 import { RNG } from '../../util.js';
 import { costly } from './soon.js';
@@ -569,6 +569,9 @@ function packers(b, k, sec) {
     const T = [0, 1].map((i) => turning(from.j[i], to.j[i], from.dir[i], to.dir[i], at(i)));
     return { j: T.map((x) => x.j), front: w, wig: [0, 1].map((i) => (i !== w && b.kind === 'flex' && slow < 1 ? 'walk' : to.wig[i])), fig: [0, 1].map((i) => (at(i) >= 0.5 ? to.fig : from.fig)[i]), dir: T.map((x) => x.dir), turn: T.map((x) => x.turn) };
   }
+  if (b.kind === 'circle') return circleOut(b, k, from, to);
+  if (b.kind === 'ringout') return ringOut(b, k, from, to);
+  if (b.kind === 'recenter') return recenter(b, k, from, to);
   if (isEscape(b)) return breakOut(b, k, from, to);
   if (b.kind === 'move' && b.ex?.res === 'takedown' && b.swap !== b.swapFrom) return roundBehind(b, k, from, to);
   if (b.kind === 'move' && b.ex?.res === 'reverse') return reverseOut(b, k, from, to);
@@ -644,7 +647,10 @@ const attemptSecs = (e) => { const n = attemptKeys(e).length; return e.depth ===
 const attemptTimes = (b) => { const e = b.ex, s = attemptSecs(e), n = attemptKeys(e).length; return n > 1 ? [0, (s * 0.55) / b.dur, s / b.dur] : [0, s / b.dur]; };
 export function escapeWay(b, fig) { if (OVER_SHOULDER.has(b.ex?.hold) && b.ex.depth > 0) return 'tumble'; const w = ESCAPES[posture(fig)] || ['drive']; return w[Math.floor(hash(seedOf(b) * 5 + 2) * w.length) % w.length]; }
 const lastOf = (b) => placePair(attemptKeys(b.ex).at(-1), b.att, cxFrom(b), b.swapFrom);
-const howOf = (b, last) => (b.ex.depth === 0 && PARTS[b.ex.move] === 'leg' ? 'sprawl' : escapeWay(b, last.fig[1 - b.att]));
+// (CR-4 out of a grab by the element answered with: out of the arm, powered (or sped) out, untwisting it on the way down
+// and turned to face; out of the leg, the leg driven back and the grabber twisted away as they switch places; out of the
+// waist or the head, a sprawl or the ways the body allows)
+const howOf = (b, last) => (b.ex.depth === 0 ? ({ arm: 'untwist', leg: 'switch', waist: 'sprawl' }[PARTS[b.ex.move]] || escapeWay(b, last.fig[1 - b.att])) : escapeWay(b, last.fig[1 - b.att]));
 // where a break ends (BC-28): the escaper by their way out, the attacker by how they lost it; where the reset starts from
 export function escEnd(b) {
   const a = b.att, d = 1 - a, last = lastOf(b), to = placePair(b.pose, b.att, cxTo(b), b.swap), how = howOf(b, last);
@@ -679,11 +685,14 @@ export function breakOut(b, k, from, to0) {
       : how === 'sitout' ? [start, at('postUp', 0.14, way), at('sitUp', 0.32, way), at('kneelUp', 0.62, way), end]
       : how === 'standup' ? [start, at('kneel', 0.1, last.dir[d]), at('kneelUp', 0.45, way), end]
       : how === 'sprawl' ? [start, at('sprawl', 0.12, last.dir[d]), at('sprawl', 0.22, last.dir[d]), at('kneelUp', 0.6, last.dir[d]), end]
+      : how === 'untwist' ? [start, at('kneel', 0.06, last.dir[d]), at('kneel', 0.2, -last.dir[d]), at('kneelUp', 0.55, -last.dir[d]), end]
+      : how === 'switch' ? [start, at('legDart', 0.1, last.dir[d]), at('stance', 0.3, last.dir[d]), at('burst', 0.65, way), end]
       : bridgeKeys(last.j[d], last.dir[d], last.fig[d], to.j[d], to.dir[d], to.fig[d], seedOf(b) + 3);
     const TD = along(keys, u); dir[d] = TD.dir; turn[d] = TD.turn; fig[d] = TD.fig; // (round as they go, never flipped)
     const arc = Math.sin(Math.PI * u), across = b.swap !== b.swapFrom, up = how === 'drive' && across ? -3 : 0; // (ducking under)
     j[d] = TD.j.map(([x, y]) => [x + (how === 'spin' ? arc * 4 * way : 0), y - arc * up]);
     if (how === 'spin') turn[d] = Math.max(turn[d], (arc * Math.PI) / 2); // (spun out, turned toward us on the way)
+    if (how === 'switch') turn[a] = Math.max(turn[a], (arc * Math.PI) / 2); // (the grabber twisted away as they pass)
   }
   return { j, front: to.front, wig: u < 1 ? ['breathe', 'breathe'] : to.wig, fig, dir, turn, wrap: null, how };
 }
@@ -719,13 +728,76 @@ export function reverseOut(b, k, from, to) {
   const u = ease((tk - held) / (turned - held)), T = bridgedPair(last, start, u, seedOf(b)), arc = Math.sin(Math.PI * u);
   const up = (f) => ['crouch', 'stand'].includes(posture(f)), side = (P) => Math.sign(P.j[r][HIP][0] - P.j[a][HIP][0]);
   const ways = up(last.fig[r]) ? (side(last) !== side(start) ? ['duck', 'spin'] : ['pivot', 'spin']) : ['over', 'bridge'];
-  const how = ways[Math.floor(hash(seedOf(b) * 3 + 1) * ways.length) % ways.length], away = side(T) || 1;
+  const how = e.depth === 0 ? COUNTER_WAY[e.route] : ways[Math.floor(hash(seedOf(b) * 3 + 1) * ways.length) % ways.length], away = side(T) || 1;
   if (how === 'duck') T.j[r] = T.j[r].map(([x, y]) => [x, y + arc * (y < GROUND - 6 * Z ? 4 : 1)]); // (head and shoulders down under the arm)
   else if (how === 'spin') { T.j[r] = T.j[r].map(([x, y]) => [x + arc * 5 * away, y - arc * 2]); T.turn[r] = Math.max(T.turn[r], (arc * Math.PI) / 2); } // (swung wide round, turned toward us on the way)
   else if (how === 'pivot') { T.j[a] = T.j[a].map(([x, y]) => [x, y + arc * 3]); T.turn[a] = Math.max(T.turn[a], (arc * Math.PI) / 2); } // (the attacker dragged down and round)
   else if (how === 'over') T.j[r] = T.j[r].map(([x, y]) => [x, y - arc * 5]); // (over the top)
+  else if (how === 'sitdrop') { // (CR-3 technique against the arm: the butt dropped to the mat, legs out, taking the head down on the way)
+    const sat = place(F.sitUp, T.j[r][HIP][0], GROUND, T.dir[r], Z), drop = Math.sin(Math.PI * Math.min(1, u * 1.3));
+    T.j[r] = mix(T.j[r], sat, drop * 0.85); T.j[a] = T.j[a].map(([x, y]) => [x + away * -drop * 2, y + drop * 4]);
+  }
   else { for (const n of [HIP, KB, KF]) T.j[r][n] = [T.j[r][n][0], T.j[r][n][1] - arc * 5]; T.j[a] = T.j[a].map(([x, y]) => [x, y - arc * 2]); } // (a bridge: the hips up under them, turning in)
   return { ...T, how, front: u < 0.5 ? last.front : start.front, wig: ['grind', 'grind'], wrap: u < 0.5 ? last.wrap : start.wrap };
+}
+
+// CR-3 a counter of a grab, by the element it is countered with: technique sits through and takes the head; power
+// drives the leg back and pulls the grabber's waist round past; speed spins round behind for the leg; agility ducks
+// under and binds the arm
+const COUNTER_WAY = ['pivot', 'spin', 'sitdrop', 'duck']; // (by the part countered through: waist, leg, head, arm)
+
+// ---------- AN-26 keyed motion: anticipation, squash and stretch, follow-through ----------
+// A figure keyed in time: each key { t (0 … 1 of the beat), fig, x (its hips' place), dir, sq (squash < 1 < stretch,
+// about the feet, the body widening as it squashes so its volume reads as kept), dy (off the mat), lean (the top of the
+// body pushed the way it faces, px) }. Between keys it eases (slow out, slow in) and turns round rather than flipping.
+function shaped(fig, x, dir, sq = 1, dy = 0, lean = 0) {
+  const J = place(F[fig] || F.stance, x, GROUND, dir, Z), hx = J[HIP][0], wide = 1 + (1 - sq) * 0.6;
+  return J.map(([px, py], n) => [hx + (px - hx) * wide + (TOP.includes(n) ? lean * dir : 0), GROUND + (py - GROUND) * sq - dy]);
+}
+function keyed(keys, u) {
+  let n = 0; while (n < keys.length - 2 && u >= keys[n + 1].t) n++;
+  const A = keys[n], B = keys[n + 1], v = ease(cl((u - A.t) / Math.max(1e-6, B.t - A.t), 0, 1)), jA = A.j || shaped(A.fig, A.x, A.dir, A.sq, A.dy, A.lean), jB = B.j || shaped(B.fig, B.x, B.dir, B.sq, B.dy, B.lean);
+  return { ...turning(jA, jB, A.dir, B.dir, v), fig: v < 0.5 ? A.fig : B.fig };
+}
+// both packers by their keys → a pair at u
+const keyedPair = (K, u, o = {}) => { const T = K.map((ks) => keyed(ks, u)); return { j: T.map((x) => x.j), dir: T.map((x) => x.dir), turn: T.map((x, i) => Math.max(x.turn, o.turn?.[i] ?? 0)), fig: T.map((x) => x.fig), front: o.front ?? 1, wig: o.wig || ['fight', 'fight'], wrap: null }; };
+const hipX = (P, i) => P.j[i][HIP][0];
+// CR-2 circling (phase 0), an exchange: each packer moves the way they picked, from where they were to where the match
+// has them. Speed darts in (sunk back first, stretched through, carried past and settled); agility springs back (crouched,
+// up off the mat, landing heavy); power sinks low and stays there, weight down; technique steps round (up the mat and
+// turned toward us on the way, the two circling each other). Both speed run right past each other and turn; the one who
+// takes the aggression does it bigger.
+export function circleOut(b, k, from, to) {
+  const c = b.circ || { c: [-1, -1] }, u = stepped(k, b.dur), K = [], turn = [0, 0];
+  for (const i of [0, 1]) {
+    const el = c.c[i], x0 = hipX(from, i), x1 = hipX(to, i), d0 = from.dir[i], d1 = to.dir[i], big = c.w === i ? 1.35 : 1, mid = (x0 + x1) / 2;
+    const S = (t, fig, x, dir, sq = 1, dy = 0, lean = 0) => ({ t, fig, x, dir, sq, dy, lean });
+    if (el === 1) K[i] = d0 !== d1 // (speed: in; both speed, right past and round)
+      ? [S(0, 'stance', x0, d0), S(0.15, 'stance', x0 - d0 * 1.5, d0, 0.86), S(0.45, 'legDart', mid, d0, 1.08, 0, 2), S(0.7, 'stance', x1 + d0 * 3, d0, 0.9, 0, 1), S(1, 'stance', x1, d1)]
+      : [S(0, 'stance', x0, d0), S(0.18, 'stance', x0 - d0 * 1.5 * big, d0, 0.86), S(0.48, 'legDart', mid + d0 * 2 * big, d0, 1.08, 0, 2 * big), S(0.75, 'stance', x1 + d0 * 1.5, d0, 0.92, 0, 1), S(1, 'stance', x1, d1)];
+    else if (el === 3) K[i] = [S(0, 'stance', x0, d0), S(0.2, 'stance', x0 + d0, d0, 0.8 / big, 0, 1), S(0.45, 'stance', mid, d0, 1.1, 3 * big), S(0.68, 'stance', x1 - d0 * 1.5, d0, 0.84), S(1, 'stance', x1, d1)];
+    else if (el === 0) K[i] = [S(0, 'stance', x0, d0), S(0.18, 'stance', x0, d0, 1.04), S(0.5, 'levelA', mid, d0, 0.88), S(0.8, 'levelA', x1, d1, 0.9 / big), S(1, 'stance', x1, d1, 0.94)];
+    else if (el === 2) { K[i] = [S(0, 'stance', x0, d0), S(0.2, 'stance', x0, d0, 0.94), S(0.55, 'stance', mid, d0, 1, 2.5), S(0.82, 'stance', x1, d1, 0.95, 0.5), S(1, 'stance', x1, d1)]; turn[i] = Math.sin(Math.PI * u) * (Math.PI / 2); }
+    else K[i] = [S(0, 'stance', x0, d0), S(0.35, 'stance', mid, d0, 0.94), S(0.7, 'stance', x1, d1, 1.02), S(1, 'stance', x1, d1)]; // (called in: a shuffle in)
+  }
+  // (crossing, one passes in front: the one going right)
+  const front = Math.sign(hipX(to, 0) - hipX(from, 0)) === 1 ? 0 : 1;
+  return keyedPair(K, u, { turn, front: from.dir[0] !== to.dir[0] ? front : to.front, wig: u < 1 ? ['breathe', 'breathe'] : to.wig });
+}
+// OR-2 backed out of the ring: the one going out back over the line, losing balance (arms flung, the body thrown back
+// past the feet), caught, and back in their crouch at the edge; the other comes up tall, the arm out to the referee
+export function ringOut(b, k, from, to) {
+  const w = b.att, o = 1 - w, u = stepped(k, b.dur), xw = hipX(from, w), xo = hipX(from, o), dw = from.dir[w], dO = from.dir[o], back = -dw;
+  const S = (t, fig, x, dir, sq = 1, dy = 0, lean = 0) => ({ t, fig, x, dir, sq, dy, lean }), K = [];
+  K[w] = [S(0, 'stance', xw, dw), S(0.12, 'stance', xw - back, dw, 0.9, 0, 2), S(0.35, 'stagger', xw + back * 7, dw, 1.05, 0, -3), S(0.55, 'stagger', xw + back * 10, dw, 0.94, 0, -1), S(0.8, 'up', xw + back * 8, dw), S(1, 'stance', hipX(to, w), to.dir[w])];
+  K[o] = [S(0, 'stance', xo, dO), S(0.2, 'stance', xo, dO, 0.9), S(0.45, 'up', xo + dO * 2, dO, 1.03), S(0.8, 'up', xo + dO * 2, dO), S(1, 'stance', hipX(to, o), to.dir[o])];
+  return keyedPair(K, u, { front: from.front, wig: [w === 0 ? 'breathe' : 'breathe', 'breathe'].map((x, i) => (u > 0.45 && u < 0.85 && i === o ? 'pump' : x)) });
+}
+// OR-3 back to the middle: up out of the crouch, walked back, and down into it again apart
+export function recenter(b, k, from, to) {
+  const u = stepped(k, b.dur), K = [0, 1].map((i) => { const x0 = hipX(from, i), x1 = hipX(to, i), way = Math.sign(x1 - x0) || from.dir[i];
+    return [{ t: 0, fig: 'stance', x: x0, dir: from.dir[i] }, { t: 0.18, fig: 'up', x: x0, dir: way }, { t: 0.78, fig: 'up', x: x1, dir: way }, { t: 0.9, fig: 'stance', x: x1, dir: to.dir[i], sq: 0.92 }, { t: 1, fig: 'stance', x: x1, dir: to.dir[i] }]; });
+  return keyedPair(K, u, { front: to.front, wig: u > 0.18 && u < 0.78 ? ['walk', 'walk'] : ['breathe', 'breathe'] });
 }
 
 // ---------- the people of the mat, as athletes ----------
@@ -848,7 +920,7 @@ function robeOver(scr, J, i, zs, sway = 0) {
 }
 
 // ---------- the referee ----------
-const REF_POSE = { idle: 'rest', watch: 'watch', start: 'point', block: 'wave', takedown: 'point', danger: 'point', escape: 'signal', points: 'signal', down: 'kneelRef', pin: 'kneelRef', close: 'watch', stop: 'wave', raise: 'signal' };
+const REF_POSE = { out: 'point', idle: 'rest', watch: 'watch', start: 'point', block: 'wave', takedown: 'point', danger: 'point', escape: 'signal', points: 'signal', down: 'kneelRef', pin: 'kneelRef', close: 'watch', stop: 'wave', raise: 'signal' };
 const REF_WIG = { watch: 'fight', block: 'sweep', danger: 'sweep', pin: 'slap', down: 'breathe', close: 'fight', stop: 'sweep' };
 function refAt(pk, att, cx, sig, swap) {
   if (pk === 'corner' || pk === 'sit' || pk === 'center' || pk === 'shake') return [MID, GROUND - 8, 1];
@@ -1294,7 +1366,7 @@ function closeUps(scr, f, who, sec) {
 // a packer's card (BC-4, BC-25): name, animal, record and streak, weight class, height and weight
 function cardLines(who, i) {
   const me = sizeOf(who.names[i]), streak = (n) => (n > 0 ? t('tv.streak.won', { n }) : n < 0 ? t('tv.streak.lost', { n: -n }) : '');
-  return [[short(who.names[i]), W], [t(`packing.animal.${who.animals[i]}`).toUpperCase(), H], [`${rec(who.records[i])} ${streak(who.streaks[i] || 0)}`.trim(), W], me ? [t(`packing.class.${classOf(me)}`).toUpperCase(), M] : null, me ? [t('tv.size', { ft: Math.floor(me.h / 12), in: me.h % 12, lb: me.lb }), H] : null].filter((l) => l && l[0]);
+  return [[short(who.names[i]), W], [t(`packing.animal.${who.animals[i]}`).toUpperCase(), H], [`${rec(who.records[i])} ${streak(who.streaks[i] || 0)}`.trim(), W], me ? [t(`packing.class.${classOf(me)}`).toUpperCase(), M] : null, me ? [t('tv.size', { ft: Math.floor(me.h / 12), in: me.h % 12, lb: me.lb }), H] : null, me?.past ? [PAST.map((el, k) => `${t(`packing.el.short.${el}`)[0]}${me.past[k]}`).join(' '), W] : null].filter((l) => l && l[0]); // (PA-3 the PAST stats: P A S T, one to ten)
 }
 const cardWidth = (who, i) => Math.max(...cardLines(who, i).map(([l]) => textWidth(l))) + 10;
 function packerCard(scr, who, i, x, y) {

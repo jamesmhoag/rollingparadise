@@ -86,6 +86,6 @@ export const SHOWN = {
   globall: { GK: ['saves'], DF: ['tackles', 'goals'], MF: ['assists', 'tackles', 'goals'], FW: ['goals', 'shots', 'assists'] },
   kickball: { K: ['h', 'hr', 'rbi', 'so'], R: ['k', 'outs', 'r'] },
   dribblehoops: { G: ['pts', 'tpm', 'ast', 'stl'], F: ['pts', 'reb', 'tpm'], C: ['pts', 'reb'] },
-  packing: { P: ['takedowns', 'escapes', 'holds'] },
+  packing: { P: ['takedowns', 'escapes', 'holds', 'counters', 'outs'] },
   gridiron: { QB: ['pyd', 'ptd', 'int'], RB: ['ryd', 'rtd', 'rec'], WR: ['rec', 'cyd', 'ctd'], DL: ['tkl', 'sk'], LB: ['tkl', 'sk', 'pick'], DB: ['tkl', 'pick'], K: ['fgm'], OL: [], P: [] },
 };

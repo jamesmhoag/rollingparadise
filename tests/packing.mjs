@@ -3,6 +3,7 @@
 import { TUNING } from '../js/content/tuning.js';
 import * as K from '../js/sport/packing.js';
 import * as R from '../js/run.js';
+import * as PL from '../js/sport/packleague.js';
 import { PALETTE, TONES, LADDER, darker, lighter, screen, figure } from '../js/ui/pix.js';
 import { hasPose, upright, studioChannel, packingChannel, PAIRS, F as FIG, posture, bridgeFigs, moodsOf, wideShot, faceShot, robed, headFor, FACES, packersAt, escEnd, isEscape, escapeWay, ATTEMPT } from '../js/ui/channels/packing.js';
 import { ANIMALS, PACKERS, CLASSES, classOf, rivalsOf } from '../js/content/packers.js';
@@ -23,51 +24,42 @@ ok(K.HOLDS.waist.waist[0] === 'suplex' && K.HOLDS.waist.head[0] === 'nelson' && 
 for (const g of K.PARTS) ok(hasPose(`grip:${g}`), `BC-2 a pose for the ${g} grip`);
 for (const id of K.HOLD_IDS) { ok(hasPose(`hold:${id}`), `BC-2 a pose for the ${id}`); ok(hasPose(`end:${id}`), `BC-2 an end state for the ${id}`); }
 
-// PP-2: always read → every shoot is blocked, attackers alternate, nobody scores
-withRules({ read0: 1, read1: 1, read2: 1, edge: 0, reverse: 0 }, () => {
-  const m = K.simulate(11);
-  ok(m.ex.every((e) => e.res === 'block'), 'PP-2 a read shoot is blocked');
-  ok(m.ex.every((e, i) => i === 0 || e.att !== m.ex[i - 1].att), 'PP-2 after a block the other packer attacks');
-  ok(m.ex.length === T.rounds * T.shoots && m.end === 'decision', 'PP-6 3 rounds of 20 shoots with no pin');
-  ok(m.tie === 'ref' && (m.winner === 0 || m.winner === 1), 'PP-6 a 0-0 is the referee\'s call');
-});
-// PP-3, PP-5: never read → takedown into the picked grip, the hold the grip and part make, then the finish
-withRules({ read0: 0, read1: 0, read2: 0, edge: 0 }, () => {
-  for (let seed = 1; seed < 40; seed++) {
-    const m = K.simulate(seed), [a, b, c] = m.ex;
-    ok(m.ex.length === 3 && a.res === 'takedown' && b.res === 'hold' && c.res === 'finish', 'PP-5 three misses finish the match');
-    ok(b.depth === 1 && b.grip === a.move && b.hold === K.holdAt(a.move, b.move) && c.depth === 2 && c.hold === b.hold, 'PP-3 the grip picked, then the hold it makes with the part picked');
-    ok(a.att === b.att && b.att === c.att && m.winner === a.att && m.end === K.finishOf(b.hold), 'PP-5 the attacker keeps control and wins by the hold\'s own finish');
-  }
-});
-// PP-4: missed at neutral, read from the grip → the takedown scores for the attacker, the escape scores the grip's points for the attacker, and the escaper attacks next
-withRules({ read0: 0, read1: 1, read2: 1, edge: 0, techLead: 0, reverse: 0 }, () => {
-  const m = K.simulate(5), [a, b, c] = m.ex;
-  ok(a.res === 'takedown' && a.pts === T.ptsTakedown && b.res === 'escape' && b.pts === T.ptsHold, 'PP-4 the takedown scores for the attacker; an escape from a grip scores the grip\'s points for the attacker');
-  ok(c.att === 1 - b.att && c.depth === 0, 'PP-4 the escaper attacks next, from neutral');
-  ok(m.score[0] + m.score[1] === m.ex.filter((e) => e.res === 'takedown' || e.res === 'hold' || e.res === 'escape').reduce((s, e) => s + e.pts, 0), 'PP-4 the score is the sum of takedowns, holds put on and escapes');
-});
-withRules({ read0: 0, read1: 0, read2: 1, edge: 0, techLead: 0, reverse: 0 }, () => {
-  const m = K.simulate(9); ok(m.ex[1].res === 'hold' && m.ex[1].pts === T.ptsHoldOn && m.ex[2].res === 'escape' && m.ex[2].pts === T.ptsDanger && m.ex[0].att === m.ex[1].att && m.ex[0].pts === T.ptsTakedown, 'PP-4 the hold put on scores on top of the takedown; an escape from a hold scores the danger points');
-});
-// PP-13: reversals. A right read breaks out through one of the three other parts; through the part opposite the one
-// attacked (head against waist, arm against leg) it is a reversal: from a grab or a hold going on, into the
-// reverser's grip (T1) of that part; from a finish going on, into the hold that grip makes on the part worked (T2).
-// The reverser scores as that takedown is (2, or 2 + 2); the reversed packer defends next, with the usual chances.
-{ let seen = [0, 0, 0];
-  for (let seed = 1; seed < 400; seed++) { const m = K.simulate(seed); let sc = [0, 0];
-    m.ex.forEach((e, i) => { if (e.pts) sc[K.scorerOf(e)] += e.pts; if (e.res !== 'reverse') return; seen[e.depth]++;
-      const def = 1 - e.att, nx = m.ex[i + 1];
-      ok(e.guard === e.move && e.route === K.OPPOSITE[e.move], 'PP-13 a reversal is a right read, broken out through the opposite part');
-      ok(e.rev === (e.depth === 2 ? 2 : 1) && (e.rev === 1 ? e.revHold === null : e.revHold === K.holdAt(e.route, e.move)), 'PP-13 T1 and T2 reverse into a grip, T3 into a hold');
-      ok(e.pts === T.ptsTakedown + (e.rev === 2 ? T.ptsHoldOn : 0), 'PP-13 a reversal scores as the takedown it lands');
-      if (nx && nx.r === e.r && nx.res !== 'bell') ok(nx.att === def && nx.depth === e.rev && nx.grip === e.route && (e.rev === 1 || nx.hold === e.revHold), 'PP-13 the reverser attacks next, from where the reversal put them'); });
-    ok(sc[0] === m.score[0] && sc[1] === m.score[1], 'PP-13 the score is every shoot\'s points to whoever scored them'); }
-  ok(seen.every((n) => n > 10), `PP-13 reversals at every tier (${seen})`);
-  for (let seed = 1; seed < 300; seed++) for (const e of K.simulate(seed).ex) if (e.guard === e.move && e.res !== 'reverse' && e.res !== 'bell') ok(e.route !== K.OPPOSITE[e.move] && e.route !== e.move, 'PP-13 the other two ways out are a block or an escape');
-  withRules({ reverse: 0 }, () => { let n = 0; for (let seed = 1; seed < 100; seed++) n += K.simulate(seed).ex.filter((e) => e.res === 'reverse').length; ok(n === 0, 'PP-13 reversals off at 0'); });
-  let reads = 0, revs = 0; for (let seed = 1; seed < 400; seed++) for (const e of K.simulate(seed).ex) if (e.guard === e.move) { reads++; revs += e.res === 'reverse'; }
-  ok(revs / reads > 0.25 && revs / reads < 0.42, `PP-13 about one right read in three is a reversal (${(revs / reads * 100).toFixed(0)}%)`); }
+// CR-1 circling (phase 0): the four ways, each with one win, one loss and two no-matches (itself and one other); power
+// counters speed, technique counters agility, agility catches power, speed catches technique
+{ const W = (x, y) => K.circleOutcome(x, y); const [pwr, spd, tch, agi] = [0, 1, 2, 3];
+  for (const x of [0, 1, 2, 3]) { const row = [0, 1, 2, 3].map((y) => W(x, y)); ok(row.filter((o) => o.res === 'win' && o.w === 0).length === 1 && row.filter((o) => o.res === 'win' && o.w === 1).length === 1 && row.filter((o) => o.res !== 'win').length === 2, `CR-1 ${K.ELEMENTS[x]}: one win, one loss, two no-matches`); }
+  ok(W(pwr, spd).w === 0 && W(pwr, spd).how === 'counter' && W(tch, agi).w === 0 && W(tch, agi).how === 'counter' && W(agi, pwr).w === 0 && W(agi, pwr).how === 'catch' && W(spd, tch).w === 0 && W(spd, tch).how === 'catch', 'CR-1 who beats whom, and how');
+  ok(W(agi, spd).res === 'pass' && W(pwr, tch).res === 'pass' && W(spd, spd).how === 'runpast' && W(pwr, pwr).how === 'standoff' && W(tch, tch).res === 'circle', 'CR-1 the no-matches: same way circles (speed runs past, power stands off), agility and speed or power and technique each go their way');
+  for (let seed = 1; seed < 200; seed++) for (const e of K.simulate(seed).ex) if (e.depth === 0 && e.res !== 'bell') {
+    ok(e.circ?.length > 0 && e.circ.at(-1).res === 'win' && e.circ.at(-1).w === e.att && e.circ.slice(0, -1).every((c) => c.res !== 'win'), 'CR-1 every first contact comes out of circling, its winner the aggressor'); } }
+// CR-3, CR-4 first contact and on: the same answer as the move: it is in; the counter: taken over into the counter's
+// grip; the other two: an escape. The held part's element can't be used.
+withRules({ read0: 0.5, read1: 0.5, read2: 0.5, edge: 0 }, () => { let n = { on: 0, counter: 0, escape: 0 };
+  for (let seed = 1; seed < 300; seed++) { const m = K.simulate(seed, [0, 0], [[5, 5, 5, 5], [5, 5, 5, 5]]); let sc = [0, 0];
+    m.ex.forEach((e, i) => { if (e.pts) sc[K.scorerOf(e)] += e.pts; for (const o of K.outsOf(e)) sc[1 - o] += T.ptsRingOut; if (e.res === 'bell') return;
+      if (e.depth >= 1) ok(e.guard !== e.grip || e.guard === e.move, 'CR-4 the held part\'s element is not answered with');
+      if (e.guard === e.move) { n.on++; ok(['takedown', 'hold', 'finish'].includes(e.res), 'CR-3 the same answer: the move is in'); }
+      else if (e.guard === K.COUNTER[e.move]) { n.counter++; ok(e.res === 'reverse' && e.route === e.guard && (e.rev === 1 ? m.ex[i + 1]?.r !== e.r || m.ex[i + 1]?.res === 'bell' || m.ex[i + 1].grip === e.guard : true), 'CR-3 the counter: taken over into the counter\'s grip'); }
+      else { n.escape++; ok(e.res === (e.depth === 0 ? 'block' : 'escape'), 'CR-3 the other two answers escape'); } });
+    ok(sc.join() === m.score.join(), 'CR-3 the score is every shoot\'s points, and a point for every ring-out'); }
+  ok(n.on > 50 && n.counter > 50 && n.escape > 50, `CR-3 all three seen (${JSON.stringify(n)})`);
+  ok(K.escapesOf(3).join() === '0,1' && K.COUNTER[3] === 2 && K.COUNTER[1] === 0, 'CR-3 the arm (agility): technique counters, power and speed escape; the leg (speed): power counters'); });
+// PA-1 the PAST checks: stronger than the defender in the element they answered with, the aggressor takes it a step:
+// a counter is only an escape, an escape is caught; equal or weaker, as it was
+withRules({ read0: 0.9, read1: 0.9, read2: 0.9, edge: 0 }, () => { let blunt = 0, caught = 0;
+  for (let seed = 1; seed < 300; seed++) { const past = [[9, 9, 9, 9], [1, 1, 1, 1]], m = K.simulate(seed, [0, 0], past);
+    for (const e of m.ex) { if (e.res === 'bell' || !e.circ && e.depth === 0) continue; const a = past[e.att], d = past[1 - e.att], x = K.statOf(a, e.guard) > K.statOf(d, e.guard);
+      if (e.guard !== e.move && x) ok(e.past && e.res !== 'reverse', 'PA-1 the stronger aggressor is never countered'); if (e.past === 'blunt') blunt++; if (e.past === 'caught') caught++; } }
+  ok(blunt > 10 && caught > 10, `PA-1 counters blunted and escapes caught (${blunt}, ${caught})`);
+  for (let seed = 1; seed < 100; seed++) ok(!K.simulate(seed, [0, 0], [[5, 5, 5, 5], [5, 5, 5, 5]]).ex.some((e) => e.past), 'PA-1 level stats change nothing'); });
+// PA-2 every packer: one strong stat, one weak, two in the middle; every class every strong-and-weak pairing once
+for (const p of PACKERS) { const v = p.past.slice().sort((a, b) => a - b); ok(p.past.length === 4 && v[0] >= 1 && v[0] <= 3 && v[1] >= 4 && v[2] <= 6 && v[3] >= 7 && v[3] <= 9, `PA-2 ${p.name}: strong, weak, two mid`); }
+for (const c of CLASSES) { const ps = PACKERS.filter((p) => classOf(p) === c.id); ok(ps.length === 12 && new Set(ps.map((p) => `${p.past.indexOf(Math.max(...p.past))}${p.past.indexOf(Math.min(...p.past))}`)).size === 12, `PA-2 the ${c.id} class: twelve, every pairing of strong and weak`); }
+// OR-1 out of the ring: a point to the other packer, and back to the middle
+{ let outs = 0; for (let seed = 1; seed < 200; seed++) { const m = K.simulate(seed, [0, 0], [PACKERS[0].past, PACKERS[1].past]); for (const e of m.ex) for (const c of e.circ || []) if (c.out != null) { outs++; ok(c.x === 0, 'OR-1 a ring-out starts them again in the middle'); } outs += m.ex.filter((e) => e.out != null).length; }
+  ok(outs > 50, `OR-1 ring-outs happen (${outs} in 200 matches)`); }
+// PP-8, PP-6: a 0-0 is the referee's call
+withRules({ read0: 1, read1: 1, read2: 1, edge: 0, reverse: 0, ringEdge: 9999 }, () => { const m = K.simulate(11); ok(m.ex.every((e) => e.res === 'block') && m.end === 'decision' && m.tie === 'ref', 'PP-6 always escaped: nobody scores, the referee\'s call'); });
 // PP-7: a lead of the margin ends it
 withRules({ read0: 0, read1: 0.5, read2: 1, techLead: 6, edge: 0 }, () => {
   let seen = 0; for (let seed = 1; seed < 60; seed++) { const m = K.simulate(seed); if (m.end === 'tech') { seen++; ok(Math.abs(m.score[0] - m.score[1]) >= 6 && m.score[m.winner] > m.score[1 - m.winner], 'PP-7 technical superiority goes to the leader'); } }
@@ -78,8 +70,8 @@ for (let seed = 1; seed < 400; seed++) { const m = K.simulate(seed); if (m.end =
 // PP-8: the same seed, the same match
 ok(JSON.stringify(K.simulate(1234, [0.3, -0.3])) === JSON.stringify(K.simulate(1234, [0.3, -0.3])), 'PP-8 a seed always plays the same match');
 // PP-9: the match is played, not drawn, and played matches hold to the odds
-{ let fav = 0; const N = 1500; for (let i = 0; i < N; i++) { const m = K.script(i * 977 + 5, [{ p: 0.7 }, { p: 0.3 }]); fav += m.winner === 0; ok(K.simulate(m.seed, m.s).winner === m.winner, 'PP-9 the match a bet watches is the one its seed plays'); }
-  ok(Math.abs(fav / N - 0.7) < 0.05, `PP-9 the favourite at 70% wins about 70% (${(fav / N * 100).toFixed(1)}%)`); }
+{ let fav = 0; const N = 1500; for (let i = 0; i < N; i++) { const c = CLASSES[i % 5].id, ps = PACKERS.filter((x) => classOf(x) === c), A = ps[i % 12], B = ps[(i * 7 + 1 + i % 11) % 12 === i % 12 ? (i + 1) % 12 : (i * 7 + 1 + i % 11) % 12], m = K.script(i * 977 + 5, [{ ...A, p: 0.7 }, { ...B, p: 0.3 }]); fav += m.winner === 0; ok(K.simulate(m.seed, m.s, m.past).winner === m.winner, 'PP-9 the match a bet watches is the one its seed plays'); }
+  ok(Math.abs(fav / N - 0.7) < 0.06, `PP-9 the favourite at 70% wins about 70% (${(fav / N * 100).toFixed(1)}%)`); }
 // a sensible spread of endings on the shipped numbers (not every match a pin, not none)
 { const end = { pin: 0, sub: 0, tech: 0, decision: 0 }; for (let i = 0; i < 600; i++) end[K.simulate(i * 31 + 7).end]++;
   ok(end.pin > 30 && end.sub > 30 && end.pin + end.sub < 480 && end.decision > 30, `endings spread: ${JSON.stringify(end)}`); }
@@ -118,7 +110,7 @@ ok(B[0].kind === 'ad' && B[1].kind === 'entrance' && B[1].w === 0 && B[1].from =
 ok(B.slice(1, 6).every(robed) && !B.slice(6).some(robed) && B.slice(1, 3).every(wideShot), 'BC-25 robed from the entrances through the close-ups, off for the walk out; the entrances from the far camera');
 ok(B[3].kind === 'pre' && B[3].clock[0] === T.roundClock && B[3].pose === 'sit' && B[3].call.key === 'tv.call.shortly', 'BC-3 then 2:00, sat by the chairs, starting shortly');
 ok(B[4].kind === 'intro' && B[4].w === 0 && B[5].kind === 'intro' && B[5].w === 1, 'BC-19 a close-up of each packer with their card, before the walk out');
-ok(B[6].kind === 'walk' && B[7].kind === 'shake' && B[8].kind === 'ready' && B[8].pose === 'apart' && B[9].kind === 'engage' && B[9].pose === 'stance', 'BC-4 then the walk out, the handshake, back off into the crouch apart, and close in');
+ok(B[6].kind === 'walk' && B[7].kind === 'shake' && B[8].kind === 'ready' && B[8].pose === 'apart' && B[9].kind === 'circle' && B.slice(9).find((b) => b.kind !== 'circle' && b.kind !== 'ringout' && b.kind !== 'recenter').kind === 'engage', 'BC-4 then the walk out, the handshake, back off into the crouch apart, circle (CR-2), and close in');
 // BC-24: the far arena camera now and then at neutral, the walk out and back; the faces at the finish
 { const N = B.filter((b) => b.kind === 'idle' && ['stance', 'apart'].includes(b.pose)), wide = N.filter(wideShot).length;
   ok(wide > 0 && wide < N.length && B.filter((b) => ['walk', 'corner'].includes(b.kind)).every(wideShot) && !B.some((b) => ['move', 'endfight', 'end'].includes(b.kind) && wideShot(b)), `BC-24 the far camera: the walks, and some of the shoots at neutral (${wide} of ${N.length})`);
@@ -167,8 +159,8 @@ for (let s = 1; s < 20; s++) { const bb = K.broadcast(K.simulate(s * 17)), hl = 
 // BC-14: every break (a block or an escape) goes from the hold to the break, the crouch apart, then closing in; and
 // in the match nobody stands upright (only walking out, at the handshake, at the chairs and at the end)
 for (let s2 = 1; s2 < 30; s2++) { const bb = K.broadcast(K.simulate(s2 * 23)).beats;
-  bb.forEach((b, i) => { if (b.kind === 'move' && (b.ex?.res === 'block' || b.ex?.res === 'escape')) ok(bb[i + 1].kind === 'react' && bb[i + 1].pose === 'apart' && bb[i + 2].kind === 'engage' && bb[i + 2].pose === 'stance', 'BC-14 a break: apart, then closing in'); });
-  for (const b of bb) if (!['walk', 'shake', 'corner', 'result', 'flex', 'flexback', 'entrance', 'pre', 'ad', 'intro', 'roundstats', 'rounddesk', 'replay'].includes(b.kind)) ok(!upright(b.pose), `BC-14 nobody upright in a ${b.kind} (${b.pose})`); }
+  bb.forEach((b, i) => { if (b.kind === 'move' && (b.ex?.res === 'block' || b.ex?.res === 'escape')) ok(bb[i + 1].kind === 'react' && bb[i + 1].pose === 'apart' && ['circle', 'ringout', 'corner', 'result'].includes(bb[i + 2]?.kind ?? 'result'), 'BC-14 a break: apart, then circling again (or out of the ring)'); });
+  for (const b of bb) if (!['ringout', 'recenter', 'walk', 'shake', 'corner', 'result', 'flex', 'flexback', 'entrance', 'pre', 'ad', 'intro', 'roundstats', 'rounddesk', 'replay'].includes(b.kind)) ok(!upright(b.pose), `BC-14 nobody upright in a ${b.kind} (${b.pose})`); }
 // BC-12: a break of three ads before the match and after every round played, never the same ad twice in a match
 for (let s = 1; s < 40; s++) { const mm = K.simulate(s * 11), bb = K.broadcast(mm), breaks = bb.beats.filter((b) => b.kind === 'ad'), rounds = new Set(mm.ex.map((e) => e.r)).size, ads = breaks.flatMap((b) => b.ads);
   ok(breaks.length === rounds && breaks.every((b) => b.ads.length === 3) && new Set(ads).size === ads.length && ads.every((a) => a >= 0 && a < K.ADS), 'BC-12 three ads a break, one break a round, none repeated');
@@ -256,34 +248,35 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
   const ev = run.fs.book.events.find((e) => e.sport === 'packing');
   if (ev) { R.placeBet(run, ev.key, 0, run.fs.book.min); R.settleWatched(run, ev.key); const w = ev.winner, sw = R.packerStats(ev.field[w].name).s, sl = R.packerStats(ev.field[1 - w].name).s;
     ok(sw >= 1 && sl <= -1, `PK-5 the winner's streak is a winning one, the loser's a losing one (${sw}, ${sl})`); }
-  // PK-6: a league day: everyone else paired off, but for 2, 4, 6 or 8 sitting out; match counts drift apart
-  put({}); const games = R.leagueDay(run, [], 3), saved = JSON.parse(mem.get('rollingparadise.packers.v1')), played = Object.values(saved).reduce((n, g) => n + g.w + g.l, 0);
-  ok([8, 9, 10, 11].includes(games) && played === games * 2 && Object.keys(saved).length === games * 2, `PK-6 a league day: ${games} matches, ${24 - games * 2} sitting out`);
-  const counts = new Set(); for (let d = 0; d < 6; d++) R.leagueDay(run, [], 10 + d); for (const x of PACKERS) { const st = R.packerStats(x.name); counts.add(st.w + st.l - x.w - x.l); }
-  ok(counts.size > 1, 'PK-6 after a few days, not everyone has the same number of matches');
+  // LG-1 … LG-4 the tournaments: a round robin in every class (everyone once), the worst four out, eight seeded into a
+  // double-elimination ladder; a new floor wrestles the league up to today's stage
+  { const res = {}; let rr = 0;
+    for (let st = 0; st < PL.STAGES; st++) { const on = PL.boutsAt(st, res, TUNING.packing); res[st] = {};
+      for (const [c, l] of Object.entries(on)) { res[st][c] = l.map((x) => ({ ...x, w: (x.a.length + st) % 2 ? x.a : x.b })); if (st < PL.RR_ROUNDS) { rr += l.length; ok(new Set(l.flatMap((x) => [x.a, x.b])).size === 12, 'LG-2 a round robin round: all twelve wrestle'); } } }
+    ok(rr === 66 * 5, `LG-2 everyone meets everyone once in the round robin (${rr})`);
+    for (const c of CLASSES) { const all = Object.values(res).flatMap((r) => r[c.id] || []), ladder = all.filter((r) => !r.id.startsWith('rr')), seeds = PL.standings(c.id, all.filter((r) => r.id.startsWith('rr'))).slice(0, 8).map((x) => x.name);
+      ok(new Set(ladder.flatMap((r) => [r.a, r.b])).size === 8 && ladder.every((r) => seeds.includes(r.a) && seeds.includes(r.b)), 'LG-3 the best eight on the ladder, the worst four out');
+      const losses = {}; for (const r of ladder) { const l = r.w === r.a ? r.b : r.a; losses[l] = (losses[l] || 0) + 1; }
+      const champ = PL.championOf(c.id, all); ok(champ && !(losses[champ] >= 2) && Object.entries(losses).filter(([, n]) => n >= 2).length === 7, 'LG-3 double elimination: everyone but the champion out on two losses'); }
+    ok(PL.phaseAt(PL.STAGES * TUNING.packing.tournaments, TUNING.packing).kind === 'off' && PL.phaseAt(0, TUNING.packing).kind === 'rr', 'LG-1 a season of tournaments, then the offseason'); }
+  put({}); localStorage.removeItem('rollingparadise.packleague.v1'); run.day = 3; run.floor = 2;
+  const n = R.leagueDay(run), saved = JSON.parse(mem.get('rollingparadise.packers.v1')), played = Object.values(saved).reduce((k, g) => k + g.w + g.l, 0), now = R.tournamentNow(run);
+  ok(n >= 1 && played > 0 && played % 2 === 0, `LG-4 a new floor wrestles the league up to today (${n} stages, ${played / 2} bouts)`);
+  ok(now.classes.length === 5 && now.classes.every((c) => c.table.length === 12), 'LG-4 the tournament as it stands, every class\'s table');
+  const tb = R.todaysBouts(run); ok(Object.values(tb.bouts).every((l) => l.every((x) => PACKERS.find((p) => p.name === x.a) && classOf(PACKERS.find((p) => p.name === x.a)) === classOf(PACKERS.find((p) => p.name === x.b)))), 'LG-4 today\'s bouts, each in its own class');
   delete globalThis.localStorage; }
 
-// PP-11, PP-12: the ladder of bets: to win, by a finish, by a finish in a named round; each a longer price; drawn from its
-// odds, the match played out to agree; a bet that would pay even money or less is not offered (but the plain win)
+// BT-1 the bet on a packer: to win, and only that, with the match's and the packers' stats on top of it (a parlay on
+// the one ticket); one ticket a match, never more than the wallet holds
 {
-  ok(R.marketsOf('packing').join() === 'win,finish,r1,r2,r3,spread' && R.marketsOf('curling').join() === 'win', 'PP-11 the ladder: to win, by a finish, by a finish in round 1, 2 or 3; and the spread (docs/BOOK.md BK-10)');
-  const m0 = { winner: 1, end: 'pin', ex: [{ r: 0 }, { r: 1 }] };
-  ok(K.packHit(m0, 1, 'win') && K.packHit(m0, 1, 'finish') && K.packHit(m0, 1, 'r2') && !K.packHit(m0, 1, 'r1') && !K.packHit(m0, 0, 'win'), 'PP-11 a ticket comes in only if every part does');
-  ok(!K.packHit({ winner: 0, end: 'decision', ex: [{ r: 2 }] }, 0, 'finish') && K.packHit({ winner: 0, end: 'sub', ex: [{ r: 2 }] }, 0, 'r3'), 'PP-11 a submission is a finish; a decision is not');
+  ok(R.marketsOf('packing').join() === 'win' && R.marketsOf('curling').join() === 'win', 'BT-1 the bet on a packer is to win');
   const run = R.newRun('hustler', 'standard', 77); run.phase = 'floor'; R.enterFloor(run, 1); run.purse = 1e6;
   const ev = R.bookEvent(run, 'packing'); run.fs.book.events.push(ev);
-  for (const x of ev.field) {
-    ok(K.PACK_MARKETS.every((mk) => x.mk[mk] && x.mk[mk].label), 'PP-11 every rung priced');
-    ok(x.mk.win.p >= x.mk.finish.p && ['r1', 'r2', 'r3'].every((r) => x.mk[r].p <= x.mk.finish.p + 1e-9) && x.mk.win.pay <= x.mk.finish.pay, 'PP-11 each rung a longer price than the one before');
-    ok(!x.mk.win.off && K.PACK_MARKETS.every((mk) => mk === 'win' || x.mk[mk].off === (x.mk[mk].pay <= 1 || x.mk[mk].p < 0.002)), 'PP-12 no bet at even money or less, past the plain win');
-  }
-  const open = ['finish', 'r1', 'r2', 'r3'].find((mk) => !ev.field[0].mk[mk].off);
-  ok(R.placeBet(run, ev.key, 0, run.fs.book.min, open) && ev.bet.market === open, 'PP-11 a bet up the ladder goes on');
-  const tk = R.finishAndCheck(run, ev.key); ok(tk && tk.won === K.packHit(ev.match, 0, open), 'PP-12 it settles by the match the TV played');
-  // the match is played from its seed; over many, a finish comes about as often as the sampled price says
-  let agree = 0, hit = 0; const N = 60, field = [{ p: 0.5, win: 0.5, mk: { finish: { real: 0.3 } } }, { p: 0.5, win: 0.5 }];
-  for (let k = 0; k < N; k++) { const m = K.script(300 + k, field, { pick: 0, market: 'finish' }); const h = K.packHit(m, 0, 'finish'); if (h) hit++; agree++; }
-  ok(agree === N && hit >= 8 && hit <= 30, `PP-12 a ladder bet comes in about as often as its odds say (${hit}/${N} at 0.3)`);
+  const props = (ev.props || []).map((p) => `prop:${p.id}`);
+  ok(props.length > 0, 'BT-1 the match\'s and the packers\' stats are on the board');
+  ok(R.placeBets(run, ev.key, [{ pick: 0, market: 'win', stake: run.fs.book.min }, { pick: 0, market: props[0] }]) && ev.bets.length === 2, 'BT-1 a packer to win, and a stat with it, on one ticket');
+  ok(!R.slipCheck(run, { stake: run.fs.book.min, legs: [{ key: ev.key, pick: 1, market: 'win' }] }).ok, 'BT-1 one ticket a match');
+  const tk = R.finishAndCheck(run, ev.key); ok(tk && typeof tk.won === 'boolean', 'BT-1 it settles by the match the TV played');
 }
 
 // TV-12, BC-18: the packers are athletes, and every state of a match draws, on the main camera and on the close ones;

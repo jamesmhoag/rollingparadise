@@ -7,6 +7,7 @@ import { rollDie, boutCopy, matOf, dieName, boneDie, facesOf, upgrade } from './
 import { forgePlan, castOut, castFaces, dyePrice, dyedFaces } from './forge.js';
 import { t as tx } from './text.js';
 import { script as scriptPacking, packHit, PACK_MARKETS, covers } from './sport/packing.js';
+import * as PL from './sport/packleague.js';
 import * as LN from './sport/lines.js';
 import * as F from './sport/form.js';
 import * as FC from './sport/fastcar.js';
@@ -290,7 +291,7 @@ export function enterFloor(run, floor) {
   keepGames(run); // (the games your tickets ride on come with you)
   run.floor = floor; run.phase = 'floor'; run.suiteKey = false;
   playedOn(run); // (the games played on the floors before it let go, played.js)
-  leagueDay(run, [], -1); // (a new floor, a new day in the Prize Packing league: everyone's records move on)
+  leagueDay(run); // (a new floor, a new stage of the Prize Packing league's tournament: everything before it wrestled)
   closeSlate(run); // (SL-2 the day's games the last floor offered that nobody bet on: played and in the records)
   beastDay(run, null, -1); // (and a card run at Paradise Downs)
   run.fs = {
@@ -864,7 +865,7 @@ export const bookSports = (floor) => D.SPORTS.filter((sp) => (D.TUNING.bookTvs?.
 const screensOn = (floor) => Math.max(0, D.TUNING.book.screens?.[tvFloor(floor) - 1] ?? 5);
 const seedOf = (...xs) => xs.reduce((h, x) => Math.imul(h ^ (typeof x === 'number' ? x : [...String(x)].reduce((a, ch) => Math.imul(a ^ ch.charCodeAt(0), 16777619), 2166136261)), 0x9e3779b1) >>> 0, 0x811c9dc5);
 function genBook(run, floor, sports = null) {
-  const rng = run.rng; const pickSports = () => rng.shuffle(bookSports(floor).filter((sp) => !CAL.SEASONS[sp.id])).slice(0, screensOn(floor)); /* (SL-3 the cards and the races on the floor's screens; the team sports come from the day's slate) */
+  const rng = run.rng; const pickSports = () => rng.shuffle(bookSports(floor).filter((sp) => !CAL.SEASONS[sp.id] && (sp.id !== 'packing' || packingOn(run, floor)))).slice(0, screensOn(floor)); /* (SL-3 the cards and the races on the floor's screens; the team sports come from the day's slate) */
   // (SL-3 the team sports' games are the day's slate for this floor; the others (a card, a race) as before, on the
   // screens left)
   const slate = sports ? [] : slateFor(run.day ?? 0, floor), teamIds = new Set(CAL.TEAM_SPORTS);
@@ -873,7 +874,7 @@ function genBook(run, floor, sports = null) {
     const ev = { key: run.nextId++, sport: g.sport, field: Object.assign(field.map((x) => ({ ...x, ...oddsFor(x.p, 2) })), field.line ? { line: field.line } : {}), /* (the House's guess behind a line kept with it: TK-13) */ bet: null, slate: { day: run.day ?? 0, j: g.j, pair: g.pair, sport: g.sport }, ...(field.props ? { props: field.props } : {}) }; settleProps(run, ev); return ev; });
   const events = [...slateEvents, ...others.map((sp) => {
     let field, extra = {};
-    if (sp.id === 'packing') { const pc = packingCard(rng); field = pc.field; extra = { card: pc.card }; }
+    if (sp.id === 'packing') { const pc = packingCard(rng, run, floor); field = pc.field; extra = { card: pc.card }; }
     else if (sp.id === 'globall') field = globallField(rng);
     else if (sp.id === 'kickball') field = kickballField(rng);
     else if (sp.id === 'dribblehoops') field = hoopsField(rng);
@@ -922,16 +923,23 @@ export const packingChance = (p) => 0.5 + (p - 0.5) * (PK().trueOdds ?? 0);
 // the undercard the other classes, the heaviest first, drawn by the card's own seed. ev.field: every packer on the
 // card, each with its bout (0: the main event) and its class's header (group); ev.card.bouts[k]: { cls, at: the bout's
 // first entry in the field }.
-export function packingCard(run0) {
-  const main = packingField(run0), cls0 = D.classOf(D.PACKERS.find((x) => x.name === main[0].name)), rng = new RNG(seedOfNames(main.map((x) => x.name)));
-  const n = clamp(Math.round(PK().bouts ?? 5), 1, D.PACKER_CLASSES.length), under = D.PACKER_CLASSES.slice().reverse().filter((c) => c.id !== cls0).slice(0, n - 1), field = [], bouts = [];
-  [{ id: cls0, f: main }, ...under.map((c) => ({ id: c.id }))].forEach((c, k) => {
-    const f = c.f || packingField(rng, rng.pick(D.PACKERS.filter((x) => D.classOf(x) === c.id)), false);
-    bouts.push({ cls: c.id, at: field.length });
-    f.forEach((x) => field.push({ ...x, bout: k, group: tx(k === 0 ? 'book.pk.main' : 'book.pk.bout', { cls: tx(`packing.class.${c.id}`) }) }));
+export function packingCard(run0, run = null, floor = run?.floor ?? 1) {
+  // (LG-4 the tournament's bouts today, one a class, the heaviest first; with no tournament to hand (the checks), a
+  // pair drawn as ever)
+  const today = run ? todaysBouts(run, floor) : null, rng = run0 && run0.next ? run0 : new RNG(1);
+  const pick = (cls) => { const l = today?.bouts[cls] || []; if (!l.length) return null; const x = rng.pick(l); return [D.PACKERS.find((p) => p.name === x.a), D.PACKERS.find((p) => p.name === x.b), x.id]; };
+  const n = clamp(Math.round(PK().bouts ?? 5), 1, D.PACKER_CLASSES.length), classes = D.PACKER_CLASSES.slice().reverse(), field = [], bouts = [];
+  const order = today ? classes.filter((c) => today.bouts[c.id]?.length).slice(0, n) : null;
+  const main = today ? pick(order[0].id) : null, first = main ? packingField(rng, main[0], true, main[1]) : packingField(run0), cls0 = D.classOf(D.PACKERS.find((x) => x.name === first[0].name));
+  const rest = today ? order.slice(1) : classes.filter((c) => c.id !== cls0).slice(0, n - 1), r2 = new RNG(seedOfNames(first.map((x) => x.name)));
+  const stage = today ? tx(PL.stageName(today.stage, PK()).key, PL.stageName(today.stage, PK())) : '';
+  [{ id: cls0, f: first, bout: main?.[2] }, ...rest.map((c) => ({ id: c.id }))].forEach((c, k) => {
+    const pr = c.f ? null : pick(c.id), f = c.f || (pr ? packingField(rng, pr[0], false, pr[1]) : packingField(r2, r2.pick(D.PACKERS.filter((x) => D.classOf(x) === c.id)), false));
+    bouts.push({ cls: c.id, at: field.length, id: c.bout ?? pr?.[2] ?? null });
+    f.forEach((x) => field.push({ ...x, bout: k, group: tx(k === 0 ? 'book.pk.main' : 'book.pk.bout', { cls: tx(`packing.class.${c.id}`) }) + (stage ? ` · ${stage}` : '') }));
   });
-  field.props = main.props; field.vig = main.vig;
-  return { field, card: { bouts } };
+  field.props = first.props; field.vig = first.vig;
+  return { field, card: { bouts, stage: today?.stage ?? null } };
 }
 // a bout's two in the field, and which of them a pick is (0, 1)
 export const boutField = (ev, k) => ev.field.slice(ev.card.bouts[k].at, ev.card.bouts[k].at + 2);
@@ -939,9 +947,9 @@ const boutPick = (ev, pick) => { const k = ev.field[pick].bout; return { k, i: p
 // the bouts bet on, the card's order (the undercard first, the main event last), and the last of them: the set's own
 export const packingBouts = (ev) => [...new Set((ev.bets || []).map((b) => ev.field[b.pick]?.bout).filter((x) => x != null))].sort((a, b) => b - a);
 export const packingFeature = (ev) => packingBouts(ev).at(-1) ?? 0;
-function packingField(rng, a = rng.pick(D.PACKERS), props = true) {
-  const b = rng.pick(D.rivalsOf(a)), p = packingPrice(a.name, b.name);
-  const field = [{ name: a.name, animal: a.animal, p, win: packingChance(p) }, { name: b.name, animal: b.animal, p: 1 - p, win: 1 - packingChance(p) }];
+function packingField(rng, a = rng.pick(D.PACKERS), props = true, b = rng.pick(D.rivalsOf(a))) {
+  const p = packingPrice(a.name, b.name);
+  const field = [{ name: a.name, animal: a.animal, past: a.past, p, win: packingChance(p) }, { name: b.name, animal: b.animal, past: b.past, p: 1 - p, win: 1 - packingChance(p) }];
   // the margin from what the House knows of the two: their lifetime matches, and how far their streaks pull (BK-3)
   const A = packerStats(a.name), Bs = packerStats(b.name), ctx = { known: Math.min(A.w + A.l, Bs.w + Bs.l), swing: Math.min(1, (Math.abs(A.s) + Math.abs(Bs.s)) / 8) }, vig = marginOf(ctx);
   // every price made up from the price alone (sport/lines.js, BK-11): no matches played to set them
@@ -960,25 +968,62 @@ function recordMatch(field, winner, all = savedRecords(), save = true) {
   if (save) { try { store()?.setItem(RECORD_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ } }
   return all;
 }
-// A league day: everyone wrestles someone of their weight class, paired at random, but for 2, 4, 6 or 8 who sit it out (so lifetime match
-// counts drift apart). `played`: the names already in a match today (the one on your TV), left out of the draw. Each
-// winner is drawn from the real chances. Seeded by the run, the floor and the day, so it costs the run's dice nothing.
+// The league's tournaments (LG-1 … LG-6, sport/packleague.js), kept in this browser: the tournament under way and every
+// result in it ({ id, stage (the last one wrestled), res: { [stage]: { [cls]: [{ id, a, b, w }] } } }). The stage a
+// floor of a day is (its bouts on the Book's card) is today; everything before it is wrestled on the way there, each
+// bout a match played from its own seed, the records and streaks moving on with it. A bout watched on a TV counts as
+// the TV played it (noteBout).
+const LEAGUE_KEY = 'rollingparadise.packleague.v1';
+const loadLeague = () => { try { return JSON.parse(store()?.getItem(LEAGUE_KEY) || 'null'); } catch { return null; } };
+const saveLeague = (L) => { try { store()?.setItem(LEAGUE_KEY, JSON.stringify(L)); } catch { /* storage unavailable */ } };
+const stageOf = (run, floor = run.floor) => PL.stageAt(run.day ?? CAL.calendar().day ?? 0, floor || 1);
 const netBouts = [];
-export function leagueDay(run, played = [], day = 0) {
-  if (!store()) return 0; // (nowhere to keep it: nothing to play for)
-  const rng = new RNG(((run.seed >>> 0) + Math.imul(run.floor || 1, 7919) + Math.imul(day + 1, 104729)) >>> 0), all = savedRecords();
-  // (paired within each weight class, never two of an animal; then 1–4 of the pairs sit it out)
-  const pool = rng.shuffle(D.PACKERS.filter((x) => !played.includes(x.name))), out = rng.pick([2, 4, 6, 8]), pairs = [];
-  for (const c of D.PACKER_CLASSES) { const left = pool.filter((x) => D.classOf(x) === c.id); while (left.length > 1) { const a = left.shift(), k = left.findIndex((x) => x.animal !== a.animal); if (k < 0) break; pairs.push([a, left.splice(k, 1)[0]]); } }
-  const go = rng.shuffle(pairs).slice(0, Math.max(0, pairs.length - out / 2));
-  for (const [a, b] of go) {
-    // (each of them a match played, shoot by shoot, not a draw: sport/packing.js)
-    const p = packingChance(packingPrice(a.name, b.name)), sd = rng.int(2 ** 31), M = scriptPacking(sd, [{ p }, { p: 1 - p }]);
-    recordMatch([a, b], M.winner, all, false); netBouts.push({ f: [a, b].map((x, k) => ({ name: x.name, animal: x.animal, p: k ? 1 - p : p })), w: M.winner, seed: sd, cls: D.classOf(a) });
+// the league brought up to (not including) `stage`: each stage before it wrestled, in order → the league
+function leagueTo(stage, save = true) {
+  const ph = PL.phaseAt(stage, PK()); let L = loadLeague();
+  if (!L || (ph.id && L.id !== ph.id) || L.stage >= stage + PL.STAGES) L = { id: ph.id, stage: ph.start != null ? ph.start - 1 : stage - 1, res: {} }; // (a new tournament, or the offseason: started afresh)
+  if (!ph.id) return L;
+  const all = savedRecords();
+  for (let st = Math.max(L.stage + 1, ph.start); st < stage; st++) {
+    const on = PL.boutsAt(st, L.res, PK()); L.res[st] ||= {};
+    for (const [cls, list] of Object.entries(on)) {
+      const had = L.res[st][cls] || [], out = [];
+      for (const x of list) {
+        const got = had.find((r) => r.id === x.id); if (got) { out.push(got); continue; } // (watched on a TV: counted when it finished)
+        const a = D.PACKERS.find((q) => q.name === x.a), b = D.PACKERS.find((q) => q.name === x.b), p = packingChance(packingPrice(a.name, b.name)), sd = seedOf('pk', L.id, st, x.id, cls);
+        const M = scriptPacking(sd, [{ name: a.name, past: a.past, p }, { name: b.name, past: b.past, p: 1 - p }]);
+        recordMatch([a, b], M.winner, all, false); out.push({ ...x, w: M.winner ? b.name : a.name });
+        netBouts.push({ f: [a, b].map((q, k) => ({ name: q.name, animal: q.animal, p: k ? 1 - p : p })), w: M.winner, seed: sd, cls });
+      }
+      L.res[st][cls] = out;
+    }
+    L.stage = st;
   }
-  netEvent({ sport: 'packing', league: true, day: CAL.calendar().day ?? 0, bouts: netBouts.splice(0) }); // (TV-23 the league's day, for SportNet)
-  try { store()?.setItem(RECORD_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ }
-  return go.length;
+  if (save && netBouts.length) netEvent({ sport: 'packing', league: true, day: CAL.calendar().day ?? 0, bouts: netBouts.splice(0) }); // (TV-23 the league's day, for SportNet)
+  netBouts.length = 0;
+  if (save) { try { store()?.setItem(RECORD_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ } saveLeague(L); }
+  return L;
+}
+// A new floor: the league wrestled up to today's stage. → how many stages were wrestled
+export function leagueDay(run) {
+  if (!store()) return 0; // (nowhere to keep it: nothing to play for)
+  const before = loadLeague()?.stage ?? -1, L = leagueTo(stageOf(run)); return Math.max(0, L.stage - before);
+}
+// today's stage and its bouts, by class → { stage, bouts: { [cls]: [{ id, a, b }] } }
+export function todaysBouts(run, floor = run.floor) { const stage = stageOf(run, floor), L = store() ? leagueTo(stage, false) : { res: {} }; return { stage, bouts: PL.boutsAt(stage, L.res, PK()) }; }
+// whether the league has bouts on today (off season, or a spare day: the Book shows none)
+export const packingOn = (run, floor = run.floor) => Object.values(todaysBouts(run, floor).bouts).some((l) => l.length);
+// a bout watched on a TV, counted in the tournament as it went
+// (→ false when the league had already wrestled it without the TV: counted already)
+function noteBout(stage, cls, id, field, winner) {
+  if (stage == null || !id || !store()) return true; const L = loadLeague(); if (!L || L.id !== PL.phaseAt(stage, PK()).id) return true; const at = ((L.res[stage] ||= {})[cls] ||= []);
+  if (at.some((r) => r.id === id) || L.stage >= stage) return false;
+  at.push({ id, a: field[0].name, b: field[1].name, w: field[winner].name }); saveLeague(L); return true;
+}
+// the tournament as it stands: each class's round robin table, its ladder's results so far and its champion
+export function tournamentNow(run) {
+  const stage = stageOf(run), L = store() ? leagueTo(stage, false) : { res: {} }, ph = PL.phaseAt(stage, PK());
+  return { ph, name: PL.stageName(stage, PK()), classes: D.PACKER_CLASSES.map((c) => { const res = Object.values(L.res).flatMap((r) => r[c.id] || []); return { cls: c.id, table: PL.standings(c.id, res.filter((r) => r.id.startsWith('rr'))), ladder: res.filter((r) => !r.id.startsWith('rr')), champion: PL.championOf(c.id, res) }; }) };
 }
 // ---------- Globall's league, and Kickball's ----------
 // A league of sides: every one's record (content/clubs.js, content/teams.js) and every match since, kept in this browser
@@ -1664,9 +1709,8 @@ export function finishGame(run, ev) {
   if (!ev || ev.done || !ev.bet) return false;
   netAt = ev.slate?.day ?? run.day ?? null; // (its players' numbers count for the season it was played in: TV-23)
   const winner = ev.match ? ev.match.winner : run.rng.weighted(ev.field.map((_, i) => i), (i) => ev.field[i].p); ev.done = true; ev.winner = winner; ev.doneAt = Date.now();
-  if (ev.sport === 'packing' && ev.match?.bouts) ev.match.bouts.forEach((M, k) => recordMatch(boutField(ev, k), M.winner)); // (PP-14: every bout on the card counts)
+  if (ev.sport === 'packing' && ev.match?.bouts) ev.match.bouts.forEach((M, k) => { if (noteBout(ev.card.stage, ev.card.bouts[k].cls, ev.card.bouts[k].id, boutField(ev, k), M.winner)) recordMatch(boutField(ev, k), M.winner); }); // (PP-14: every bout on the card counts, in the tournament too)
   else if (ev.sport === 'packing') recordMatch(ev.field, winner);
-  if (ev.sport === 'packing') leagueDay(run, ev.field.map((x) => x.name), ev.key); // (and the rest of the league wrestles today too)
   if (ev.sport === 'fastcar' && ev.match) recordRace(ev.field, ev.match.order, ev);
   if (ev.sport === 'beast' && ev.match) { ev.card.races.forEach((c, k) => recordBeasts(c.runners, ev.match.races[k].order)); beastDay(run, ev.card, ev.key); } // (every race on the card counts, and the undercard is run too)
   if (ev.slate) opened(ev.sport, ev.slate.day);

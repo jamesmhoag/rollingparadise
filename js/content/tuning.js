@@ -116,19 +116,26 @@ export const TUNING = {
   // Prize Packing on the Sports Book's TV (docs/SPORTS-TV.md; the rules are in sport/packing.js)
   packing: {
     bouts: 5, // bouts on the Book's fight card, a weight class each, the heaviest first (the main event; PP-14)
+    tournaments: 4, // LG-1 tournaments in a season (each a round robin, then an eight-packer double-elimination ladder in every class)
+    offStages: 10, // LG-1 stages of offseason after them (a stage: a floor of a day), with no bouts
     rounds: 3, // rounds in a match
     shoots: 20, // shoots in a round
     roundClock: 120, // the clock at the start of a round, in seconds (each shoot takes roundClock ÷ shoots)
-    read0: 0.6, // chance the defense reads the move at neutral (blocks the shoot)
-    read1: 0.78, // … from a grip: reads the part the hold goes for, and escapes before it goes on
-    read2: 0.8, // … from a hold: slips the part being worked, and escapes before the pin or the tap
-    edge: 0.2, // how far the favourite's odds lift their reads (and lower their opponent's)
+    read0: 0.85, // chance the defense reads the grab at first contact (answers with another element: a counter or an escape)
+    read1: 0.92, // … from a grip: reads the part the hold goes for
+    read2: 0.94, // … from a hold: reads the part being worked for the finish
+    edge: 0.5, // how far the favourite's odds lift their reads (and lower their opponent's)
     ptsTakedown: 2, // what the attacker scores for a takedown into a grip
     ptsHoldOn: 2, // … for putting a hold on from the grip (a takedown to danger: 4 in all)
     ptsHold: 2, // what the attacker scores when the defense escapes a grip
     ptsDanger: 4, // … escapes a hold (a takedown to danger)
     reverse: 1, // how much a defender who reads the move favours breaking out through its opposite part (a reversal) over each of the other two (1: no more or less; 0: never)
-    techLead: 15, // a lead this big ends the match (0: never)
+    techLead: 25, // a lead this big ends the match (0: never)
+    circleMax: 5, // phase 0: most exchanges of circling before the referee calls one of them in to go
+    pastWary: 0.3, // how much less a defender answers with an element the aggressor is stronger in (1: no less)
+    ringEdge: 60, // the ring's edge, px from the mat's middle (its ellipse is 58 to 62 across): a packer's body past it is out
+    retreat: 9, // how far an escaper backs off (and the aggressor closes the gap), px, plus up to 6 more
+    ptsRingOut: 1, // what going out of the ring gives the other packer
     holdMin: 1.2, // shortest wriggle before a shoot resolves, in seconds
     holdMax: 4.8, // longest
     quick: 0.25, // share of shoots decided fast (well under the shortest wriggle)
@@ -140,10 +147,10 @@ export const TUNING = {
     recordScale: 12, // the record gap (wins less losses) that leans them three quarters of that way
     trueOdds: 1, // how much the odds really say who wins: 0 a coin flip whatever the price, 1 just as priced
     // the bets the Book takes on a match, besides the plain win
-    betFinish: true, // to win by a finish (a pin or a submission)
+    betFinish: false, // to win by a finish (a pin or a submission). Off: the bet on a packer is to win, with the match's and the packers' stats on top (a parlay)
     betProps: true, // props: how many of a stat, the game's or a side's (T2) and a player's (T3), over or under a line (docs/BOOK.md BK-12)
-    betSpread: true, // the spread on points: the favourite to win by more than the line, the underdog to lose by less (docs/BOOK.md BK-10)
-    betRound: true, // to win by a finish in a named round
+    betSpread: false, // the spread on points: the favourite to win by more than the line, the underdog to lose by less (docs/BOOK.md BK-10)
+    betRound: false, // to win by a finish in a named round
   },
   // FastCar on the Sports Book's TV (docs/FASTCAR.md; the rules are in sport/fastcar.js, the track in sport/track.js)
   fastcar: {

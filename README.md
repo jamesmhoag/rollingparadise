@@ -90,6 +90,7 @@ a helper, an input, a drawing or a rule, look for the one that exists (`ui/form.
 | `js/content/finishes.js` | Finishes (the dice materials, cloths and hides) and how wallets and jackets look |
 | `tests/` | Headless simulations: whole runs, balance by floor, Ascent bouts, the phased turn and Debt forecasts |
 | `js/sport/packing.js` | Prize Packing, the Sports Book's wrestling: the rules, the match a bet scripts, and its broadcast as timed beats. Pure logic |
+| `js/sport/packleague.js` | Prize Packing's league: seasons of tournaments, each a round robin then an eight-packer double-elimination ladder per weight class. Pure logic; `run.js` keeps the results and wrestles each stage |
 | `js/ui/tv.js`, `js/ui/pix.js`, `js/ui/channels/` | The Sports Book TV (glass, CRT shader, glow), its four-colour pixels and figures, and what each sport shows on it. `channels/soon.js` makes the costly part of a show (the games it plays out) a game at a time between frames; `js/played.js` keeps each game played once a run (play a new one through `once()`/`costly()` with its `simKey`); `js/sport/work.js` + `worker.js` play those games on other cores (tag a new one's `once()` with its job); `channels/adreel.js` keeps the commercials as frames, shipped in `assets/tv/reels.bin` (`npm run reels` after changing a commercial) |
 | `docs/DESIGN.md` | How the design workbook was turned into rules, and what is not built yet |
 | `docs/SPORTS-TV.md` | The Sports Book TVs and Prize Packing: the requirements by stage, and how each is checked |

@@ -191,10 +191,11 @@ export function packingStats(m, names = ['', '']) {
   const X = m.ex || [], td = by(X.filter((x) => x.res === 'takedown'), (x) => x.att), holds = by(X.filter((x) => x.res === 'hold' || x.res === 'on'), (x) => x.att);
   const esc = by(X.filter((x) => x.res === 'escape'), (x) => 1 - x.att), blocks = by(X.filter((x) => x.res === 'block'), (x) => 1 - x.att), grips = by(X.filter((x) => x.depth >= 1), (x) => x.att);
   const how = typeof m.end === 'string' ? m.end : m.end?.kind || m.end?.how || (m.end ? 'finish' : 'points'), w = m.winner;
-  const rows = [['Score', ...(m.score || [0, 0])], ['Takedowns', ...td], ['Locks and grabs', ...grips], ['Holds put on', ...holds], ['Escapes', ...esc], ['Blocks', ...blocks]];
+  const counters = by(X.filter((x) => x.res === 'reverse'), (x) => 1 - x.att), outs = [0, 1].map((i) => X.reduce((n, x) => n + (x.circ || []).filter((c) => c.out === i).length + (x.out === i ? 1 : 0), 0));
+  const rows = [['Score', ...(m.score || [0, 0])], ['Takedowns', ...td], ['Counters', ...counters], ['Ring-outs', ...outs], ['Locks and grabs', ...grips], ['Holds put on', ...holds], ['Escapes', ...esc], ['Blocks', ...blocks]];
   const moves = X.filter((x) => x.att === w && x.pts > 0).length, last = X[X.length - 1];
   const mvp = { side: w, name: names[w] || '', sub: 'Prize Packing', line: [['Takedowns', td[w]], ['Successful moves', moves], ['Escapes', esc[w]], [m.end ? 'Finished in round' : 'Margin', m.end ? (last?.r ?? 0) + 1 : Math.abs((m.score?.[0] ?? 0) - (m.score?.[1] ?? 0))]], notes: [m.end ? `Won by ${how === 'sub' ? 'submission' : how === 'pin' ? 'pin' : 'finish'}` : 'Won on points'] };
-  const players = [0, 1].map((i) => [{ name: names[i] || '', line: { takedowns: td[i], escapes: esc[i], holds: holds[i] } }]);
+  const players = [0, 1].map((i) => [{ name: names[i] || '', line: { takedowns: td[i], escapes: esc[i], holds: holds[i], counters: counters[i], outs: outs[i] } }]);
   return { rows, mvp, players };
 }
 
