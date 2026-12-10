@@ -20,7 +20,11 @@ export function sideStats(m, k) {
   const yd = (e) => e.yds || 0, third = snaps.filter((e) => e.down === 3), conc = count(snaps.map((e) => e.concept || e.o)), top = Math.max(0, ...Object.values(conc));
   const dRuns = m.ev.filter((e) => e.act === 'snap' && e.off === 1 - k && !e.pen && !e.try && GI.RUNS.has(e.o) && e.tk != null && e.tk >= 0); // (the runs its defence tackled)
   const thrown = pass.filter((e) => e.thr && e.thr.res !== 'away');
-  return { team: m.teams[k],
+  // (GS-7c the plays by what they gained: runs and passes in ranges, so the middle and the ends show, not the mean)
+  const rr = (e) => { const y = yd(e); return y < 0 ? 'r<0' : y === 0 ? 'r0' : y <= 2 ? 'r1-2' : y <= 4 ? 'r3-4' : y <= 9 ? 'r5-9' : y <= 19 ? 'r10-19' : 'r20+'; };
+  const pr = (e) => { if (e.res === 'sack') return 'psack'; if (e.thr?.res === 'int') return 'pint'; if (!e.thr || e.thr.res !== 'catch') return e.thr ? 'pinc' : 'prun'; const y = yd(e); return y <= 0 ? 'p<=0' : y <= 4 ? 'p1-4' : y <= 9 ? 'p5-9' : y <= 19 ? 'p10-19' : y <= 39 ? 'p20-39' : 'p40+'; };
+  const ranges = { ...count(run.map(rr)), ...count(pass.map(pr)) };
+  return { team: m.teams[k], ranges,
     runOk: run.filter((e) => yd(e) > 1).length, runFail: run.filter((e) => yd(e) <= 1).length, passOk: pass.filter((e) => yd(e) >= 3).length, passFail: pass.filter((e) => yd(e) < 3).length,
     run10: run.filter((e) => yd(e) >= 10).length, pass20: pass.filter((e) => yd(e) >= 20).length, runYds: run.reduce((a, e) => a + yd(e), 0),
     first: m.stats[k].first, third: third.length, thirdConv: third.filter((e) => e.first || e.td).length, to: m.stats[k].to, punts: m.stats[k].punts, ...drivesOf(m, k),
@@ -48,6 +52,10 @@ export function printSheet(sides, label) {
     console.log(`${name.padEnd(27)}${pad(f1(per(f)), 7)}${pad(v[0], 6)}${pad(v.at(-1), 6)}${pad(q, 16)}   ${T[0][0]} ${f1(T[0][1])} … ${T.at(-1)[0]} ${f1(T.at(-1)[1])}`); }
   console.log(`\nrates: runs failed ${pct((s) => s.runFail, (s) => s.runOk + s.runFail)}, passes failed ${pct((s) => s.passFail, (s) => s.passOk + s.passFail)}, third downs ${pct((s) => s.thirdConv, (s) => s.third)}, drives with no first down ${pct((s) => s.noFirst, (s) => s.drives)}, three and outs ${pct((s) => s.threeOut, (s) => s.drives)}`);
   console.log(`passing: completions ${pct((s) => s.cmp, (s) => s.att)} of throws, sacks ${pct((s) => s.sacks, (s) => s.passOk + s.passFail)} of dropbacks, interceptions ${pct((s) => s.ints, (s) => s.att)} of throws; runs ${f1(per((s) => s.runYds) / Math.max(1e-9, per((s) => s.runOk + s.runFail)))} yards a carry`);
+  const RR = [['lost yards', 'r<0'], ['no gain', 'r0'], ['1-2', 'r1-2'], ['3-4', 'r3-4'], ['5-9', 'r5-9'], ['10-19', 'r10-19'], ['20+', 'r20+']], PR = [['sacked', 'psack'], ['incomplete', 'pinc'], ['picked', 'pint'], ['scramble/none', 'prun'], ['caught for 0 or less', 'p<=0'], ['caught 1-4', 'p1-4'], ['caught 5-9', 'p5-9'], ['caught 10-19', 'p10-19'], ['caught 20-39', 'p20-39'], ['caught 40+', 'p40+']];
+  const dist = (L) => { const tot = L.reduce((a, [, k2]) => a + sides.reduce((b, s) => b + (s.ranges[k2] || 0), 0), 0); return L.map(([nm, k2]) => { const n = sides.reduce((b, s) => b + (s.ranges[k2] || 0), 0); return `${nm} ${((100 * n) / Math.max(1, tot)).toFixed(0)}% (${(n / sides.length).toFixed(1)})`; }).join(', '); };
+  console.log(`runs by what they gained, share (a side a game): ${dist(RR)}`);
+  console.log(`dropbacks by how they ended, share (a side a game): ${dist(PR)}`);
   const fr = ['box', 'zone', 'man', 'blitz', 'prevent'].map((d) => { const n = sides.reduce((a, s) => a + s.byFront[d][0], 0), y = sides.reduce((a, s) => a + s.byFront[d][1], 0); return n ? `${d} ${(y / n).toFixed(2)} (${n})` : null; }).filter(Boolean).join(', ');
   console.log(`runs by the defence's call, yards a carry (carries): ${fr}`);
   const dr = sides.reduce((a, s) => a + s.dRuns, 0), sh = (key) => ['DL', 'LB', 'DB'].map((g) => `${g} ${((100 * sides.reduce((a, s) => a + (s[key][g] || 0), 0)) / Math.max(1, dr)).toFixed(0)}%`).join(', ');
