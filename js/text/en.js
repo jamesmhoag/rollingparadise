@@ -7076,6 +7076,8 @@ export default {
   "tv.box.lead": "{code} biggest lead {n}",
   "tv.box.players": "{team}",
   "tv.box.pat": "XP",
+  "tv.box.what.out": "Ring-out",
+  "tv.box.what.danger": "Hold put on",
   "tv.box.what.goal": "Goal",
   "tv.box.what.header": "Header",
   "tv.box.what.pen": "Penalty",

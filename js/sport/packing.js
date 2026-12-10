@@ -106,27 +106,35 @@ export function simulate(seed, s = [0, 0], past = null) {
   const S = past || [[5, 5, 5, 5], [5, 5, 5, 5]], st = (who, part) => statOf(S[who], part);
   // each packer's taste for each part at each phase (and for each way of circling), so two matches feel different
   const taste = [0, 1].map(() => [0, 1, 2, 3].map(() => all.map(() => 0.5 + rng.next())));
-  let att = rng.int(2), depth = 0, grip = -1, hold = null, end = null, winner = null, last = null, x = 0, swap = false;
+  // the pair on the mat (MR-1): its middle at (x, z) (px from the ring's centre: across, and back into the picture) and
+  // the line between the two at angle th (0: side on to the camera, as ever); packer 0 on the line's near end unless swap
+  let att = rng.int(2), depth = 0, grip = -1, hold = null, end = null, winner = null, last = null, x = 0, z = 0, th = 0, swap = false;
   const scoreFor = (who, pts) => { score[who] += pts; best[who] = Math.max(best[who], pts); last = who; };
   // backed out: a packer whose body is past the edge gives the other a point, and they start again in the middle
-  let xOut = 0; const outCheck = () => { for (const who of [0, 1]) if (Math.abs(x + sideOf(who, swap) * BODY_OFF) > edge) { scoreFor(1 - who, T.ptsRingOut ?? 1); xOut = x; x = 0; return who; } return null; };
+  let xOut = 0, zOut = 0; const outCheck = () => { for (const who of [0, 1]) { const o = sideOf(who, swap) * BODY_OFF; if (Math.hypot(x + o * Math.cos(th), z + o * Math.sin(th)) > edge) { scoreFor(1 - who, T.ptsRingOut ?? 1); xOut = x; zOut = z; x = 0; z = 0; return who; } } return null; };
+  // along the line between them, toward packer `who`'s end
+  const along = (who, d) => { x = clamp(x + sideOf(who, swap) * d * Math.cos(th), -80, 80); z = clamp(z + sideOf(who, swap) * d * Math.sin(th), -80, 80); };
   // the escaper backs off and the aggressor closes the gap: the pair moves toward the escaper's side
-  const retreat = (who) => { x = clamp(x + sideOf(who, swap) * ((T.retreat ?? 11) + rng.next() * 6), -80, 80); };
+  const retreat = (who) => along(who, (T.retreat ?? 11) + rng.next() * 6);
   for (let r = 0; r < T.rounds && !end; r++) {
-    x = 0; swap = false;
+    x = 0; z = 0; th = 0; swap = false; // (each round from the middle, side on)
     for (let i = 0; i < T.shoots && !end; i++) {
-      const x0 = x, swapFrom = swap, e = { r, i, att, depth, grip, hold, move: -1, guard: -1, res: '', pts: 0, x0, swapFrom };
+      const x0 = x, swapFrom = swap, e = { r, i, att, depth, grip, hold, move: -1, guard: -1, res: '', pts: 0, x0, z0: z, th0: th, swapFrom };
       if (depth === 0) { // phase 0: circling for the aggression
         const circ = [];
         for (let n = 0; n < (T.circleMax ?? 5); n++) {
           const c = [0, 1].map((w) => rng.weighted(all, (m) => taste[w][3][m])), o = circleOutcome(c[0], c[1]);
-          if (o.how === 'runpast' || (o.how === 'circle' && c[0] === 2)) swap = !swap; // (both speed run past; both technique circle half round)
-          else for (const w of [0, 1]) x += (-sideOf(w, swap) * CIRCLE_STEP[c[w]]) / 2; // (each moves the way they meant: speed in, agility back)
-          const out = outCheck(); circ.push({ c, ...o, x, swap, out, ...(out != null ? { xOut } : {}) });
+          // (MR-2 they circle round each other all the while: both technique a long way round, both agility a good way,
+          // anything else a little; the same way within an exchange. Both speed run past each other)
+          const way = rng.chance(0.5) ? 1 : -1;
+          th += way * (o.how === 'circle' ? (c[0] === 2 ? Math.PI * (0.5 + rng.next() * 0.5) : Math.PI * (0.25 + rng.next() * 0.25)) : 0.15 + rng.next() * 0.35);
+          if (o.how === 'runpast') swap = !swap;
+          else for (const w of [0, 1]) along(1 - w, CIRCLE_STEP[c[w]] / 2); // (each moves the way they meant: speed in, toward the other's end; agility back)
+          const out = outCheck(); circ.push({ c, ...o, x, z, th, swap, out, ...(out != null ? { xOut, zOut } : {}) });
           if (out != null) { e.ringPts = (e.ringPts || 0) + (T.ptsRingOut ?? 1); }
           if (o.res === 'win') { att = o.w; break; }
         }
-        if (circ.at(-1).res !== 'win') { const w = rng.int(2); circ.push({ c: [-1, -1], res: 'win', w, how: 'ref', x, swap, out: null }); att = w; } // (circled long enough: the referee calls them in, one to go)
+        if (circ.at(-1).res !== 'win') { const w = rng.int(2); circ.push({ c: [-1, -1], res: 'win', w, how: 'ref', x, z, th, swap, out: null }); att = w; } // (circled long enough: the referee calls them in, one to go)
         e.circ = circ; e.att = att;
       }
       const def = 1 - att, move = rng.weighted(all, (m) => taste[att][depth][m]), held = depth >= 1 ? grip : -1;
@@ -150,15 +158,15 @@ export function simulate(seed, s = [0, 0], past = null) {
         const across = BREAK_ACROSS.has(breakKey({ res: depth === 0 ? 'block' : 'escape', depth, move, hold: e.hold }));
         if (depth === 0) e.res = 'block'; else { e.res = 'escape'; e.pts = escapePoints(depth); scoreFor(att, e.pts); }
         depth = 0; grip = -1; hold = null; if (across) swap = !swap;
-        retreat(def); e.out = outCheck(); if (e.out != null) { e.ringPts = (e.ringPts || 0) + (T.ptsRingOut ?? 1); e.xOut = xOut; }
+        retreat(def); e.out = outCheck(); if (e.out != null) { e.ringPts = (e.ringPts || 0) + (T.ptsRingOut ?? 1); e.xOut = xOut; e.zOut = zOut; }
       } else if (depth === 0) { e.res = 'takedown'; depth = 1; grip = move; e.pts = movePoints('takedown'); scoreFor(att, e.pts); if (BEHIND(move)) swap = !swap; }
       else if (depth === 1) { e.res = 'hold'; depth = 2; hold = e.hold; e.pts = movePoints('hold'); scoreFor(att, e.pts); }
       else { e.res = 'finish'; end = finishOf(hold); winner = att; }
-      e.x = x; e.swap = swap; ex.push(e);
+      e.x = x; e.z = z; e.th = th; e.swap = swap; ex.push(e);
       if (!end && T.techLead > 0 && Math.abs(score[0] - score[1]) >= T.techLead) { end = 'tech'; winner = score[0] > score[1] ? 0 : 1; }
     }
     // the round runs out with a packer in control (their points already scored): they stand up for the next round
-    if (!end && depth > 0) { ex.push({ r, i: T.shoots, att, depth, grip, hold, move: -1, guard: -1, res: 'bell', pts: 0, x0: x, x, swapFrom: swap, swap }); depth = 0; grip = -1; hold = null; att = 1 - att; }
+    if (!end && depth > 0) { ex.push({ r, i: T.shoots, att, depth, grip, hold, move: -1, guard: -1, res: 'bell', pts: 0, x0: x, x, z0: z, z, th0: th, th, swapFrom: swap, swap }); depth = 0; grip = -1; hold = null; att = 1 - att; }
   }
   let tie = null;
   if (!end) {
@@ -292,30 +300,31 @@ export function crew(rng, add) {
 export function broadcast(m) {
   const T = P(), rng = new RNG((m.seed ^ 0x5bd1e995) >>> 0), beats = [], step = shootSecs();
   // swap: the packers have changed sides (the waist grab goes round behind; a slam escaped lands on the far side)
-  let t = 0, score = [0, 0], call = null, pose = 'out', att = m.first, cx = 0, clock = T.roundClock, r = 0, swap = false;
+  // cz, th: the pair's place back into the picture and the angle of the line between them (MR-1)
+  let t = 0, score = [0, 0], call = null, pose = 'out', att = m.first, cx = 0, cz = 0, th = 0, clock = T.roundClock, r = 0, swap = false;
   const add = (kind, dur, o = {}) => {
-    const b = { kind, t, dur, scene: 'match', from: pose, attFrom: att, cxFrom: cx, swapFrom: swap, pose, att, cx, swap, ref: 'watch', hype: 0.15, r, clock: [clock, clock], call, ...o };
-    b.score = score.slice(); beats.push(b); t += dur; pose = b.pose; att = b.att; cx = b.cx; call = b.call; swap = b.swap; return b;
+    const b = { kind, t, dur, scene: 'match', from: pose, attFrom: att, cxFrom: cx, czFrom: cz, thFrom: th, swapFrom: swap, pose, att, cx, cz, th, swap, ref: 'watch', hype: 0.15, r, clock: [clock, clock], call, ...o };
+    b.score = score.slice(); beats.push(b); t += dur; pose = b.pose; att = b.att; cx = b.cx; cz = b.cz; th = b.th; call = b.call; swap = b.swap; return b;
   };
   // how long a shoot is wriggled before it resolves: some fast, most a while, never the same twice
   const wriggle = () => (rng.chance(T.quick) ? T.holdMin * (0.3 + rng.next() * 0.5) : T.holdMin + (T.holdMax - T.holdMin) * Math.pow(rng.next(), 1.4));
   // closing in from apart: a step or two in, hand fighting; sometimes they shoot straight off it
   const engage = () => add('engage', 0.6 + rng.next() * 0.7, { pose: 'stance', hype: 0.3 });
   // out from the chairs: walk to the middle, shake hands, back off into the crouch apart, and close in
-  const walkOut = () => { add('walk', 2.6 + rng.next(), { pose: 'center', cx: 0, swap: false }); add('shake', 1.6 + rng.next() * 0.6, { pose: 'shake' }); add('ready', 1.1, { pose: 'apart', ref: 'start', hype: 0.4 }); };
+  const walkOut = () => { add('walk', 2.6 + rng.next(), { pose: 'center', cx: 0, cz: 0, th: 0, swap: false }); add('shake', 1.6 + rng.next() * 0.6, { pose: 'shake' }); add('ready', 1.1, { pose: 'apart', ref: 'start', hype: 0.4 }); };
   // out of the ring (OR-1): the one backed out over the edge, the referee's point to the other, both walked back to the
   // middle and set apart again
-  const ringOut = (who, xo) => {
+  const ringOut = (who, xo, zo) => {
     score[1 - who] += T.ptsRingOut ?? 1;
-    add('ringout', 2.4 + rng.next() * 0.4, { pose: 'apart', att: who, cx: xo, ref: 'out', pts: T.ptsRingOut ?? 1, w: 1 - who, hype: 0.8, call: { key: 'tv.call.ringout', w: who, w2: 1 - who } });
-    add('recenter', 2 + rng.next() * 0.5, { pose: 'apart', cx: 0, ref: 'watch', hype: 0.3 });
+    add('ringout', 2.4 + rng.next() * 0.4, { pose: 'apart', att: who, cx: xo, cz: zo, ref: 'out', pts: T.ptsRingOut ?? 1, w: 1 - who, hype: 0.8, call: { key: 'tv.call.ringout', w: who, w2: 1 - who } });
+    add('recenter', 2 + rng.next() * 0.5, { pose: 'apart', cx: 0, cz: 0, ref: 'watch', hype: 0.3 });
   };
   const TAKES = { counter: 'tv.call.takes.counter', catch: 'tv.call.takes.catch', ref: 'tv.call.takes.ref' };
   // phase 0 (CR-1): circling, an exchange a beat, each moving the way they picked, until one takes the aggression
   const circling = (e) => { for (const c of e.circ || []) {
     const won = c.res === 'win', call = won ? { key: TAKES[c.how], w: c.w } : c.how === 'runpast' ? { key: 'tv.call.runpast' } : undefined;
-    add('circle', (won ? 1.2 : 1.5) + rng.next() * 0.5, { pose: 'apart', att: won ? c.w : att, cx: c.out != null ? c.xOut : c.x, swap: c.swap, circ: c, hype: 0.3, ...(call ? { call } : {}) });
-    if (c.out != null) ringOut(c.out, c.xOut);
+    add('circle', (won ? 1.2 : 1.5) + rng.next() * 0.5, { pose: 'apart', att: won ? c.w : att, cx: c.out != null ? c.xOut : c.x, cz: c.out != null ? c.zOut : c.z, th: c.th, swap: c.swap, circ: c, hype: 0.3, ...(call ? { call } : {}) });
+    if (c.out != null) ringOut(c.out, c.xOut, c.zOut);
   } };
   // who is working the match, and the commercials: a break of three before the match and after each round, no ad twice
   const { cast, adBreak } = crew(rng, add);
@@ -377,13 +386,13 @@ export function broadcast(m) {
     clock = c1; moves.push({ e, b: mv, prev, get after() { return beats[beats.indexOf(mv) + 1] || mv; } });
     if (e.res === 'block') {
       // the break: the blocker shoves off, they settle into the crouch apart, and close in again
-      add('react', 0.9 + rng.next() * 0.6, { pose: 'apart', att: def, ref: 'block', hype: 0.35, cx: e.out != null ? e.xOut : e.x, clock: [c1, c1] });
-      if (e.out != null) ringOut(e.out, e.xOut);
+      add('react', 0.9 + rng.next() * 0.6, { pose: 'apart', att: def, ref: 'block', hype: 0.35, cx: e.out != null ? e.xOut : e.x, cz: e.out != null ? e.zOut : e.z, clock: [c1, c1] });
+      if (e.out != null) ringOut(e.out, e.xOut, e.zOut);
     } else if (e.res === 'escape') {
       score[e.att] += e.pts;
-      add('react', 1.8 + rng.next() * 0.7, { pose: 'apart', att: def, ref: 'escape', pts: e.pts, w: e.att, hype: 0.85, cx: e.out != null ? e.xOut : e.x, clock: [c1, c1],
+      add('react', 1.8 + rng.next() * 0.7, { pose: 'apart', att: def, ref: 'escape', pts: e.pts, w: e.att, hype: 0.85, cx: e.out != null ? e.xOut : e.x, cz: e.out != null ? e.zOut : e.z, cz: e.out != null ? e.zOut : e.z, clock: [c1, c1],
         ...(e.depth === 2 ? { call: { key: 'tv.call.slips', w: def, part } } : {}) });
-      if (e.out != null) ringOut(e.out, e.xOut);
+      if (e.out != null) ringOut(e.out, e.xOut, e.zOut);
     } else if (rev) { // the reverser scores as the takedown they landed (a grip, or a hold)
       score[def] += e.pts;
       add('react', 1.3 + rng.next() * 0.6, { ref: e.rev === 2 ? 'danger' : 'takedown', pts: e.pts, w: def, hype: 0.9, clock: [c1, c1] });

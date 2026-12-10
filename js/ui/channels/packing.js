@@ -800,6 +800,29 @@ export function recenter(b, k, from, to) {
   return keyedPair(K, u, { front: to.front, wig: u > 0.18 && u < 0.78 ? ['walk', 'walk'] : ['breathe', 'breathe'] });
 }
 
+// ---------- MR-3 the pair turned on the mat ----------
+// The match is wrestled all round the ring, not along one line: the pair's middle anywhere in it (cx across, cz back
+// into the picture) and the line between them at any angle th (0: side on, as every pose is drawn). Each pose is
+// worked out side on, then turned: each body put where it is on the turned line (nearer or further across, higher up
+// the picture the further back it is) and turned with it, so the two face each other, grip, throw and break out along
+// it, whichever way it lies. The mat is a circle seen from above the near side: DEPTH is how flat it looks.
+export const DEPTH = 18 / 62;
+export function worldOf(b, k) {
+  if (!['match', 'final'].includes(b.scene) || PAIRS[b.pose]?.home || PAIRS[b.pose]?.final) return null;
+  const fresh = PAIRS[b.from]?.home || b.from === 'out', u = stepped(k, b.dur), th0 = fresh ? b.th ?? 0 : b.thFrom ?? 0, cz0 = fresh ? b.cz ?? 0 : b.czFrom ?? 0;
+  return { th: th0 + ((b.th ?? 0) - th0) * u, cz: cz0 + ((b.cz ?? 0) - cz0) * u };
+}
+// → each body's joints moved to its place, its ground line, how far back it is and how far it is turned
+export function onMat(J, W) {
+  if (!W || (Math.abs(W.th) < 1e-3 && Math.abs(W.cz) < 1e-3)) return { J, gy: [GROUND, GROUND], back: [0, 0], spin: [0, 0] };
+  const mx = (J[0][HIP][0] + J[1][HIP][0]) / 2, c = Math.cos(W.th), s = Math.sin(W.th), out = { J: [], gy: [], back: [], spin: [] };
+  for (const i of [0, 1]) {
+    const dx = J[i][HIP][0] - mx, back = dx * s + W.cz, ox = mx + dx * c - J[i][HIP][0], oy = -back * DEPTH;
+    out.J[i] = J[i].map(([x, y]) => [x + ox, y + oy]); out.gy[i] = GROUND + oy; out.back[i] = back; out.spin[i] = W.th;
+  }
+  return out;
+}
+
 // ---------- the people of the mat, as athletes ----------
 // One of them drawn (ui/athlete.js) from joints placed on the mat's own picture (gy: the ground they stand on there),
 // facing dir. fig: their figure's name (how the head sits; a figure square to the camera). cam: the camera, if it is
@@ -812,7 +835,7 @@ function person(scr, J, gy, dir, look, animal, fig, sec, cam, o = {}) {
   const hx = J[HIP][0], sq = SQUARE[fig], zoom = cam?.zoom ?? 1, th = cam?.yaw ?? 0, off = cam ? (hx - cam.cx) * far : 0, depth = off * Math.sin(th) / Z + (o.near || 0);
   const x = cam ? 80 + (off * Math.cos(th) + (o.near || 0) * Math.sin(th) * Z) * zoom : hx, y = cam ? cam.gy + (gy - GROUND) * zoom + depth * Math.sin(cam.pitch) * Z * zoom : gy;
   if (o.side != null) { const up = (gy - J[HIP][1]) * zoom; const gone = scr.note('actor', Math.round(x), Math.round(y - up), { side: o.side }); scr.note('part', Math.round(x), Math.round(y - up * 2.1), { side: o.side }); if (gone) o = { ...o, only: [] }; } // (the hip and about the head: HL-12)
-  const z = Z * zoom, yaw = sq ? undefined : dir * th + (o.turn || 0), round = sq || Math.abs(yaw) > 0.25, shade = HEAD_LOOK.style === 'shade';
+  const z = Z * zoom, yaw = sq ? undefined : dir * th + (o.turn || 0) + -(o.spin || 0) * dir, round = sq || Math.abs(yaw) > 0.25, shade = HEAD_LOOK.style === 'shade';
   const head = round ? { head3: head3(animal, { turn: sq ? Math.sin(sec * 1.3) * 0.5 : -(o.turn || 0) * 0.6, size: roundSize(animal) }) } : { head: (Jr) => { const px = headFor(animal, Jr, dir, fig, sec, headScale(z, animal), o.mood); return shade ? shaded(px) : px; } };
   return athlete(scr, unplace(J, hx, gy, dir * far, Z), look, { x: Math.round(x), y: Math.round(y), z, dir, plane: sq, yaw, pitch: cam?.pitch || 0, build: o.build || BUILDS.packing, only: o.only, near: o.depth || 0, hold: o.hold, join: o.join, ...head });
 }
@@ -1173,9 +1196,9 @@ function mat(scr) {
   for (let x = 6; x < SW; x += 16) scr.rect(x, 96, 1, 3, M); // (the skirt's panels)
 }
 // the shadow a packer throws on the mat, under where they stand or lie
-function matShadow(scr, j) {
+function matShadow(scr, j, gy = GROUND) {
   let x0 = Infinity, x1 = -Infinity; for (const i of [HIP, FB, FF, KB, KF]) { x0 = Math.min(x0, j[i][0]); x1 = Math.max(x1, j[i][0]); }
-  scr.toneEllipse(Math.round((x0 + x1) / 2), GROUND + 1, Math.round((x1 - x0) / 2) + 5, 2, 1);
+  scr.toneEllipse(Math.round((x0 + x1) / 2), Math.round(gy) + 1, Math.round((x1 - x0) / 2) + 5, 2, 1);
 }
 // a chair and a water bottle by each packer's corner
 function chairs(scr, robes = false) {
@@ -1304,20 +1327,22 @@ export function packingChannel(bc, who, { replay = false, cams = replay } = {}) 
       if (s < taps / rate) { const ph = (s * rate) % 1, lift = ph < 0.5 ? ph * 2 : (1 - ph) * 2, at = V.tap === 1 ? J[b.att][HIP] : [J[d][HF][0], GROUND];
         J[d][HF] = [Math.round(J[d][HF][0] + (at[0] - J[d][HF][0]) * 0.8), Math.round(at[1] - 1 - lift * 4)]; }
     }
+    const M = onMat(J, worldOf(b, k)); for (const i of [0, 1]) J[i] = M.J[i]; // (MR-3 turned to where they are on the ring)
+    if (Math.abs(M.back[0] - M.back[1]) > 4) order.sort((p, q) => M.back[q] - M.back[p]); // (the one further back drawn first)
     const cam = cameraFor(b, far, (J[0][HIP][0] + J[1][HIP][0]) / 2, J, k);
     const zs = Z * (cam?.zoom ?? 1), sx = (x) => (cam ? 80 + (x - cam.cx) * (cam.far ? -1 : 1) * cam.zoom : x);
     if (cam?.wide) arenaRoom(scr, sec, hype, cam, b.kind === 'entrance' ? Math.round(sx(J[b.w][HIP][0])) : null);
     else if (cam) { closeRoom(scr, sec, hype, cam); if (b.kind === 'corner') chairsAt(scr, cam); } else { room(scr, sec, hype, hall, hypeAt, (J[0][HIP][0] + J[1][HIP][0]) / 2, b.scene === 'final'); mat(scr); chairs(scr, !robed(b)); }
     if (b.scene !== 'pre' && b.scene !== 'entrance' && !cam?.house) referee(scr, b, k, sec, hype, cast.ref, J[b.att]?.[HF], cam, J); // (not while the title card is up: he would stand behind it; behind the packers, even down at the shoulders for a pin)
-    if (!cam) for (const i of [0, 1]) matShadow(scr, J[i]);
+    if (!cam) for (const i of [0, 1]) matShadow(scr, J[i], M.gy[i]);
     else for (const i of [0, 1]) { const lo = Math.min(J[i][HIP][0], J[i][FB][0], J[i][FF][0]), hi = Math.max(J[i][HIP][0], J[i][FB][0], J[i][FF][0]); scr.toneEllipse(Math.round(80 + ((lo + hi) / 2 - cam.cx) * (cam.far ? -1 : 1) * cam.zoom), cam.gy + 1, Math.round(((hi - lo) / 2 + 5) * cam.zoom), Math.round(2 * cam.zoom), 1); }
     const robe = robed(b), look = (i) => (robe ? robeLook(i) : LOOKS[i]), shown = [];
-    if (!cam?.house) order.forEach((i, n) => { shown[i] = person(scr, J[i], GROUND, P.dir[i], look(i), who.animals[i], P.fig[i], sec, cam, { near: n ? 0.9 : -0.9, depth: n ? 0.9 : -0.9, hold: !n, join: !!n, turn: P.turn?.[i] || 0, side: i, mood: mood[i] }); });
+    if (!cam?.house) order.forEach((i, n) => { shown[i] = person(scr, J[i], M.gy[i], P.dir[i], look(i), who.animals[i], P.fig[i], sec, cam, { near: n ? 0.9 : -0.9, depth: n ? 0.9 : -0.9, hold: !n, join: !!n, turn: P.turn?.[i] || 0, spin: M.spin[i], side: i, mood: mood[i] }); });
     // (VA-7 the robe's hem trailing the walk down the aisle and swinging on when they stop: where the hips were a moment ago)
     const hipX = (i) => (t) => { const g = frame(bc, t); return g.b === b ? packers(g.b, g.k, t).j[i][HIP][0] : J[i][HIP][0]; };
     const sway = (i) => (b.kind === 'entrance' ? Math.max(-3 * zs, Math.min(3 * zs, lagOf(hipX(i), sec, 1.3) * 3 * (zs / Z) * (cam?.far ? -1 : 1))) : 0);
-    if (robe) for (const i of order) { robeOver(scr, shown[i], i, zs, sway(i)); person(scr, J[i], GROUND, P.dir[i], look(i), who.animals[i], P.fig[i], sec, cam, { only: [24, 25], turn: P.turn?.[i] || 0 }); } // (the robe's skirt, then the near arm over it) // (each the way its body faces: in a stance, each other; the two drawn as one, so where they hold each other their limbs pass in front of and behind each other as bodies do: AN-30, AN-31)
-    if (P.wrap != null) { const a = P.wrap; person(scr, J[a], GROUND, P.dir[a], LOOKS[a], who.animals[a], P.fig[a], sec, cam, { near: -0.9, only: [24, 25] }); } // (holding from behind: the near arm round the front)
+    if (robe) for (const i of order) { robeOver(scr, shown[i], i, zs, sway(i)); person(scr, J[i], M.gy[i], P.dir[i], look(i), who.animals[i], P.fig[i], sec, cam, { only: [24, 25], turn: P.turn?.[i] || 0, spin: M.spin[i] }); } // (the robe's skirt, then the near arm over it) // (each the way its body faces: in a stance, each other; the two drawn as one, so where they hold each other their limbs pass in front of and behind each other as bodies do: AN-30, AN-31)
+    if (P.wrap != null) { const a = P.wrap; person(scr, J[a], M.gy[a], P.dir[a], LOOKS[a], who.animals[a], P.fig[a], sec, cam, { near: -0.9, only: [24, 25], spin: M.spin[a] }); } // (holding from behind: the near arm round the front)
     if (!cam) frontCrowd(scr, sec, hype, hall, hypeAt, (J[0][HIP][0] + J[1][HIP][0]) / 2);
     if (b.scene === 'pre') titleCard(scr, who);
     if (b.kind === 'entrance') packerCard(scr, who, b.w, b.w ? SAFE_X : SW - SAFE_X - cardWidth(who, b.w), 14); // (their card, on the side they are not walking in)

@@ -1,5 +1,6 @@
 // The Sports Book's math (docs/BOOK.md, Stage 1): prices that mean what they say, parity, a vig on every market, a
 // fine ladder rounded toward the House, no bet better than even, no hedging a game against itself, stacked bets.
+import * as PK from '../js/content/packers.js';
 import { TUNING } from '../js/content/tuning.js';
 import * as R from '../js/run.js';
 import * as D from '../js/data.js';
@@ -53,7 +54,7 @@ ok(evs.length > 100, `BK-5 checked on ${evs.length} boards`);
 // BK-1: prices mean something: a side priced at p wins about p of the time (each sport's games played from their seeds
 // at the strengths their prices say; brackets of chance, each within 5 points)
 const N = Number(process.env.BOOK_N || 2000), play = {
-  packing: (sd, f) => P.script(sd, f),
+  packing: (sd, f, a, b) => { const ps = PK.PACKERS.filter((x) => PK.classOf(x) === PK.CLASSES[(a + b) % 5].id); return P.script(sd, [{ ...f[0], ...ps[a] }, { ...f[1], ...ps[b] }]); }, // (real packers: their PAST stats)
   globall: (sd, f, a, b) => G.script(sd, [{ ...f[0], club: a }, { ...f[1], club: b }]),
   // (Kickball is played at even since 9 December, KS-3: its prices are the House's guess, not a strength, so it is not here)
   dribblehoops: (sd, f, a, b) => DH.script(sd, [{ ...f[0], team: a }, { ...f[1], team: b }], true),
@@ -84,7 +85,7 @@ ok(['vigLo', 'vigHi', 'vigFieldLo', 'vigFieldHi', 'fieldAt', 'knowAt', 'swingVig
     if (Math.abs(a.p - 0.5) > (ev.sport === 'globall' ? 0.25 : 0.15)) bad.push(`${ev.sport}: the line is far from even (${a.p.toFixed(2)})`);
   }
   ok(two.length > 50 && !bad.length, `BK-10 a spread on every two-sided board, about even (${two.length} boards; ${bad.slice(0, 4).join('; ')})`);
-  ok(['packing', 'globall', 'kickball', 'dribblehoops'].every((sp) => R.marketsOf(sp).includes('spread')) && !R.marketsOf('fastcar').includes('spread'), 'BK-10 on the two-sided sports, not the races');
+  ok(['globall', 'kickball', 'dribblehoops'].every((sp) => R.marketsOf(sp).includes('spread')) && !R.marketsOf('packing').includes('spread') && !R.marketsOf('fastcar').includes('spread'), 'BK-10 on the two-sided sports, not the races (nor Prize Packing: BT-1)');
   ok(R.fmtLine(-2.5) === '−2.5' && R.fmtLine(2.5) === '+2.5', 'BK-10 a line written −2.5 / +2.5');
   // covering, settling, and what can share a ticket
   const run = fresh(41), ev = R.bookEvent(run, 'kickball'); run.fs.book.events.push(ev);

@@ -930,6 +930,7 @@ export function packingCard(run0, run = null, floor = run?.floor ?? 1) {
   const pick = (cls) => { const l = today?.bouts[cls] || []; if (!l.length) return null; const x = rng.pick(l); return [D.PACKERS.find((p) => p.name === x.a), D.PACKERS.find((p) => p.name === x.b), x.id]; };
   const n = clamp(Math.round(PK().bouts ?? 5), 1, D.PACKER_CLASSES.length), classes = D.PACKER_CLASSES.slice().reverse(), field = [], bouts = [];
   const order = today ? classes.filter((c) => today.bouts[c.id]?.length).slice(0, n) : null;
+  if (order && !order.length) return packingCard(run0); // (no bouts today: a pair drawn, for the checks and the corner's strangers)
   const main = today ? pick(order[0].id) : null, first = main ? packingField(rng, main[0], true, main[1]) : packingField(run0), cls0 = D.classOf(D.PACKERS.find((x) => x.name === first[0].name));
   const rest = today ? order.slice(1) : classes.filter((c) => c.id !== cls0).slice(0, n - 1), r2 = new RNG(seedOfNames(first.map((x) => x.name)));
   const stage = today ? tx(PL.stageName(today.stage, PK()).key, PL.stageName(today.stage, PK())) : '';
@@ -975,11 +976,13 @@ function recordMatch(field, winner, all = savedRecords(), save = true) {
 // the TV played it (noteBout).
 const LEAGUE_KEY = 'rollingparadise.packleague.v1';
 const loadLeague = () => { try { return JSON.parse(store()?.getItem(LEAGUE_KEY) || 'null'); } catch { return null; } };
-const saveLeague = (L) => { try { store()?.setItem(LEAGUE_KEY, JSON.stringify(L)); } catch { /* storage unavailable */ } };
+let leagueSeen = 0, leagueMemo = null; // (a league worked out ahead without saving it, kept until the stored one changes)
+const saveLeague = (L) => { leagueSeen++; leagueMemo = null; try { store()?.setItem(LEAGUE_KEY, JSON.stringify(L)); } catch { /* storage unavailable */ } };
 const stageOf = (run, floor = run.floor) => PL.stageAt(run.day ?? CAL.calendar().day ?? 0, floor || 1);
 const netBouts = [];
 // the league brought up to (not including) `stage`: each stage before it wrestled, in order → the league
 function leagueTo(stage, save = true) {
+  if (!save && leagueMemo?.stage === stage && leagueMemo.seen === leagueSeen) return leagueMemo.L;
   const ph = PL.phaseAt(stage, PK()); let L = loadLeague();
   if (!L || (ph.id && L.id !== ph.id) || L.stage >= stage + PL.STAGES) L = { id: ph.id, stage: ph.start != null ? ph.start - 1 : stage - 1, res: {} }; // (a new tournament, or the offseason: started afresh)
   if (!ph.id) return L;
@@ -1002,6 +1005,7 @@ function leagueTo(stage, save = true) {
   if (save && netBouts.length) netEvent({ sport: 'packing', league: true, day: CAL.calendar().day ?? 0, bouts: netBouts.splice(0) }); // (TV-23 the league's day, for SportNet)
   netBouts.length = 0;
   if (save) { try { store()?.setItem(RECORD_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ } saveLeague(L); }
+  else leagueMemo = { stage, seen: leagueSeen, L };
   return L;
 }
 // A new floor: the league wrestled up to today's stage. → how many stages were wrestled

@@ -303,10 +303,10 @@ export function kickerTake(tc, foot, pace = 1, build = BUILDS.kickball) {
   const body = bodyOf('kickball'), P = kickPoses('line'), sg = foot === 'R' ? 1 : -1, sup = foot === 'R' ? 'L' : 'R', q = (t) => tc + t * pace;
   const sp = (s, yaw = -KD) => { const o = pose(foot === 'R' ? s : mirrored(s)); o.root = { ...(o.root || {}), yaw: yaw * sg }; return o; };
   const sK = kAlong(0, 0.15 * M), sS = kAlong(0, -0.15 * M), home = kAlong(0, 0), fwd = kAlong(0.12 * M, 0.15 * M);
-  const look = (tw, fl = -6) => ({ ...P.set, spine: { flex: 12, twist: tw * 0.3 }, look: { flex: fl, twist: tw } });
+  const look = (tw, fl = -6, side = 0) => ({ ...P.set, spine: { flex: 12, twist: tw * 0.3, side }, look: { flex: fl, twist: tw } }); // (side: KB-59 leant away from the catcher as they take it)
   // (each change its eight frames and more: TAKE_START before the roll gets there the set, the load, the step started)
-  const keys = [[q(-TAKE_START), sp(P.set)], [q(-0.62), sp(LOAD)], [q(-0.27), sp(P.step)], [q(0.08), sp({ ...P.set, spine: { flex: 8 }, look: { flex: -30, twist: -40 } })], [q(0.45), sp(look(-60, -14))], [q(0.85), sp(look(-26))], [q(1.2), sp(P.set)]];
-  const root = [[q(-TAKE_START), home[0], home[1] * sg], [q(-0.62), home[0] - 0.08 * M, home[1] * sg], [q(-0.1), home[0] + 0.07 * M, home[1] * sg], [q(0.5), home[0] + 0.04 * M, home[1] * sg], [q(1.2), home[0], home[1] * sg]];
+  const keys = [[q(-TAKE_START), sp(P.set)], [q(-0.62), sp(LOAD)], [q(-0.27), sp(P.step)], [q(0.08), sp({ ...P.set, spine: { flex: 8 }, look: { flex: -30, twist: -40 } })], [q(0.45), sp(look(-60, -14, -14))], [q(0.85), sp(look(-26, -6, -6))], [q(1.2), sp(P.set)]];
+  const root = [[q(-TAKE_START), home[0], home[1] * sg], [q(-0.62), home[0] - 0.08 * M, home[1] * sg], [q(-0.1), home[0] + 0.07 * M, home[1] * sg], [q(0.5), home[0] + 0.04 * M, (home[1] - 0.06 * M) * sg], [q(1.2), home[0], home[1] * sg]];
   const prints = { [foot]: [[q(-9), q(-0.46), sK[0], sK[1] * sg, false, -KD * sg], [q(-0.08), q(0.62), fwd[0], fwd[1] * sg, false, -KD * sg], [q(1.0), 1e9, sK[0], sK[1] * sg, false, -KD * sg]], [sup]: [[q(-9), 1e9, sS[0], sS[1] * sg, false, -KD * sg]] };
   const mv = move({ body, keys, root, prints, lift: 0.8 });
   return (T) => toOld(mv(T), body, build);
