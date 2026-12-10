@@ -349,6 +349,10 @@ function nearCrowd(scr, cam, sec, hype, cheer) {
 // with its feet at the anchor, facing right (mirrored to face left).
 export const SPR = {
   stand: ['.hh.', '.hh.', 'ssss', 'ssss', '.ss.', '.pp.', '.k.k', '.k.k', '.k.k'],
+  // (stood about, never one still drawing (AN-0): the weight on one leg, the head round, hands on the hips, down on the knees, up on the toes)
+  shift: ['.hh.', '.hh.', 'ssss', 'ssss', '.ss.', '.pp.', '.kk.', '.k.k', '.k.k'], look: ['..hh', '..hh', 'ssss', 'ssss', '.ss.', '.pp.', '.k.k', '.k.k', '.k.k'],
+  hips: ['..hh..', '..hh..', '.ssss.', 's.ss.s', '.ssss.', '..pp..', '..k.k.', '..k.k.', '..k.k.'], knees: ['.hh.', '.hhs', 'ssss', 'ss.s', '.pp.', 'k..k', 'k..k', 'k..k'],
+  toes: ['.hh.', '.hh.', 'ssss', 'ssss', '.ss.', '.pp.', '.k.k', '.k.k', '.k.k', '..k.'], fold: ['.hh.', '.hh.', 'ssss', 'ssss', 'ssss', '.pp.', '.k.k', '.k.k', '.k.k'],
   run1: ['..hh', '..hh', '.sss', 'ssss', '.ss.', '.pp.', '.k.k', 'k..k', 'k...'],
   run2: ['..hh', '..hh', '.sss', 'sss.', '.ss.', '.pp.', '.kk.', '.kk.', '..k.'],
   runa: ['..hh', '..hh', '.sss', 'ssss', '.ss.', '.pp.', '.kk.', '.k.k', 'k..k'], runb: ['..hh', '..hh', '.sss', '.sss', '.ss.', '.pp.', '.kk.', '..kk', '..k.'], // (the strides between: one foot coming through, the other pushing off)
@@ -1249,8 +1253,13 @@ export const BACKPEDAL = (s) => mix(F[`b${(Math.floor(s * 10) % 8) + 1}`], F[`b$
 const asPose = (p) => (typeof p === 'string' ? F[p] || F.stand : p);
 // a swing between two poses at `rate` (a on the odd counts, b on the even, held a moment at each), eased through the
 // poses between, in place of flipping from one drawing to the other
-export const swing = (b, a, rate) => (q) => { const x = (((q * rate) % 2) + 2) % 2, e = (u) => { const v = Math.max(0, Math.min(1, u)); return v * v * (3 - 2 * v); };
-  const w = x < 0.25 ? 1 - e((x + 0.25) / 0.5) : x < 0.75 ? 0 : x < 1.25 ? e((x - 0.75) / 0.5) : x < 1.75 ? 1 : 1 - e((x - 1.75) / 0.5), A = asPose(b), B = asPose(a); return stepped(A, B, mix(A, B, w), w); }; // (a foot that is somewhere else in the other pose is stepped there)
+// (AN-0 never a flip between two drawings: each way across is eased, carries a touch past the pose it goes to and
+// settles back (AN-6), and each beat of it goes its own distance (AN-7: 85 … 100%), so it never holds at either end)
+export const swing = (b, a, rate) => (q) => {
+  const c = q * rate, n = Math.floor(c / 2), x = ((c % 2) + 2) % 2, amp = 0.85 + 0.15 * hash(n * 7 + 3), lo = 0.08 * hash(n * 11 + 5);
+  const go = (u) => { const v = Math.max(0, Math.min(1, u)); const e = v * v * (3 - 2 * v); return e + 0.14 * Math.sin(Math.PI * Math.min(1, v * 1.25)) * (v > 0.6 ? 1 : v / 0.6); };
+  const w = x < 1 ? lo + (amp - lo) * go(x / 0.85) : amp - (amp - lo) * go((x - 1) / 0.85), A = asPose(b), B = asPose(a), k = Math.max(-0.1, Math.min(1.1, w));
+  return stepped(A, B, mix(A, B, k), Math.max(0, Math.min(1, k))); }; // (a foot that is somewhere else in the other pose is stepped there)
 // a run of frames at `rate` a second, each mixed into the next (in place of cycle(), which steps from one to the next)
 export const flow = (frames, rate) => (s) => { const f = s * rate, i = Math.floor(f), n = frames.length, at = (k) => asPose(frames[((k % n) + n) % n]); return mix(at(i), at(i + 1), f - i); };
 // the arms-back sprint (the celebration, a cartoon's run): the same stride under it, the trunk leant right over and both
@@ -1362,7 +1371,9 @@ export function drawAt(scr, anim, s, x, dir, kit, sec, o = {}) {
   // (for the checks, tools/anim-slide.mjs: every figure drawn, its pose and where, and the ground's pan under it)
   if (scr.poseLog && o.draw !== false) scr.poseLog.push({ pose: p, x, y: (o.y ?? FEET) - (o.lift || 0), row: o.y ?? FEET, lift: o.lift || 0, ...(globalThis.__poseStack ? { at: new Error().stack.split('\n')[2] } : {}), dir, scale: sc, build: kit.build || 'globall', id: kit.id, side: kit.side, as: o.as, view: o.view || 'side', pan: scr.groundPan ?? 0 });
   if (kit.side != null && o.draw !== false && scr.note('actor', x, (o.y ?? FEET) - (o.lift || 0) - (o.scale ?? BODY) * 9, { side: kit.side, id: kit.id, gk: kit.id === 0 && kit.pat === 'hoops', animal: kit.animal })) return actor(scr, p, x, (o.y ?? FEET) - (o.lift || 0), dir, o.scale ?? BODY, kit.look, kit.animal, sec, { ...o, draw: false }); // (left out for the camera check: its joints, nothing drawn)
-  return actor(scr, p, x, (o.y ?? FEET) - (o.lift || 0), dir, o.scale ?? BODY, kit.look, kit.animal, sec, { ...o, plane: o.view, pat: kit.pat, accent: kit.accent, print: kit.print, build: kit.build, floor: o.floor ?? (o.lift ? o.y ?? FEET : undefined) });
+  const J = actor(scr, p, x, (o.y ?? FEET) - (o.lift || 0), dir, o.scale ?? BODY, kit.look, kit.animal, sec, { ...o, plane: o.view, pat: kit.pat, accent: kit.accent, print: kit.print, build: kit.build, floor: o.floor ?? (o.lift ? o.y ?? FEET : undefined) });
+  if (scr.poseLog && o.draw !== false && scr.poseLog.length) scr.poseLog[scr.poseLog.length - 1].joints = J; // (as drawn, for tools/anim-states.mjs)
+  return J;
 }
 // spray off the grass behind a knee slide
 export function spray(scr, x, s, dir) { for (let i = 0; i < 9; i++) { const r = hash(i * 7 + Math.floor(s * 12)), px = x - dir * (4 + r * 16), py = FEET - 1 - Math.round(hash(i + 50 + Math.floor(s * 12)) * 7); scr.set(Math.round(px), py, r < 0.35 ? W : r < 0.7 ? H : M); } }

@@ -920,7 +920,7 @@ function dingerCuts(p, e, star, across) {
 }
 // a steal: the catcher up out of the crouch and throwing down to the base, seen from the roll camera before the high one
 export const STEAL_TAIL = 0.75;
-export const PRE_SECS = 7, CARD_SECS = 5, TAKE_SECS = 4.5, UP_SECS = 1.8, UP_QUICK = 1.2, DESK_SECS = 2.6, SETTLE_SECS = [2, 3.2], READY_SECS = 2;
+export const PRE_SECS = 7, CARD_SECS = 5, ORDER_SECS = 3.6, TAKE_SECS = 4.5, UP_SECS = 3.2, UP_FIRST = 4.4, UP_QUICK = 2.6, DESK_SECS = 2.6, SETTLE_SECS = [2, 3.2], READY_SECS = 2;
 // what a run does to the score: mine, the scoring side's runs with it; other, the other side's
 export const liftOf = (mine, other, last) => (mine === other + 1 ? (last ? 'win' : 'lead') : mine === other ? 'tie' : 'add');
 const OUT_AT = ['tv.kb.call.out.home', 'tv.kb.call.out.first', 'tv.kb.call.out.second', 'tv.kb.call.out.third'], SAFE_AT = ['tv.kb.call.safe.home', 'tv.kb.call.safe.first', 'tv.kb.call.safe.second', 'tv.kb.call.safe.third'];
@@ -931,6 +931,7 @@ export const isHighlight = (p) => !!p && !p.foul && (p.res === 'dinger' || p.dp 
 export function broadcast(m) {
   const T = K(), rng = new RNG((m.seed ^ 0x165667b1) >>> 0), beats = [], clips = [], pace = T.pace || 1;
   const st = { inn: 1, half: 0, kt: 0, count: [0, 0], outs: 0, on: [-1, -1, -1], score: [0, 0], who: 0, slot: 0, rls: [8, 8], arms: [1, 1] };
+  const seenUp = new Set(); // (who has come up yet: a first time up has the longer introduction, KB-50)
   let t = 0, call = null, rolls = 0, fresh = true, finale = 0, quick = false, prev = null, newBall = false; // (newBall: the last one went foul: the umpire throws the roller another) // (quick: the next kicker has just been seen close up; prev: the roll before)
   const lastRoll = m.ev.findLast((x) => x.act === 'roll');
   const add = (kind, dur, o = {}) => {
@@ -941,7 +942,10 @@ export function broadcast(m) {
   const span = (a, b) => a + rng.next() * (b - a);
   ads(3);
   add('pre', PRE_SECS, { scene: 'card', card: 'pre', call: { key: 'tv.kb.call.shortly' } });
-  for (const team of [0, 1]) add('lineup', CARD_SECS, { scene: 'card', card: 'lineup', team });
+  // (KB-18, KB-51 each side's order one kicker at a time, and where each plays, over the live picture of the sides at
+  // practice: the side named in the field at their places taking balls kicked to them, the other kicking them; the one
+  // named gets the ball. Not hurried: a few seconds each)
+  for (const team of [0, 1]) for (let n = 0; n < 9; n++) add('lineup', ORDER_SECS, { scene: 'field', move: 'practice', team, n, hype: 0.25, ...(n ? {} : { call: { key: 'tv.kb.call.orderOf', team } }) });
   add('take', TAKE_SECS, { scene: 'field', move: 'take', hype: 0.5 });
   const upNext = (e) => { const nx = m.ev.slice(m.ev.indexOf(e) + 1).find((x) => x.act === 'roll'); if (nx) { st.who = nx.who; st.slot = nx.slot; } }; // (whoever kicks next is the one seen waiting)
   const deskAfter = (e) => e.half === 0 && (e.inn - 1) % 3 === 0;
@@ -968,7 +972,7 @@ export function broadcast(m) {
       add('warm', 3, { scene: 'change', phase: 'in', team: e.team, was: e.out, now: e.in, call: { key: 'tv.kb.call.rolling', team: e.team, who: e.in } }); continue;
     }
     st.who = e.who; st.slot = e.slot; st.count = [e.b, e.st];
-    if (fresh) add('up', quick ? UP_QUICK : UP_SECS, { e, call: { key: 'tv.kb.call.up', team: e.kt, who: e.who, n: e.slot + 1 } });
+    if (fresh) { const first = !seenUp.has(`${e.kt}:${e.who}`); seenUp.add(`${e.kt}:${e.who}`); add('up', first ? UP_FIRST : quick ? UP_QUICK : UP_SECS, { e, first, call: { key: 'tv.kb.call.up', team: e.kt, who: e.who, n: e.slot + 1 } }); }
     fresh = !!e.end; quick = false; prev = e;
     let wind = span(T.windMin, T.windMax); const travel = T.rollSecs * [1.3, 1, 0.75][e.pace ?? e.speed], ft = 1 - e.kt, p = e.play;
     const tense = 0.25 + (e.on[1] >= 0 || e.on[2] >= 0 ? 0.15 : 0) + (e.st === 2 ? 0.1 : 0) + (e.inn >= 8 ? 0.1 : 0), t0 = t;

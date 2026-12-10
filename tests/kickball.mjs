@@ -248,7 +248,9 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
 // ---- the broadcast ----
 { const m = M.find((x) => x.rollers[0].length + x.rollers[1].length > 2 && x.ev.some((e) => e.play?.res === 'dinger') && x.ev.some((e) => e.end === 'walk')) || M[0], bc = KB.broadcast(m), B = bc.beats, kinds = B.map((b) => b.kind);
   // KB-18: the order from the bet
-  ok(kinds.slice(0, 7).join() === 'ad,pre,lineup,lineup,take,kickerup,up' && B[0].ads.length === 3, 'KB-18 a break, the two sides, each kicking order, the home side takes the field, "Kicker up!"');
+  ok(kinds.slice(0, 23).join() === ['ad', 'pre', ...Array(18).fill('lineup'), 'take', 'kickerup', 'up'].join() && B[0].ads.length === 3, 'KB-18 a break, the two sides, each kicking order, the home side takes the field, "Kicker up!"');
+  ok(B.filter((b) => b.kind === 'lineup').every((b, i) => b.scene === 'field' && b.move === 'practice' && b.team === Math.floor(i / 9) && b.n === i % 9 && b.dur >= 3), 'KB-18, KB-51 each order one kicker at a time, a few seconds each, over the sides at practice (not a card)');
+  ok(B.filter((b) => b.kind === 'up').every((b) => b.dur >= 2.5) && B.filter((b) => b.kind === 'up' && b.first).every((b) => b.dur >= 4), 'KB-50 a kicker coming up is not hurried: their introduction the longer the first time up');
   ok(kinds.at(-2) === 'final' && kinds.at(-1) === 'result' && B.at(-2).team === m.winner && bc.finale < bc.total && bc.finale > bc.total - 60, 'KB-23, KB-26 the last out, the winners, the result; a match settled while away picks up at the last roll');
   // KB-19: every half opens on "Kicker up!", every kicker is named
   ok(kinds.filter((k) => k === 'kickerup').length === m.ev.filter((e) => e.act === 'side').length && B.filter((b) => b.kind === 'kickerup').every((b) => b.call.key === 'tv.kb.call.kickerUp'), 'KB-19 every half inning opens on "Kicker up!"');
@@ -289,7 +291,7 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   for (const b of B) for (const k of b.scene === 'roll' || b.scene === 'field' ? [0.5] : [0.25, 0.75]) { ch.draw(scr, b.t + b.dur * k); ok(scr.px.every((c) => c >= 0 && c < 6), `TV-6 ${b.kind} drawn in the six tones`); for (const c of scr.px) tones.add(c); }
   ok(tones.size === 6, 'TV-6 a match uses all six tones'); }
 // KB-26: about half an hour on screen
-{ const lens = M.slice(0, 20).map((m) => KB.broadcast(m).total / 60), avg = sum(lens) / lens.length; ok(avg > 22 && avg < 42, `KB-26 a match runs about ${avg.toFixed(1)} minutes on screen`); }
+{ const lens = M.slice(0, 20).map((m) => KB.broadcast(m).total / 60), avg = sum(lens) / lens.length; ok(avg > 22 && avg < 50, `KB-26 a match runs about ${avg.toFixed(1)} minutes on screen`); }
 // KB-17: before a bet, the studio show
 // KB-22: a replay of the field is from another camera (not high behind home), drawn right through in the six tones;
 // and the whole match draws from those cameras (the TV lab's view)

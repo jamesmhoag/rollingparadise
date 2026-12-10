@@ -20,6 +20,7 @@ import { previewOf } from '../../sport/preview.js';
 import { superLines } from './boxcards.js';
 import { fastcarQuali, beastWho, beastFeature, tvGame, homeAway, keyPlayers, season, boutField, packingFeature, packingBouts } from '../../run.js';
 import { hoopsCards } from '../../sport/stats.js';
+import { playerSeason } from '../../sport/form.js';
 import { CLUBS } from '../../content/clubs.js';
 import { setLeaving, setHouse, setLight } from '../fieldcam.js';
 import { TEAMS } from '../../content/teams.js';
@@ -157,7 +158,9 @@ function gameChannel(ev, sp) {
   const again = (sport) => ({ ...ev.match, ev: playsOf(sport, ev.match).ev }), sides = () => ({ teams: ev.match.teams, records: ev.match.records, forms: ev.match.forms, streaks: ev.match.streaks });
   // (DB-37: each starter's card for the introductions, from their season and how they have done against tonight's side)
   const hoopCards = () => hoopsCards(ev.match.teams, season(), ev.field.map((x) => x.name));
-  if (ev.sport === 'kickball') return withShow(kbBroadcast(again('kickball')), (bc) => kickballChannel(bc, sides()));
+  // (KB-50 each kicker's season for the graphics: their line this season, or last season's before they have played)
+  const kbSeason = () => ev.match.teams.map((tm) => Object.fromEntries(TEAMS[tm].squad.map((p) => [p.name, playerSeason('kickball', tm, p.name, season())])));
+  if (ev.sport === 'kickball') return withShow(kbBroadcast(again('kickball')), (bc) => kickballChannel(bc, { ...sides(), season: kbSeason() }));
   if (ev.sport === 'dribblehoops') return withShow(dhBroadcast(again('dribblehoops')), (bc) => dribblehoopsChannel(bc, { ...sides(), cards: hoopCards() }));
   if (ev.sport === 'gridiron') { const full = playsOf('gridiron', ev.match); return withShow(giBroadcast({ ...ev.match, ev: full.ev, stats: full.stats }), (bc) => gridironChannel(bc, sides())); }
   // (the races bet on, one after another, each with all of its own broadcast; the last of them is the game's own show,
