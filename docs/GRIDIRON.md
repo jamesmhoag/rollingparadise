@@ -218,7 +218,7 @@ score and the time (`situ()` in js/sport/gridiron.js).
 | ID | Requirement | Check |
 | --- | --- | --- |
 | GK-1 | The offence's call (GR-3) is a **run or a pass by the situation's lean**, then which: deep where the field gives it room, short and sure where a first down matters more than a big play, runs where the field is short. **Play action** where a run is expected; a **screen** where the rush is coming; a **draw** (an inside run that looks like a pass, the handoff late, the rush gone by) on a passing down. A defence playing the situation is open to the play that goes against it. | Auto · Report |
-| GK-2 | **Down and distance**: 1st down, a run at 10 or less to go, a pass at 15 or more; 2nd, a run at 7 or less, a pass at 10 or more; 3rd, a run at 1, a pass at 3 or more; in between, a balance. 4th: a punt (or a field goal in range) unless the situation weighs toward a play (GR-8), then as 3rd. | Auto · Report |
+| GK-2 | ~~~~ (withdrawn 10 December: no runs-to-passes rule by the down; the report prints the split, GK-40 … GK-43) | Report |
 | GK-3 | **The field**: on its own goal line the offence runs for breathing room (no deep shots, and a punt from there gives the punter no room: he kicks sooner, the rush is on him sooner, and a block there is in the end zone, a touchdown or a safety); from its 10 to its 40 passing is a good option, deep too (the defence has to respect it, the punt is safe); around midfield the passing is short and sure, to get into field-goal range; past the other 40, and in the red zone, more runs. | Auto · Report |
 | GK-4 | **The score**: behind by the margin, the offence passes at a high rate; a big lead, it runs a lot more. Third and long for an offence that does not need to press (13 or more ahead, and not an aggressive team) is conceded: a run and a punt rather than a pass into a defence pinning its ears back. | Auto · Report |
 | GK-5 | **The defence controls the down and distance**: expecting a pass, it pins its ears back (zone behind, the blitz); expecting a run, it stacks the box; at the goal line, the box and man; ahead late, it keeps everything in front (prevent: deep zones, no big play, no first down); behind late, everyone up. | Auto · Report |
@@ -674,6 +674,12 @@ defence's family (`js/sport/gridread.js`).
 | GK-44 | **What a side will not call whatever it expects** (the only rules left): the heave only on the last play, nothing on the last play but the heave from out of range; no route with no room behind the defence; the big groups (13, 23, 30, 31, jumbo, goal line) only for two yards or less, the goal line or running the clock; the inches plays only at a yard; behind late, the clock has to stop (passes, short-yardage runs, draws); ahead late, it has to run (runs, the quick game on third down); prevent only for the clock and the heave. A play the staff has seen lose ground here in practice (GK-37) is still kept out. | Auto |
 
 The passer's check at the line (GK-10, GK-28) and the defence's are unchanged: they answer what the look shows.
+
+**As built (Stage 40, `node tools/grid-plays.mjs 6 20`, 72 games)**, a side per game: runs 17.3 (failed 32%, 1.1 of 10+,
+4.0 yards a carry), passes 43.0 (failed 52%, 5.6 of 20+; completions 68%, sacks 10% of dropbacks, picks 4%); 19.4 first
+downs; third downs 41%; three-and-outs 2.9 of 13.2 drives (22%); 27.4 points, 356 yards on 60 plays. The run share by
+team runs from 5.8 to 29.5 a game. Runs called by down and distance: 1st and long 29%, 2nd short 52%, 2nd long 25%, 3rd/4th
+short 48%, medium 20%, long 7%. The calls: 17.8 concepts a side a game, the most-called 19% of snaps.
 
 ## Interpretations to confirm
 
