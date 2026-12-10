@@ -2171,3 +2171,5 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .lg-tip { gap: 6px; align-items: center; }
 .kt-side { display: flex; flex-direction: column; gap: 8px; }
 .kt-size canvas { image-rendering: pixelated; margin-right: 6px; }
+/* GK-29a the book to browse: a group per concept, front or unit, opened to its plays */
+.pb-group { margin: 0 0 2px; } .pb-group > summary { cursor: var(--cur-pointer, pointer); padding: 3px 8px; font-size: 12.5px; border-radius: 6px; opacity: .85; } .pb-group > summary:hover { background: rgba(255, 255, 255, .06); } .pb-group[open] > summary { opacity: 1; color: var(--cyan, #7df3ff); } .pb-group > .b-item { padding-left: 18px; }

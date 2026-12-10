@@ -1047,9 +1047,9 @@ export function playSnap(ctx) {
         const W = ground(mu, s), d0 = b; /* (MX-23 a run block that nobody wins stays on: a block sustained is the blocker's job done, so it does not part them) */
         if (W === 'E' && (s.res === 'rev' || past(mu))) { flagHold(a, d0); release(mu); d0.free = true; for (const x of mu.as) { x.state = 'k'; x.beatTo = t + rec(x) * (s.res === 'rev' ? 1.6 : 0.8); } tag('shed'); if (s.res === 'rev' && car && dist(d0, car) < 3.5) tackleOn(d0); return; } // (a reversal: straight to the ball, GM-8)
         // (GM-9i an escape: nobody won it; he gets off the block, but the block has moved him: away from the gap the line
-        // is securing, by half the move the blocker was making (more when the blocker had the better of it), and he
-        // needs his reaction to get going again; the blocker free to find the next man)
-        if (!W && mu.kind === 'runblock' && mu.as.length === 1 && (s.res === 'nil' || s.res === 'hold') && d0.side === 1) { /* (a double he only holds stays on him: GM-9h) */ const away = Math.sign(d0.w - holeW()) || (mu.side >= 0 ? 1 : -1), x = (s.res === 'nil' ? 1 : 0.7) * (T.escMove ?? 0.5) * (s.m === 'pow' ? T.gPow : s.m === 'spd' ? T.gSpd : T.gAgi);
+        // is securing, by the move the blocker was making, as far as the blocker's number in it moves him against his
+        // own (their PAST, as every ground is), and he needs his reaction (his own) to get going again; the blocker free to find the next man)
+        if (!W && mu.kind === 'runblock' && mu.as.length === 1 && (s.res === 'nil' || s.res === 'hold') && d0.side === 1) { /* (a double he only holds stays on him: GM-9h) */ const away = Math.sign(d0.w - holeW()) || (mu.side >= 0 ? 1 : -1), hb = holdOf(mu.as, s.m), x = (s.m === 'pow' ? T.gPow : s.m === 'spd' ? T.gSpd : T.gAgi) * hb * (1 - (s.m === 'pow' ? T.powHold : s.m === 'spd' ? T.spdHold : T.agiHold) * (d0.ef[s.m] ?? 0.5)); /* (by their PAST in the blocker's move: his number moving the man, the man's own holding his ground, as every ground is) */
           release(mu); if (s.m === 'pow') d0.d += sign() * x; else d0.w = clamp(d0.w + away * x, 0.5, WID - 0.5); d0.free = true; d0.beatTo = t + react(d0) * (s.res === 'nil' ? 1.2 : 0.8); for (const x2 of mu.as) { (x2.bumped ??= new Map()).set(d0, t); (d0.bumped ??= new Map()).set(x2, t); } tag('escape'); return; }
         if (W === 'H' && s.m === 'pow' && s.by > 0.35 && s.res === 'win') { release(mu); d0.downTo = t + rec(d0) * 2; d0.beatTo = t + rec(d0) * 2.6; d0.state = 'd'; if (a.side === 0) a.job = 'climb'; tag('pancake'); return; }
         if (mu.drive <= -1.5 && !mu.drove) { mu.drove = true; tag('drove'); } // (driven back a yard and a half: the hole is there)
@@ -1113,6 +1113,9 @@ export function playSnap(ctx) {
         if (s.res === 'win' || s.res === 'through') { const pick = picks(a, b); // (GM-28 and then his catch: a second shoot)
           if (s.m === 'pow' && a.disc < 0.64 + 0.16 * (1 - (a.p.sk?.defending?.tec ?? a.p.tec ?? 0.5)) && trial([a], [b], 'interfere', 'defending', 'catching').res === 'win' && seenBy(a, b)) pens.push({ ...seen, kind: 'dpi', who: a.i, side: 1, at: f.to[0] });
           thr.by = a.i; if (pick) { thr.res = 'int'; poss = 1; becomeCarrier(a); moves.push({ tt: t, kind: 'int', by: a.i, of: b.i }); return; } thr.res = 'pbu'; moves.push({ tt: t, kind: 'pbu', by: a.i, of: b.i }); endPlay('inc'); return; }
+        // (GM-17 GR-10c beaten at the catch point, or nothing in it: a worn or unskilled cover may grab him to save it, his
+        // hands against the receiver's catch; won, the ball comes down, and an official who saw it throws the flag)
+        if (s.res === 'nil' && a.disc < 0.64 + 0.16 * (1 - (a.p.sk?.defending?.tec ?? a.p.tec ?? 0.5)) && trial([a], [b], 'interfere', 'defending', 'catching').res === 'win') { if (seenBy(a, b)) pens.push({ ...seen, kind: 'dpi', who: a.i, side: 1, at: f.to[0] }); thr.by = a.i; thr.res = 'pbu'; moves.push({ tt: t, kind: 'pbu', by: a.i, of: b.i, grab: true }); endPlay('inc'); return; }
         catchIt(b, s.res === 'rev');
         if (s.res === 'rev') { for (const x of mu.as) x.beatTo = t + rec(x) * 1.4; return; }
         if (s.res === 'hold' && b.d < goal) { b.state = 'd'; b.downTo = t + 2; tk = a; moves.push({ tt: t, kind: 'tackle', by: a.i, of: b.i, m: s.m, n: mu.as.length, all: mu.as.map((x) => x.i), catch: true }); endPlay('tackle', a); return; } // (caught, and hit as it came in)

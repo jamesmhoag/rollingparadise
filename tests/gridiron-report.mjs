@@ -1,12 +1,14 @@
 // Grid Iron's balance report (docs/GRIDIRON.md, GS-6): how games play with the tuner's settings, to tune against rather
 // than pass or fail. npm run report:gridiron [games]
 import * as GI from '../js/sport/gridiron.js';
+import { sideStats, printSheet } from '../tools/grid-gamesheet.mjs';
+import { GRID } from '../js/content/gridteams.js';
 
 const N = Number(process.argv[2] || 300), sum = {}, add = (k, v = 1) => { sum[k] = (sum[k] || 0) + v; };
-const by = {};
+const by = {}, sides = []; // (GS-7 GS-8 every side's game for the sheet)
 for (let n = 1; n <= N; n++) {
-  const m = GI.simulate(Math.imul(n, 7919) >>> 0, [0, 0], [n % 12, (n + 5) % 12]), gap = Math.abs(m.score[0] - m.score[1]);
-  add('pts', m.score[0] + m.score[1]); if (m.periods > 4) add('ot'); if (gap >= 7) add('by7'); if (gap >= 14) add('by14'); if (m.winner === 0) add('home');
+  const m = GI.simulate(Math.imul(n, 7919) >>> 0, [0, 0], [n % GRID.length, (n + 5) % GRID.length]), gap = Math.abs(m.score[0] - m.score[1]);
+  sides.push(sideStats(m, 0), sideStats(m, 1)); add('pts', m.score[0] + m.score[1]); if (m.periods > 4) add('ot'); if (gap >= 7) add('by7'); if (gap >= 14) add('by14'); if (m.winner === 0) add('home');
   for (const S of m.stats) for (const k of ['plays', 'yds', 'pass', 'rush', 'first', 'third', 'thirdAtt', 'fourth', 'fourthAtt', 'to', 'sacks', 'pen', 'penYds', 'punts', 'fg', 'fga', 'td']) add(`side.${k}`, S[k] / 2);
   for (const e of m.ev) {
     if (e.act === 'kick') add(`kick.${e.kind}.${e.res}`);
@@ -28,3 +30,4 @@ console.log(`a side: touchdowns ${f('side.td')}  field goals ${f('side.fg')}/${f
 console.log('by play (a snap):'); for (const [k, b] of Object.entries(by)) console.log(`  ${k.padEnd(7)} ${(b.n / N).toFixed(1).padStart(5)} a game  ${(b.y / b.n).toFixed(2)} yds  lost or none ${(100 * b.neg / b.n).toFixed(0)}%  20+ ${(100 * b.big / b.n).toFixed(1)}%`);
 for (const pre of ['res.', 'def.', 'kick.', 'punt.', 'flag.', 'timeout.', 'pat.', 'two.']) console.log(`${pre.slice(0, -1).padEnd(8)} ${Object.keys(sum).filter((k) => k.startsWith(pre)).sort().map((k) => `${k.slice(pre.length)} ${f(k)}`).join('  ')}`);
 console.log(`safeties ${f('safety')}`);
+printSheet(sides, 'the balance report: every pairing of the league, no practice between games');
