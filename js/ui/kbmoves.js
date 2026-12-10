@@ -364,6 +364,10 @@ const CATCH = {
   // weight over to the ball's side and forward; the receive, the hands down and out to its path, palms to it, sunk a
   // little; the meet, out at it ahead of the feet on the dirt; the give, the hands drawn back under, the hips down
   // further, the back curled over it (the squash); the cradle, the ball at the chest, still down)
+  // (KB-59 room for the swing: as the kicker loads, the catcher sinks and leans away from their side, the hands drawn in
+  // to the chest out of the leg's way, the eyes still on the roll; L and R by which way they lean)
+  roomL: { root: { tilt: 14, roll: 16 }, spine: { flex: 10, side: 34, twist: 8 }, look: { flex: -16, twist: -12 }, hip: { flex: 100, abd: 34, rot: -20 }, knee: { flex: 128 }, ankle: { flex: 32 }, shoulder: { flex: 34, abd: 10, rot: 30 }, elbow: { flex: 92 }, fore: { pron: -10 }, wrist: { flex: -10 }, hand: 'open' },
+  get roomR() { const L = this.roomL; return { ...L, root: { ...L.root, roll: -L.root.roll }, spine: { ...L.spine, side: -L.spine.side, twist: -L.spine.twist }, look: { ...L.look, twist: -L.look.twist } }; }, // (the other way)
   receive: { root: { tilt: 30 }, spine: { flex: 16 }, look: { flex: -30 }, hip: { flex: 102, abd: 30, rot: -18 }, knee: { flex: 118 }, ankle: { flex: 30 }, shoulder: { flex: 58, abd: 4, rot: 10 }, elbow: { flex: 18 }, fore: { pron: -55 }, wrist: { flex: -14 }, hand: 'spread' },
   meet: { root: { tilt: 42 }, spine: { flex: 22 }, look: { flex: -42 }, hip: { flex: 100, abd: 26, rot: -16 }, knee: { flex: 104 }, ankle: { flex: 26 }, shoulder: { flex: 76, abd: 4 }, elbow: { flex: 8 }, fore: { pron: -60 }, wrist: { flex: -16 }, hand: 'spread' },
   give: { root: { tilt: 34 }, spine: { flex: 28 }, look: { flex: -36 }, hip: { flex: 108, abd: 30, rot: -18 }, knee: { flex: 128 }, ankle: { flex: 32 }, shoulder: { flex: 40, abd: 4 }, elbow: { flex: 50 }, fore: { pron: -40 }, wrist: { flex: -10 }, hand: 'grip' },
@@ -372,7 +376,7 @@ const CATCH = {
   pull: { root: { tilt: 10 }, spine: { flex: 4 }, look: { flex: -10 }, hip: { flex: 90, abd: 26, rot: -18 }, knee: { flex: 105 }, ankle: { flex: 26 }, shoulder: { flex: 28, abd: 4, rot: 40 }, elbow: { flex: 110 }, fore: { pron: 10 }, hand: 'grip' },
 };
 export function catcherPose(name) {
-  const body = bodyOf('kickball'), [hy, fx, fz] = { crouch: [0.42, 0.06, 0.24], scoop: [0.44, 0.08, 0.27], crouchB: [0.42, 0.06, 0.24], crouchC: [0.43, 0.06, 0.24], sign: [0.41, 0.06, 0.24], target: [0.4, 0.06, 0.26], pull: [0.5, 0.06, 0.25], receive: [0.4, 0.07, 0.26], meet: [0.43, 0.08, 0.27], give: [0.36, 0.07, 0.27], cradle: [0.4, 0.06, 0.25], targetB: [0.39, 0.06, 0.26], targetC: [0.41, 0.06, 0.26], signB: [0.41, 0.06, 0.24] }[name];
+  const body = bodyOf('kickball'), [hy, fx, fz] = { crouch: [0.42, 0.06, 0.24], scoop: [0.44, 0.08, 0.27], crouchB: [0.42, 0.06, 0.24], crouchC: [0.43, 0.06, 0.24], sign: [0.41, 0.06, 0.24], target: [0.4, 0.06, 0.26], pull: [0.5, 0.06, 0.25], receive: [0.4, 0.07, 0.26], roomL: [0.38, 0.06, 0.25], roomR: [0.38, 0.06, 0.25], meet: [0.43, 0.08, 0.27], give: [0.36, 0.07, 0.27], cradle: [0.4, 0.06, 0.25], targetB: [0.39, 0.06, 0.26], targetC: [0.41, 0.06, 0.26], signB: [0.41, 0.06, 0.24] }[name];
   // (the feet: ankles over flat feet a little ahead of the hips and out to either side, the knees out over the toes)
   let Q = planted(pose(CATCH[name]), body, hy, fx, fz, 0.8);
   if (name === 'scoop') { const J = fk(Q, body).joints; for (const s of ['L', 'R']) Q = armTo(Q, body, s, [J.kneeL[0] + 0.22 * M, 0.08 * M, (s === 'R' ? 1 : -1) * 0.08 * M]); }
