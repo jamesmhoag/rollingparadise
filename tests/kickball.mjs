@@ -7,6 +7,7 @@ import * as R from '../js/run.js';
 import * as D from '../js/data.js';
 import { screen, TV_W, TV_H } from '../js/ui/pix.js';
 import { kickballChannel, kickballStudio } from '../js/ui/channels/kickball.js';
+import { kickerRoutine, KICK_END, MIN_T, spaced } from '../js/ui/kbplate.js';
 import { TEAMS, ORDER } from '../js/content/teams.js';
 import { MASCOT_ART } from '../js/content/logoart.js';
 import { LOGOS, logoMask, logoSpec, HOUSES, houseOf } from '../js/content/gridlogos.js';
@@ -433,5 +434,13 @@ ok(named('tuner.kickball') && named('tuner.kickball.about'), 'KS-6 the tuner has
   for (let seed = 1; seed <= 25; seed++) for (const e of KB.simulate(seed).ev) { const p = e.play; if (!p?.ball || !p.track) continue;
     for (const b of p.ball) { if (b.kind !== 'throw' || !(b.to >= 1 && b.to <= 3) || !p.track[b.by]) continue; n++; const at = fielderAt(p.track[b.by], b.t1), d = Math.hypot(at[0] - KB.BASES[b.to][0], at[1] - KB.BASES[b.to][1]); worst = Math.max(worst, d); if (d > 4) empty++; } }
   ok(n > 300 && !empty, `FR-4 no throw to an empty bag (${empty} of ${n}; the cover at most ${worst.toFixed(1)} ft off it)`); }
+// ---- KB-53, AN-0: the kicker between rolls walks every change of place, late in a broadcast too; nothing under eight frames ----
+{ let worst = 0, low = Infinity, bare = 0;
+  for (const [t0, dz, from] of [[20, 0, 'kick'], [300, 2.5, 'kick'], [900, -3, 'take'], [1500, 1.5, 'miss']]) {
+    const f = kickerRoutine({ t0, t1: t0 + 4.2, foot: t0 % 2 ? 'L' : 'R', from, at: from === 'take' ? undefined : KICK_END.at, feet: from === 'take' ? undefined : { K: KICK_END.K, S: KICK_END.S }, off0: { dx: 0, dz: 0 }, off1: { dx: 0, dz }, seed: t0, out: true });
+    let prev = null; for (let t = t0; t < t0 + 4.2; t += 1 / 48) { const o = f(t), r = o.rig.root; low = Math.min(low, r.y); if (!Object.keys(o.rig.downs || {}).length) bare++; if (prev) worst = Math.max(worst, Math.hypot(r.x - prev.x, r.z - prev.z)); prev = r; } }
+  ok(worst < 0.6 && low > 7 && bare === 0, `KB-53 the kicker's routine stands on its feet and steps from place to place, at any time in the broadcast (hips ${worst.toFixed(2)} units a 48th at most, lowest ${low.toFixed(1)}, ${bare} moments with no foot down)`);
+  const K = spaced([[0, 'a'], [0.1, 'b'], [0.2, 'c'], [0.5, 'd'], [1, 'e'], [1.1, 'f'], [1.15, 'g']], [[1, 1.2]]);
+  ok(K.every(([t], i) => i === 0 || t - K[i - 1][0] >= MIN_T - 1e-6 || (t >= 1 && t <= 1.2)), 'AN-0 no change of pose in under eight frames but inside an action'); }
 if (fails.length) { console.log('FAIL ' + [...new Set(fails)].join('\nFAIL ')); process.exit(1); }
 console.log('ok, Kickball: the field, the teams, the roll and the kick, the ball in play, the innings, the bets and the broadcast');

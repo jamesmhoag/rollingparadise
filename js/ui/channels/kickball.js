@@ -28,7 +28,7 @@ import { shotNote } from '../intents.js';
 import { runPoseM, cycleM, PX_M } from '../runcycle.js';
 import { F as GF, sides, sprite, closeBack, drawAt, playerManner, RUN, gait, RUN_FRAMES, cycle, flow, swing, runAlong, fromRest, runTo, ball as bigBall, card, spray, burst, rundown, callTimes, recText, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
 import { camera, onScreen } from '../pix3d.js';
-import { plateOf, kickerRoutine, kickerTake, kickerPose, KICK_END } from '../kbplate.js';
+import { plateOf, kickerRoutine, kickerTake, kickerPose, KICK_END, KICK_HOME, MIN_T, TAKE_START, shifted, spaced } from '../kbplate.js';
 import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf, setLight, lightOf, HOUSE } from '../fieldcam.js';
 import { fitWords, wrapLine } from '../fitwords.js';
 import { portrait } from '../portrait.js';
@@ -316,27 +316,28 @@ function plateFor(b, sd) {
 const CROUCHES = () => [P.squat, P.c_crouchB, P.c_crouchC];
 function catcherPlan(tr, B, sd) {
   if (tr.catcher) return tr.catcher;
-  const keys = [], holds = [[tr.t0, null]], cxs = [], [a, z] = tr.span, CR = CROUCHES();
+  const keys = [], holds = [[tr.t0, null]], cxs = [], [a, z] = tr.span, CR = CROUCHES(), acts = [];
   let t = tr.t0, n = 0; const idle = (to) => { while (t < to - 0.2) { keys.push([t, CR[n++ % 3]]); t += 0.38 + 0.22 * hash(n * 7 + Math.round(tr.t0)); } t = Math.max(t, to); };
   let line = null;
   for (let j = a; j <= z; j++) { const b = B[j]; if (b.kind !== 'roll') continue; const e = b.e, rel = b.t + b.wind, tc = rel + b.travel, side = kickSide(man(sd, b.kt, b.who)), lx = lineX(e.line, side);
     if (line == null) { line = lx; cxs.push([tr.t0, lx]); }
     if (e.steal) { idle(tc + 1.5); continue; } // (the throw down for a steal: rollBeat's own)
     // (the call: the fingers worked, two signs; the target, the hands and the weight never quite still)
-    idle(rel - 1.5); const ts = Math.max(t, rel - 1.5); keys.push([ts, P.c_sign], [ts + 0.25, P.c_signB], [ts + 0.45, P.c_sign], [ts + 0.62, P.c_crouchB]);
-    for (let q = 0, tt = rel - 0.6; tt < rel + b.travel * 0.6; q++, tt += 0.28 + 0.12 * hash(q + j * 5)) keys.push([tt, [P.c_target, P.c_targetB, P.c_targetC][q % 3]]); t = rel + b.travel * 0.6;
+    idle(rel - 1.5); const ts = Math.max(t, rel - 1.5); keys.push([ts, P.c_sign], [ts + MIN_T, P.c_signB], [ts + 2 * MIN_T, P.c_sign], [ts + 3 * MIN_T, P.c_crouchB]);
+    for (let q = 0, tt = rel - 0.6; tt < rel + b.travel * 0.6; q++, tt += MIN_T + 0.12 * hash(q + j * 5)) keys.push([tt, [P.c_target, P.c_targetB, P.c_targetC][q % 3]]); t = rel + b.travel * 0.6;
     const c = B[j + 1];
     if (e.res === 'play') { keys.push([tc + 0.25, P.c_pull], [tc + 0.7, P.c_crouchC]); t = tc + 0.7; continue; }
     if (e.res.startsWith('foul')) { keys.push([tc + 0.2, P.c_target], [tc + 0.6, P.c_crouchB]); t = tc + 0.6; continue; }
     // (a roll by: down on it, both hands, pulled in, up and back to the roller)
-    keys.push([tc - 0.04, P.cscoop], [tc + 0.12, P.cscoop], [tc + 0.4, P.c_pull]); holds.push([tc + 0.1, 'both']);
-    if (c?.kind === 'call') { const tr0 = c.t + 0.98, th = catcherThrow(sd, c)(tr0, 0); keys.push([tr0 - 0.5, th], [tr0 + 0.38, th], [tr0 + 0.85, P.c_crouchB]); holds.push([tr0 - 0.32, 'R'], [tr0, null]); t = tr0 + 0.85;
+    acts.push([tc - 0.36, tc + 0.45]); keys.push([tc - 0.04, P.cscoop], [tc + 0.12, P.cscoop], [tc + 0.45, P.c_pull]); holds.push([tc + 0.1, 'both']); // (the catch: down on it as it comes, a reaction to the ball, its own timing)
+    if (c?.kind === 'call') { const tr0 = c.t + 0.98, th = catcherThrow(sd, c)(tr0, 0); acts.push([tr0 - 0.5, tr0 + 0.38]); keys.push([tr0 - 0.5, th], [tr0 + 0.38, th], [tr0 + 0.85, P.c_crouchB]); holds.push([tr0 - 0.32, 'R'], [tr0, null]); t = tr0 + 0.85;
       const nx = B.slice(j + 1, z + 1).find((x) => x.kind === 'roll'); if (nx) { const l2 = lineX(nx.e.line, kickSide(man(sd, nx.kt, nx.who))); cxs.push([tr0 - 0.4, line], [tr0 + 0.5, l2]); line = l2; } }
     else t = tc + 0.4;
   }
   idle(tr.t1);
   const cx = (T) => { let v = cxs[0]?.[1] ?? PLATE[0]; for (let i = 0; i < cxs.length; i++) { const [tt, x] = cxs[i], nx = cxs[i + 1]; if (T >= tt) v = nx && T < nx[0] ? lerp(x, nx[1], ((u) => u * u * (3 - 2 * u))(clamp((T - tt) / (nx[0] - tt), 0, 1))) : x; } return v; };
   const held = (T) => { let h = null; for (const [tt, v] of holds) { if (tt > T) break; h = v; } return h; };
+  const sk = spaced(keys, acts); keys.length = 0; keys.push(...sk); // (no change of pose in under eight frames but a catch or a throw)
   const shifted = new Map(), keysAt = (t0) => { let k = shifted.get(t0); if (!k) { k = keys.map(([tt, q]) => [tt - t0, shiftFn(q, t0)]); shifted.set(t0, k); if (shifted.size > 40) shifted.delete(shifted.keys().next().value); } return k; };
   tr.catcher = { keysAt, cx, held }; return tr.catcher;
 }
@@ -346,16 +347,17 @@ function umpPlan(tr, B) {
   if (tr.ump) return tr.ump;
   const keys = [], [a, z] = tr.span; let t = tr.t0, n = 0;
   const idle = (to) => { while (t < to - 0.25) { keys.push([t, [P.u_stand, P.u_standB, P.u_standC][n++ % 3]]); t += 0.42 + 0.25 * hash(n * 3 + Math.round(tr.t0)); } t = Math.max(t, to); };
-  if (B[a - 1]?.kind === 'kickerup') { const u = B[a - 1]; keys.push([u.t, P.u_stand], [u.t + 0.3, P.u_point], [u.t + 1.1, P.u_point]); t = u.t + 1.4; }
+  if (B[a - 1]?.kind === 'kickerup') { const u = B[a - 1]; keys.push([u.t, P.u_stand], [u.t + MIN_T + 0.04, P.u_point], [u.t + 1.1, P.u_point]); t = u.t + 1.1 + MIN_T; }
   for (let j = a; j <= z; j++) { const b = B[j];
-    if (b.kind === 'roll') { const rel = b.t + b.wind, tc = rel + b.travel; idle(rel - 0.9); for (let q = 0, tt = Math.max(t, rel - 0.9); tt < tc + 0.3; q++, tt += 0.35 + 0.15 * hash(q + j)) keys.push([tt, [P.u_set, P.u_setB, P.u_setC][q % 3]]); t = tc + 0.3; }
+    if (b.kind === 'roll') { const rel = b.t + b.wind, tc = rel + b.travel; idle(rel - 0.9); for (let q = 0, tt = Math.max(t, rel - 0.9); tt < tc + 0.3; q++, tt += MIN_T + 0.03 + 0.15 * hash(q + j)) keys.push([tt, [P.u_set, P.u_setB, P.u_setC][q % 3]]); t = tc + 0.3; }
     else if (b.kind === 'call') { const c0 = Math.max(t, b.t + 0.1), sig = b.ump;
-      const seq = sig === 'strike' || sig === 'punch' ? [[0, P.u_stand], [0.22, P.u_punch], [0.4, P.u_punchB], sig === 'punch' ? [0.62, P.u_punch] : null, sig === 'punch' ? [0.85, P.u_punchB] : null, [1.15, P.u_stand]]
+      const M8 = MIN_T, seq = sig === 'strike' || sig === 'punch' ? [[0, P.u_stand], [M8, P.u_punch], [2 * M8, P.u_punchB], sig === 'punch' ? [3 * M8, P.u_punch] : null, sig === 'punch' ? [4 * M8, P.u_punchB] : null, [(sig === 'punch' ? 5 : 3) * M8 + 0.1, P.u_stand]]
         : sig === 'foul' ? [[0, P.u_stand], [0.25, P.u_foul], [0.75, P.u_foul], [1.05, P.u_stand]] : sig === 'out' ? [[0, P.u_stand], [0.25, P.u_out], [0.8, P.u_out], [1.1, P.u_stand]]
         : sig === 'ball4' ? [[0, P.u_stand], [0.3, P.u_point], [0.9, P.u_point], [1.2, P.u_standB]] : [[0, P.u_stand], [0.4, P.u_standB], [0.8, P.u_stand]];
       for (const k of seq) if (k) keys.push([c0 + k[0], k[1]]); t = c0 + seq.filter(Boolean).at(-1)[0] + 0.2; }
   }
   idle(tr.t1);
+  const sk = spaced(keys); keys.length = 0; keys.push(...sk);
   const shifted = new Map(); tr.ump = { keysAt: (t0) => { let k = shifted.get(t0); if (!k) { k = keys.map(([tt, q]) => [tt - t0, shiftFn(q, t0)]); shifted.set(t0, k); if (shifted.size > 40) shifted.delete(shifted.keys().next().value); } return k; } };
   return tr.ump;
 }
@@ -370,24 +372,43 @@ function kickerPlan(tr, B, sd) {
     const kind = e.take ? 'take' : kickKind(e.play?.kind), real = kickMove(tc, e.take ? 'line' : kind, h, foot, pace), anchor = kickAnchor(real, tc, foot, at);
     // (a miss: the same kick a touch late and over the top of it, the foot through where the ball has just been)
     const mv = e.take ? kickerTake(tc, foot, pace) : e.res === 'miss' ? kickMove(tc + 0.08, 'air', h + 1.8, foot, pace) : real;
-    W.push({ b, e, tc, pace, mv, anchor, w0: tc - 0.62 * pace, w1: e.take ? tc + 1.2 : tc + (e.res === 'miss' ? 0.55 : 0.46) * pace + 0.1, from: e.take ? 'take' : e.res === 'miss' ? 'miss' : e.res.startsWith('foul') ? 'foul' : 'kick' }); }
+    W.push({ b, e, tc, pace, mv, anchor, w0: tc - (e.take ? TAKE_START : 0.62) * pace, w1: e.take ? tc + 1.2 : tc + (e.res === 'miss' ? 0.55 : 0.46) * pace + 0.1, from: e.take ? 'take' : e.res === 'miss' ? 'miss' : e.res.startsWith('foul') ? 'foul' : 'kick' }); }
   if (!W.length) return null;
-  const t0 = up ? up.t + up.dur * 0.8 : tr.t0, keys = [], segs = [];
-  W.forEach((w, j) => { const prev = W[j - 1], s0 = prev ? prev.w1 : t0, seg = kickerRoutine({ t0: s0, t1: w.w0, foot, from: prev ? prev.from : 'walk', at: prev && prev.from !== 'take' ? KICK_END.at : undefined, feet: prev && prev.from !== 'take' ? { K: KICK_END.K, S: KICK_END.S } : undefined, yaw: prev && prev.from !== 'take' ? 14 : undefined, seed: j + (e0.slot ?? 0) * 7 + (e0.inn ?? 0) * 3, out: !!prev });
-    segs.push({ t0: s0, t1: w.w0, a0: prev ? prev.anchor : w.anchor, a1: w.anchor }); keys.push([s0, seg], [w.w0 - 0.03, seg], [w.w0, w.mv], [w.w1, w.mv]); });
+  // (one place on the picture for the whole at-bat, the first kick's: where each other ball comes is met by moving the
+  // body there on the ground (a shuffle across, steps in), never by sliding the picture. KP_X: picture pixels a foot
+  // across at the plate's scale; the depth a pixel or less, left)
+  const A = W[0].anchor, KP_X = 1.3; W.forEach((w) => { w.off = { dx: 0, dz: -(w.anchor[0] - A[0]) / KP_X }; w.mvS = shifted(w.mv, w.off); });
+  // (in from their side's on-deck circle, walked on the ground to the box: the first moment of the at-bat on the rig)
+  const walkT = W[0].w0 - (up ? up.t + 0.15 : 0) - (2 * MIN_T + 0.15) - 0.6 - 0.36 - 0.9, offPx = e0.kt === 0 ? 175 - A[0] : -15 - A[0], inPx = Math.sign(offPx) * Math.min(Math.abs(offPx), Math.max(16, 20 * walkT)); // (at a walk, 1.3 m/s: from off the picture if there is the time, else from nearer, already on their way in)
+  const enter = up ? { dz: -inPx / KP_X } : null, t0 = up ? up.t + 0.15 : tr.t0, keys = [], X = MIN_T / 2;
+  W.forEach((w, j) => { const prev = W[j - 1], s0 = prev ? prev.w1 : t0, kick = prev && prev.from !== 'take';
+    const seg = kickerRoutine({ t0: s0, t1: w.w0, foot, from: prev ? prev.from : 'walk', at: kick ? KICK_END.at : !prev && enter ? kAt0(enter, foot) : undefined, feet: kick ? { K: KICK_END.K, S: KICK_END.S } : !prev && enter ? kFeet0(enter, foot) : undefined, yaw: kick ? 14 : !prev && enter ? (enter.dz * (foot === 'R' ? 1 : -1) > 0 ? 90 : -90) : undefined, off0: prev ? prev.off : null, off1: w.off, seed: j + (e0.slot ?? 0) * 7 + (e0.inn ?? 0) * 3, out: !!prev });
+    // (each handed on to the next over eight frames, mixed: the routine into the kick's own stance, the kick's end into the routine)
+    if (prev) keys.push([s0 + X, seg]); else keys.push([s0, seg]);
+    keys.push([w.w0 - X, seg], [w.w0 + X, w.mvS], [w.w1 - X, w.mvS]); });
   // (the last: held in the kick's end, or, out of a take, the stance; the call's own moments after it)
-  const last = W.at(-1), endK = last.e.take ? kickerPose('out', foot, -35) : kickerPose('walk', foot, 14); keys.push([last.w1 + 0.3, last.e.take ? last.mv : endK]);
-  const anchor = (T) => { for (const g of segs) if (T < g.t1) { const u = clamp((T - g.t0) / Math.max(0.1, g.t1 - g.t0 - 0.4), 0, 1), e = u * u * (3 - 2 * u); return T < g.t0 ? g.a0 : [lerp(g.a0[0], g.a1[0], e), lerp(g.a0[1], g.a1[1], e)]; } return last.anchor; };
-  const shifted = new Map(), keysAt = (t0) => { let k = shifted.get(t0); if (!k) { k = keys.map(([tt, q]) => [tt - t0, shiftFn(q, t0)]); shifted.set(t0, k); if (shifted.size > 40) shifted.delete(shifted.keys().next().value); } return k; };
-  tr.kicker = { keysAt, anchor, W, foot, t0, at: (T) => { let i = 0; while (i < keys.length - 1 && keys[i + 1][0] <= T) i++; return poseFn(keys[i][1], T); } };
+  const last = W.at(-1), kO = (n, y) => shifted(kickerPose(n, foot, y), last.off), cb = B[B.indexOf(last.b) + 1], c0 = cb?.kind === 'call' ? cb.t - (cb.seen ? cb.since ?? 0 : 0) : null, t1 = last.w1 + X;
+  keys.push([t1, last.mvS]);
+  // (the at-bat's end on the same clock, so the call's picture carries straight on from the roll's: struck out, head
+  // down, hands to it, a kick at the dirt, turned for the dugout; walked, turned for first; else stood out of it)
+  const tail = last.e.end === 'k' && c0 != null ? [[0.78, kO('head', last.e.take ? -35 : 14)], [1.18, kO('hang', last.e.take ? -35 : 14)], [1.55, kO('dirt', last.e.take ? -35 : 14)], [1.9, kO('hang', 60)]]
+    : last.e.end === 'walk' && c0 != null ? [[0.75, kO('walk', 60)]] : [[null, last.e.take ? last.mvS : kO('walk', 14)]];
+  let tt = t1; for (const [dt, q] of tail) { tt = Math.max(tt + MIN_T, dt == null ? t1 + 0.4 : c0 + dt); keys.push([tt, q]); }
+  const anchor = () => A;
+  const shifted2 = new Map(), keysAt = (t0) => { let k = shifted2.get(t0); if (!k) { k = keys.map(([tt, q]) => [tt - t0, shiftFn(q, t0)]); shifted2.set(t0, k); if (shifted2.size > 40) shifted2.delete(shifted2.keys().next().value); } return k; };
+  const mvFor = (b) => W.find((w) => w.b === b || w.b === b.src)?.mvS ?? null, offFor = (b) => W.find((w) => w.b === b || w.b === b.src)?.off ?? W.at(-1).off;
+  tr.kicker = { keysAt, anchor, W, foot, t0, mvFor, offFor, last, at: (T) => { let i = 0; while (i < keys.length - 1 && keys[i + 1][0] <= T) i++; return poseFn(keys[i][1], T); } };
   return tr.kicker;
 }
+// (where a kicker walking in from the side starts, in the kick's right-foot terms: off the picture by `dz`, and their feet)
+const kAt0 = (en, foot) => [KICK_HOME[0], KICK_HOME[1] + en.dz * (foot === 'R' ? 1 : -1)];
+const kFeet0 = (en, foot) => { const h = kAt0(en, foot); return { K: [h[0] + 0.15 * 12.8, h[1]], S: [h[0] - 0.15 * 12.8, h[1]] }; };
 const poseFn = (q, T) => (typeof q === 'function' ? q(T) : q);
 // (a move on the at-bat's clock, asked for in a beat's own time: the same function each time, kept, so a key held from
 // one to the next is still seen as the same)
 const SHIFTED = new WeakMap();
 function shiftFn(q, t0) { if (typeof q !== 'function') return q; let m = SHIFTED.get(q); if (!m) SHIFTED.set(q, (m = new Map())); let f = m.get(t0); if (!f) { f = Object.assign((s) => q(s + t0), { rig: true }); m.set(t0, f); if (m.size > 30) m.delete(m.keys().next().value); } return f; }
-const catcherOpts = (tr, b, s, sd) => { const c = catcherPlan(tr, BEAT_AT.get(b)?.[0] ?? [], sd), h = c.held(b.t + s); return { catcher: c.keysAt(b.t), cx: c.cx(b.t + s), held: !!h, heldBy: h === 'R' ? catcherHand(sd, b) : null, ump: umpPlan(tr, BEAT_AT.get(b)?.[0] ?? []).keysAt(b.t) }; };
+const catcherOpts = (tr, b, s, sd, t0 = b.t) => { const c = catcherPlan(tr, BEAT_AT.get(b)?.[0] ?? [], sd), h = c.held(t0 + s); return { catcher: c.keysAt(t0), cx: c.cx(t0 + s), held: !!h, heldBy: h === 'R' ? catcherHand(sd, b) : null, ump: umpPlan(tr, BEAT_AT.get(b)?.[0] ?? []).keysAt(t0) }; };
 function rollBeat(scr, b, k, sec, sd, cast) {
   const e = b.e, s = k * b.dur, w = b.wind, tc = w + b.travel, side = kickSide(man(sd, b.kt, b.who)), u = (s - w) / b.travel, A = Math.min(APPROACH[e.speed], w - 0.2);
   const fresh = b.newBall && w - A > 1.05; // (a new ball from the umpire first: thrown out from behind the catcher)
@@ -416,7 +437,9 @@ function rollBeat(scr, b, k, sec, sd, cast) {
   // foot on the ball at contact; then turned for first and away; else the old figure's keys)
   const kfoot = man(sd, b.kt, b.who).foot === 'L' ? 'L' : 'R', kmv = RIG.on && !e.take ? kickMove(tc, kickKind(kk), rolled(e, 1, side)[3] / 1.3 + 1.4, kfoot, pace) : null;
   const kgo = kmv ? kickAnchor(kmv, tc, kfoot, rolled(e, 1, side)) : RIG.on && e.take ? kickAnchor(kickMove(tc, 'line', rolled(e, 1, side)[3] / 1.3 + 1.4, kfoot, pace), tc, kfoot, rolled(e, 1, side)) : null; if (kgo) kgoX = kgo[0]; // (a take: stood where the kick would have started)
-  const runK = kmv && play ? turned(onFootFrom(katOf, tGo - 0.3, 1.3, { n: b.who ?? 0 }), kmv(tGo), RUN_YAW) : null;
+  // (on the at-bat's clock the kick is met where the box was moved to for it: the same kick stood there, from the plan's one place on the picture)
+  const trP = RIG.on ? plateFor(b, sd) : null, kpP = trP ? kickerPlan(trP, BEAT_AT.get(b)[0], sd) : null, kmvP = kpP && kmv ? shifted(kmv, kpP.offFor(b)) : kmv; if (kpP && kmv) kgoX = kpP.anchor()[0];
+  const runK = kmvP && play ? turned(onFootFrom(katOf, tGo - 0.3, 1.3, { n: b.who ?? 0 }), kmvP(tGo), RUN_YAW) : null;
   // (on the rig the kicker is one move from the start of the beat: waiting in the stance, rocking from foot to foot,
   // straight into the step and the kick (or a take watched by), never a stand swapped for a move)
   const ktake = RIG.on && e.take ? kickMove(tc, 'take', 2, kfoot, pace) : null;
@@ -458,7 +481,7 @@ function rollBeat(scr, b, k, sec, sd, cast) {
   const tr = rc == null ? plateFor(b, sd) : null; // (on one clock with the rest of the at-bat)
   // (AN-0 the catcher on the at-bat's clock; and a roll not kicked goes on past the plate into their hands)
   const kp = tr ? kickerPlan(tr, BEAT_AT.get(b)[0], sd) : null; // (the kicker on the at-bat's clock too)
-  const kkeys = kp ? (play ? [...kp.keysAt(b.t).filter(([q]) => q < tGo), [tGo, kmv], [tGo + 0.25, runK]] : kp.keysAt(b.t)) : null, kanc = kp ? kp.anchor(b.t + s) : null;
+  const kkeys = kp ? (play ? [...kp.keysAt(b.t).filter(([q]) => q < tGo - MIN_T / 2), [tGo - MIN_T / 2, kmvP], [tGo, kmvP], [tGo + MIN_T, runK]] : kp.keysAt(b.t)) : null, kanc = kp ? kp.anchor(b.t + s) : null;
   const co = tr && !e.steal ? catcherOpts(tr, b, s, sd) : null, toC = co && !play && !e.res.startsWith('foul') && met > 0 && met < 0.1 ? { from: rolled(e, 1, side), f: met / 0.1 } : null;
   if (co) { cx = co.cx; catcher = co.catcher; held = co.held; heldBy = co.heldBy; }
   const umpK = ump ?? co?.ump;
@@ -472,7 +495,7 @@ function callBeat(scr, b, k, sec, sd, cast) {
   // (a foul followed out first: the kicker's time on since the contact, KB-48)
   const e = b.e, s = k * b.dur + (b.seen ? b.since ?? 0 : 0), side = kickSide(man(sd, b.kt, b.who)), at = rolled(e, 1, side), foul = e.res.startsWith('foul');
   const dir = foul ? Math.sign(e.play.th) || 1 : 0, gone = e.end === 'k' || e.end === 'walk' || e.end === 'out', kd = b.kt === 0 ? 1 : -1; // (kd: the way to their dugout, across the picture)
-  let ball = null;
+  let ball = null; const bt = b.t - (b.seen ? b.since ?? 0 : 0); // (the at-bat's clock: s runs on from the contact after a foul followed out, the clock does not)
   if (foul && !b.seen) { const f = s / 0.7; if (f < 1) ball = [at[0] - dir * f * 110, at[1] - f * 44 - Math.sin(Math.PI * f) * 10, 2 + f * 2, 0]; } // (seen: it has been followed out already, KB-48)
   else if (s > 1 && s < 1.5) { const f = (s - 1) / 0.5; ball = [lerp(at[0], HAND[0], f), lerp(PLATE[1] - 20, HAND[1] - 12, f), 2 + 2 * f, Math.sin(Math.PI * f) * 10, 'near']; }
   // (the kick's own follow-through, carried on from the roll camera: on the rig the same move from its contact, at the
@@ -484,39 +507,42 @@ function callBeat(scr, b, k, sec, sd, cast) {
     : e.res === 'miss' ? [...swung, [0.7, 'brake'], [1.1, 'stand']] : [...swung, [0.8, e.end === 'out' ? 'head' : 'stand']];
   // out of the box while the ball goes back (so it is seen); away to first on ball four; off to the dugout, struck out
   // (… walking, from a standing start, the legs turned over by the ground covered)
-  const t0w = e.end === 'k' ? 1.85 : e.end === 'walk' ? 0.5 : Infinity, walks = s > t0w - 0.06;
+  const kp0 = RIG.on && plateFor(b, sd) ? kickerPlan(plateFor(b, sd), BEAT_AT.get(b)[0], sd) : null, t0w = e.end === 'k' ? (kp0 ? 2.25 : 1.85) : e.end === 'walk' ? (kp0 ? 0.95 : 0.5) : Infinity, walks = s > t0w - 0.06;
   const out = !gone && !foul ? side * 9 * clamp((s - 0.3) / 0.3, 0, 1) * clamp((b.dur - 0.1 - s) / 0.3, 0, 1) : 0;
   const kg = kmv ? kickAnchor(kmv, 0, kfoot, at) : null; // (on the rig: drawn from where the roll camera had them)
   // (AN-0 on the at-bat's clock: the kicker's own routine through the call, from where the kick left them)
-  const trK = plateFor(b, sd), kp = trK ? kickerPlan(trK, BEAT_AT.get(b)[0], sd) : null, kA = kp ? kp.anchor(b.t + s) : null, kA0 = kp ? kp.anchor(b.t + Math.min(s, Number.isFinite(t0w) ? t0w : s)) : null;
+  const trK = plateFor(b, sd), kp = trK ? kickerPlan(trK, BEAT_AT.get(b)[0], sd) : null, kA = kp ? kp.anchor(bt + s) : null, kA0 = kp ? kp.anchor(bt + Math.min(s, Number.isFinite(t0w) ? t0w : s)) : null;
   const katOf = (t) => (kA0 ? kA0[0] : kg ? kg[0] : PLATE[0] + side * (e.take ? 17 : 12)) + (kp ? 0 : out) + (e.end === 'k' ? kd * fromRest(t - t0w, 40, 0.35) : e.end === 'walk' ? -fromRest(t - t0w, 30, 0.35) : 0), kat = katOf(s);
-  const kfoot2 = kp?.foot ?? kfoot, early = kp ? kp.keysAt(b.t).filter(([q]) => q < 0.45) : null;
-  const kickerK = !kp ? kicker : e.end === 'k' ? [...early, [0.75, kickerPose('head', kfoot2, e.take ? -35 : 14)], [1.2, kickerPose('hang', kfoot2, e.take ? -35 : 14)], [1.5, kickerPose('dirt', kfoot2, e.take ? -35 : 14)], [1.75, kickerPose('hang', kfoot2, 60)]]
-    : e.end === 'walk' ? [...early, [0.42, kickerPose('walk', kfoot2, 60)]] : kp.keysAt(b.t);
-  const walkOff = Number.isFinite(t0w) ? [...kickerK, [t0w, onFootFrom(katOf, t0w - 0.3, 1.3, { n: b.who ?? 0, from: 'stand' })]] : kickerK;
+  // (the at-bat's end: struck out, head down, hands to it, a kick at the dirt, turned for the dugout; walked, turned for
+  // first. Each pose its eight frames and more, stood where the box was moved to for the last ball)
+  const kfoot2 = kp?.foot ?? kfoot, kO = (n, y) => shifted(kickerPose(n, kfoot2, y), kp?.last.off);
+  const kickerK = !kp ? kicker : kp.keysAt(bt); // (the at-bat's end is the plan's own: kickerPlan)
+  const offRun = Number.isFinite(t0w) ? onFootFrom(katOf, t0w - 0.3, 1.3, { n: b.who ?? 0, from: 'stand' }) : null, walkOff = offRun ? [...kickerK, [t0w, kp ? turned(offRun, kO('hang', 60), 0) : offRun]] : kickerK; // (walked off from where they stand, not from the box's middle)
   const held = !foul && s > 0.08 && s <= 1;
   const cthrow = catcherThrow(sd, b), heldBy = RIG.on && s > 0.66 ? catcherHand(sd, b) : null, catcher = foul ? P.squat : RIG.on ? [[0, P.cscoop], [0.35, P.cscoop], [0.55, cthrow(0.98, 0)], [1.38, cthrow(0.98, 0)], [1.55, 'ready'], [1.8, P.squat]] /* (on the rig: up off the ball into the throw back to the roller, kbmoves.js) */ : [[0, P.scoop], [0.35, P.scoop], [0.6, 'stand'], [0.8, P.wind], [0.98, P.toss], [1.25, 'ready'], [1.5, 'crouch']];
   const rKeys = foul ? 'ready' : [[0, 'ready'], [1.3, 'ready'], [1.45, P.mitt], [1.6, 'hold']], ca = b.closeAt;
   if (ca && s >= ca.a && s < ca.b) { // (KB-47 the same moment, closer: the kicker out of the box and back, or the roller taking the throw back)
     const rollerIn = ca.who === 'roller'; closeBack(scr, sec, b.hype, rollerIn ? 1 - b.kt : b.kt, sd, 0); dirt(scr, 100);
-    const trc = rollerIn ? plateFor(b, sd) : null, rh2 = trc ? trc.roller.hand(b.t + s) : s > 1.45 ? 'both' : null;
-    drawAt(scr, trc ? (q) => trc.roller.at(b.t + q) : rollerIn ? rKeys : kickerK, s, 80, 1, rollerIn ? kit(sd, 1 - b.kt, b.rl) : kit(sd, b.kt, b.who), sec, { view: 'front', as: 'flexFront', prop: rollerIn && RIG.on && rh2 ? { hand: rh2, r: BALL_U } : undefined, pitch: rollerIn || !(kmv || kp) ? undefined : KICK_PITCH });
+    const trc = rollerIn ? plateFor(b, sd) : null, rh2 = trc ? trc.roller.hand(bt + s) : s > 1.45 ? 'both' : null;
+    drawAt(scr, trc ? (q) => trc.roller.at(bt + q) : rollerIn ? rKeys : kickerK, s, 80, 1, rollerIn ? kit(sd, 1 - b.kt, b.rl) : kit(sd, b.kt, b.who), sec, { view: 'front', as: 'flexFront', prop: rollerIn && RIG.on && rh2 ? { hand: rh2, r: BALL_U } : undefined, pitch: rollerIn || !(kmv || kp) ? undefined : KICK_PITCH });
     if (rollerIn && s > 1.0 && s < 1.45) { const f = (s - 1.0) / 0.45; bigBall(scr, Math.round(lerp(80 + 70, 84, f)), Math.round(lerp(40, FEET - 52, f) - Math.sin(Math.PI * f) * 10), BALL_PX); } // (the throw back, coming in to them)
     return;
   }
-  const tr = plateFor(b, sd), co = tr && !e.steal ? catcherOpts(tr, b, s, sd) : null;
-  rollView(scr, b, sec, sd, cast, { roller: tr ? (q) => tr.roller.at(b.t + q) : rKeys, ...(tr ? { rat: tr.anchor[0], ry: tr.anchor[1], rpitch: ROLL_PITCH, inHand: tr.roller.hand(b.t + s) } : {}), kicker: walkOff, kat, ky: kA ? kA[1] : kg ? kg[1] : undefined, krig: !!kmv || !!kp, kside: walks ? (e.end === 'k' ? kd : -1) : 0, kas: 'stand', kground: walks ? katOf : undefined, s, ball, ...(co || { catcher, held, heldBy, cx: foul ? PLATE[0] : lerp(lineX(e.line, side), PLATE[0], clamp((s - 1.1) / 0.3, 0, 1)) }) });
+  const tr = plateFor(b, sd), co = tr && !e.steal ? catcherOpts(tr, b, s, sd, bt) : null;
+  rollView(scr, b, sec, sd, cast, { roller: tr ? (q) => tr.roller.at(bt + q) : rKeys, ...(tr ? { rat: tr.anchor[0], ry: tr.anchor[1], rpitch: ROLL_PITCH, inHand: tr.roller.hand(bt + s) } : {}), kicker: walkOff, kat, ky: kA ? kA[1] : kg ? kg[1] : undefined, krig: !!kmv || !!kp, kside: walks ? (e.end === 'k' ? kd : -1) : 0, kas: 'stand', kground: walks ? katOf : undefined, s, ball, ...(co || { catcher, held, heldBy, cx: foul ? PLATE[0] : lerp(lineX(e.line, side), PLATE[0], clamp((s - 1.1) / 0.3, 0, 1)) }) });
 }
 // a new kicker walks in from their side's dugout (off the picture) to the plate, and turns to face the roll; the umpire's "Kicker up!"
 function upBeat(scr, b, k, sec, sd, cast) {
   // (at a walk, slowing into the box over the last step or two: the legs turned over by the ground covered)
   // (AN-0 on the at-bat's clock: walked in to where their stance is, and straight into it)
   const tr = plateFor(b, sd), kp = tr && b.kind === 'up' ? kickerPlan(tr, BEAT_AT.get(b)[0], sd) : null, a0 = kp ? kp.anchor(kp.t0) : null;
-  const hipX = kp ? drawSport(screen(SW, SH), kp.at(kp.t0), {}, { x: 0, y: 0, z: 1.3, dir: 1, plane: 'front', pitch: KICK_PITCH, build: BUILDS.kickball, dry: true })[HIP][0] : 0;
+  const hipX = 0;
   const side = kickSide(man(sd, b.kt, b.who)), to = kp ? a0[0] + hipX : PLATE[0] + side * 17, s = k * b.dur, T = b.dur * 0.8, v = WALK_MS * pxPerM(1.3), from = to + (b.kt === 0 ? 1 : -1) * v * (T - 0.25), d = Math.abs(to - from), kx = (t) => from + Math.sign(to - from) * Math.min(d, runTo(t, v, T - 0.5, 0.5)); // (walked up at a walker's pace: the last steps into the box in shot)
   const there = s > T + 0.05, walk = onFoot(kx, 1.3, { n: b.who ?? 0 });
   const rl = tr ? { roller: (q) => tr.roller.at(b.t + q), rat: tr.anchor[0], ry: tr.anchor[1], rpitch: ROLL_PITCH, inHand: tr.roller.hand(b.t + s), ...catcherOpts(tr, b, s, sd) } : { roller: sway };
-  rollView(scr, b, sec, sd, cast, b.kind === 'kickerup' ? { kicker: null, s, ...rl } : kp ? { kicker: ((K) => [[0, walk], [T, walk], [T + 0.25, K.find(([q]) => q >= T - 1e-6)[1]], ...K.filter(([q]) => q > T + 0.25)])(kp.keysAt(b.t)), s, kat: s < T ? kx(s) : a0[0], ky: a0[1] * clamp((s - (T - 0.5)) / 0.5, 0, 1), krig: s >= T, kside: s < T ? Math.sign(to - from) : 0, kas: 'stand', kground: s < T ? kx : undefined, ...rl }
+  // (on the rig the walk in is the at-bat's own: stepped on the ground from off the picture to the box, never a
+  // walk drawn somewhere else and swapped for the stance)
+  rollView(scr, b, sec, sd, cast, b.kind === 'kickerup' ? { kicker: null, s, ...rl } : kp ? { kicker: kp.keysAt(b.t), s, kat: a0[0], ky: a0[1], krig: true, kside: 0, ...rl }
     : { kicker: [[0, walk], [T, walk], [T + 0.2, BOUNCE]], s, kat: kx(s), kside: there ? 0 : Math.sign(to - from), kas: 'stand', kground: kx, ...rl });
 }
 // (shown again: the kick, off the end of its roll)

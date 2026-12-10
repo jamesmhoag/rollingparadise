@@ -58,7 +58,7 @@ export function move(o) {
       if (nx && t > up && t < nx[0]) {
         const u = (t - up) / (nx[0] - up), e = u * u * (3 - 2 * u), h0 = heelOf(ps[i], up), h1 = heelOf(nx, nx[0]), f = { held: false, u, x: h0[0] + (h1[0] - h0[0]) * e, z: h0[1] + (h1[1] - h0[1]) * e, rise: Math.sin(Math.PI * u) * lift };
         if (ps[i][5] != null || nx[5] != null) { const y0 = yawAt(ps[i], up), y1 = yawAt(nx, nx[0]); f.dir = dirOf(y0 + (y1 - y0) * e); } // (turned on the way from one heading to the next)
-        if (ps[i][4]) { const a = Math.min(1, (t - up) / 0.08), b = Math.min(1, (nx[0] - t) / 0.1); f.free = true; f.w = Math.min(a * a * (3 - 2 * a), b * b * (3 - 2 * b)); }
+        if (ps[i][4]) { const a = Math.min(1, (t - up) / (ps[i][6] ?? 0.08)), b = Math.min(1, (nx[0] - t) / (ps[i][7] ?? 0.1)); /* (a print can say how long its swing eases in and out: [6], [7]) */ f.free = true; f.w = Math.min(a * a * (3 - 2 * a), b * b * (3 - 2 * b)); }
         return f;
       }
     }

@@ -57,7 +57,15 @@ const FLIP = { spine: { flex: 6 }, look: { flex: -18 }, shoulder: { L: { flex: 8
 // a roller's routine, theirs every time but never the same twice: how much they walk about, how long they rub it, how
 // often they shake one off, whether they fidget, how long they hold the set (from their name and number)
 // a routine's keys and root in time order, none at the same moment; each foot's prints not overlapping
-function tidy(keys, root, prints) {
+export function spaced(keys, acts = []) {
+  const K = keys.slice().sort((x, y) => x[0] - y[0]), inAct = (t) => acts.some(([a, b]) => t >= a - 1e-6 && t <= b + 1e-6), kept = [];
+  for (const k of K) { if (inAct(k[0])) { while (kept.length > 1 && !inAct(kept.at(-1)[0]) && k[0] - kept.at(-1)[0] < MIN_T - 1e-6) kept.pop(); kept.push(k); continue; } if (!kept.length || k[0] - kept.at(-1)[0] >= MIN_T - 1e-6) kept.push(k); }
+  return kept;
+}
+function tidy(keys, root, prints, acts = []) {
+  // (no change of pose in under eight frames, except inside an action's own keys (a delivery, a kick): a key nearer the
+  // one kept before it than that is left out, and so is one that would crowd the start of an action)
+  const kept = spaced(keys, acts); keys.length = 0; keys.push(...kept);
   for (const L of [keys, root]) { L.sort((x, y) => x[0] - y[0]); for (let i = 1; i < L.length; i++) if (L[i][0] <= L[i - 1][0]) L[i][0] = L[i - 1][0] + 0.01; }
   for (const f of Object.keys(prints)) prints[f] = prints[f].filter((q, i, a) => i === 0 || q[0] > a[i - 1][1] - 1e-6);
 }
@@ -72,11 +80,11 @@ export function rollerStyle(p) {
 // 0 (a runner to look at, first or third), quick, after: 'play' | 'call' }], t1: when it ends }
 export function rollerMove(plan, build = BUILDS.kickball) {
   const body = bodyOf('kickball'), hand = plan.hand, sp = (s) => pose(hand === 'R' ? s : mirrored(s)), sg = hand === 'R' ? 1 : -1, st = plan.style;
-  const keys = [], root = [], prints = { L: [], R: [] }, holds = [];
+  const keys = [], root = [], prints = { L: [], R: [] }, holds = [], acts = [];
   const key = (t, spec, yaw = 0) => { const q = sp(spec); if (yaw) q.root = { ...(q.root || {}), yaw: yaw * sg }; keys.push([t, q]); };
   const rootAt = (t, x, z = 0) => root.push([t, x, z * sg + zc]);
   let zc = plan.z0 ?? 0; // (across the strip, body units: where they set up for this roll's line)
-  const foot = (s, land, x, z, yaw) => { const S = hand === 'R' ? s : s === 'L' ? 'R' : 'L', ps = prints[S]; if (ps.length) ps[ps.length - 1][1] = Math.min(ps[ps.length - 1][1], land - 0.22); ps.push([land, 99, x, z * sg + zc, false, yaw == null ? undefined : yaw * sg]); };
+  const foot = (s, land, x, z, yaw) => { const S = hand === 'R' ? s : s === 'L' ? 'R' : 'L', ps = prints[S]; if (ps.length) ps[ps.length - 1][1] = Math.min(ps[ps.length - 1][1], land - 0.22); ps.push([land, 1e9, x, z * sg + zc, false, yaw == null ? undefined : yaw * sg]); };
   const hold = (t, h) => holds.push([t, h]); // ('R', 'L' in their own terms, 'both', null: where the ball is)
   // (stood at x: the feet either side, the left (front, for the right hand) a touch ahead)
   let x = plan.x0 ?? 0, t = plan.t0;
@@ -86,41 +94,44 @@ export function rollerMove(plan, build = BUILDS.kickball) {
   // (walking from x to x2 between t and t2: steps of a walk, turned to face back down it (yaw 180) if far and the time
   // allows, else backing up; landing at x2 stood square)
   const walk = (t0, t2, x2, turn) => {
-    const d = x2 - x, n = Math.max(2, Math.round(Math.abs(d) / (0.62 * M))), dt = (t2 - t0) / (n + (turn ? 1.2 : 0.4)), y = turn ? 180 : 0;
-    let tt = t0; if (turn) { key(t0 + 0.32, { ...CARRY, look: { flex: 0 } }, 180); tt += 0.32; }
+    const d = x2 - x, room = Math.max(0.6, t2 - t0 - (turn ? MIN_T : 0) - 0.45), n = Math.max(2, Math.min(Math.round(Math.abs(d) / (0.62 * M)), Math.floor(room / 0.3))), dt = room / n, y = turn ? 180 : 0; // (longer strides, a jog, where the time is short) // (done by t2: the steps, then the two set square, eight frames each)
+    let tt = t0; if (turn) { key(t0 + MIN_T, { ...CARRY, look: { flex: 0 } }, 180); tt += MIN_T; }
     for (let i = 1; i <= n; i++) { const s = (i % 2) ? 'R' : 'L', xi = x + (d * i) / n; tt += dt; foot(s, tt, xi + (s === 'L' ? 0.3 : 0), s === 'L' ? -1.2 : 1.2, y); rootAt(tt - dt * 0.5, x + (d * (i - 0.5)) / n); }
     // (the last two placed square at x2, turned back up the strip)
     if (turn) key(tt + 0.05, { ...CARRY, look: { flex: -6 } }, 180);
-    const tq = tt + (turn ? 0.34 : 0.18); foot('L', tq, x2 + 0.3, -1.5, 0); foot('R', tq + 0.12, x2, 1.5, 0); if (turn) key(tq, { ...CARRY, spine: { flex: 8 }, look: { flex: -8 } }, 90); key(tq + 0.12, CARRY); rootAt(tq + 0.12, x2 + 0.15);
-    x = x2; return tq + 0.12;
+    const tq = tt + 0.25; foot('L', tq, x2 + 0.3, -1.5, 0); foot('R', tq + 0.2, x2, 1.5, 0); if (turn) key(tq, { ...CARRY, spine: { flex: 8 }, look: { flex: -8 } }, 90); key(tq + 0.2, CARRY); rootAt(tq + 0.2, x2 + 0.15);
+    x = x2; return tq + 0.2;
   };
   plan.pitches.forEach((p, j) => {
     const r = (n) => hsh(j * 31 + (plan.seed ?? 0) * 7 + n), P = rollPoses(p.k, p.del);
+    // ---- walked back up the strip while the ball comes back, if there is the time, to take it at the top ----
+    const takes = p.tK != null && p.tK > t + 0.2 && p.tK + MIN_T < p.tR - p.A - 0.25;
+    let tw = t; if (takes && Math.abs(x) > 0.6 * M) { const nat = Math.abs(x) / (1.25 * M) + 0.45, wt = Math.min(nat + MIN_T, p.tR - p.A - st.hold - 0.25 - t); if (wt >= 0.6) tw = walk(t + 0.05, t + wt, 0, false); } /* (at a walk, taking it on the way if it comes before they are back) */
     // ---- the return taken, if it is coming to them ----
-    if (p.tK != null && p.tK > t + 0.2) {
-      key(Math.max(t + 0.1, p.tK - 0.6), READY[j % 3]); key(p.tK - 0.24, TAKE); key(p.tK, { ...TAKE, shoulder: { L: { flex: 54, abd: -4, rot: 14 }, R: { flex: 56, abd: -4, rot: 14 } }, elbow: { L: { flex: 70 }, R: { flex: 72 } } }); hold(p.tK, 'both'); key(p.tK + 0.22, GOT);
-      t = p.tK + 0.22;
+    if (takes) { // (only a return that comes before the approach: a new ball handed on late is already in the hand)
+      if (tw <= t) key(Math.max(t + 0.1, p.tK - 0.36 - MIN_T), READY[j % 3]); key(p.tK - 0.36, TAKE); key(p.tK, { ...TAKE, shoulder: { L: { flex: 54, abd: -4, rot: 14 }, R: { flex: 56, abd: -4, rot: 14 } }, elbow: { L: { flex: 70 }, R: { flex: 72 } } }); hold(p.tK, 'both'); key(p.tK + MIN_T, GOT);
+      t = Math.max(tw, p.tK + MIN_T);
     } else if (j === 0) { hold(t, 'R'); }
     // ---- the routine, from t to the set, as much of it as there is time for ----
     const tSet = p.tR - p.A - (p.quick ? 0.12 : st.hold), room = tSet - t;
     // (back to the top of the strip: turned and walked, or backed up a couple of steps)
-    if (Math.abs(x) > 0.6 * M) { const wt = Math.min(room * 0.45, 0.55 * Math.ceil(Math.abs(x) / (0.62 * M)) + 0.7), turn = st.turn && wt > 1.5 && room > 2.4; if (wt > 0.5) { hold(t, 'R'); t = walk(t + 0.05, t + wt, 0, turn); } else { key(t + 0.2, CARRY); rootAt(t + 0.2, x + 0.15); } }
+    if (Math.abs(x) > 0.6 * M) { const nat = Math.abs(x) / (1.25 * M) + 2 * MIN_T, wt = Math.min(nat + MIN_T, room - 0.5), turn = st.turn && wt > nat && room > 2.4; /* (back up the strip at a walk, a jog if the next one is soon; no time at all, rolled from where they are) */ if (wt >= 0.6) { hold(t, 'R'); t = walk(t + 0.05, t + wt, 0, turn); } else { key(t + 0.2, CARRY); rootAt(t + 0.2, x + 0.15); } }
     const left = () => tSet - t;
     // (over to where this one is let go from, across the strip: a shuffle of the feet)
     if (p.z != null && Math.abs(p.z - zc) > 0.3 && left() > 0.7) { const z2 = p.z, lead = z2 > zc ? 'R' : 'L'; rootAt(t, x + 0.15); zc = z2; foot(lead, t + 0.25, x + (lead === 'L' ? 0.3 : 0), lead === 'L' ? -1.5 : 1.5); foot(lead === 'L' ? 'R' : 'L', t + 0.45, x + (lead === 'L' ? 0 : 0.3), lead === 'L' ? 1.5 : -1.5); rootAt(t + 0.45, x + 0.15); t += 0.45; } else if (p.z != null) zc = p.z;
     // (a fidget: a restless one nearly every time, something different)
-    if (left() > 1.6 && r(1) < st.fidget) { const f = [SHRUG, WIPE, FLIP][Math.floor(r(2) * 3)]; key(t + 0.25, f); if (f === FLIP) { key(t + 0.45, { ...FLIP, shoulder: { ...FLIP.shoulder, R: { flex: 60, abd: 10, rot: 10 } }, elbow: { ...FLIP.elbow, R: { flex: 96 } } }); hold(t + 0.35, null); hold(t + 0.5, 'R'); } key(t + 0.6, CARRY); t += 0.6; }
+    if (left() > 1.6 && r(1) < st.fidget) { const f = [SHRUG, WIPE, FLIP][Math.floor(r(2) * 3)]; key(t + 0.25, f); if (f === FLIP) { key(t + 0.25 + MIN_T, { ...FLIP, shoulder: { ...FLIP.shoulder, R: { flex: 60, abd: 10, rot: 10 } }, elbow: { ...FLIP.elbow, R: { flex: 96 } } }); hold(t + 0.45, null); hold(t + 0.62, 'R'); } key(t + 0.25 + 2 * MIN_T, CARRY); t += 0.25 + 2 * MIN_T; }
     // (rubbing it up)
     const rub = Math.min(st.rub * (0.75 + 0.5 * r(3)), Math.max(0, left() - 1.0));
-    if (rub > 0.25) { hold(t + 0.15, 'both'); const n = Math.max(2, Math.round(rub / 0.18)); for (let i = 0; i <= n; i++) key(t + 0.15 + (rub * i) / n, RUB[(i + j) % 3]); t += 0.15 + rub; hold(t + 0.1, 'R'); }
+    if (rub > 0.25) { hold(t + 0.15, 'both'); const n = Math.max(1, Math.round(rub / MIN_T)); for (let i = 0; i <= n; i++) key(t + 0.15 + (rub * i) / n, RUB[(i + j) % 3]); t += 0.15 + rub; hold(t + 0.1, 'R'); }
     // (in for the call: lean in, a nod; now and then one shaken off first, a second look)
     if (left() > 0.55) {
       const tl = t + Math.min(0.3, left() * 0.25); key(tl, LOOKIN); hold(tl, 'R'); let tn = tl + Math.min(0.35, left() * 0.25);
-      if (r(4) < st.shake && left() > 1.3) { key(tn, shaken(LOOKIN, 9)); key(tn + 0.12, shaken(LOOKIN, -9)); key(tn + 0.24, shaken(LOOKIN, 6)); key(tn + 0.36, LOOKIN); tn += 0.5; }
-      key(tn, nodded(LOOKIN, 8)); key(tn + 0.14, nodded(LOOKIN, -4)); key(tn + 0.26, LOOKIN); t = tn + 0.26;
+      if (r(4) < st.shake && left() > 2.2) { key(tn, shaken(LOOKIN, 9)); key(tn + MIN_T, shaken(LOOKIN, -9)); key(tn + 2 * MIN_T, LOOKIN); tn += 3 * MIN_T; }
+      if (left() > (tn - t) + 2 * MIN_T + 0.2) { key(tn, nodded(LOOKIN, 8)); key(tn + MIN_T, nodded(LOOKIN, -3)); key(tn + 2 * MIN_T, LOOKIN); t = tn + 2 * MIN_T; } else { key(tn, nodded(LOOKIN, 6)); t = tn; } // (a nod: down and up, eight frames each way)
     }
     // (a runner who might go: looked at over the shoulder, held a moment, once or twice; then quick to the plate)
-    if (p.check && left() > 0.5) { const n = left() > 1.3 && r(5) < 0.5 ? 2 : 1; for (let i = 0; i < n; i++) { key(t + 0.18, checked(P.set, p.check)); key(t + 0.42, checked(P.set, p.check, 1.05)); key(t + 0.6, P.set); t += 0.6; } }
+    if (p.check && left() > 0.5) { const n = left() > 1.3 && r(5) < 0.5 ? 2 : 1; for (let i = 0; i < n; i++) { if (left() < 3 * MIN_T + 0.1) break; key(t + MIN_T, checked(P.set, p.check)); key(t + 2 * MIN_T, checked(P.set, p.check, 1.05)); key(t + 3 * MIN_T, P.set); t += 3 * MIN_T; } }
     // ---- the set: both hands on it at the belt, still a moment, the weight into the front foot ----
     hold(Math.min(t + 0.1, tSet), 'both'); key(Math.max(t + 0.12, tSet), P.set); key(Math.max(t + 0.2, tSet + (p.quick ? 0.06 : st.hold * 0.6)), { ...P.set, spine: { flex: P.set.spine.flex + 3 }, knee: { flex: 36 }, hip: { flex: 37 } });
     // ---- the approach and the roll (the steps by the approach's length, as rollFrom has it), in time to tR ----
@@ -130,17 +141,17 @@ export function rollerMove(plan, build = BUILDS.kickball) {
     for (let i = 0; i < n; i++) { const s = (n - 1 - i) % 2 === 0 ? 'L' : 'R'; foot(s, land[i], xs[i], s === 'L' ? -0.8 - 0.4 * (i < n - 1) : 1.1, 0); }
     const rel = sited(sp(P.rel), body); rel.root = { ...rel.root, y: rel.root.y - lerp(p.del === 0 ? 0.1 : 0.05, p.del === 0 ? 0.06 : 0.03, p.k) * M };
     const xLast = xs[n - 1], xBack = n > 1 ? xs[n - 2] : x;
-    key(w - A - 0.05, P.set); key(w - A * 0.75, P.push); key(w - A * 0.5, P.drop); key(w - STRIDE_T - dt * 0.15, P.top); key(w - STRIDE_T * 0.5, P.down); keys.push([w, rel]); key(w + THRU, P.thru); key(w + THRU + 0.48, P.after);
+    acts.push([w - A - 0.05, w + THRU + 0.48]); key(w - A - 0.05, P.set); key(w - A * 0.75, P.push); key(w - A * 0.5, P.drop); key(w - STRIDE_T - dt * 0.15, P.top); key(w - STRIDE_T * 0.5, P.down); keys.push([w, rel]); key(w + THRU, P.thru); key(w + THRU + 0.48, P.after);
     rootAt(w - A, x + 0.15); land.slice(0, -1).forEach((tl, i) => rootAt(tl, (xs[i] + (i ? xs[i - 1] : x)) / 2)); rootAt(w - STRIDE_T, xBack + stride * 0.35); rootAt(w, xBack + stride * 0.55); rootAt(w + THRU, xBack + stride * 0.7);
     hold(w - A * 0.55, 'R'); hold(w, null);
     // (the back foot up behind and through to beside the front one; down into fielding ready)
     foot('R', w + 0.62, xLast + 1.6, 1.4, 0); rootAt(w + THRU + 0.48, xLast + 0.6); x = xLast + 0.6;
-    const tEnd = (plan.pitches[j + 1]?.tK ?? plan.t1) - 0.6, tr = w + THRU + 0.48;
+    const tr = w + THRU + 0.48, tEnd = Math.min((plan.pitches[j + 1]?.tK ?? plan.t1) - 0.6, plan.pitches[j + 1] ? tr + MIN_T + 0.1 : Infinity); // (a moment to see it to the plate, then back up the strip) // (a moment in ready to see it to the plate, then back up the strip while the ball comes back)
     // (ready, the weight moving, never a still: three shapes in turn, each held a different time)
-    for (let q = 0, tt = tr + 0.3; tt < tEnd; q++, tt += 0.34 + 0.2 * r(10 + q)) key(tt, READY[(q + j) % 3]);
+    for (let q = 0, tt = tr + MIN_T; tt < tEnd; q++, tt += MIN_T + 0.04 + 0.2 * r(10 + q)) key(tt, READY[(q + j) % 3]);
     t = Math.max(tr, tEnd);
   });
-  tidy(keys, root, prints);
+  tidy(keys, root, prints, acts);
   const mv = move({ body, keys, root, prints, lift: 1.4 });
   holds.sort((a, b) => a[0] - b[0]);
   const handAt = (T) => { let h = holds[0]?.[1] ?? null; for (const [tt, v] of holds) { if (tt > T) break; h = v; } return h === 'R' || h === 'L' ? (hand === 'R' ? h : h === 'R' ? 'L' : 'R') : h; };
@@ -180,7 +191,9 @@ export function plateOf(B, i, sd, o = {}) {
 // manner, never the same twice running), stepped back in, and the stance's weight never still (three shapes in turn,
 // a bounce on the toes as the roller sets, sinking into the load as the approach starts).
 const KD = 35, KTH = (KD * Math.PI) / 180, KU = [Math.cos(KTH), Math.sin(KTH)], KN = [-KU[1], KU[0]];
-const KS0 = [KICK_AT[0] - 1.25 * M * KU[0], KICK_AT[1] - 1.25 * M * KU[1]], kAlong = (d, side) => [KS0[0] + KU[0] * d + KN[0] * side, KS0[1] + KU[1] * d + KN[1] * side];
+const KS0 = [KICK_AT[0] - 1.25 * M * KU[0], KICK_AT[1] - 1.25 * M * KU[1]];
+export const KICK_HOME = KS0; // (where the kicker stands in the box, the kick's own space, right-foot terms)
+const kAlong = (d, side) => [KS0[0] + KU[0] * d + KN[0] * side, KS0[1] + KU[1] * d + KN[1] * side];
 // (stood about out of the box: upright, hands on the hips; the head down the line to third; a practice swing, back and through)
 const K_OUT = { spine: { flex: 4 }, look: { flex: -4, twist: 8 }, hip: { flex: 6 }, knee: { flex: 8 }, shoulder: { L: { flex: -10, abd: 30, rot: -30 }, R: { flex: -10, abd: 30, rot: -30 } }, elbow: { flex: 100 }, hand: 'relaxed' };
 const K_COACH = { spine: { flex: 2, twist: 14 }, look: { flex: -2, twist: 50 }, hip: { flex: 6 }, knee: { flex: 10 }, shoulder: { L: { flex: -10, abd: 30, rot: -30 }, R: { flex: 4, abd: 12 } }, elbow: { L: { flex: 100 }, R: { flex: 30 } }, hand: 'relaxed' };
@@ -196,49 +209,79 @@ const LOAD = { spine: { flex: 24, side: 4 }, look: { flex: -20 }, hip: { flex: 4
 // o: { t0, t1 (the next kick's start, its stance), foot, from: 'walk' | 'take' | 'kick' | 'foul' | 'miss', at: [x, z] where the
 // hips were left (kick frame, right-foot terms), feet: { K: [x, z], S: [x, z] } where the kicking and the support foot were,
 // yaw: which way they faced (degrees, right-foot terms), seed, out: whether to step out of the box, gather: the approach's start }
+// A move stood somewhere else on the ground: the whole body and its planted feet moved by {dx, dz} (world feet), the
+// same move otherwise (the kick met where this ball comes, the box moved with it)
+export function shiftPose(o, off) {
+  if (!o?.rig || !off || (!off.dx && !off.dz)) return o; const R = o.rig, q = o.slice(); Object.assign(q, o);
+  const downs = R.downs ? Object.fromEntries(Object.entries(R.downs).map(([k, h]) => [k, [h[0] + off.dx, h[1], h[2] + off.dz]])) : R.downs;
+  q.rig = { ...R, root: { ...R.root, x: (R.root?.x ?? 0) + off.dx, z: (R.root?.z ?? 0) + off.dz }, downs };
+  return q;
+}
+const SHIFTS = new WeakMap();
+export function shifted(fn, off) {
+  if (!off || (!off.dx && !off.dz)) return fn; let m = SHIFTS.get(fn); if (!m) SHIFTS.set(fn, (m = new Map())); const k = `${off.dx.toFixed(3)},${off.dz.toFixed(3)}`;
+  let f = m.get(k); if (!f) { f = typeof fn === 'function' ? Object.assign((T) => shiftPose(fn(T), off), { rig: true }) : shiftPose(fn, off); m.set(k, f); } return f;
+}
+// The shortest any change of pose takes, and any loop's beat (8 frames at 24: a pose given less cannot ease in, settle
+// or be read, AN-0)
+export const MIN_T = 8 / 24 + 0.005;
 export function kickerRoutine(o, build = BUILDS.kickball) {
   const body = bodyOf('kickball'), foot = o.foot, sg = foot === 'R' ? 1 : -1, sup = foot === 'R' ? 'L' : 'R', P = kickPoses('line');
   const sp = (s, yaw) => { const q = pose(foot === 'R' ? s : mirrored(s)); q.root = { ...(q.root || {}), yaw: yaw * sg }; return q; };
   const keys = [], root = [], prints = { [foot]: [], [sup]: [] }, r = (n) => hsh((o.seed ?? 0) * 13 + n);
   const key = (t, spec, yaw) => keys.push([t, sp(spec, yaw)]);
   const rootAt = (t, xz) => root.push([t, xz[0], xz[1] * sg]);
-  const put = (f, land, xz, yaw) => { const ps = prints[f]; if (ps.length) ps[ps.length - 1][1] = Math.min(ps[ps.length - 1][1], land - 0.2); ps.push([land, 99, xz[0], xz[1] * sg, false, yaw * sg]); };
-  const sK = kAlong(0, 0.15 * M), sS = kAlong(0, -0.15 * M), home = kAlong(0, 0), Y = -KD;
+  const put = (f, land, xz, yaw, swing = MIN_T) => { const ps = prints[f]; if (ps.length) ps[ps.length - 1][1] = Math.min(ps[ps.length - 1][1], Math.max(land - swing, ps[ps.length - 1][0] + 0.05)); ps.push([land, 1e9, xz[0], xz[1] * sg, false, yaw * sg]); }; // (a foot in the air eight frames at least: lifted, carried, set down)
+  // (the box moved for this kick: where the ball comes decides where they stand to kick it (off1), and where they start
+  // is where the last kick left them (off0); world feet {dx, dz}, here in right-foot terms. Every change of place is
+  // walked: steps, never a slide)
+  const at = (xz, off) => [xz[0] + (off?.dx ?? 0), xz[1] + (off?.dz ?? 0) * sg];
+  const sK = at(kAlong(0, 0.15 * M), o.off1), sS = at(kAlong(0, -0.15 * M), o.off1), home = at(kAlong(0, 0), o.off1), Y = -KD;
+  const start = o.at ? at(o.at, o.off0) : at(kAlong(0, 0), o.off0), fK = o.feet?.K ? at(o.feet.K, o.off0) : at(kAlong(0, 0.15 * M), o.off0), fS = o.feet?.S ? at(o.feet.S, o.off0) : at(kAlong(0, -0.15 * M), o.off0);
+  const faceTo = (a, b) => (Math.atan2(-(b[1] - a[1]), b[0] - a[0]) * 180) / Math.PI; // (the way from a to b, as a yaw in right-foot terms)
   let t = o.t0, yaw = o.yaw ?? Y;
-  put(foot, t - 9, o.feet?.K ?? sK, yaw); put(sup, t - 9, o.feet?.S ?? sS, yaw); rootAt(t, o.at ?? home);
+  put(foot, t - 9, fK, yaw); put(sup, t - 9, fS, yaw); rootAt(t, start);
   const T1 = o.t1, set0 = T1 - 0.05;
-  // (out of the follow-through, the kick's own end, or the take's: up and steadied)
-  if (o.from === 'kick' || o.from === 'foul' || o.from === 'miss') { key(t, K_WALK, yaw); key(t + 0.25, o.from === 'miss' ? { ...K_DIRT, look: { flex: -6, twist: 10 } } : K_WATCH, yaw); key(t + 0.7, o.from === 'foul' ? { ...K_WATCH, look: { flex: 30, twist: 40 } } : K_OUT, yaw); t += 0.8; }
-  else if (o.from === 'take') { key(t, P.set, yaw); key(t + 0.3, { ...P.set, look: { flex: -4, twist: -30 } }, yaw); t += 0.4; }
+  // (out of the follow-through, the kick's own end, or the take's: up and steadied, each pose its full time)
+  if (o.from === 'kick' || o.from === 'foul' || o.from === 'miss') { key(t, K_WALK, yaw); key(t + 0.36, o.from === 'miss' ? { ...K_DIRT, look: { flex: -6, twist: 10 } } : K_WATCH, yaw); key(t + 0.76, o.from === 'foul' ? { ...K_WATCH, look: { flex: 30, twist: 40 } } : K_OUT, yaw); t += 0.8; }
+  else if (o.from === 'take') { key(t, P.set, yaw); key(t + 0.36, { ...P.set, look: { flex: -4, twist: -30 } }, yaw); t += 0.4; }
   else key(t, K_WALK, yaw);
   const room = set0 - t;
-  // (walked back to the box from where the kick took them, turned to face it, a step or two at a time; or, out of a
-  // take, a step back out of it and in again)
-  const far = Math.hypot((o.at ?? home)[0] - home[0], (o.at ?? home)[1] - home[1]);
-  const away = kAlong(-0.75 * M, -0.35 * M), stepOut = o.out !== false && room > 2.2;
-  const go = (to, tA, tB, face) => { // (two or more steps from where they are to `to`, facing `face`)
-    const n = Math.max(2, Math.round(Math.hypot(to[0] - (root.at(-1)[1]), to[1] - root.at(-1)[2] * sg) / (0.55 * M))), dt = (tB - tA) / n, from = [root.at(-1)[1], root.at(-1)[2] * sg];
-    for (let i = 1; i <= n; i++) { const f = i % 2 ? sup : foot, u = i / n, at = [from[0] + (to[0] - from[0]) * u, from[1] + (to[1] - from[1]) * u], side = (f === foot ? 0.15 : -0.15) * M; put(f, tA + dt * i, [at[0] + KN[0] * side, at[1] + KN[1] * side], face); rootAt(tA + dt * (i - 0.5), [from[0] + (to[0] - from[0]) * (u - 0.5 / n), from[1] + (to[1] - from[1]) * (u - 0.5 / n)]); key(tA + dt * (i - 0.5), K_WALK, face); }
-    rootAt(tB, to); return tB;
+  // (walked from where they are to `to`, a step at a time, facing the way they go; the hips over the feet)
+  const go = (to, tA, tB, face) => {
+    const from = [root.at(-1)[1], root.at(-1)[2] * sg], n = Math.max(2, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / (0.55 * M))), dt = Math.max(MIN_T, (tB - tA) / n);
+    for (let i = 1; i <= n; i++) { const f = i % 2 ? sup : foot, u = i / n, p = [from[0] + (to[0] - from[0]) * u, from[1] + (to[1] - from[1]) * u], side = (f === foot ? 0.15 : -0.15) * M; put(f, tA + dt * i, [p[0] + KN[0] * side, p[1] + KN[1] * side], face, Math.max(MIN_T, Math.min(0.85 * dt, 0.6))); rootAt(tA + dt * (i - 0.5), [from[0] + (to[0] - from[0]) * (u - 0.5 / n), from[1] + (to[1] - from[1]) * (u - 0.5 / n)]); }
+    rootAt(tA + dt * n, to); return tA + dt * n;
   };
-  if (far > 0.4 * M && room > 1) { const tb = t + Math.min(room * 0.45, 0.45 + far / (1.2 * M)); key(t + 0.2, K_WALK, 160); t = go(stepOut ? away : home, t + 0.25, tb, 160); key(t + 0.05, K_OUT, stepOut ? 120 : Y); t += 0.2; }
-  else if (stepOut) { key(t + 0.15, K_WALK, 120); t = go(away, t + 0.2, t + 0.95, 120); key(t + 0.05, K_OUT, 110); t += 0.15; }
+  const far = Math.hypot(start[0] - home[0], start[1] - home[1]);
+  const away = at(kAlong(-0.75 * M, -0.35 * M), o.off1), IN = 2 * MIN_T + 0.15; // (back into the box: two steps and the turn)
+  // (out of the box only with the time to do it all at its own pace: out, something of their own, in, and the stance)
+  const stepOut = o.out !== false && room > 0.95 + IN + 1.3;
+  if (far > 0.4 * M && room > IN + 0.9) { // (a long way: walked, turned the way they go)
+    const to = stepOut ? away : home, f = faceTo(start, to), tb = Math.min(t + 0.36 + far / (1.25 * M), set0 - IN - 0.6);
+    key(t + 0.36, K_WALK, f); t = go(to, t + 0.36, tb, f); key(t + MIN_T, K_OUT, stepOut ? 120 : Y); t += MIN_T; }
+  else if (stepOut) { const f = faceTo(start, away); key(t + MIN_T, K_WALK, f); t = go(away, t + MIN_T, t + 1.05, f); key(t + MIN_T, K_OUT, 110); t += MIN_T; }
   // (a moment out of the box, as long as there is: something of their own, never the same twice running)
-  if (stepOut && set0 - t > 1.6) {
-    const acts = [[K_COACH, K_OUT], [K_BACK, K_THRU, K_BACK, K_THRU], [K_DIRT, K_OUT], [K_OUT, K_COACH]], a = acts[Math.floor(r(1) * acts.length)], dt = Math.min(0.42, (set0 - t - 1.2) / a.length);
-    // (a practice swing lifts the kicking foot off its print and swings it as the keys have it, then sets it down again)
-    const swing = a.includes(K_THRU); if (swing) { const ps = prints[foot], lastP = ps[ps.length - 1]; lastP[1] = t + dt * 0.6; lastP[4] = true; ps.push([t + dt * a.length + 0.05, 99, lastP[2], lastP[3], false, lastP[5]]); }
-    a.forEach((A, i) => key(t + dt * (i + 1), A, A === K_COACH ? 100 : 110)); t += dt * a.length + 0.1;
+  if (stepOut && set0 - t > IN + 0.7 + 2 * MIN_T) {
+    const acts = [[K_COACH, K_OUT], [K_BACK, K_THRU, K_BACK, K_THRU], [K_DIRT, K_OUT], [K_OUT, K_COACH]], a = acts[Math.floor(r(1) * acts.length)], dt = Math.max(MIN_T, Math.min(0.48, (set0 - t - IN - 0.7) / a.length));
+    if (t + dt * a.length < set0 - IN - 0.6) {
+      // (a practice swing lifts the kicking foot off its print and swings it as the keys have it, then sets it down again)
+      const swing = a.includes(K_THRU); if (swing) { const ps = prints[foot], lastP = ps[ps.length - 1]; lastP[1] = t + dt * 0.6; lastP[4] = true; lastP[6] = MIN_T; lastP[7] = MIN_T; ps.push([t + dt * a.length + 0.05, 1e9, lastP[2], lastP[3], false, lastP[5]]); }
+      a.forEach((A, i) => key(t + dt * (i + 1), A, A === K_COACH ? 100 : 110)); t += dt * a.length + 0.1; }
   }
-  // (back into the box: the support foot first, then the kicking foot, turned into the stance)
-  if (stepOut || far > 0.4 * M) { const tin = Math.max(t + 0.5, Math.min(set0 - 0.6, t + 0.9)), was = [root.at(-1)[1], root.at(-1)[2] * sg]; rootAt(t, was); key(t + 0.15, K_WALK, 40); put(sup, t + 0.45, sS, Y); rootAt(t + 0.45, [(was[0] + home[0]) / 2, (was[1] + home[1]) / 2]); put(foot, tin, sK, Y); rootAt(tin, home); key(tin, P.set, Y); t = tin; } // (the hips over the feet: held where they are until the first step goes, half way as it lands)
-  // (the stance: never still. Three shapes, each held its own while, to the moment the kick's own move takes over; the
-  // load as the roller comes)
+  // (back into the box: the support foot first, then the kicking foot, turned into the stance; or, already there but
+  // the ball coming in somewhere else, a shuffle step across to it: the support foot, then the kicking foot)
+  const was = [root.at(-1)[1], root.at(-1)[2] * sg], shift = Math.hypot(was[0] - home[0], was[1] - home[1]);
+  if (stepOut || far > 0.4 * M || shift > 0.04 * M) {
+    const t1 = Math.max(t + 0.15, Math.min(set0 - 0.45 - IN, t + 0.3)), tS = t1 + MIN_T, tin = tS + MIN_T;
+    rootAt(t, was); key(t1, shift > 0.4 * M ? K_WALK : P.setB, shift > 0.4 * M ? 40 : Y); put(sup, tS, sS, Y); rootAt(tS, [(was[0] + home[0]) / 2, (was[1] + home[1]) / 2]); put(foot, tin, sK, Y); rootAt(tin, home); key(tin, P.set, Y); t = tin; }
+  // (the stance: never still. Three shapes, each held its own while (never under eight frames), to the moment the kick's
+  // own move takes over; the load as the roller comes)
   // (big enough to be seen from the roller's end: on the balls of the feet, sunk, the weight over one foot then the
   // other, the arms working)
   const ST = [{ ...P.set, hip: { flex: 26 }, knee: { flex: 22 } }, { ...P.setB, spine: { flex: 30, side: 8 }, hip: { L: { flex: 52 }, R: { flex: 40 } }, knee: { L: { flex: 56 }, R: { flex: 40 } }, shoulder: { L: { flex: 40, abd: 30 }, R: { flex: 10, abd: 30 } } }, { ...setC(P), spine: { flex: 16, side: -8, twist: 10 }, shoulder: { L: { flex: 6, abd: 34 }, R: { flex: 44, abd: 24 } }, elbow: { L: { flex: 30 }, R: { flex: 80 } } }];
-  for (let q = 0; t < set0 - 0.35; q++) { t += 0.32 + 0.28 * r(10 + q); if (t >= set0 - 0.35) break; key(t, ST[q % 3], Y); }
-  key(Math.max(t + 0.1, set0 - 0.3), LOAD, Y); key(set0 + 0.05, P.set, Y); rootAt(set0, home);
+  for (let q = 0; ; q++) { const n = t + 0.38 + 0.3 * r(10 + q); if (n > set0 - 2 * MIN_T) break; t = n; key(t, ST[q % 3], Y); }
+  key(Math.max(t + MIN_T, set0 - MIN_T), LOAD, Y); key(Math.max(t + 2 * MIN_T, set0 + 0.05), P.set, Y); rootAt(set0, home);
   tidy(keys, root, prints);
   const mv = move({ body, keys, root, prints, lift: 1.1 });
   return (T) => toOld(mv(T), body, build);
@@ -255,14 +298,16 @@ export function kickerPose(name, foot, yaw = -KD) { const q = pose(foot === 'R' 
 // A take (AN-0, AN-6): the load as the roll comes, the start of the step (the kicking foot up and put down again a touch
 // ahead), checked, the head round after it into the catcher's hands, and the weight back into the stance. tc: when the
 // roll gets to them.
+export const TAKE_START = 0.97; // (a take's move starts this long before the roll reaches the plate)
 export function kickerTake(tc, foot, pace = 1, build = BUILDS.kickball) {
   const body = bodyOf('kickball'), P = kickPoses('line'), sg = foot === 'R' ? 1 : -1, sup = foot === 'R' ? 'L' : 'R', q = (t) => tc + t * pace;
   const sp = (s, yaw = -KD) => { const o = pose(foot === 'R' ? s : mirrored(s)); o.root = { ...(o.root || {}), yaw: yaw * sg }; return o; };
   const sK = kAlong(0, 0.15 * M), sS = kAlong(0, -0.15 * M), home = kAlong(0, 0), fwd = kAlong(0.12 * M, 0.15 * M);
   const look = (tw, fl = -6) => ({ ...P.set, spine: { flex: 12, twist: tw * 0.3 }, look: { flex: fl, twist: tw } });
-  const keys = [[q(-0.62), sp(P.set)], [q(-0.42), sp(LOAD)], [q(-0.24), sp(P.step)], [q(-0.06), sp({ ...P.set, spine: { flex: 8 }, look: { flex: -4, twist: -16 } })], [q(0.14), sp(look(-48))], [q(0.45), sp(look(-60, -14))], [q(0.85), sp(look(-26))], [q(1.2), sp(P.set)]];
-  const root = [[q(-0.62), home[0], home[1] * sg], [q(-0.42), home[0] - 0.08 * M, home[1] * sg], [q(-0.1), home[0] + 0.07 * M, home[1] * sg], [q(0.5), home[0] + 0.04 * M, home[1] * sg], [q(1.2), home[0], home[1] * sg]];
-  const prints = { [foot]: [[q(-9), q(-0.32), sK[0], sK[1] * sg, false, -KD * sg], [q(-0.08), q(0.7), fwd[0], fwd[1] * sg, false, -KD * sg], [q(1.0), 99, sK[0], sK[1] * sg, false, -KD * sg]], [sup]: [[q(-9), 99, sS[0], sS[1] * sg, false, -KD * sg]] };
+  // (each change its eight frames and more: TAKE_START before the roll gets there the set, the load, the step started)
+  const keys = [[q(-TAKE_START), sp(P.set)], [q(-0.62), sp(LOAD)], [q(-0.27), sp(P.step)], [q(0.08), sp({ ...P.set, spine: { flex: 8 }, look: { flex: -30, twist: -40 } })], [q(0.45), sp(look(-60, -14))], [q(0.85), sp(look(-26))], [q(1.2), sp(P.set)]];
+  const root = [[q(-TAKE_START), home[0], home[1] * sg], [q(-0.62), home[0] - 0.08 * M, home[1] * sg], [q(-0.1), home[0] + 0.07 * M, home[1] * sg], [q(0.5), home[0] + 0.04 * M, home[1] * sg], [q(1.2), home[0], home[1] * sg]];
+  const prints = { [foot]: [[q(-9), q(-0.46), sK[0], sK[1] * sg, false, -KD * sg], [q(-0.08), q(0.62), fwd[0], fwd[1] * sg, false, -KD * sg], [q(1.0), 1e9, sK[0], sK[1] * sg, false, -KD * sg]], [sup]: [[q(-9), 1e9, sS[0], sS[1] * sg, false, -KD * sg]] };
   const mv = move({ body, keys, root, prints, lift: 0.8 });
   return (T) => toOld(mv(T), body, build);
 }
