@@ -219,7 +219,7 @@ ok(HL.SPORTS.some((sp) => HL.legacyOf(sp).length), 'HL-6 the games shown went to
     seg.draw(out, 0.2, 0.2); const atSpeed = seen.slice(); seen.length = 0; seg.draw(out, seg.dur - 0.1, 1);
     const has = (L, w) => L.some((x) => x.includes(w)), SM = t('tv.hl.slowmo').toUpperCase(), CL = t('tv.status.classic').toUpperCase();
     ok(atSpeed.includes(CL) && !has(atSpeed, SM) && has(seen, SM) && seen.includes(CL), `HL-14 ${sp}: a classic: close up at speed, then slowed, marked Classic`);
-    seen.length = 0; HC.clipSeg(g.ch, m, 'X').draw(out, 1e3, 1); ok(!HL.replayOf(m).slow || seen.includes(t('tv.status.replay').toUpperCase()) || seen.includes(SM), `HL-14 ${sp}: a replay's close-up is marked Replay (slowed: Slow mo)`);
+    seen.length = 0; { const cs = HC.clipSeg(g.ch, m, 'X'); cs.draw(out, cs.dur - 0.05, 1); } /* (inside the clip: its slowed close-up's last moment) */ ok(!HL.replayOf(m).slow || seen.includes(t('tv.status.replay').toUpperCase()) || seen.includes(SM), `HL-14 ${sp}: a replay's close-up is marked Replay (slowed: Slow mo)`);
   }
   const all = HC.classicsOf(null, 8, 6); ok(all.length > 1 && new Set(all.map((x) => x.e.m.sport)).size > 1 && HC.classicsReel(null, 6).every((c) => c.kind === 'classic'), `HL-14 a reel of the classics of all Paradise Sports (${all.map((x) => x.e.m.sport)})`); }
 
