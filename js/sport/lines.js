@@ -94,7 +94,7 @@ function lineFor(stat, mean) {
 // what a sport's side is known for (T2), and its players' (T3), with the least a player must average for it to be a prop
 const SIDE = { globall: ['goals', 'shots'], kickball: ['h', 'hr', 'so'], dribblehoops: ['tpm', 'pts', 'reb'], packing: [], gridiron: ['td', 'ryd', 'pyd', 'sk', 'pick'] };
 const HEAD = { globall: 'goals', kickball: 'hr', dribblehoops: 'tpm', packing: 'takedowns', gridiron: 'td' };
-const MIN = { goals: 0.22, shots: 1.6, assists: 0.25, saves: 2, tackles: 99, h: 1.3, hr: 0.25, rbi: 0.6, so: 0.55, k: 3, pts: 7, tpm: 1, reb: 4.5, ast: 3, stl: 1.5, takedowns: 0.5, escapes: 0.8, holds: 0.5,
+const MIN = { goals: 0.22, shots: 1.6, assists: 0.25, saves: 2, tackles: 99, h: 1.3, hr: 0.25, rbi: 0.6, so: 0.55, k: 3, pts: 7, tpm: 1, reb: 4.5, ast: 3, stl: 1.5, takedowns: 0.5, escapes: 0.8, holds: 0.5, counters: 0.5, outs: 0.35,
   pyd: 140, ptd: 0.9, int: 0.6, ryd: 40, rtd: 0.4, rec: 2.5, cyd: 35, ctd: 0.35, tkl: 4, sk: 0.5, pick: 0.3, fgm: 0.9 };
 // a stat counted as the sum of others (Grid Iron's touchdowns: run in and caught; a pass thrown for one is the catch's)
 const PARTS = { td: ['rtd', 'ctd'] };
@@ -115,7 +115,7 @@ export function propsOf(sport, p, who = {}, o = {}) {
   const sideMean = (i, st) => statOf(tl(i), st) * leanOf(st, win[i]) || 0;
   const head = HEAD[sport];
   add({ id: head, tier: 2, group: 'game', stat: head, side: null, player: null, mean: sideMean(0, head) + sideMean(1, head) });
-  if (sport === 'packing') for (const st of ['escapes', 'holds']) add({ id: st, tier: 2, group: 'game', stat: st, side: null, player: null, mean: sideMean(0, st) + sideMean(1, st) });
+  if (sport === 'packing') for (const st of ['escapes', 'holds', 'counters', 'outs']) add({ id: st, tier: 2, group: 'game', stat: st, side: null, player: null, mean: sideMean(0, st) + sideMean(1, st) });
   const sc = [[], []]; for (const i of [0, 1]) { for (const st of SIDE[sport]) if (sideMean(i, st) > 0.3) sc[i].push({ i, st, r: R() + (st === head ? 0.25 : 0) }); sc[i].sort((a, b) => b.r - a.r); }
   const first = R() < 0.5 ? 0 : 1;
   for (let k = 0; k < Math.max(sc[0].length, sc[1].length); k++) for (const i of [first, 1 - first]) { const c = sc[i][k]; if (c) add({ id: `${c.st}${c.i}`, tier: 2, group: 'game', stat: c.st, side: c.i, player: null, mean: sideMean(c.i, c.st) }); }
@@ -124,7 +124,7 @@ export function propsOf(sport, p, who = {}, o = {}) {
   const per = [[], []];
   for (const i of [0, 1]) {
     const list = [];
-    if (sport === 'packing') { const nm = who.names?.[i]; if (nm) for (const st of ['takedowns', 'escapes', 'holds']) { const m = F.playerLine('packing', 0, nm, season)[st] * leanOf(st, win[i]); if (m >= MIN[st]) list.push({ name: nm, st, m, w: 1 + R() }); } }
+    if (sport === 'packing') { const nm = who.names?.[i]; if (nm) for (const st of ['takedowns', 'escapes', 'holds', 'counters']) { const m = F.playerLine('packing', 0, nm, season)[st] * leanOf(st, win[i]); if (m >= MIN[st]) list.push({ name: nm, st, m, w: 1 + R() }); } }
     else for (const pl of F.squadOf(sport, ids[i])) {
       const L = F.playerLine(sport, ids[i], pl.name, season); if (!L.base && !L.gp) continue;
       const avg = F.leagueAvg(sport, F.posOf(sport, ids[i], pl.name));

@@ -156,6 +156,37 @@ bets it takes past the plain win, and the numbers those bets are named by). `npm
 | SB-9 | The bets' numbers are tuned: FastCar's podium and winnings places, Globall's winning margin, Kickball's two margins in runs, DribbleHoops' two in points. The bets land by them, are priced by them and are named by them on the board ("Top 6", "to win by 3 or more"). | Auto |
 | SB-10 | Every one of these settings has a hover. | Auto |
 
+## Stage 5 — Circling, PAST, ring-outs, tournaments (10 December 2026)
+
+The match rebuilt around phases and the packers' PAST stats; the league made of tournaments; the bets cut to the
+winner plus stat parlays. Rules in `js/sport/packing.js`, the league in `js/sport/packleague.js`, the drawing in
+`js/ui/channels/packing.js`; every state is listed in `docs/PACKING-STATES.md` (section 10). Checked by `tests/packing.mjs`.
+
+| ID | Requirement | How it is checked |
+| --- | --- | --- |
+| CR-1 | **Circling (phase 0).** Before every first contact both packers pick a way to move: speed (forward), agility (back), power (body lowered), technique (round). No matchup: the stats do not touch it. Each way has one win, one loss and two no-matches: the same way is circling (both speed run past each other, both power never close, both technique and both agility circle the same way); agility–speed and power–technique each move as they meant to. Power counters speed, technique counters agility, agility catches power's escape, speed catches technique's. The winner is the aggressor. After five no-matches the referee calls one in. | Auto |
+| CR-2 | Each circling exchange is a beat, animated by the way picked: speed darts in (sunk back first, stretched through, carried past, settled); agility springs back (crouch, off the mat, heavy landing); power sinks low and stays down; technique steps round, turned toward the camera. Both speed cross and turn; the winner's move is bigger. | Lab |
+| CR-3 | **First contact** (the first of three PAST checks): the aggressor grabs the arm (agility), the leg (speed), the waist (power) or the head (technique). The defender's answer: the same element, the grab is in; the grab's counter (technique v arm, power v leg, speed v waist, agility v head), the defender takes it over into their own grip of that part; either other element, an escape back to circling. Counters drawn by element: technique sits through and takes the head; power drives the leg back and pulls the grabber's waist round past; speed spins behind; agility ducks under. | Auto, Lab |
+| CR-4 | **Phase 2 on.** The grip is set; the holder is the aggressor (holds and finishes as before). The held packer can't answer with the element of the part held. Escapes out of the arm untwist on the way down and turn to face; out of the leg, the leg driven back, the grabber twisted away as they switch places. | Auto, Lab |
+| PA-1 | **PAST checks.** When the aggressor's stat in the element the defender answered with is higher, it goes a step the aggressor's way: a counter is only an escape, an escape is caught (the aggressor goes on a phase). Equal or lower, unchanged. The aggressor never loses picking what the defender picks. A defender shies from answering where they are weaker (`pastWary`). | Auto |
+| PA-2 | Every packer has PAST stats 1–10: one strong (7–9), one weak (1–3), two middle (4–6). Twelve to a weight class, one of every animal, and in each class every strong-and-weak pairing once: nobody unbeatable, some mismatches. Shown on the packer's card. | Auto |
+| OR-1 | **Out of the ring.** An escaper backs off and the aggressor closes the gap; circling moves the pair too. A packer whose body goes past the ring's edge gives the other a point (`ptsRingOut`), and both go back to the middle. | Auto |
+| OR-2 | The ring-out is animated: backed over the line, balance lost, arms flung, caught; the other packer comes up tall; then both walk back and set apart again. | Lab |
+| AN-26 | **Keyed motion.** The new moves are keyed in time with anticipation, squash and stretch (about the feet, widening as it squashes so volume reads as kept), follow-through and settle, turning rather than flipping, stepped at 24 frames a second like every beat; idles keep everyone moving between keys. (The packers' figures are not logged for `tools/anim-states.mjs`: checked by eye with `tools/beat-review.mjs packing match/circle …`.) | Lab |
+| LG-1 | **The league is only tournaments.** A season is `tournaments` (4) tournaments then `offStages` (10) stages off with no bouts (the Book shows no Prize Packing then). The league's clock is the stage: a floor of a day. | Auto |
+| LG-2 | Each tournament opens with a round robin in every class: eleven rounds, everyone wrestling everyone once, for seeding. | Auto |
+| LG-3 | The worst four by record are out; the best eight go into a double-elimination ladder (1v8, 4v5, 2v7, 3v6; the losers' side crossed over; a grand final, reset if the losers' side wins it). | Auto |
+| LG-4 | A new floor wrestles the league up to today's stage (each bout a match played from its own seed, records and streaks moving on); today's bouts are the Book's card, one per class, the stage named on the board. A bout watched on a TV counts as the TV played it. | Auto |
+| BT-1 | **The bet on a packer** is to win, with the match's stats and the packers' stats (takedowns, escapes, holds, counters, ring-outs) on top as a parlay on the one ticket. One ticket a match, never past the wallet's ticket limit. (Finish, round and spread bets switched off: `betFinish`, `betRound`, `betSpread`.) | Auto |
+
+**Interpretations to confirm (Stage 5).** The circling table as written disagreed with itself (rows 3 and 4 against
+rows 1 and 2, and "tech into power" against "one win, one loss each"); it is built on the reading that fits rows 1–2,
+the counter tree and three of the four sentences: agility > power > speed > technique > agility, with agility–speed and
+power–technique no match. The counters and escapes for the waist and the head were left open: the waist is countered
+by speed and escaped by agility or technique; the head countered by agility and escaped by speed or power (the two
+elements left). The held packer loses only the grip's element, not the hold's. Stats need to be strictly higher to
+change an outcome.
+
 ## Interpretations to confirm
 
 These were read one way to get something on screen; each is a tuner number, a table cell or a single line to change.

@@ -354,3 +354,31 @@ picked by the seed:
 | R-01 | Standing, ending the other side of A | Ducking under the arm, head and shoulders down, up behind; or swinging wide round behind, turned toward the camera on the way |
 | R-02 | Standing, staying their side | Pivoting A down and round them; or swinging wide round |
 | R-03 | On the mat | Coming over the top; or bridging, hips up under A, turning in |
+
+## 10. Phases: circling, first contact, counters, escapes, ring-outs
+
+Since 10 December every first contact comes out of circling, and every answer is an element (docs/SPORTS-TV.md, Stage
+5). The rest of this list still holds for what is drawn; the guesses are now elements: the waist goes with power, the
+leg with speed, the head with technique, the arm with agility, and "blocks" (O-01..04) are escapes back to circling.
+
+| ID | Beat or state | Seen | Call |
+| --- | --- | --- | --- |
+| C-01 | Circling: speed (`circle`) | Sinks back, darts in stretched, carried past, settles | — |
+| C-02 | Circling: agility | Crouches, springs back off the mat, lands heavy | — |
+| C-03 | Circling: power | Sinks low (the level change) and stays down | — |
+| C-04 | Circling: technique | Steps round, up the mat, turned toward the camera | — |
+| C-05 | Both speed | Run right past each other, the sides change, and turn | They run right past each other |
+| C-06 | Both technique | Circle half round: the sides change | — |
+| C-07 | Aggression taken by a counter (power v speed, technique v agility) | The winner's move bigger | {A} counters, takes the lead |
+| C-08 | Aggression taken by a caught escape (agility v power, speed v technique) | The winner's move bigger | {A} catches the escape, attacks |
+| C-09 | Called in (five exchanges, no winner) | A shuffle in | Ref calls them in: {A} goes |
+| X-01 | Arm grab countered (technique) | D sits through, legs out, takes the head on the way: into `grip:head` | {D} reverses: Grab head |
+| X-02 | Leg grab countered (power) | D drives the leg back, A's waist pulled round past (pivot): into `grip:waist` | {D} reverses: Grab waist |
+| X-03 | Waist grab countered (speed) | D spins round behind: into `grip:leg` | {D} reverses: Grab leg |
+| X-04 | Head grab countered (agility) | D ducks under: into `grip:arm` | {D} reverses: Grab arm |
+| X-05 | Counter blunted (A stronger in it) | An escape instead | {A} too strong to counter |
+| E-10 | Arm grab escaped (power, speed) | Down to the knees, the arm untwisted, turned to face, up and backing off | {D} escapes: Power out / Speed out |
+| E-11 | Leg grab escaped (agility, technique) | Leg driven back, A twisted away, they switch places | {D} escapes: Agility out / Technique out |
+| E-12 | Escape caught (A stronger in it) | The grab or hold goes on | {A} catches it: {move or hold} |
+| R-10 | Out of the ring (`ringout`) | Backed over the line, arms flung, caught; the other comes up tall; the referee points | {D} out of the ring! Point {A} |
+| R-11 | Back to the middle (`recenter`) | Up, walked back, down into the crouch apart | — |
