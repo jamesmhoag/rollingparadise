@@ -833,7 +833,7 @@ export function runnerAt(p, r, tt, dug, stay = false) {
       return { at: on(u, off), how };
     }
     const tau = now - tEnd;
-    if (uEnd < 1) return { at: on(uEnd, bend(uEnd)), how: 'stand' }; // (pulled up short: the ball was caught)
+    if (uEnd < 1) { const ov = (3.5 / BASE) * easeOut(Math.min(1, tau / 0.55)); return { at: on(uEnd + ov, bend(uEnd)), how: tau < 0.45 ? 'walk' : r.out ? 'slump' : 'stand' }; } // (pulled up short, the ball caught: slowed over a few strides, not stopped dead (KB-58); out, the head goes down)
     if (g.b === 4) { // the plate: nobody stops on it
       if (home === 'charge') { const at = on(1, 0, r.out ? -3 * Math.min(1, tau / 0.2) : -3 * clamp(Math.min(tau / 0.2, (1.4 - tau) / 0.3), 0, 1)); return { at, ...rising('down', r, tau - (r.out ? 0.6 : 0.3), r.out ? 'stand' : 'pump') }; } // (off the catcher, down on the back: up off it, out, or onto the plate)
       if (home === 'slide') return { at: on(1), ...rising(slideOf(c, r.id), r, tau - SLIDE_HOLD[slideOf(c, r.id)], r.out ? 'stand' : 'pump') };
@@ -856,8 +856,11 @@ export function runnerAt(p, r, tt, dug, stay = false) {
   const down = L.length && p.calls.some((x) => x.id === r.id && x.base === L.at(-1).b) ? RISE_SECS.splay : 0; // (up off the dirt first)
   const left = r.out ? Math.max(r.out.t, L.length ? seen(L.length - 1).tEnd : 0) + 0.8 + down : r.home != null && !stay ? r.home + 1.1 + down : null;
   if (left == null || tt <= left) return where(tt);
-  const from = where(left).at, f = Math.min(1, (tt - left) / 3.2);
-  return { at: [from[0] + (dug[0] - from[0]) * f, from[1] + (dug[1] - from[1]) * f], how: f < 1 ? 'walk' : 'gone' };
+  // (KB-58 off to the dugout at a walk (a jog for one who scored), easing into it and out of it, on a line of their own
+  // (a bow off the straight), not at one speed on a rail; turned to it as they go)
+  const from = where(left).at, D = Math.hypot(dug[0] - from[0], dug[1] - from[1]), v = r.out ? 5 + 1.5 * ((r.id * 7) % 3) / 2 : 8, T = D / v + 0.7, u = Math.min(1, (tt - left) / T), f = u * u * (3 - 2 * u), bow = Math.sin(Math.PI * f) * D * 0.08 * (r.id % 2 ? 1 : -1);
+  const nx = D ? -(dug[1] - from[1]) / D : 0, ny = D ? (dug[0] - from[0]) / D : 0;
+  return { at: [from[0] + (dug[0] - from[0]) * f + nx * bow, from[1] + (dug[1] - from[1]) * f + ny * bow], how: u < 1 ? (r.out ? 'walk' : 'trot') : 'gone' };
 }
 
 // ---------- the broadcast ----------
