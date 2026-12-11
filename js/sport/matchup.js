@@ -36,11 +36,15 @@ export const sideValue = (vals, share) => { const v = [...vals].sort((a, b) => b
 // → { play, counter, rel, shifted, gap (the engager's number in his play's trait less the engaged's in his counter's) }
 export function roll(rng, phase, eng, engd, o = {}) {
   const sharp = o.sharp ?? 3, pickBy = (side, opts, lean) => { const tec = side.lead.tec ?? 0.5, k = sharp * (0.5 + tec); return rng.weighted(opts, (x) => Math.max(1e-6, side.lead[x.m] ?? 0) ** k * (lean?.[x.m] ?? 1) + 1e-6); };
-  const play = pickBy(eng, phase.plays, o.lean);
-  if (!engd) return { play, counter: null, rel: LOSE, shifted: false, gap: eng.val[play.m] ?? 0 };
-  let counters = phase.counters;
-  const counter = pickBy(engd, counters, null);
-  let rel = (phase.rel || basicRel)(play, counter);
+  const relOf = phase.rel || basicRel, rank = (r) => (r === LOSE ? 2 : r === ESCAPE ? 1 : 0); // (for the engager: his win, nobody's, theirs)
+  // MX-10b each man his own (o.each): two or more on a side each pick their own play or counter by their own numbers;
+  // the engaged must answer every play (the engager's best of them stands) and the engager beat every counter (the
+  // engaged's best stands), so a second man adds a second answer, not a share of his number
+  const plays = o.each && eng.leads?.length > 1 ? eng.leads.map((ld, i) => pickBy({ lead: ld }, phase.plays, i ? null : o.lean)) : [pickBy(eng, phase.plays, o.lean)];
+  if (!engd) return { play: plays[0], counter: null, rel: LOSE, shifted: false, gap: eng.val[plays[0].m] ?? 0 };
+  const counters = o.each && engd.leads?.length > 1 ? engd.leads.map((ld) => pickBy({ lead: ld }, phase.counters, null)) : [pickBy(engd, phase.counters, null)];
+  let play = plays[0], counter = counters[0], rel = null;
+  for (const p of plays) { let c0 = null, r0 = null; for (const c of counters) { const r = relOf(p, c); if (r0 == null || rank(r) < rank(r0)) { r0 = r; c0 = c; } } if (rel == null || rank(r0) > rank(rel)) { rel = r0; play = p; counter = c0; } }
   const a = eng.val[play.m] ?? 0, b = engd.val[counter.m] ?? 0, gap = a - b;
   let shifted = false;
   if (OPPOSITE[play.m] === counter.m && rng.chance(Math.min(0.9, Math.abs(gap) * (o.shift ?? 1)))) { // (MX-9 opposite traits: the stronger moves it a step his way)

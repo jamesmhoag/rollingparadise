@@ -681,6 +681,29 @@ downs; third downs 41%; three-and-outs 2.9 of 13.2 drives (22%); 27.4 points, 35
 team runs from 5.8 to 29.5 a game. Runs called by down and distance: 1st and long 29%, 2nd short 52%, 2nd long 25%, 3rd/4th
 short 48%, medium 20%, long 7%. The calls: 17.8 concepts a side a game, the most-called 19% of snaps.
 
+## Stage 41 — A real pocket and real lanes (10 December, afternoon)
+
+The owner's direction: a win or an escape on the pass rush is too big a thing for the pocket, and a run's holes are being
+filled; a double team should win much more and never lose, there should be chips and assists even with no double drawn;
+a counter is another matchup, not freedom; getting off a block whose man is between you and your target is a series of
+wins; the bodies are small (bigger for the biggest, smaller for the small and short) and the reach a moving man engages
+from never more than his shoulders' half-width past his body; a rusher at the passer from a block can go for him (a
+miss is costly, his play not being on the blocker); the passer feels the rush (pressures and hits counted); yards after
+contact and broken tackles counted. No new tuner values.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| MX-10b | **Each man his own**: two or more on a side of a matchup each pick their own play or counter by their own numbers; the one must answer every play (the engagers' best stands) and the engagers beat every counter (the engaged's best stands). A double team's man has no counter (GM-9h), so a double is a win or nothing: measured over 16 games, a run block doubled 63% won (25% with one pick for both), a doubled rusher 12% (39%). | Auto · Report |
+| GM-31f | **A body is its shoulders**: half his shoulders' width in pads, from his height and weight (about a quarter of his height across, more with weight, pads on top: 23 inches for a 6-foot, 200-pound man, 27 for a 6-foot-5, 320-pound lineman), in place of power's ring. **His reach** as he comes at a man is his body and, past it, up to his shoulders' half-width again, by how fast he is coming at him (a quarter of it stood, all of it flat out) and his power. A man steering round a team-mate goes only as wide as their two shoulders need. Two **ram** when both are coming at each other at half their top speed and more. | Auto · Report |
+| GM-3b | **A win is a step**: in a block, a rush and the rush on the passer the winner's ground is the width of his own shoulders (his number in the move against the loser's still deciding half of it), so getting past a man takes a series of wins; a man is past (free) only once all of him is out of the holder's reach, along or beside him. A tackle's ground is the move's own as before. | Report |
+| MX-23b | **An escape through a man in the way is not a way through**: a defender who escapes a run block or a rusher who escapes his protector, with the blocker still between him and where he is going, stays in it (only their weight leans: the pile or the pocket moving by their power); an escape from a man no longer in the way parts them (MX-23, GM-9i) as before. | Report |
+| GM-8a | **A counter is not freedom** (replacing GM-8's straight to the ball and GM-9f's exception): turned round, the defender has the ground and the next roll, still in the block; he is off it only once out of the blocker's reach, and never tackles out of a block. | Report |
+| GM-9j | **The chip**: a run blocker whose man is taken puts a hand on the next block in his reach on his way (a double for a moment), and goes on up as the combo rule sends a double's second man. | Report |
+| GM-13e | **At the passer from the block**: a rusher in a block with the passer in his reach goes for him (his rush against the passer): got him, he is on him (the rush on the passer, GM-13), the blocker still on his hip; missed, his play was not on the blocker, who has him for a step his own way. | Report |
+| GS-9 | **The rush and the run, counted**: a **pressure** is a defender with the passer in his reach before the throw (on him from a block or free, the rush on him, a man on him as he throws); a **QB hit** is a man on him as he throws, and every man in on a sack. A runner's **yards after contact** run from where the first tackle met him; a **broken tackle** is a tackle he came out of (made to miss, spun, stiff-armed, outrun, hurdled, a trip kept). Each man's in the box score, the Stat Network (PASS RUSH: PRS QBH SK TFL; AFTER CONTACT: CAR YCO Y/C BT; QB PRESSURES and QB HITS in the summary), the Sport Network's leaders (YCO and BT for rushing, PRS and QBH for defense), the season's columns, the booth's play by play (*Moss is on Hale!*, *Hale takes a hit from Moss as he lets it go*, *Bruno drags them for 4 more*) and the game sheet. | Auto · Report |
+
+**As built (Stage 41)**: in the balance report (24 games, no practice), against the build before it: runs 7.1 yards a carry (3.9), 3.6 before the first contact and 3.7 after it; runs failed 19% (31%); the passer pressured on 16% of dropbacks and hit on 9%; sacks 9% (8%); completions 59% (62%); interceptions 7% (5%); tackles broken about 30 a side a game. Where the run game's yards came from (12 games each, every change but one): the counter no longer freeing the defender and the escape through the blocker no longer freeing him each about +0.5 to +0.7 a carry; the smaller bodies and reach about +0.3; the doubles about +0.2; the step about −0.9 (a smaller win than before). Before, half of every single run block's shoots (its escapes) freed the defender, moved: that is what had been filling the holes, more than the collisions.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

@@ -123,9 +123,9 @@ const col = (label, v, f = F0) => ({ label, v: typeof v === 'function' ? v : (x)
 export const LEADERS = {
   gridiron: [
     ['passing', (x) => x.pyd, [col('CMP', 'cmp'), col('ATT', 'att'), col('YDS', 'pyd'), col('TD', 'ptd'), col('INT', 'int'), col('PCT', (x) => pctOf(x.cmp, x.att), FP)]],
-    ['rushing', (x) => x.ryd, [col('CAR', 'car'), col('YDS', 'ryd'), col('AVG', (x) => per(x.ryd, x.car), F1), col('TD', 'rtd'), col('YPG', (x) => per(x.ryd, x.gp), F1)]],
+    ['rushing', (x) => x.ryd, [col('CAR', 'car'), col('YDS', 'ryd'), col('AVG', (x) => per(x.ryd, x.car), F1), col('TD', 'rtd'), col('YPG', (x) => per(x.ryd, x.gp), F1), col('YCO', (x) => per(x.yco, x.car), F1), col('BT', 'bt')]],
     ['receiving', (x) => x.cyd, [col('REC', 'rec'), col('TGT', 'tgt'), col('YDS', 'cyd'), col('AVG', (x) => per(x.cyd, x.rec), F1), col('TD', 'ctd')]],
-    ['defense', (x) => (x.tkl || 0) + 3 * (x.sk || 0) + 4 * (x.pick || 0) + 2 * (x.pd || 0) + 3 * (x.ff || 0), [col('TKL', 'tkl'), col('TFL', 'tfl'), col('SK', 'sk'), col('INT', 'pick'), col('PD', 'pd'), col('FF', 'ff')]],
+    ['defense', (x) => (x.tkl || 0) + 3 * (x.sk || 0) + 4 * (x.pick || 0) + 2 * (x.pd || 0) + 3 * (x.ff || 0), [col('TKL', 'tkl'), col('TFL', 'tfl'), col('SK', 'sk'), col('PRS', 'prs'), col('QBH', 'qbh'), col('INT', 'pick'), col('PD', 'pd'), col('FF', 'ff')]],
     ['kicking', (x) => (x.fgm || 0) * 3 + (x.xp || 0), [col('FGM', 'fgm'), col('FGA', 'fga'), col('PCT', (x) => pctOf(x.fgm, x.fga), FP), col('XP', 'xp'), col('PTS', (x) => (x.fgm || 0) * 3 + (x.xp || 0))]],
   ],
   globall: [

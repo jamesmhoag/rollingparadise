@@ -416,7 +416,7 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
 // GB-3d GB-3f a dive is a flight: drawn diving, a man covers ground (he launched from a run); in place he drives, wraps
 // or goes down, never dives where he stands
 { const m = GI.script(1001, [{ p: 0.5, team: 1 }, { p: 0.5, team: 6 }]); let dives = 0, still = 0;
-  for (const e of m.ev.filter((x) => x.act === 'snap' && x.tracks && (x.moves || []).some((y) => y.kind === 'tackle')).slice(0, 30)) { const fin = e.moves.find((y) => y.kind === 'tackle');
+  for (const e of m.ev.filter((x) => x.act === 'snap' && x.tracks && (x.moves || []).some((y) => y.kind === 'tackle'))) { const fin = e.moves.find((y) => y.kind === 'tackle');
     for (let tt = Math.max(0.2, fin.tt - 0.3); tt < fin.tt + 0.6; tt += 0.1) { const A = _playAt(e, tt).list, B = _playAt(e, tt - 0.1).list;
       for (const a of A) { const b = B.find((x) => x.team === a.team && x.i === a.i); if (a.key === 'dive' && b?.key === 'dive') { dives++; if (Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) / 0.1 < 1.5) still++; } } } }
   ok(dives > 5 && still <= dives * 0.1, `GB-3f a dive covers ground, none from where he stands (${still} of ${dives} frames diving in place)`); }

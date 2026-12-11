@@ -14,11 +14,12 @@ import { clamp } from '../util.js';
 import { roll, basicPhase, tablePhase, sideValue, LOSE, COUNTER, ESCAPE } from './matchup.js';
 import { TUNING } from '../content/tuning.js';
 import { engineOf, ROUTES, GAPS as GAP_W, AREAS } from '../content/griddesigns.js';
-import { MOVE, motionOf, steer, frameShare } from './gridbody.js';
+import { MOVE, motionOf, steer, frameShare, heightOf, weightOf } from './gridbody.js';
 
 const hyp = (x, y) => Math.sqrt(x * x + y * y); // (Math.hypot, without its care for overflow: this runs a great many times)
 
 export const WID = 160 / 3, MID = WID / 2;
+export const PROBE = { on: false }; // (a tool's count of every shoot by kind, numbers a side and result: tools only)
 export const MOVES = ['pow', 'spd', 'agi', 'tec'], OPP = { pow: 'agi', agi: 'pow', spd: 'tec', tec: 'spd' };
 // each kind of matchup (what a win means): the skill (content/gridteams.js SKILLS, docs/MATCHUPS.md MX-2) the engager
 // brings to it and the skill the engaged brings, and about how long its motions take a middling man (GM-31). Its plays
@@ -71,7 +72,7 @@ const phaseOf = (kind) => { const tb = matchTable(kind); return tb ? tablePhase(
 export function resolve(rng, T, kind, as, rs, skA, skB, numOf, lean = null) {
   const val = (xs, sk) => Object.fromEntries(MOVES.map((m) => [m, sideValue(xs.map((x) => numOf(x, sk, m)), T.crowdShare)]));
   const lead = (x, sk) => Object.fromEntries(MOVES.map((m) => [m, numOf(x, sk, m)]));
-  const r = roll(rng, phaseOf(kind), { val: val(as, skA), lead: lead(as[0], skA), n: as.length }, rs.length ? { val: val(rs, skB), lead: lead(rs[0], skB), n: rs.length } : null, { sharp: T.pickSharp, lean, shift: T.contest });
+  const r = roll(rng, phaseOf(kind), { val: val(as, skA), lead: lead(as[0], skA), leads: as.slice(0, 2).map((x) => lead(x, skA)), n: as.length }, rs.length ? { val: val(rs, skB), lead: lead(rs[0], skB), leads: rs.slice(0, 2).map((x) => lead(x, skB)), n: rs.length } : null, { sharp: T.pickSharp, lean, shift: T.contest, each: true });
   const m = r.play.m, res = r.rel === LOSE ? 'win' : r.rel === COUNTER ? 'rev' : r.gap <= 0 ? 'hold' : 'nil';
   return { m, c: r.counter?.m, res, by: clamp(Math.abs(r.gap) + 0.15, 0.05, 0.6), shifted: r.shifted };
 }
@@ -186,6 +187,10 @@ export function playSnap(ctx) {
   const O = A.slice(0, 11), D = A.slice(11);
   for (const a of A) a.nm = ctx.num(a.side, a.i); // (his edge, legs and mood: fixed for the play)
   for (const a of A) [a.fh, a.fw] = frameShare(a.p); // (GM-40 his frame: height and weight, 0 … 1)
+  // GM-31f his body is his shoulders: half the width across them in pads (the breadth across the shoulders about a quarter
+  // of his height and more with his weight, and the pads on top: some 23 inches for a 6-foot, 200-pound man, 27 for a
+  // 6-foot-5, 320-pound lineman, 22 for a 5-foot-9 receiver), in yards; nothing else sets how much of him there is
+  for (const a of A) a.sh = (0.26 * heightOf(a.p) + 0.015 * (weightOf(a.p) - 200) + 5) / 72;
   for (const a of A) a.disc = ctx.disc ? ctx.disc(a.side, a.i) : (a.p.disc ?? 0.5) * a.nm; // (his discipline as he plays: tired, frustrated)
   const side = (dw) => clamp(w0 + dw, 2, WID - 2), defc = ctx.def;
   // the offence (squad places): QB 0, RB 1, WR 2, 3, 4, TE 5, LT 6, LG 7, C 8, RG 9, RT 10
@@ -226,6 +231,7 @@ export function playSnap(ctx) {
   const step = (mu) => { const { kind, as, rs } = mu, ka = mu.ta ?? KINDS[kind]?.a ?? matchTable(kind)?.a, kb = mu.tb ?? KINDS[kind]?.b ?? matchTable(kind)?.b, bl = BLOCK_KINDS.has(kind) && as[0]?.side === 0 ? blockLean(as[0]) : null;
     const s = resolve(rng, T, kind, as, rs, ka, kb, num, styled(as[0], bl ? { ...(mu.lean || {}), ...Object.fromEntries(Object.entries(bl).map(([k2, v]) => [k2, v * (mu.lean?.[k2] ?? 1)])) } : mu.lean));
     if (bl && as.length >= 2 && s.res === 'rev') s.res = 'hold'; // (GM-9h a double team leaves him no counter: at best he holds his ground and gets off it)
+    if (PROBE.on) { const k2 = `${kind}|${as.length}v${rs.length}|${s.res}`; PROBE[k2] = (PROBE[k2] || 0) + 1; }
     return s; };
   const duel = (a, b, kind, lean = null) => step({ kind, as: [a], rs: [b], lean });
   // MX-21 a matchup played out at once, its table's phases in a row (the engager must win every one); ta, tb: the
@@ -245,7 +251,7 @@ export function playSnap(ctx) {
     moves.push({ tt: t, kind: 'check', of: o.i, by: d.i, oi, di, res: s2.res, m: s2.m }); return s2;
   };
   // ---- the matchups ----
-  const live = [], moves = [], pens = []; let seen = {}; // (seen: who threw the last flag, when, at what: GB-23)
+  const live = [], moves = [], pens = [], pres = new Set(), qbHits = new Set(), TACKLES = new Set(['tackle', 'tackleSide', 'tackleBehind', 'tackleTripped']); let seen = {}; // (seen: who threw the last flag, when, at what: GB-23)
   let fp = null, faked = false, t = 0, over = false, res = null, car = null, tk = null, thr = null, td = -1, poss = 0, ballLoose = null, ball = { d: OF[8][0], w: w0, h: 0.4 }, rushOn = null, threw = false, hand = false, holeT = null; // (GS-8 when the runner got to the line of scrimmage at his hole)
   // GM-3 ground: in a matchup that is a contact (a block, a rush, a tackle, the rush on the passer) one man wants past
   // (the escaper, E: the defender off the run block, the rusher round the protection, the runner through the tackle, the
@@ -254,7 +260,7 @@ export function playSnap(ctx) {
   // `side` across it. A shoot's result moves them (ground) and the bodies follow, fluidly; E is free once he is along
   // past H (pastAlong) or beside him (pastSide).
   const CONTACT = new Set(['runblock', 'climb', 'stalk', 'passrush', 'tackle', 'sack']);
-  const BLOCK_KINDS = new Set(['runblock', 'climb', 'stalk']);
+  const BLOCK_KINDS = new Set(['runblock', 'climb', 'stalk']), STEP_KINDS = new Set(['runblock', 'climb', 'stalk', 'passrush']);
   const holeW = () => (car ? car.w : BC?.w ?? w0); // (where the run is going across the field: the man with it, or the back who will have it)
   const escaperIsReader = (kind) => kind === 'runblock' || kind === 'climb' || kind === 'stalk' || kind === 'tackle' || kind === 'sack';
   const objOf = (mu) => { const E = mu.E; return mu.kind === 'passrush' ? [QB.d, QB.w] : mu.kind === 'tackle' ? [E.d + sign() * 10, E.w + E.vw * 0.5] : mu.kind === 'sack' ? [E.d + 3, E.w] : car ? [car.d, car.w] : [BC.d, BC.hole ?? BC.w]; };
@@ -275,18 +281,21 @@ export function playSnap(ctx) {
     else if (s.res === 'rev') { W = eAgg ? 'H' : 'E'; m = OPP[s.m]; }
     // (MX-6 an escape, held or slipped: nobody wins it, no ground changes hands; a holder squares up again; MX-11 but a
     // runner wrapped and still going keeps his legs driving: a little of his ground, as an escape's outcome in a tackle)
-    else if (mu.kind === 'tackle' || mu.kind === 'passrush') { W = 'E'; f = 0.35; } /* (the engager whose target lies through the engaged, the runner's goal line, the rusher's passer: his feet keep going) */
+    else if (mu.kind === 'tackle') { W = 'E'; f = 0.35; } /* (the runner whose goal line lies through the tackler: his legs keep going) */ /* (MX-23b a rusher's escape is not a step past: only weight leans, the pocket moving by their power) */
     else { const push = (E.ef.pow - holdOf(H, 'pow')) * T.gPow * 0.25 * (mu.kind === 'runblock' || mu.kind === 'climb' ? H.length : 1); /* (GM-9a an escape against a double still gives ground: two men's weight against his) */ mu.c[0] += g[0] * push; mu.c[1] += g[1] * push; if (eAgg && s.res === 'hold' && mu.kind !== 'passrush') { mu.along = Math.max(-0.8, mu.along - T.square); mu.side *= 1 - T.square; } return; } // (read and held: only weight leans, and a holder who read him squares up again)
     const ep = E.ef, hp = { pow: holdOf(H, 'pow'), spd: holdOf(H, 'spd'), agi: holdOf(H, 'agi'), tec: holdOf(H, 'tec') }, sg = mu.side >= 0 ? 1 : -1;
+    // (GM-3b in a block, a rush and the rush on the passer a win is a step: the width of the winner's own shoulders, whatever
+    // the move, so getting past a man in the way is a series of wins; a tackle's ground stays the move's own)
+    const stepK = STEP_KINDS.has(mu.kind), gw = (W === 'E' ? E : H[0]).sh * 2, G = stepK ? { pow: gw, spd: gw, agi: gw } : { pow: T.gPow, spd: T.gSpd, agi: T.gAgi };
     // (GM-3a the winner gets what his move was after: at least half of the move's whole ground, his number in it against
     // the loser's deciding only the other half, so a won block always opens something)
     const sought = (base, mod) => base * (0.5 + 0.5 * clamp(mod, 0, 1));
     if (W === 'E') {
       const drive = (x) => { mu.c[0] += g[0] * x; mu.c[1] += g[1] * x; mu.drive += x; };
-      if (m === 'pow') { drive(sought(T.gPow, ep.pow * (1 - T.powHold * hp.pow)) * k * f); mu.along += 0.3 * T.gPow * ep.pow * k * f; }
-      else if (m === 'spd') mu.along += sought(T.gSpd, ep.spd * (1 - T.spdHold * hp.spd)) * k * f;
-      else if (m === 'agi') mu.side += sg * sought(T.gAgi, ep.agi * (1 - T.agiHold * hp.agi)) * k * f;
-      else { mu.along += 0.5 * sought(T.gSpd, ep.tec) * k * f; mu.side += sg * 0.5 * sought(T.gAgi, ep.tec) * k * f; }
+      if (m === 'pow') { drive(sought(G.pow, ep.pow * (1 - T.powHold * hp.pow)) * k * f); mu.along += 0.3 * G.pow * ep.pow * k * f; }
+      else if (m === 'spd') mu.along += sought(G.spd, ep.spd * (1 - T.spdHold * hp.spd)) * k * f;
+      else if (m === 'agi') mu.side += sg * sought(G.agi, ep.agi * (1 - T.agiHold * hp.agi)) * k * f;
+      else { mu.along += 0.5 * sought(G.spd, ep.tec) * k * f; mu.side += sg * 0.5 * sought(G.agi, ep.tec) * k * f; }
     } else if (BLOCK_KINDS.has(mu.kind)) {
       // (GM-9e the blockers win: the man moved where they wanted him — power drives him back off the ball, the reach
       // (speed) and the scoop (agility) seal him away from the hole along the line, leverage (technique) some of each —
@@ -296,15 +305,15 @@ export function playSnap(ctx) {
       // again as big; another move, both effects)
       const ms = [[m, 1]]; if (H.length >= 2) { const x2 = H[1], m2 = rng.weighted(['pow', 'spd', 'agi', 'tec'], (q2) => Math.max(1e-6, x2.ef[q2]) ** 3 * (blockLean(x2)[q2] ?? 1)); if (m2 === m) ms[0][1] = 1.5; else ms.push([m2, 1]); }
       for (const [mm, kx] of ms) { const kk = k * f * kx;
-        if (mm === 'pow') { drive(sought(T.gPow, hp.pow * (1 - T.powHold * ep.pow)) * kk); mu.along -= 0.2 * kk; }
-        else if (mm === 'spd') seal(sought(T.gSpd, hp.spd * (1 - T.spdHold * ep.spd)) * kk);
-        else if (mm === 'agi') seal(sought(T.gAgi, hp.agi * (1 - T.agiHold * ep.agi)) * kk);
-        else { drive(0.5 * sought(T.gPow, hp.tec) * kk); seal(0.5 * sought(T.gAgi, hp.tec) * kk); } }
+        if (mm === 'pow') { drive(sought(G.pow, hp.pow * (1 - T.powHold * ep.pow)) * kk); mu.along -= 0.2 * kk; }
+        else if (mm === 'spd') seal(sought(G.spd, hp.spd * (1 - T.spdHold * ep.spd)) * kk);
+        else if (mm === 'agi') seal(sought(G.agi, hp.agi * (1 - T.agiHold * ep.agi)) * kk);
+        else { drive(0.5 * sought(G.pow, hp.tec) * kk); seal(0.5 * sought(G.agi, hp.tec) * kk); } }
     } else {
-      if (m === 'pow') { const x = sought(T.gPow, hp.pow * (1 - T.powHold * ep.pow)) * k * f; mu.c[0] -= g[0] * x; mu.c[1] -= g[1] * x; mu.drive -= x; mu.along -= 0.2 * k * f; }
-      else if (m === 'spd') mu.along -= T.gSpd * hp.spd * (1 - T.spdHold * ep.spd) * k * f;
-      else if (m === 'agi') mu.side -= sg * Math.min(Math.abs(mu.side), T.gAgi * hp.agi * (1 - T.agiHold * ep.agi) * k * f);
-      else { mu.along -= 0.5 * T.gSpd * hp.tec * k * f; mu.side *= 1 - 0.4 * hp.tec * f; }
+      if (m === 'pow') { const x = sought(G.pow, hp.pow * (1 - T.powHold * ep.pow)) * k * f; mu.c[0] -= g[0] * x; mu.c[1] -= g[1] * x; mu.drive -= x; mu.along -= 0.2 * k * f; }
+      else if (m === 'spd') mu.along -= G.spd * hp.spd * (1 - T.spdHold * ep.spd) * k * f;
+      else if (m === 'agi') mu.side -= sg * Math.min(Math.abs(mu.side), G.agi * hp.agi * (1 - T.agiHold * ep.agi) * k * f);
+      else { mu.along -= 0.5 * G.spd * hp.tec * k * f; mu.side *= 1 - 0.4 * hp.tec * f; }
     }
     mu.along = clamp(mu.along, -2, 3); mu.side = clamp(mu.side, -3, 3);
     return W;
@@ -331,10 +340,12 @@ export function playSnap(ctx) {
     moves.push({ tt: t, kind: 'split', by: E.i, of: mu.H[0].i, m: 'agi' });
     return true;
   };
-  const past = (mu) => { const H = mu.H[0], E = mu.E; return mu.along >= reachOf(H, E) - body(E) || Math.abs(mu.side) >= reachOf(H, E); }; // (GM-31 free when he is out of the holder's reach: along past his arms, or beside them)
-  const engage = (kind, a, rs, extra = {}) => { const mu = { kind, a, as: [a], rs, at: t + KINDS[kind].secs, v0: Math.max(spdOf(a), rs[0] ? spdOf(rs[0]) : 0), ...extra }; /* (v0: how fast they came together) */ if (CONTACT.has(kind)) contact(mu); live.push(mu); a.eng = mu; for (const b of rs) b.eng = mu; return mu; };
+  const past = (mu) => { const H = mu.H[0], E = mu.E, r = reachOf(H, E) + body(E); return mu.along >= r || Math.abs(mu.side) >= r; }; // (GM-31 free when all of him is out of the holder's reach: along past it, or beside it)
+  const inWay = (mu) => { const E = mu.E, H = mu.H[0], g = axis(mu); return (H.d - E.d) * g[0] + (H.w - E.w) * g[1] > 0; }; // (MX-23b the holder between him and where he is going: what he wants is through him)
+  const pressOn = (x) => { if (!threw && !car && x.side === 1) pres.add(x.i); }, hitOn = (x) => { if (x.side === 1) qbHits.add(x.i); }; // (GS-9 the passer pressured, the passer hit)
+  const engage = (kind, a, rs, extra = {}) => { if (kind === 'sack') pressOn(a); if (rs.includes(car) && car && car.ctD == null && TACKLES.has(kind)) { car.ctD = car.d; car.ctBy = a.i; car.ctT = t; } /* (GS-9 the runner's first contact) */ const mu = { kind, a, as: [a], rs, at: t + KINDS[kind].secs, v0: Math.max(spdOf(a), rs[0] ? spdOf(rs[0]) : 0), ...extra }; /* (v0: how fast they came together) */ if (CONTACT.has(kind)) contact(mu); live.push(mu); a.eng = mu; for (const b of rs) b.eng = mu; return mu; };
   // (a man joins a matchup on a side, or comes off it)
-  const join = (mu, x, readers = false) => { (readers ? mu.rs : mu.as).push(x); x.eng = mu; };
+  const join = (mu, x, readers = false) => { if (mu.kind === 'sack' && !readers) pressOn(x); (readers ? mu.rs : mu.as).push(x); x.eng = mu; };
   const leave = (mu, x) => { const l = mu.as.includes(x) ? mu.as : mu.rs; if (l.length > 1) l.splice(l.indexOf(x), 1); if (x.eng === mu) x.eng = null; mu.a = mu.as[0]; if (mu.H && !mu.H.length) release(mu); };
   const release = (mu) => { const k = live.indexOf(mu); if (k >= 0) live.splice(k, 1); for (const x of [...mu.as, ...mu.rs]) if (x.eng === mu) x.eng = null; };
   // ---- the jobs at the snap (GM-6) ----
@@ -486,10 +497,13 @@ export function playSnap(ctx) {
   // his technique, narrowing as he goes faster: eyes on what is in front of him). And his timing: how long a move takes
   // him (the move's motion, quicker the better he is in it), how quickly he reacts (his technique and agility), and
   // how long he is out of it when beaten (his reaction and his turn).
-  const MOVE_T = { pow: 0.45, spd: 0.35, agi: 0.3, tec: 0.4 }, REACH_V = 0.08, DIVE_T = 0.24; // (REACH_V: his reach's lunge, yards for each yard a second coming at it; DIVE_T: the seconds of a dive's flight) // (the motions, as the picture plays them: a drive, a burst, a cut, a hand-fight)
-  const body = (a) => 0.3 + 0.18 * a.ef.pow, spdOf = (a) => hyp(a.vd, a.vw); // (MX-1 power: his own ring the bigger)
+  const MOVE_T = { pow: 0.45, spd: 0.35, agi: 0.3, tec: 0.4 }, DIVE_T = 0.24; // (DIVE_T: the seconds of a dive's flight) // (the motions, as the picture plays them: a drive, a burst, a cut, a hand-fight)
+  const body = (a) => a.sh, spdOf = (a) => hyp(a.vd, a.vw); // (GM-31f his shoulders' half-width: the big men the most of them, the short and light the least)
   const closing = (a, b = null) => (b ? Math.max(0, (a.vd * (b.d - a.d) + a.vw * (b.w - a.w)) / (dist(a, b) || 1)) : spdOf(a));
-  const reachOf = (a, b = null) => body(a) + 0.2 + 0.2 * a.ef.spd + REACH_V * closing(a, b);
+  // GM-31f his reach as he comes at a man: his body and, past it, what his coming at him adds (more the faster he is coming
+  // at him, out of his top speed, and the more power behind it), never more than his shoulders' half-width again
+  const extOf = (a, v) => a.sh * (0.6 + 0.4 * a.ef.pow) * Math.min(1, 0.25 + 0.75 * v / VTOP);
+  const reachOf = (a, b = null) => body(a) + extOf(a, closing(a, b));
   // GM-31e his DIVE: past his arms, how far he can launch himself at a man (or a ball) by how fast he is coming at it,
   // his body laid out (a dive is a commitment: a modified outcome, low at the legs, and on the grass if it misses).
   // Grows with his pace (a tenth of a yard for each yard a second, more for the agile): nothing stood still, two yards
@@ -506,7 +520,8 @@ export function playSnap(ctx) {
   const leap = (a, p = null) => { if (!p) return 0.1 + 0.3 * a.ef.agi; const sp2 = spdOf(a), l = hyp(p[0] - a.d, p[1] - a.w) || 1, fw = sp2 > 0.5 ? clamp((a.vd * (p[0] - a.d) + a.vw * (p[1] - a.w)) / (sp2 * l), 0, 1) : 0; return 0.1 + 0.3 * (a.ef.agi + (a.ef.spd - a.ef.agi) * fw); };
   const holds = (a, b) => trial([a], [b], 'contest', skillOf(a), skillOf(b)).res === 'win'; // (MX-21 who holds on at contact: a matchup of its own) // (the more his power over the other man's, the surer: the same shift as a matchup's, MX-9) // (his power in it, as his technique gets it out of him, over the other man's)
   // (two rams: both going at each other, and coming hard enough that their lunges together are longer than their arms)
-  const rams = (a, b) => intends(a, b) && intends(b, a) && reachOf(a, b) + reachOf(b, a) - body(a) - body(b) > 1.2;
+  const hard = (a, b) => closing(a, b) + closing(b, a) >= (vmax(a) + vmax(b)) / 4; // (coming together at half of one man's top speed and more)
+  const rams = (a, b) => intends(a, b) && intends(b, a) && hard(a, b);
   // (when two meet, GM-31: both going at each other, as their reaches touch; one going for the other, as his reach
   // touches the other's body; neither, as their bodies do)
   const meetAt = (a, b) => (intends(a, b) && intends(b, a) ? reachOf(a, b) + reachOf(b, a) : intends(a, b) ? reachOf(a, b) + body(b) : intends(b, a) ? reachOf(b, a) + body(a) : body(a) + body(b));
@@ -522,8 +537,8 @@ export function playSnap(ctx) {
     // as his agility lets him, so a man can still be caught
     let ud0 = dd / l, uw0 = dw / l;
     if (!a.eng && l > 0.6) { let sd2 = 0, sw2 = 0; for (const x of A) { if (x === a || Math.abs(x.d - a.d) > 2.8 || Math.abs(x.w - a.w) > 2.8 || t < x.downTo || (x.side !== a.side && (BLOCKS.has(a.job) || a === car || intends(a, x) || (a.side === 1 ? !BLOCKS.has(x.job) : x.job !== 'rush')))) continue; // (a defender round the blockers; a receiver round the rush; neither round the man he is going for)
-        const rd = x.d - a.d, rw = x.w - a.w, al = rd * ud0 + rw * uw0; if (al <= 0 || al > 2.5 || al > l) continue; const pp = -rd * uw0 + rw * ud0; if (Math.abs(pp) > 1.1) continue;
-        const k2 = (1.1 - Math.abs(pp)) / 1.1 * (1 - al / 2.5) * 1.6, sg2 = pp > 0 ? -1 : pp < 0 ? 1 : (a.i % 2 ? 1 : -1); sd2 += -uw0 * sg2 * k2; sw2 += ud0 * sg2 * k2; }
+        const rd = x.d - a.d, rw = x.w - a.w, al = rd * ud0 + rw * uw0; if (al <= 0 || al > 2.5 || al > l) continue; const pp = -rd * uw0 + rw * ud0, cl = body(a) + body(x); if (Math.abs(pp) > cl) continue; /* (GM-31f round him only as far as their two shoulders need: a gap a man fits through is a gap) */
+        const k2 = (cl - Math.abs(pp)) / cl * (1 - al / 2.5) * 1.6, sg2 = pp > 0 ? -1 : pp < 0 ? 1 : (a.i % 2 ? 1 : -1); sd2 += -uw0 * sg2 * k2; sw2 += ud0 * sg2 * k2; }
       if (sd2 || sw2) { const nd = ud0 + sd2, nw = uw0 + sw2, nl = hyp(nd, nw) || 1; ud0 = nd / nl; uw0 = nw / nl; } }
     // (GM-32, GM-40 along his way up to his power's acceleration; pulling up, going back and across by his agility's turn
     // and plant; from a standstill his acceleration: gridbody.js steer, as the drills run it)
@@ -556,7 +571,7 @@ export function playSnap(ctx) {
   const touch = (o, d2) => {
     const last = (o.bumped ??= new Map()).get(d2) ?? -9; if (t - last < 0.8) return; // (one meeting at a time: they part before they meet again)
     if (o === QB && !threw && !car) return; // (the rush on the passer is its own matchup: GM-13)
-    if (car === o || car === d2) { const x = car === o ? d2 : o; if (!car.eng && x.eng && x.eng !== car.eng && ['runblock', 'climb', 'stalk'].includes(x.eng.kind) && x.side !== poss && t >= x.downTo && !(x.eng.last === 'rev' && t - (x.eng.lastAt ?? -9) < 0.6)) { o.bumped.set(d2, t); return; } /* (GM-9f a man in a block cannot tackle the runner going by him: he is blocked; only one who has just turned the block round, at that moment, comes off it on to him) */ if (!car.eng && x.eng && x.eng !== car.eng && ['runblock', 'climb', 'stalk'].includes(x.eng.kind) && x.side !== poss && t >= x.downTo) { o.bumped.set(d2, t); const mu0 = x.eng, help = mu0.as.filter((y) => y.side === poss); release(mu0); const mu = engage('tackle', x, [car, ...help.slice(0, 2)]); moves.push({ tt: t, kind: 'pileup', by: x.i, of: car.i, n: help.length }); return mu; } return; } // (a runner into a man in a block: the tackle, with the blocker on him)
+    if (car === o || car === d2) { const x = car === o ? d2 : o; if (!car.eng && x.eng && x.eng !== car.eng && ['runblock', 'climb', 'stalk'].includes(x.eng.kind) && x.side !== poss && t >= x.downTo) { o.bumped.set(d2, t); return; } /* (GM-9f a man in a block cannot tackle the runner going by him: he is blocked, turned round or not, until he is off it) */ return; }
     if (d2.mark === o && d2.job === 'man' || o.eng?.kind === 'route' || d2.eng?.kind === 'route') return; // (his man and his cover: their own shoots)
     if (o.eng && d2.eng) return; // (each in his own: they only part)
     if (t < o.beatTo && BLOCKS.has(o.job)) return; // (a beaten blocker, still turning: no block in him yet, GM-8)
@@ -579,8 +594,8 @@ export function playSnap(ctx) {
   // The man with the ball, or the passer with it, is only ever stumbled by one of his own.
   const collide = (a, b) => {
     const last = (a.bumped ??= new Map()).get(b) ?? -9; if (t - last < 1) return; a.bumped.set(b, t);
-    const ma = pick(a, 'carry'), mb = pick(b, 'carry'), hard = reachOf(a, b) + reachOf(b, a) - body(a) - body(b) > 1.2;
-    const res = ma === OPP[mb] ? 'round' : ma === mb ? (hard ? 'down' : 'stumble') : 'stumble';
+    const ma = pick(a, 'carry'), mb = pick(b, 'carry'), hit = hard(a, b);
+    const res = ma === OPP[mb] ? 'round' : ma === mb ? (hit ? 'down' : 'stumble') : 'stumble';
     moves.push({ tt: t, kind: 'collide', by: a.i, of: b.i, res });
     for (const x of [a, b]) { if (res === 'round') continue;
       const keep = x === car || (x === QB && !threw);
@@ -697,6 +712,7 @@ export function playSnap(ctx) {
     // hurried and lost to the rush), it is off his man by the ground the miss is worth in its air time: toward the
     // cover who read it, or, hurried, any way
     const rusher = hurry > 0 || D.some((x) => !x.eng && dist(x, QB) < reachOf(x) + body(QB)) ? D.filter((x) => dist(x, QB) < 4).sort((p, q) => dist(p, QB) - dist(q, QB))[0] : null, sh = rusher ? duel(rusher, QB, 'sack') : null;
+    for (const x of D) if (t >= x.downTo && dist(x, QB) < reachOf(x, QB) + body(QB)) { pressOn(x); hitOn(x); } // (GS-9 a man on him as it goes: hit as he throws)
     // GM-13c a rusher there as the arm starts forward goes for the arm: won with a chop or a swipe (agility, technique)
     // before it comes through, the ball is out of his hand and loose; won with his weight through it (power) as it
     // comes, it comes out a duck (short, hanging, there for whoever is under it); with speed, a hurried throw
@@ -816,7 +832,7 @@ export function playSnap(ctx) {
   const at = car ? [fp != null && (res === 'tackle' || res === 'oob') ? (poss === 0 ? Math.max(fp, car.d) : Math.min(fp, car.d)) : car.d, car.w] : ballLoose ? [ballLoose.d, ballLoose.w] : thr ? [0, w0] : [QB.d, QB.w];
   const kind = kick ? 'return' : isRun ? 'run' : res === 'sack' ? 'sack' : QB === car && !threw ? 'scramble' : 'pass';
   const fumbled = moves.some((x) => x.kind === 'fumble'), last = car || QB;
-  return { kind, res: fumbled && res !== 'td' ? 'fum' : res, lost: fumbled && poss === 1 && thr?.res !== 'int', d: at[0], w: clamp(at[1], 0, WID), tt: Math.round(t * 100) / 100, car: last.i, carSide: last.side, tk: tk ? tk.i : -1, thr, moves, pens, poss, td, caught: thr?.res === 'catch', holeT, picked: thr?.res === 'int' ? thr.by : -1, tracks, states, links, ball: ballT, play, aims, reads: reads && reads.map((x) => x.join('')), rings: tracks && A.map((a) => [body(a), body(a) + 0.2 + 0.2 * a.ef.spd, 5 + 15 * a.in('reading').tec, moOf(a).vmax, moOf(a).turn, REACH_V, DIVE_T * (0.75 + 0.5 * a.ef.agi)].map((v) => Math.round(v * 100) / 100)) };
+  return { kind, res: fumbled && res !== 'td' ? 'fum' : res, lost: fumbled && poss === 1 && thr?.res !== 'int', d: at[0], w: clamp(at[1], 0, WID), tt: Math.round(t * 100) / 100, car: last.i, carSide: last.side, tk: tk ? tk.i : -1, thr, moves, pens, poss, td, pres: [...pres], qbh: [...qbHits], ctD: last.ctD ?? null, ctBy: last.ctBy ?? -1, ctT: last.ctT ?? null, bt: moves.filter((m) => m.miss && m.of === last.i).length, caught: thr?.res === 'catch', holeT, picked: thr?.res === 'int' ? thr.by : -1, tracks, states, links, ball: ballT, play, aims, reads: reads && reads.map((x) => x.join('')), rings: tracks && A.map((a) => [body(a), body(a) + extOf(a, 0), 5 + 15 * a.in('reading').tec, moOf(a).vmax, moOf(a).turn, (extOf(a, VTOP) - extOf(a, 0)) / VTOP, DIVE_T * (0.75 + 0.5 * a.ef.agi)].map((v) => Math.round(v * 100) / 100)) };
 
   // ---------- what each player does this tenth (GM-7) ----------
   function job(a) {
@@ -867,6 +883,7 @@ export function playSnap(ctx) {
             if (loose2) { if (a.check && !a.checked) { a.checked = true; check(a, loose2, 'block', 'rush'); if (loose2.onIt) { a.beatTo = t + rec(a); return; } } a.target = loose2; return; } // (the back on the blitz: squares him up, or the blitzer read him and is by)
             if (a.check && t > react(a) * 3 && !D.some((x) => !x.eng && (x.job === 'rush' || x.job === 'free') && dist(x, QB) < lookOf(a) * 0.4)) { a.job = 'route'; a.check = false; return; } // (GM-31 nobody coming that he can see: out to his route)
             const h = D.find((x) => x.eng && x.eng.kind === 'passrush' && x.eng.rs.length === 1 && dist(a, x) < 3); if (h && t < 2.5) { join(h.eng, a, true); return; } if (keptIn(a)) { const sd2 = Math.sign(a.home[1] - QB.w) || 1; go(a, QB.d + 0.4, QB.w + sd2 * 1.9, 0.7); } /* (GM-12c set beside the passer, at his depth, a big step to his side: never stood in front of him) */ else go(a, a.home[0] - 1.5, a.home[1]); a.state = 's'; return; } // (a back kept in sets beside the passer, a step up from him, eyes inside out)
+          if (!a.chipped && !keptIn(a)) { const h = D.find((x) => x.eng && BLOCK_KINDS.has(x.eng.kind) && x.eng.as.length === 1 && x.eng.as[0].side === 0 && dist(a, x) < reachOf(a, x) + body(x)); if (h) { a.chipped = true; join(h.eng, a); moves.push({ tt: t, kind: 'chip', by: a.i, of: h.i }); return; } } // (GM-9j his man taken: a hand on the next block in reach on his way, a chip, then on up (the combo rule takes him off it))
           a.job = 'climb'; return;
         }
         if (a.job === 'pro' && keptIn(a) && dist(a, tg) >= 1.3) { const l = dist(tg, QB) || 1, k2 = Math.min(1, 2.2 / l); go(a, QB.d + (tg.d - QB.d) * k2, QB.w + (tg.w - QB.w) * k2); return; } // (the back on a blitzer: into the line between him and the passer, meeting him a couple of yards off the passer, not chasing him)
@@ -1056,11 +1073,11 @@ export function playSnap(ctx) {
     switch (mu.kind) {
       case 'runblock': case 'climb': case 'stalk': { // the blockers move him off the ball; he gets off them (GM-8)
         const W = ground(mu, s), d0 = b; /* (MX-23 a run block that nobody wins stays on: a block sustained is the blocker's job done, so it does not part them) */
-        if (W === 'E' && (s.res === 'rev' || past(mu))) { flagHold(a, d0); release(mu); d0.free = true; for (const x of mu.as) { x.state = 'k'; x.beatTo = t + rec(x) * (s.res === 'rev' ? 1.6 : 0.8); } tag('shed'); if (s.res === 'rev' && car && dist(d0, car) < 3.5) tackleOn(d0); return; } // (a reversal: straight to the ball, GM-8)
+        if (W === 'E' && past(mu)) { flagHold(a, d0); release(mu); d0.free = true; for (const x of mu.as) { x.state = 'k'; x.beatTo = t + rec(x) * 0.8; } tag('shed'); return; } // (GM-8a turned round, he has the ground and the next roll, still in the block: free only once out of the blocker's reach)
         // (GM-9i an escape: nobody won it; he gets off the block, but the block has moved him: away from the gap the line
         // is securing, by the move the blocker was making, as far as the blocker's number in it moves him against his
         // own (their PAST, as every ground is), and he needs his reaction (his own) to get going again; the blocker free to find the next man)
-        if (!W && mu.kind === 'runblock' && mu.as.length === 1 && (s.res === 'nil' || s.res === 'hold') && d0.side === 1) { /* (a double he only holds stays on him: GM-9h) */ const away = Math.sign(d0.w - holeW()) || (mu.side >= 0 ? 1 : -1), hb = holdOf(mu.as, s.m), x = (s.m === 'pow' ? T.gPow : s.m === 'spd' ? T.gSpd : T.gAgi) * hb * (1 - (s.m === 'pow' ? T.powHold : s.m === 'spd' ? T.spdHold : T.agiHold) * (d0.ef[s.m] ?? 0.5)); /* (by their PAST in the blocker's move: his number moving the man, the man's own holding his ground, as every ground is) */
+        if (!W && mu.kind === 'runblock' && mu.as.length === 1 && (s.res === 'nil' || s.res === 'hold') && d0.side === 1 && !inWay(mu)) { /* (MX-23b only off a man who is not between him and the ball: one in the way takes wins to get through) */ /* (a double he only holds stays on him: GM-9h) */ const away = Math.sign(d0.w - holeW()) || (mu.side >= 0 ? 1 : -1), hb = holdOf(mu.as, s.m), x = (s.m === 'pow' ? T.gPow : s.m === 'spd' ? T.gSpd : T.gAgi) * hb * (1 - (s.m === 'pow' ? T.powHold : s.m === 'spd' ? T.spdHold : T.agiHold) * (d0.ef[s.m] ?? 0.5)); /* (by their PAST in the blocker's move: his number moving the man, the man's own holding his ground, as every ground is) */
           release(mu); if (s.m === 'pow') d0.d += sign() * x; else d0.w = clamp(d0.w + away * x, 0.5, WID - 0.5); d0.free = true; d0.beatTo = t + react(d0) * (s.res === 'nil' ? 1.2 : 0.8); for (const x2 of mu.as) { (x2.bumped ??= new Map()).set(d0, t); (d0.bumped ??= new Map()).set(x2, t); } tag('escape'); return; }
         if (W === 'H' && s.m === 'pow' && s.by > 0.35 && s.res === 'win') { release(mu); d0.downTo = t + rec(d0) * 2; d0.beatTo = t + rec(d0) * 2.6; d0.state = 'd'; if (a.side === 0) a.job = 'climb'; tag('pancake'); return; }
         if (mu.drive <= -1.5 && !mu.drove) { mu.drove = true; tag('drove'); } // (driven back a yard and a half: the hole is there)
@@ -1068,14 +1085,21 @@ export function playSnap(ctx) {
         return;
       }
       case 'passrush': { // the rusher against the protection: past them, he is free at the quarterback; reversed, stoned
-        const W = ground(mu, s), pro = mu.rs; if (!W && split(mu)) return;
-        if (W === 'E' && (past(mu) || hyp(mu.c[0] - QB.d, mu.c[1] - QB.w) < 1.3)) { const hold = flagHold(pro[0], a); if (hold) { mu.along = Math.min(mu.along, 0); mu.side *= 0.5; return; } release(mu); a.job = 'free'; for (const x of pro) { x.state = 'k'; x.beatTo = t + rec(x) * 1.2; } tag('beat'); return; } // (past him: the slower to turn are the longer left behind)
+        const W = ground(mu, s), pro = mu.rs; if (!W && !inWay(mu) && split(mu)) return; // (MX-23b an escape parts them only once the blocker is no longer between him and the passer: run past him, round the edge)
+        // GM-13e the passer in his reach from the block (pushed back into his lap, or the rusher working round to him): the
+        // rusher goes for him from the block, his rush against the passer; got him, he is on him (the rush on the passer,
+        // GM-13), the blocker still on his hip; missed, his play was not on the blocker, who has him for a step his own way
+        if (!threw && !car && t >= QB.downTo && dist(a, QB) < reachOf(a, QB) + body(QB)) { pressOn(a);
+          const s2 = duel(a, QB, 'sack'); moves.push({ tt: t, kind: 'lunge', by: a.i, of: QB.i, res: s2.res, m: s2.m, blk: true });
+          if (s2.res === 'win' || s2.res === 'through') { release(mu); for (const x of pro) { x.state = 'k'; x.beatTo = t + rec(x) * 0.6; } if (rushOn && live.includes(rushOn)) join(rushOn, a); else rushOn = engage('sack', a, [QB]); return; }
+          const m2 = pick(pro[0], 'blocking'); ground(mu, { res: 'rev', m: OPP[m2], by: clamp(Math.abs(holdOf(pro, m2) - a.ef[m2]) + 0.15, 0.05, 0.6) }); return; }
+        if (W === 'E' && past(mu)) { const hold = flagHold(pro[0], a); if (hold) { mu.along = Math.min(mu.along, 0); mu.side *= 0.5; return; } release(mu); a.job = 'free'; for (const x of pro) { x.state = 'k'; x.beatTo = t + rec(x) * 1.2; } tag('beat'); return; } // (past him: the slower to turn are the longer left behind)
         if (W === 'H' && s.res === 'rev' && mu.along <= -1.5) { release(mu); a.state = 'k'; a.beatTo = t + rec(a) * 1.8; a.downTo = s.m === 'agi' ? t + 0.8 : -1; tag('stoned'); return; } // (countered and driven back out of it: stoned; a counter short of that only takes ground off him)
         return;
       }
       case 'sack': { // the rushers on the quarterback (GM-13): he wants out of it, they want him down
         const W = ground(mu, s), open = () => recv.filter((x) => (x.job === 'route' || x.job === 'scramble') && x.route && openOf(x))[0];
-        if (W === 'H' && (s.res === 'win' || s.res === 'through' || s.res === 'rev')) { const strip = s.m === 'agi' && trial([a], [b], 'secure', 'defending', 'passing').res === 'win'; /* (the swipe won: and the ball, if he cannot hold it) */ release(mu); rushOn = null; if (strip) { fumble(b, a); tag('strip'); return; } car = b; b.state = 'd'; b.downTo = t + 2; for (const x of mu.as) { x.state = 'd'; x.downTo = t + 2; } tk = a; tag('sack'); moves.at(-1).all = mu.as.map((x) => x.i); endPlay('sack', a); return; } // (all of them down on him together: one pile)
+        if (W === 'H' && (s.res === 'win' || s.res === 'through' || s.res === 'rev')) { const strip = s.m === 'agi' && trial([a], [b], 'secure', 'defending', 'passing').res === 'win'; /* (the swipe won: and the ball, if he cannot hold it) */ release(mu); rushOn = null; if (strip) { fumble(b, a); tag('strip'); return; } car = b; b.state = 'd'; b.downTo = t + 2; for (const x of mu.as) { x.state = 'd'; x.downTo = t + 2; hitOn(x); } tk = a; tag('sack'); moves.at(-1).all = mu.as.map((x) => x.i); endPlay('sack', a); return; } // (all of them down on him together: one pile)
         if (s.res === 'rev' || (W === 'E' && past(mu))) { release(mu); rushOn = null; for (const x of mu.as) { x.state = 'k'; x.beatTo = t + rec(x) * 1.3; } b.loose = true; b.escaped = true; tag(s.res === 'rev' ? 'escape' : 'stepup'); const sp = D.find((x) => x.job === 'spy'); if (sp) check(b, sp, 'escape', 'spy'); return; } // (read him: he is out of it, and on the move (qb): the spy reads it or bites)
         // a hand on him, one man: he gets rid of it to the open man if there is one; held long enough, anywhere. Two or
         // more on him: no throw, he is going down unless he wins it

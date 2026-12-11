@@ -1199,7 +1199,10 @@ function pbpLine(e, tt, sd) {
     else if (m.kind === 'readr' && m.by === car && car !== QB) items.push([m.tt, m.m === 'spd' ? 'tv.gi.pbp.bounce' : 'tv.gi.pbp.cut', nm(car)]);
     else if (m.miss && m.of === car && car != null) items.push([m.tt, 'tv.gi.pbp.miss', nm(car), nm(m.by)]);
     else if ((m.kind === 'strip' || m.kind === 'fumble') && !items.some((x) => x[1] === 'tv.gi.pbp.loose')) items.push([m.tt, 'tv.gi.pbp.loose']);
+    else if (!th?.t || m.tt < th.t) { if (((m.kind === 'lunge' && m.blk) || m.kind === 'rushbeat' || m.kind === 'hurry') && m.by >= 11 && !items.some((x) => x[1] === 'tv.gi.pbp.pressure')) items.push([m.tt, 'tv.gi.pbp.pressure', nm(QB), nm(m.by)]); } /* (GS-9 the pressure, the first of it) */
+    if (m.kind === 'tackle' && e.kind === 'run' && (e.yac ?? 0) >= 3 && car != null) items.push([Math.max(0, m.tt - 0.3), 'tv.gi.pbp.drag', nm(car), String(Math.round(e.yac))]); /* (GS-9 yards after the contact) */
   }
+  if (th && th.t != null && e.qbh?.length && th.res !== 'away') items.push([th.t + 0.05, 'tv.gi.pbp.hit', nm(QB), nm(e.qbh[0])]); /* (GS-9 hit as he throws) */
   if (e.td) items.push([Math.max(0, (e.rt || 2) - 1.2, ...items.map((x) => x[0] + 0.3)), 'tv.gi.pbp.td', nm(car ?? QB)]);
   const now = items.filter((x) => x[0] <= tt).sort((a, b) => a[0] - b[0]).at(-1);
   return now ? t(now[1], { name: now[2] || '', name2: now[3] || '' }) : '';
