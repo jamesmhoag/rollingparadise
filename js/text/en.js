@@ -578,7 +578,6 @@ export default {
   "help.tuner.gridMatch.tempo": "Going no huddle for a drive: what the offence needs against keeping the huddle (calling against calling).",
   "help.tuner.gridMatch.lateHit": "A late hit on the passer: the rusher who got there after the throw, against the passer braced for it (defending against passing).",
   "help.tuner.gridMatch.interfere": "Interference: a cover beaten at the catch playing the man, against the receiver (defending against catching).",
-  "help.tuner.gridMatch.trip": "A trip, or the landing from a hurdle: the runner's balance against gravity (carrying against carrying).",
   "help.tuner.gridMatch.tackleTripped": "A tackle on a man stumbling from a trip (tackling against carrying).",
   "help.tuner.gridMatch.runblock": "A run block: the blocker on the man in front of him (blocking against defending).",
   "help.tuner.gridMatch.passrush": "A pass rush: the rusher on his protector (defending against blocking).",

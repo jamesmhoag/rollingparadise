@@ -63,7 +63,7 @@ export const pastOf = (p, skill, T) => { const k = p.sk?.[skillName(skill)] ?? {
 // the phase of a kind of meeting: its plays and counters (MX-6, MX-7), named for the calls
 // MX-21 the phase of a kind of meeting: its table's plays and counters (the tuner's, TUNING.gridMatch), else the basic
 // pattern. A kind with no table of its own uses its family's (a climb and a stalk are run blocks)
-const FAMILY = { tackleSide: 'tackle', tackleBehind: 'tackle', tackleTripped: 'tackle', trip: 'wrapped', climb: 'runblock', stalk: 'runblock' };
+const FAMILY = { tackleSide: 'tackle', tackleBehind: 'tackle', tackleTripped: 'tackle', climb: 'runblock', stalk: 'runblock' };
 export const matchTable = (kind) => TUNING.gridMatch?.[kind] ?? TUNING.gridMatch?.[FAMILY[kind]] ?? null;
 const phaseOf = (kind) => { const tb = matchTable(kind); return tb ? tablePhase(tb) : basicPhase(MOVE_NAMES[kind] ?? {}); };
 // MX-7 … MX-10 a roll in the old result's words, for the play's code: lose → win (the engager's result), counter → rev
@@ -324,9 +324,19 @@ export function playSnap(ctx) {
   // MX-26 a trip (or the landing from a hurdle): the runner's balance against gravity, which pulls the harder the faster
   // he is going. Kept: he stumbles on, slowed, and for a moment can only brace against the next man; lost: he goes down,
   // falling forward with what speed he had. → true when he stays up
-  const tripOf = (r, by) => { const sp2 = spdOf(r), g = clamp(0.3 + 0.5 * sp2 / VTOP, 0.3, 0.85), res = trialOf(rng, T, 'trip', thing('carrying', g), r.p, 'carrying', 'carrying', 1, r.nm);
-    if (res.res === 'win') { const fwd = Math.min(2.5, 0.6 + sp2 * 0.18); r.d += sign() * fwd; r.state = 'd'; r.downTo = t + 3; tk = by; moves.push({ tt: t, kind: 'tackle', by: by?.i ?? -1, of: r.i, m: 'spd', trip: true }); endPlay('tackle', by); return false; }
-    r.tripTo = t + 0.6 * (1.3 - r.ef.agi); r.vd *= 0.55; r.vw *= 0.55; r.state = 'k'; moves.push({ tt: t, kind: 'stumble', by: by?.i ?? -1, of: r.i, m: 'agi', miss: true }); return true; };
+  // GM-36a falling forward goes as far as the speed he had going forward when he started to fall carries him in the time a
+  // man takes to fall (the ball at his chest, under gravity), and never more than his own length: nobody is flung forward
+  // by a tackle; from a stand he only gets further by fighting forward (the escapes' ground)
+  const fallFwd = (r) => { const h = heightOf(r.p) / 36, vf = Math.max(0, sign() * r.vd); return Math.min(h, vf * Math.sqrt((2 * 0.72 * h) / 10.73)); };
+  // MX-26a keeping his feet: clipped at the legs (a low tackle he escaped or turned round), gravity takes him one way (from
+  // behind it launches him forward: speed; from the side it spins him: agility; head on his weight goes over the top:
+  // power; a dive's own move as it took him) and he must beat it in that same move: his carrying number in it has to be
+  // more than gravity's pull (the harder the faster he was going), or he goes down. Kept: he stumbles on,
+  // slowed, and for a moment can only brace against the next man (tackleTripped); lost: down, falling forward.
+  // → true when he stays up
+  const keepFeet = (r, gm, by) => { const g = clamp(0.3 + 0.5 * spdOf(r) / VTOP, 0.3, 0.85), x = r.in('carrying')[gm];
+    if (x <= g) { r.d += sign() * fallFwd(r); r.state = 'd'; r.downTo = t + 3; tk = by; moves.push({ tt: t, kind: 'tackle', by: by?.i ?? -1, of: r.i, m: 'spd', trip: true, g: gm }); endPlay('tackle', by); return false; }
+    r.tripTo = t + 0.6 * (1.3 - r.ef.agi); r.vd *= 0.55; r.vw *= 0.55; r.state = 'k'; moves.push({ tt: t, kind: 'stumble', by: by?.i ?? -1, of: r.i, m: gm }); return true; };
   // MX-23 an escape parts them: nobody won it, so they come apart, the escaper carried on by his momentum (along his
   // way and to the side he was working, as far as his agility turns it into ground) and the holder left square. Each
   // goes on with what he means to do: the escaper to his objective, the holder back after him. Whether they meet again
@@ -1123,18 +1133,18 @@ export function playSnap(ctx) {
         if (W === 'E' && (s.res === 'rev' || past(mu)) && holds(a, r)) { r.state = 'w'; mu.along = Math.min(mu.along, 0); return; } // (GM-32 a tackler stronger in it than the runner does not let go: still wrapped)
         // (MX-26 a low tackle from in front answered by his agility is a hurdle: over him, then the landing against gravity;
         // a quick man lands running, a slower one loses his momentum)
-        if (mu.tk2 === 'tackle' && !mu.sure && s.m === 'spd' && s.c === 'agi' && (s.res === 'rev' || s.res === 'hold')) { /* (GM-10c no hurdle out of a sure tackle: his momentum is gone) */ release(mu); for (const x of mu.as) { x.state = 'd'; x.downTo = t + 0.9; } moves.push({ tt: t, kind: 'hurdle', by: a.i, of: r.i, m: 'agi', miss: true }); if (tripOf(r, a)) { const keep = clamp(0.4 + 0.6 * r.ef.agi, 0.4, 1); r.vd *= keep / 0.55; r.vw *= keep / 0.55; } return; }
-        if (W === 'E' && (s.res === 'rev' || past(mu))) { release(mu); const m = s.res === 'rev' ? OPP[s.m] : s.m; for (const x of mu.as) { const flat = m === 'pow' || mu.dive; x.state = flat ? 'd' : 'k'; x.downTo = flat ? t + (mu.dive ? 1.1 : 0.9) : -1; x.beatTo = t + rec(x) * 2; } /* (GM-31e a dive that misses leaves him on the grass) */ moves.push({ tt: t, kind: MOVE_NAMES.carry[m], by: a.i, of: r.i, m, miss: true }); return; } // (made to miss: a stiff arm leaves him on the grass, a cut or a spin turning round)
+        if (mu.tk2 === 'tackle' && !mu.sure && s.m === 'spd' && s.c === 'agi' && (s.res === 'rev' || s.res === 'hold')) { /* (GM-10c no hurdle out of a sure tackle: his momentum is gone) */ release(mu); for (const x of mu.as) { x.state = 'd'; x.downTo = t + 0.9; } moves.push({ tt: t, kind: 'hurdle', by: a.i, of: r.i, m: 'agi', miss: true }); if (keepFeet(r, 'agi', a)) { const keep = clamp(0.4 + 0.6 * r.ef.agi, 0.4, 1); r.vd *= keep / 0.55; r.vw *= keep / 0.55; } return; }
+        if (W === 'E' && (s.res === 'rev' || past(mu))) { release(mu); const m = s.res === 'rev' ? OPP[s.m] : s.m; for (const x of mu.as) { const flat = m === 'pow' || mu.dive || s.m === 'spd'; /* (GM-31e a man who went for the legs, or dove, is on the grass and has to get up) */ x.state = flat ? 'd' : 'k'; x.downTo = flat ? t + (mu.dive ? 1.1 : 0.9) : -1; x.beatTo = t + rec(x) * 2; } /* (GM-31e a dive that misses leaves him on the grass) */ moves.push({ tt: t, kind: MOVE_NAMES.carry[m], by: a.i, of: r.i, m, miss: true }); if (s.m === 'spd' || mu.dive) keepFeet(r, mu.dive ? s.m : mu.tk2 === 'tackleBehind' ? 'spd' : mu.tk2 === 'tackleSide' ? 'agi' : 'pow', a); return; } /* (MX-26a clipped at the legs on the way out of it: his feet against gravity) */ // (made to miss: a stiff arm leaves him on the grass, a cut or a spin turning round)
         if (W !== 'H' || s.res === 'nil') { r.state = 'w'; return; } // (wrapped up and still going: the ground goes by power, a step at a time)
         if (!mu.dive && !mu.whole && !mu.sure && (mu.phase ?? 0) === 0 && mu.as.length === 1) { mu.phase = 1; r.state = 'w'; moves.push({ tt: t, kind: 'wrapped', by: a.i, of: r.i, m: s.m }); return; } // (MX-8 two phases: the first won is a hold of him (wrapped, still going); the second puts him down)
         release(mu);
-        if (s.m === 'spd' && (mu.tk2 === 'tackleSide' || mu.tk2 === 'tackleBehind')) { if (tripOf(r, a)) return; return; } // (MX-26 the trip: his balance against gravity; down, he still falls forward)
+        if (s.m === 'spd' && (mu.tk2 === 'tackleSide' || mu.tk2 === 'tackleBehind')) { r.d += sign() * fallFwd(r); r.state = 'd'; r.downTo = t + 3; for (const x of mu.as) { x.state = 'd'; x.downTo = t + 1; } tk = a; moves.push({ tt: t, kind: 'tackle', by: a.i, of: r.i, m: 'spd', trip: true }); endPlay('tackle', a); return; } /* (MX-26a a trip won is a man down: the tackle was won) */ // (MX-26 the trip: his balance against gravity; down, he still falls forward)
         const strip = (s.m === 'agi' || s.m === 'pow') && trial([a], [r], 'secure', 'tackling', 'carrying', ctx.dclock === 'stop' ? { agi: T.stripLate } : null).res === 'win'; // (MX-21 a strip or a hit won: the ball out only if he loses the fight for it)
         if (strip) { fumble(r, a); moves.push({ tt: t, kind: 'strip', by: a.i, of: r.i }); return; }
         if (s.m === 'pow' && a.disc < 0.5 && trial([a], [r], 'grab', 'tackling', 'carrying').res === 'win' && seenBy(a, r)) pens.push({ ...seen, kind: 'mask', who: a.i, side: a.side });
         if (ctx.dclock !== 'keep' && Math.min(r.w, WID - r.w) < T.pushOut * (ctx.dclock === 'stop' ? 1.8 : 1) && s.m !== 'spd') { r.w = r.w < MID ? -0.4 : WID + 0.4; r.state = 'r'; tk = a; moves.push({ tt: t, kind: 'tackle', by: a.i, of: r.i, m: s.m, out: true }); endPlay('oob', a); return; } // (by the sideline: driven out of bounds)
         // down: a big hit stops him where he stands or drives him back; a wrap-up or a dive, he falls forward by his power
-        const hp = holdOf(mu.as, 'pow'), low = s.m === 'spd' || mu.dive, rs = hyp(r.vd, r.vw), fall = mu.tk2 === 'tackleBehind' || mu.tk2 === 'tackleSide' ? T.gPow * (0.4 + 0.6 * r.ef.pow) * (0.6 + rng.next()) * (1 + rs * 0.06) /* (from behind or the side nothing stops him where he is: he goes down forward with his momentum) */ : s.m === 'pow' ? -T.gPow * hp * (1 - T.powHold * r.ef.pow) * (0.6 + s.by) : T.gPow * r.ef.pow * (1 - T.powHold * hp) * (0.6 + rng.next()) * (low ? 1 + rs * 0.08 : 0.7); // (high, he is stopped where he is hit; low, his legs taken, he goes on over, the further the faster he was)
+        const hp = holdOf(mu.as, 'pow'), low = s.m === 'spd' || mu.dive, rs = hyp(r.vd, r.vw), fall = s.m === 'pow' && mu.tk2 !== 'tackleBehind' && mu.tk2 !== 'tackleSide' ? -T.gPow * hp * (1 - T.powHold * r.ef.pow) * (0.6 + s.by) : fallFwd(r); // (GM-36a a hit head on drives him back (the ball at his forward progress); any other way down, he falls forward as far as the speed he still had carries him in the fall, never more than his own length)
         r.d += sign() * fall;
         // GM-39 going down with it, the ball reached or kept: a man with the line to gain or the goal line within his
         // arm's length on the way down reaches for it by his aggression (the less elusive the readier) against how much it
