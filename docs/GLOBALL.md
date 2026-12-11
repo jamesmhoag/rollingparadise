@@ -237,6 +237,107 @@ Five angles across the pitch decide what a shot can aim at:
 | GB-17 | Calls along the bottom for the moments: "*Name* scores!", "Saved by *Name*", "Wide", "Corner", "Goal kick", "Offside", "Headed away by *Name*", "*n* minutes added", "Half time", "Full time". | Auto (messages) · Lab |
 | GB-18 | A match runs some 17 minutes on screen with its breaks (the clock runs seven match minutes a minute, through the close-ups too). Nobody has to watch it all: play a table and the ticket settles after it, as before. The length is what the show comes to, **not a requirement** (docs/SPORTS-TV.md): it can run as long as a real broadcast of the sport. | Auto |
 
+## Stage 11 — The game on the engine (10 December)
+
+The owner's direction: Globall gets the quality pass Kickball had. Every action is the players' own, made by their
+PAST (docs/MATCHUPS.md) and their reads; no rates and no magic numbers. The game is played on possession and earned,
+timely aggression: a side keeps the ball, works it forward, and puts the other side's goal in danger (the ball near
+their box, shots on their goal). More shots is better; making a shot better at too much risk is not.
+
+This replaces the faceoff table and its tastes (GR-1 … GR-6, GR-25, GR-26, GR-28, GR-33, GR-37, GR-44 and the
+tuner's chances behind them). The rules of the game itself (the pitch, offside, fouls and cards, set pieces, restarts,
+the shootout) stand; what decides each moment changes.
+
+### The players: PAST in every skill
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GE-1 | **PAST per skill** (MX-1, MX-2): every player has power, agility, speed and technique in each of Globall's skills: **dribbling** (the ball at the feet), **passing** (short, long, crossed, lofted), **shooting**, **receiving** (the first touch: foot, thigh, chest, head), **tackling** (standing, sliding, the poke, the shoulder), **marking** (staying with a man: the jockey, the backpedal, the turn), **reading** (seeing the open man and the space going forward; reading the pass and the carrier going back), **heading**, **running** (off the ball: the run, the press, the recovery) and **keeping** (goalkeepers: the set, the dive, the hands, coming off the line). Each made from the player's body (power from his build, speed from his legs), his position's training in it and his own spread, so no two are alike and a club keeps its character (`js/content/glskills.js`). | Auto |
+| GE-2 | **Speed** is a man's top pace in a straight line (and how far and fast anything he does in a line goes: a pass's pace, a run's length). | Auto |
+| GE-3 | **Power** is his acceleration (the time to his top pace from a stand, and back up to it after a change), the weight he puts through a kick, and how much he holds off or knocks off (a shoulder, a header duel, a tackle through the ball). | Auto |
+| GE-4 | **Agility** is how much of his pace he keeps through a change of direction. A turn slows every man by how sharp it is; a man of high agility keeps nearly all of it, one of low agility nearly stops (speed after a turn of θ: his pace × (1 − (θ/180°)·(1 − agility)), then back up by his power). It decides the dribbler's elusive moves and the marker's turn to stay with him. | Auto |
+| GE-5 | **Technique** is the base under all of them: each of his power, agility and speed counts for more or less by his technique in that skill (an effective number, × 0.7 + 0.6 × technique), and it is the touch itself (how clean a first touch, how true a pass or a shot goes off his foot). | Auto |
+| GE-6 | **Legs**: a man's tiredness (GL-1) lowers his speed and power as it lowers his choices (a tired man takes fewer men on and plays it simpler). | Auto · Report |
+| GE-7 | **Every movement has a mover**: each man runs toward something (the ball, a space, his man, his place in the shape) by his running PAST: up to pace by his power, held through turns by his agility, at his top speed (MX-3). Nobody glides: his path and his speed are what the picture draws. | Auto |
+
+### Reads and marks
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GE-8 | **Everybody reads** (MX-5). Going forward, the man on the ball reads the pitch for the open man and the space (his reading against the defence's shape: fooled, he misses the man who was open; escaped, he sees it a beat late; countered, he sees the pass nobody else saw). Going back, every defender reads the man and the ball near him: the pass coming (to step in front of it), the carrier's move (to stay goal side), the run behind (to track it). The goalkeeper reads the shot (where it is going, the moment it is hit). | Auto · Report |
+| GE-9 | **Marks are matchups.** Each defender has a man or a zone by his side's plan (GE-20): he stays goal side of it by his marking PAST, and when the ball comes to his man he engages. The carrier's marker against the carrier is the duel (GE-12). | Auto |
+| GE-10 | **The initiation is not binding.** A marked carrier chooses whether to take his man on. He can keep it: shield it (his back to the man, an arm out, his power against the marker's), turn away and play it back or square, or take him on. Under a mark a side keeps the ball, and loses it when a man is **doubled** (a second man closes him down and he is out of room to keep it) or when a pass forward is **not taken and controlled** (GE-17). Nobody plays as if that will not happen: a man under a mark looks for the pass forward first. | Auto · Report |
+| GE-11 | **The double**: a second defender within reach of a carrier joins the duel as a crowd (MX-10): his options to keep it shrink (no shield against two, no turn into the second), the ball is won or played out of it. | Auto · Report |
+
+### The man on the ball
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GE-12 | **The duel**: a carrier who takes his man on is a matchup on the dribbling skill against the marker's tackling (and marking: the jockey), from a table (`js/content/glmatch.js`): the carrier's plays (a burst past on speed, a turn or a spin on agility, a step-over or a drag-back on technique, the shoulder through on power) against the marker's counters (the slide, the poke, the jockey and the turn, the shoulder). Won, he is past (the man beaten has to turn, MX-20); escaped, still on it and still marked, a step on; countered, the ball is the marker's (the tackle won, or poked loose). The picture plays each one. | Auto · Report |
+| GE-13 | **What a man does with it is his position's**, then his own numbers, then the moment: | Auto (spread) |
+|  | - **A striker** keeps it and gets it central: to the shooting lane, to the box; his set is the shot's moves (the cut inside onto his stronger foot, the quick shot, the chip, the finesse, the shot round a man); elusive when he is closed down (a turn, a spin), and he can take the shot contested (with a man on him, a block likely: GE-16). | |
+|  | - **A midfielder** passes (short, through, the switch, lofted over, the one-two) and beats men with elusive moves (the spin, the knock-on and sprint, the juke, the step-over, the drag-back); shoots from the edge of the box when it is on. | |
+|  | - **A defender** passes: short to a free man, long to a forward, the switch, and **the clearing pass**, a ball to a place up the field (the space ahead of his forwards, a channel, into touch when there is nothing on) even with a man on him. A defender never plays it back. With the ball he carries it up the field only steadily and only when the other side sits back (a defensive plan, GE-20). | |
+|  | - **A goalkeeper** holds what he catches and distributes it (rolled or thrown to a free man, kicked long, a goal kick played short or long by the plan), and sweeps behind his line. | |
+| GE-14 | **Dribblers lean elusive, not aggressive**: taking a man on is mostly the moves that go round him (agility and technique), less the shoulder through (power), by the man (a big strong striker more of the shoulder), his place (more in the last third, less in his own half) and his legs (a tired man less of both). | Auto · Report |
+| GE-15 | **Passing is a read of an opening**, not a rate: the passer weighs every team-mate he can see (GE-8) by how open he is (the nearest defender to him and to the ball's path, the time the ball takes to get there against the time the defenders take to get to its path), how far forward he is, how much danger he is in going forward (the box, the shooting lane), and the risk of the pass (its length, a ball through or over men). He plays the best of them, or keeps it, or takes the shot. A midfielder looks for the forward pass first; a defender plays it to a place on the field as well as to a man. | Auto · Report |
+| GE-16 | **The shot**: taken when it is on: its worth is where it is from (distance, angle, the men between, where the goalkeeper is: the goal he can see) and the shooter's shooting PAST. A man takes a shot when it is worth more than what he could make of keeping it, counted with the chance of losing it on the way; so an extra touch to make a good chance a great one is taken only when it is safe. More shots, not prettier ones. A shot is the shooter's matchup against the blockers in its line (each a counter) and then the goalkeeper (the keeping skill): on target or not by the shooter's technique and the strike, saved or not by the keeper's read and reach (GE-24). | Auto · Report |
+| GE-17 | **Receiving** is a matchup: the receiver's receiving PAST against the ball (its pace, its height, a bounce, a ball over the shoulder) and the man on him: taken clean (the ball where he wants it), a heavy touch (a step away from him, his marker's chance to nick it) or lost (loose, or the marker's). Taken on the foot, the thigh, the chest or the head by how high it comes. A pass forward that is not taken and controlled loses the ball, as it does on a pitch. | Auto · Report |
+| GE-18 | **Headers**: a ball in the air is a duel for whoever can get to it (heading power for the leap and the knock, technique for the timing, reading for the place): won, it goes where the header means (cleared, flicked on, down to a team-mate, at goal); the man who loses it is knocked off the ball. A diving header for one at waist height; a big foot stretched out to it instead where it comes too low (the redirect). | Auto · Report |
+| GE-19 | **Tackles and fouls are matchups**, never a rate: the tackle a counter in the duel; a foul is the tackler's counter gone wrong (he got the man, not the ball: the play beat him late), worth a card by how late and how reckless (a slide from behind, a man through on goal). In his own box a defender who has been beaten stays on his feet. | Auto · Report |
+
+### The side's plan
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GE-20 | **Each club plays its own way**: its formation (GP-6) and its plan, picked by its manager from its players: **possession** (keep it, short passes, patient), **direct** (long to the forwards early), **counter** (sit deep, break fast when it is won), **press** (high line, close the ball down in their half), **wing play** (wide, crosses), **low block** (deep and compact). The plan sets the defensive line's height, how compact the shape is, who presses and when, how far a side goes forward and how it passes. A side behind late changes it (more direct), a side ahead late sits deeper. | Auto · Report |
+| GE-21 | **Advancing the line**: a side with the ball pushes its shape up as the ball goes forward and keeps men behind it by its plan; a side without it drops and compacts goal side. The ball going into the other side's last third and box is the point of possession; the report prints touches in the box, possession, shots for and against. | Report |
+| GE-22 | **No rates and no magic numbers**: everything the tuner holds for Globall is a lever with a meaning in the game (a pace, a reach, a time, a plan's line height, a table's plays), not a chance of something happening. Where the old rules had a chance (a mark, a pass cut out, a miss, a block, a save, a foul, a card, a cross, a clearance), the engine has a read, a matchup or a movement race. | Auto (no chance in the tuner) |
+| GE-23 | **The record**: every action records each man's run (from, to, his mover) and his acts (receive, carry, pass, shoot, tackle, poke, jockey, head, dive, catch, throw, fall, get up) on the play, so every camera plays the sim, not an invention (MX-11). | Auto |
+| GE-24 | **The goalkeeper**: set as the shot is coming (on his toes, weight forward, by his read), across his line with the ball, off it to narrow the angle; the shot against him a matchup of his keeping against the strike: **caught** (held in the hands, gathered to the chest), **parried** (out to a side, loose or for a corner), **tipped** (over the bar or round the post), **punched** (a cross under pressure), **smothered** (at a man's feet), or beaten. Crosses he can reach he comes for. | Auto · Report |
+| GE-25 | **Like football**: the report prints, per match, goals (about 2.7), shots (about 25), on target (about 9), possession, passes (about 900 attempted between the sides, about 80% found), tackles, fouls (about 22) and cards, corners (about 10), offsides; tuned to it by the levers. | Report |
+
+## Stage 12 — The animation pass (10 December)
+
+The owner's direction: the same animation principles driving every animation, every transition from A to anything,
+no still image moments, no movement without the body action that moves it, bodies and the ball worked out together
+(layering and contact), bodies that touch with an impact and never pass through each other. As Kickball's pass
+(docs/KICKBALL.md KB-50 … KB-60; docs/ANIMATION.md: the eight-frame rule, the rig, the moves) applied to Globall, and
+everything a football broadcast would show that is not named below too.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GV-1 | **The principles in every move**: anticipation (the wind-up before a kick, the dip before a sprint, the load before a jump), squash and stretch (landing, the plant, the stretch to a ball), follow-through and overlap (the leg after the kick, the arms after the body, the head after the turn), slow in and slow out, arcs, exaggeration sized to the picture. | Lab |
+| GV-2 | **From anything to anything**: every change from one action to another blends from where the body is (AN-1), over eight frames at least (AN-0), the feet stepping (AN-4) and the turn through the angles between (AN-5). | Auto (tools/anim-states.mjs) · Lab |
+| GV-3 | **No still moments**: nobody on any camera holds one drawing: between plays they breathe and shift their weight (on one leg, then the other), look about, hands on hips, a word; in a play they are in their athletic stance, alive. | Auto (AN-0) · Lab |
+| GV-4 | **No movement without the body that moves it**: every change of place is stepped, run or jumped by the legs (the gaits by speed, the backpedal, the shuffle, the drop step); every turn steps round. The sim's paths are what the legs run. | Auto (planted feet do not slide) · Lab |
+| GV-5 | **Bodies and the ball as one**: two or more bodies in contact, and the ball among them, are posed together and drawn in one depth pass (AN-30, AN-31): limbs interleave, the ball is in front of or behind each body as it is, a ball at a man's feet or in his hands is part of his drawing; nobody passes through anybody. | Lab |
+| GV-6 | **Contact has an impact**: a shoulder, a tackle, a header duel move both bodies (the man hit gives, the hitter checks), by their power and how fast they met. | Lab |
+| GV-7 | **Tackles topple**: a man tackled goes down by how he was taken (a slide through his feet: he goes over it, flipped forward; from the side: knocked across and down on his side; from behind: pitched forward), carried on by his pace, then gets up through the knees; a man who rides it stumbles on and recovers. The tackler's slide carries him on along the grass, and he gets up too. | Lab |
+| GV-8 | **The poke**: the ball knocked away, the carrier's reaction (a reach after it, a stumble, a turn and chase), the poker's foot stretched in and recovering. | Lab |
+| GV-9 | **Goalkeepers that keep**: the set as the shot comes, the shuffle across, the dive (launch, flight, the hands to the ball, down on the side, the ball held to the chest), the catch at the chest or above the head (the ball in the gloves, gathered in), the parry, the tip over and round, the punch, the smother at the feet, coming for a cross (up through a crowd, the knee up), and the distribution: the roll, the throw, the drop kick and the punt, the goal kick. | Lab |
+| GV-10 | **Receiving**: the ball taken on the inside of the foot (the foot drawn back to cushion it), the sole (stopped dead), the thigh (lifted to it and dropped away), the chest (chest out to it, then hollowed so it drops to the feet), the head (cushioned down); a heavy touch shown as the ball running away from him. | Lab |
+| GV-11 | **Kicks of every kind**: the pass with the inside of the foot (the hips open, the ankle locked), the driven pass and the shot with the laces (the plant beside the ball, the knee over it, the follow-through), the lofted ball (leaning back, under it), the chip, the cross (wrapped round it), the volley and half volley, the bicycle; a foot stretched out to reach a ball (the toe poke, the stab, the slide to get a touch on it: the redirect). | Lab |
+| GV-12 | **Defending footwork**: the marker in front of the man backpedals and shuffles facing him (low, side on, the feet never crossing, on his toes), drops a step and turns to run with him when he goes past, closes down at a sprint and slows into the jockey. | Lab |
+| GV-13 | **Headers**: the jump (two feet or one, the arms up for leverage, the neck snapping through), the duel (two up together, shoulders meeting, one winning it), the diving header, the flick-on, the clearing header (up and through it), the defensive header back to the keeper. | Lab |
+| GV-14 | **The dribbler's moves**: the knock-on and sprint, the step-over, the drag-back, the spin (round the ball, the sole on it), the juke (a shoulder dropped one way, out the other), the shield (back to the man, an arm out, low), each with the marker's reaction (sold, recovering, turning). | Lab |
+| GV-15 | **The throw-in**: the ball behind the head with both hands, the arch, the throw over (the trailing foot dragged on the line), the ball's flight (spin and a bounce where it lands). | Lab |
+| GV-16 | **The ball as a ball**: rolling with its spin, slowing on the grass, bouncing (squashed on the frame it lands, lower each time), in the air under gravity, curling with the spin it was struck with (a curled shot or cross bends), its pace from the kick's power and how true it was struck; never moving without the thing that moved it. | Auto · Lab |
+| GV-17 | **The small players** of the stadium camera are animated bodies, not sprites: each a small stick figure posed every frame from how the sim has him moving and what he is doing (as Kickball's KB-54), with the stances, runs, turns, kicks, tackles, falls, headers and celebrations above. | Lab |
+| GV-18 | **The rest of a match** (everything a match has that is not named above): the referee running with play and his signals (advantage, the whistle, the cards), the assistants' flags, the wall (lined up, jumping, turning its back), the free-kick taker's run-up, jostling in the box at corners, a man fouled down and helped up, appeals, the bench and the manager on the touchline, substitutions (the board, the handshake, the jog off), the net taking the ball, the goal celebrations (together, piling on), the restart of the kick-off. | Lab |
+
+## Stage 13 — The leagues and the cup (10 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GC-5 | **Four leagues of sixteen clubs**, one in each of four countries made up for the game (each its own league name, its own way with club names, kits and players' names); today's twelve clubs and four more are the home league. Sixty-four clubs, each with everything GC-1 gives a club (a name, a code, a kit, a formation and a plan, a squad and a bench, a mark). | Auto |
+| GC-6 | **The season**: thirty matches a club, every other club in its league twice (home and away), one match a week. | Auto |
+| GC-7 | **The table** as the Premier League's: three points for a win, one for a draw, none for a loss; level on points, goal difference, then goals scored, then the points between the clubs level. | Auto |
+| GC-8 | **A league match can be drawn**: ninety minutes and stoppage time, no extra time or penalties. The Book's match bet has three outcomes (home, draw, away). | Auto · Game |
+| GC-9 | **The cup**: after the season, the top two of each league go to an eight-club knockout across the countries: quarter-finals (each league's winner drawn against a runner-up from another league), semi-finals and a final, each one match with extra time and penalties if level. A champion of each league and a cup winner, kept in the annals. | Auto |
+| GC-10 | **The offseason** after the cup. | Auto |
+| SL-5 | **Offseasons staggered**: across every sport with a season, no more than two sports are off in any week of the year. Checked over several years of the calendar. | Auto |
+
 ## Interpretations to confirm
 
 1. **The faceoff table.** You gave tackle → run, chase → juke, poke → pass. The other cells are read as the carrier's
@@ -330,6 +431,17 @@ Five angles across the pitch decide what a shot can aim at:
 38. **"Stats accurate to that season"**: the House had no season of player numbers to show, so the season before it
     kept count is now played for real (22 matches a club, `tools/season0.mjs`): the clubs' records changed with it
     (Paradise Rollers and Felt High Rollers 17-5 at the top, Alley Pips 5-17 at the foot).
+
+39. **Draws are back in the league** (GC-8): the bets on a league match are home, draw and away; extra time and
+    penalties only in the cup. The old ladder (to win, in normal time, by two) is the cup's.
+40. **The cup** (GC-9): a league's winner meets a runner-up from another league in the quarter-finals; after that the
+    draw is open. Single matches, not two legs.
+41. **Defenders never play it back** (GE-13), read as: no pass from a defender to a man behind him, the goalkeeper
+    included. A defender under pressure clears it to a place instead.
+42. **Technique as the base** (GE-5) read as: it scales a man's power, agility and speed in that skill (0.7 to 1.3
+    times), and is the cleanness of his touch.
+43. **Like football** (GE-25): the targets are a real top league's averages; the old game's 29 shots a match with 16
+    missed was a game of rates, and comes down.
 
 ## As built: the numbers the report shows
 
