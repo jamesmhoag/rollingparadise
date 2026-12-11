@@ -194,6 +194,27 @@ by speed and escaped by agility or technique; the head countered by agility and 
 elements left). The held packer loses only the grip's element, not the hold's. Stats need to be strictly higher to
 change an outcome.
 
+## Stage 6 — Folkstyle scoring, and a pure match (10 December 2026)
+
+Every value that steered a result is gone: no strength from the odds, no tuned chance of reading a move, no weighting
+of counters, no referee's coin, nothing from a record, a streak or a bet. A match is the seed and the two packers:
+their choices, their PAST, where they are on the mat, their momentum and their fatigue. Stage 5's scoring and its
+"read" and "reversal" tuning are replaced by this stage. Checked by `tests/packing.mjs`; the league simulated by
+`node tools/packing-season.mjs [seasons]`.
+
+| ID | Requirement | How it is checked |
+| --- | --- | --- |
+| PU-1 | **Pure.** `simulate(seed, past)`: nothing else goes in. The match a bet watches is the one its seed plays between the two packers; the price changes nothing about it. Chance is only in the choices. | Auto |
+| PU-2 | **The price is the scouting.** The House prices a bout by wrestling the matchup `scoutN` (200) times, the same matches every time it asks. Records and streaks are shown, never priced. | Auto |
+| CH-1 | **Choices.** Each packer picks by their own stats as they stand on the day, leaning to elements where they are stronger than the other (the shadow matchup, `scoutLean`), away from costly power and speed when tired, and not backing up with the edge behind them. | Auto |
+| CH-2 | **Simultaneous.** The aggressor's move and the defender's answer are picked at once; neither knows the other's. | Auto |
+| PA-4 | **The day's stats.** Every PAST check is on the effective stat: the stat worn down by fatigue (up to `fatigueBite` of it) and moved by momentum (−1.5 … +1.5). A score lifts the scorer's momentum and drags the other's; it fades each exchange. | Auto |
+| FT-1 | **Fatigue.** Every exchange costs a little; power and speed plays more; being held and fighting out of it most. Some comes back between periods. | Auto |
+| SC-1 | **Folkstyle scoring.** Takedown 3 (a grab landed, or countered from neutral); escape 1 to the escaper; reversal 2 (a counter from underneath); near fall 2, 3 or 4 when a pin hold goes on, by how long the back is held (2 s plus the holder's edge in the element, a second per 3 points). Nothing for getting away at first contact or for a submission hold going on. | Auto |
+| SC-2 | **Stalling.** Fleeing the mat (backing out on your own in circling, or out after your own escape): a warning, then 1, 1, 2 to the other, then disqualified. Driven out by the other's push is only out of bounds. Nobody swings or circles off the edge on purpose. Circling five exchanges with nobody taking it: the one who gave more ground is called for it and the other goes. | Auto |
+| SC-3 | **Results.** Three periods from neutral. A fall (pin or submission) ends it; a 15-point lead is a technical fall; on points a major decision (8–14) or a decision (1–7); level, sudden victory (periods of 10 shoots, first to score), then criteria from the match (takedowns, points given away, aggression, the fresher). | Auto |
+| PN-1 | **The fall.** From a hold, the right part worked is a fall only if the holder is stronger on the day in it; otherwise the hold is held, the one underneath tiring. | Auto |
+
 ## Interpretations to confirm
 
 These were read one way to get something on screen; each is a tuner number, a table cell or a single line to change.

@@ -54,11 +54,16 @@ ok(evs.length > 100, `BK-5 checked on ${evs.length} boards`);
 // BK-1: prices mean something: a side priced at p wins about p of the time (each sport's games played from their seeds
 // at the strengths their prices say; brackets of chance, each within 5 points)
 const N = Number(process.env.BOOK_N || 2000), play = {
-  packing: (sd, f, a, b) => { const ps = PK.PACKERS.filter((x) => PK.classOf(x) === PK.CLASSES[(a + b) % 5].id); return P.script(sd, [{ ...f[0], ...ps[a] }, { ...f[1], ...ps[b] }]); }, // (real packers: their PAST stats)
+
   globall: (sd, f, a, b) => G.script(sd, [{ ...f[0], club: a }, { ...f[1], club: b }]),
   // (Kickball is played at even since 9 December, KS-3: its prices are the House's guess, not a strength, so it is not here)
   dribblehoops: (sd, f, a, b) => DH.script(sd, [{ ...f[0], team: a }, { ...f[1], team: b }], true),
 };
+// (Prize Packing, PU-2: its price is the matchup scouted, so a price lands as often as it says over real pairings)
+{ const br = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  for (let k = 0; k < 600; k++) { const ps = PK.PACKERS.filter((x) => PK.classOf(x) === PK.CLASSES[k % 5].id), a = ps[k % 12], b = ps[(k % 12 + 1 + (k % 11)) % 12], p = P.matchupChance(a.past, b.past), m = P.script((0x2545f491 + k * 2654435761) >>> 0, [{ ...a, p }, { ...b, p: 1 - p }]), i = p < 0.4 ? 0 : p < 0.6 ? 1 : 2;
+    br[i][0]++; br[i][1] += m.winner === 0 ? 1 : 0; br[i][2] += p; }
+  ok(br.every(([c, w, ps]) => !c || Math.abs(w / c - ps / c) <= 0.07), `BK-1 packing: a price lands as often as it says (${br.map(([c, w, ps]) => `${(ps / c).toFixed(2)} → ${(w / c).toFixed(2)}`).join(', ')})`); }
 for (const [sport, go] of Object.entries(play)) {
   const n = sport === 'dribblehoops' ? Math.round(N / 2) : N, br = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
   for (let k = 0; k < n; k++) {
