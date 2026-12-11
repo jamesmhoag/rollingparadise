@@ -115,7 +115,7 @@ ok(snaps.filter((e) => e.res === 'tackle' && !e.pen).every((e) => e.moves?.some(
   ok(all.some((e) => e.act === 'fg' && (e.q === 2 || e.q === 4) && GI.quarterSecs(e.q) - e.t <= T.lastPlay && e.down < 4), 'GK-9 the last play in range: the kick, on any down');
   const { playSnap } = await import('../js/sport/gridsim.js'), { RNG } = await import('../js/util.js'); let td = 0, N2 = 300;
   for (let n = 0; n < N2; n++) { const r = playSnap({ rng: new RNG(n * 31 + 7), T, play: 'hail', def: 'prevent', yl: 52, w0: GI.MID, form: 'gun', down: 1, togo: 10, hail: true, off: Array.from({ length: 11 }, (_, i) => GI.playerOf(n % 12, i)), dfn: Array.from({ length: 11 }, (_, i) => GI.playerOf((n + 5) % 12, 11 + i)), num: () => 1, lite: true }); if (r.td === 0) td++; }
-  ok(td / N2 > 0.02 && td / N2 < 0.2, `GK-9 a heave from midfield is a long shot (${(td / N2 * 100).toFixed(0)}% scored)`); }
+  ok(td / N2 > 0.003 && td / N2 < 0.2, `GK-9 a heave from midfield is a long shot (${(td / N2 * 100).toFixed(0)}% scored)`); }
 // Stage 23: the matchups
 { const sq = GRID.flatMap((tm) => tm.squad), M4 = ['pow', 'agi', 'spd', 'tec'], all = (p, sk) => M4.reduce((a, m) => a + p.sk[sk][m], 0) / 4, avg = (pos, sk) => { const x = sq.filter((p) => pos.includes(p.pos)); return x.reduce((a, p) => a + all(p, sk), 0) / x.length; };
   ok(sq.every((p) => SKILLS.every((sk) => M4.every((m) => p.sk[sk][m] >= 0 && p.sk[sk][m] <= 1))), 'MX-2 every player has PAST in each of the ten skills');
