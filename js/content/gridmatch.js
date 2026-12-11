@@ -44,6 +44,13 @@ export const GRID_MATCH = {
   route: mk('A route against the man covering it, at the release and each break', 'running', 'defending',
     [['Release', 'through the jam'], ['Break', 'cuts away at the break'], ['Stem', 'runs past him'], ['Craft', 'sells one way, goes the other']],
     [['Jam', 'gets hands on and knocks him off his line'], ['Undercut', 'jumps the break and sits under the route'], ['Trail', 'runs with him step for step'], ['Read', 'reads the route and is there first']]),
+  // GM-13g the passer under duress: a rusher he sees coming at him, or a block pushed into him, before he is hit. His
+  // plays are his ways out of it; won, it is done well; turned round on him, a worse throw or the rusher has him; nothing
+  // in it, a throw goes away (the only way a throw-away comes of it) and a run is still in it
+  duress: mk('The passer under duress: a rusher on his way, or a block pushed into him', 'passing', 'defending',
+    [['Tuck and run', 'tucks it and goes: a runner'], ['Evade', 'spins or jukes the man coming at him'], ['Let it go', 'throws to his read, now'], ['Check down', 'dumps it to the man underneath']],
+    [['Bull through', 'drives through whatever is in front of him'], ['Breaks down', 'gathers to stay with him'], ['Closes', 'flat out at him'], ['Hands up', 'gets his arms up in the lane']], 1,
+    { pow: 'LCLE', agi: 'CLEL', spd: 'LELC', tec: 'ELCL' }), // (with even men: a half done well, a quarter turned on him, a quarter nothing (a throw away))
   sack: mk('The rush on the passer, once there', 'defending', 'passing',
     [['Bull', 'drives him down'], ['Swipe', 'an arm at the ball: it comes out'], ['Chase', 'runs him down'], ['Contain', 'wraps him up in the pocket']],
     [['Step up', 'steps into the pocket, out of the arms'], ['Spin out', 'spins out of it, on the move'], ['Escape', 'runs from it, out of the pocket'], ['Get it out', 'gets rid of the ball as he is hit']], 1,

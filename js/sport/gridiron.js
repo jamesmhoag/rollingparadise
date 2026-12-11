@@ -118,10 +118,17 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // personnel), where a huddle brings on the personnel the play wants. Decided at the start of each drive.
   // → the seconds from the end of the last play to the snap; setPc: the play clock as they set at the line
   const pace = [null, null];
-  const struggle = (k) => { const n = ST[k].plays; if (n < 12) return 0; return clamp((0.27 - ST[k].first / n) / 0.12, 0, 1) * 0.6 + clamp((0.3 - score[k] / n) / 0.25, 0, 1) * 0.4; };
+  // GK-16a the hurry-up is the coach's temper: it rises a notch with each of his offence's three-and-outs, each score
+  // against him, and each drive of his that ends without points while he is behind, and goes back to nothing when his
+  // offence scores. At the start of each drive, the higher it has risen (and the more aggressive the team is by
+  // nature) the likelier he goes no huddle for it; behind late, the two-minute drill hurries anyway (GK-6)
+  const heat = [0, 0], drv = [null, null];
+  const heatUp = (k) => { const d0 = drv[k]; if (d0) { const sn = ev.slice(d0.at).filter((e) => e.act === 'snap' && !e.try && e.off === k), mine = score[k] - d0.s[k], theirs = score[1 - k] - d0.s[1 - k];
+      if (mine > 0) heat[k] = 0; else { if (sn.length <= 3 && !sn.some((e) => e.first)) heat[k]++; if (score[k] < score[1 - k]) heat[k]++; } if (theirs > 0) heat[k]++; }
+    drv[k] = { at: ev.length, s: [...score] }; };
   const newDrive = () => { for (let j = ev.length - 1; j >= 0; j--) { const e = ev[j]; if (e.act === 'snap' && !e.try) return e.off !== off; if (e.act === 'kick' || e.act === 'punt' || e.act === 'fg') return true; } return true; };
   const runoff = () => {
-    if (newDrive() || pace[off] == null) { const need = struggle(off) * (0.6 + 0.8 * TM[off].aggr), r = need > 0 ? trialOf(rng, T, 'tempo', thing('calling', need), thing('calling', 0.5), 'calling', 'calling') : null; pace[off] = r && r.res === 'win' ? 'nohuddle' : 'huddle'; }
+    if (newDrive() || pace[off] == null) { heatUp(off); const need = (1 - 0.5 ** heat[off]) * (0.5 + TM[off].aggr), r = need > 0 ? trialOf(rng, T, 'tempo', thing('calling', need), thing('calling', 0.5), 'calling', 'calling') : null; pace[off] = r && r.res === 'win' ? 'nohuddle' : 'huddle'; }
     tempo = bleed() ? 'bleed' : hurry ? 'hurry' : pace[off];
     if (tempo === 'hurry' || tempo === 'nohuddle') { setPc = 40 - T.hurrySet - rng.next() * 3; const snapPc = setPc - (tempo === 'hurry' ? 0.5 + rng.next() * 2 : 1 + rng.next() * 3); return 40 - snapPc; }
     const brk = T.huddleBreak + (rng.next() - 0.5) * 2 * T.breakSpread; setPc = brk - T.walkUp;
@@ -362,7 +369,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // ---- the play (GR-6) ----
   const D = 11, OFF_ALL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], DEF_ALL = OFF_ALL.map((i) => i + D); // (the defence's first place in a squad)
   const RET_UNIT = [RB, WR1, WR2, TE, 15, 16, 17, 20, 21, 18], COVER_UNIT = [18, 19, 20, 21, 15, 16, 17, TE, WR1, WR2];
-  const HITS = new Set(['tackle', 'sack', 'pancake', 'strip', 'fumble', 'ram', 'rollup']), CALLED = new Set(['ram', 'sure', 'grab', 'helps', 'reachqb', 'lunge', 'reach', 'pileup', 'bump', 'collide', 'rushbeat', 'readr', 'hot', 'greendog', 'tackle', 'sack', 'strip', 'fumble', 'int', 'recover', 'pancake', 'shed', 'beat', 'stoned', 'escape', 'stepup', 'hurry', 'tip', 'slide', 'check', 'adjust', 'close', 'slip', 'open', 'jumped', 'scramble', 'stumble', 'armhit', 'timing', 'hurried']);
+  const HITS = new Set(['tackle', 'sack', 'pancake', 'strip', 'fumble', 'ram', 'rollup']), CALLED = new Set(['ram', 'sure', 'grab', 'helps', 'duress', 'reachqb', 'lunge', 'reach', 'pileup', 'bump', 'collide', 'rushbeat', 'readr', 'hot', 'greendog', 'tackle', 'sack', 'strip', 'fumble', 'int', 'recover', 'pancake', 'shed', 'beat', 'stoned', 'escape', 'stepup', 'hurry', 'tip', 'slide', 'check', 'adjust', 'close', 'slip', 'open', 'jumped', 'scramble', 'stumble', 'armhit', 'timing', 'hurried']);
   const at = (d, ww) => [Math.round(d * 10) / 10, Math.round(clamp(ww, -1, WID + 1) * 10) / 10];
   // a snap played out (Stage 23): the call's play, the twenty-two at their numbers, each man's edge, legs and mood
   // folded into his (ctx.num); every man tires by his part in it, every hit can hurt either man (GR-20)

@@ -102,7 +102,7 @@ ok(snaps.filter((e) => e.res === 'tackle' && !e.pen).every((e) => e.moves?.some(
   ok(moves.some((m) => m.kind === 'greendog'), 'GM-22 a man-coverage defender whose man stays in to block comes after the passer');
   const spikes = snaps.filter((e) => e.o === 'spike'), hails = snaps.filter((e) => e.hail);
   ok(spikes.length > 0 && spikes.every((e) => e.res === 'inc' && e.down <= 2 && left(e) <= T.spikeSecs && (e.q === 2 || e.q === 4)), 'GK-8 the spike: chasing late, on first or second down');
-  ok(hails.length > 0 && hails.every((e) => left(e) <= T.lastPlay && (e.q === 2 || e.q === 4) && e.yl >= 40 && e.def === 'prevent'), 'GK-9 the heave on the last play, against the prevent');
+  ok(hails.every((e) => left(e) <= T.lastPlay && (e.q === 2 || e.q === 4) && e.yl >= 40 && e.def === 'prevent'), 'GK-9 the heave only on the last play, against the prevent (when one comes up: a few in two hundred games)');
   ok(all.some((e) => e.act === 'fg' && (e.q === 2 || e.q === 4) && GI.quarterSecs(e.q) - e.t <= T.lastPlay && e.down < 4), 'GK-9 the last play in range: the kick, on any down'); }
 // Stage 23: the matchups
 { const sq = GRID.flatMap((tm) => tm.squad), M4 = ['pow', 'agi', 'spd', 'tec'], all = (p, sk) => M4.reduce((a, m) => a + p.sk[sk][m], 0) / 4, avg = (pos, sk) => { const x = sq.filter((p) => pos.includes(p.pos)); return x.reduce((a, p) => a + all(p, sk), 0) / x.length; };

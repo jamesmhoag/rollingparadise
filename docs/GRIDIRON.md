@@ -762,6 +762,19 @@ passing when behind late, injuries a game): outcomes are opportunities seized or
 resolutions after them, not numbers to tune to. The tests check the rules (the field, the clock, the downs, the scoring,
 the calls being made, the matchups happening, determinism, the broadcast's order); the report shows the numbers.
 
+## Stage 44 — The hurry-up, the passer under duress (11 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GK-16a | **The hurry-up is the coach's temper** (replacing GK-16's 'a side not moving the ball'): it rises a notch with each of his offence's three-and-outs, each score against him and each drive of his that ends without points while he is behind, and goes back to nothing when his offence scores. At the start of each drive the higher it has risen, and the more aggressive the team by nature, the likelier he goes no huddle for it (the 'tempo' matchup). Behind late the two-minute drill hurries anyway (GK-6). | Report |
+| GM-13g | **Under duress**: before he is hit, a rusher he sees coming at him (in front of him, in his look, past his block or past the whole protection with nobody between them) or a block pushed into him (the rusher in it in reach of him) puts him under duress, once for each man: a matchup, his ways out against the rusher. Power: tuck it and run; agility: spin or juke the man; speed: throw to his read now; technique: the check-down. Won, it is done well (the throw on time, the run started, the man beaten); turned round on him, a throw goes off by the most a shoot's margin can be and a run or a juke is the rusher's (the rush on him); nothing in it, a throw goes away (the only throw-away that comes of it) and a run or a juke is still in it. The out-of-the-pocket throw-away when a man is near is gone. | Report |
+
+**As built (Stage 44, 24 games, no practice)**: snaps 127.5 a game (138 before; the NFL about 127), from 109 to 149;
+thrown away 3.2 a side a game (10.2); the passer under duress on about half his dropbacks, at 1.5 seconds on average;
+completions 52% under pressure and 65% clean (58% and 64% before); interceptions 1.6 a side (7% of attempts: the
+throws turned round under duress); time to throw 1.6 seconds, a play 3.1 seconds from the snap to the whistle;
+no-huddle snaps about 16 a game.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
