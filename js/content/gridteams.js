@@ -23,7 +23,7 @@ export const QB = 0, RB = 1, WR1 = 2, WR2 = 3, WR3 = 4, TE = 5, K_AT = 22, P_AT 
 const NUMS = [12, 28, 81, 11, 17, 87, 71, 66, 52, 64, 77, 94, 97, 93, 91, 55, 54, 58, 24, 21, 31, 33, 3, 8];
 // what each position is built like (a player is his position's, give or take)
 const SHAPE = {
-  QB: { spd: 0.45, str: 0.4, agi: 0.45, hands: 0.4, blk: 0.1, rush: 0.1, cov: 0.1, tkl: 0.15, arm: 0.85, acc: 0.8, leg: 0.1, aim: 0.1, disc: 0.8, stam: 0.7, tec: 0.75 },
+  QB: { spd: 0.54, str: 0.45, agi: 0.52, hands: 0.4, blk: 0.1, rush: 0.1, cov: 0.1, tkl: 0.15, arm: 0.85, acc: 0.8, leg: 0.1, aim: 0.1, disc: 0.8, stam: 0.7, tec: 0.75 },
   RB: { spd: 0.85, str: 0.65, agi: 0.85, hands: 0.6, blk: 0.4, rush: 0.2, cov: 0.2, tkl: 0.2, arm: 0.2, acc: 0.1, leg: 0.1, aim: 0.1, disc: 0.65, stam: 0.6, tec: 0.5 },
   WR: { spd: 0.9, str: 0.4, agi: 0.8, hands: 0.82, blk: 0.3, rush: 0.1, cov: 0.25, tkl: 0.15, arm: 0.2, acc: 0.1, leg: 0.1, aim: 0.1, disc: 0.65, stam: 0.7, tec: 0.6 },
   TE: { spd: 0.6, str: 0.75, agi: 0.5, hands: 0.72, blk: 0.7, rush: 0.2, cov: 0.2, tkl: 0.25, arm: 0.1, acc: 0.1, leg: 0.1, aim: 0.1, disc: 0.7, stam: 0.65, tec: 0.55 },
@@ -43,6 +43,9 @@ const SHAPE = {
 };
 // (the line's tackles are quicker and more technical than its guards, the centre the most technical: GM-1)
 const LINE = { LT: { agi: 0.1, tec: 0.08, str: -0.04 }, RT: { agi: 0.08, tec: 0.06, str: -0.03 }, C: { tec: 0.1 } };
+// GT-1a a passer's legs: most run as a linebacker does, about one in four as a back, one in twenty as a receiver or a
+// corner (his speed and his agility; a seed of his own decides which)
+export const qbLegs = (p, f) => { if (p.pos !== 'QB') return; const [ds, da, dp] = f < 0.05 ? [0.42, 0.34, 0.22] : f < 0.3 ? [0.3, 0.24, 0.16] : [0.04, 0.02, 0.03]; p.spd = r2(Math.min(1, p.spd + ds)); p.agi = r2(Math.min(1, p.agi + da)); p.str = r2(Math.min(1, p.str + dp)); }; // (his getting going is power's, GM-40)
 export const shapeOf = (pos) => { const S = SHAPE[pos] || SHAPE[['LT', 'LG', 'C', 'RG', 'RT'].includes(pos) ? 'OL' : 'WR'], d = LINE[pos]; if (!d) return S; const o = { ...S }; for (const k in d) o[k] = S[k] + d[k]; return o; };
 // each team's 24, in squad order (SQUAD)
 const NAMES = [
@@ -88,7 +91,7 @@ const TRAIN = {
   passing: { qb: 1, rb: 0.35, wr: 0.35, te: 0.3, ol: 0.2, dl: 0.2, lb: 0.2, db: 0.25, k: 0.4 },
   catching: { qb: 0.4, rb: 0.85, wr: 1, te: 0.95, ol: 0.2, dl: 0.35, lb: 0.55, db: 0.75, k: 0.3 },
   defending: { qb: 0.3, rb: 0.5, wr: 0.6, te: 0.55, ol: 0.55, dl: 1, lb: 1, db: 1, k: 0.3 },
-  running: { qb: 0.5, rb: 0.9, wr: 1, te: 0.95, ol: 0.3, dl: 0.4, lb: 0.6, db: 0.8, k: 0.3 },
+  running: { qb: 0.7, rb: 0.9, wr: 1, te: 0.95, ol: 0.3, dl: 0.4, lb: 0.6, db: 0.8, k: 0.3 },
   reading: { qb: 1, rb: 0.65, wr: 0.7, te: 0.65, ol: 0.75, dl: 0.65, lb: 0.95, db: 0.9, k: 0.3 },
   kicking: { qb: 0.3, rb: 0.2, wr: 0.2, te: 0.2, ol: 0.15, dl: 0.15, lb: 0.15, db: 0.2, k: 1 },
 };
@@ -119,7 +122,7 @@ export const skillsOf = (p, salt = 0) => { const g = GROUP(p.pos), o = {}; SKILL
 const team = (k, name, code, stadium, shirt, pattern, mascot, w, l, gf, ga, form, run, aggr, blitz) => {
   const squad = NAMES[k].split(' ').map((n, i) => {
     const pos = SQUAD[i], S = shapeOf(pos), p = { name: n.slice(0, 10), num: NUMS[i], animal: ANIMALS[(k * 5 + i * 7 + 3) % ANIMALS.length], pos };
-    KEYS.forEach((key, n2) => { p[key] = r2(S[key] + (frac(k * 31 + i * 13 + n2 * 3) - 0.5) * 0.2); });
+    KEYS.forEach((key, n2) => { p[key] = r2(S[key] + (frac(k * 31 + i * 13 + n2 * 3) - 0.5) * 0.2); }); qbLegs(p, frac(k * 53 + i * 29 + 7));
     p.sk = skillsOf(p, k * 31 + i); p.el = elusiveOf(p, k * 31 + i); return p;
   });
   const coach = (n) => ANIMALS[(k * 7 + n * 5 + 1) % ANIMALS.length];
@@ -148,7 +151,7 @@ const depthMan = (k, j, pos0, f, used, ps = false) => {
   let name = !ps && j < 6 ? PRE[(k * 5 + j * 7) % 12] + SUF[(k + j) % 6] : null; for (let t = 0; !name || (j >= 6 || ps) && used.names?.has(name); t++) name = PRE[(k * 7 + c * 5 + 3 + t * 11) % PRE.length] + SUF[(k * 3 + c * 7 + 1 + t) % SUF.length]; (used.names ||= new Set()).add(name); // (no two on a roster the same)
   const p = { name: name.slice(0, 10), num: !ps && j < 6 ? [7, 35, 84, 68, 98, 26][j] : numFor(pos, used, k * 11 + c), animal: ANIMALS[(k * 3 + c * 5 + 7) % ANIMALS.length], pos, bench: ps ? 'PS' : pos0, ...(ps ? { ps: true } : {}) };
   if (!ps && j < 6) used.add(p.num);
-  KEYS.forEach((key, n2) => { p[key] = r2((S[key] + (frac(k * 37 + c * 11 + n2 * 5) - 0.5) * 0.2) * (j < 6 && !ps ? 0.9 : f)); }); p.sk = skillsOf(p, k * 37 + c + 200); p.el = elusiveOf(p, k * 37 + c + 200);
+  KEYS.forEach((key, n2) => { p[key] = r2((S[key] + (frac(k * 37 + c * 11 + n2 * 5) - 0.5) * 0.2) * (j < 6 && !ps ? 0.9 : f)); }); qbLegs(p, frac(k * 59 + c * 31 + 11)); p.sk = skillsOf(p, k * 37 + c + 200); p.el = elusiveOf(p, k * 37 + c + 200);
   return p; };
 const benchOf = (k, used) => BENCH.map((g, j) => depthMan(k, j, g, 0.84 + 0.1 * frac(k * 5 + j * 3), used));
 const squadOf = (k, used) => PRACTICE_SQUAD.map((g, j) => depthMan(k, j, g, 0.76 + 0.1 * frac(k * 3 + j * 5), used, true));

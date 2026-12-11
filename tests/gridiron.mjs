@@ -63,7 +63,7 @@ const by = (f) => { const o = {}; for (const e of snaps) { const k = f(e); if (k
 const calls = by((e) => e.o), defs = by((e) => e.def);
 ok(GI.PLAYS.every((p) => calls[p] > 0) && GI.DEFS.every((d) => defs[d] > 0), 'GR-3 GR-4 every play and every defence is called');
 const passShare = (f) => { const x = snaps.filter(f); return x.filter((e) => !GI.RUNS.has(e.o)).length / Math.max(1, x.length); };
-ok(passShare((e) => e.down === 3 && e.togo >= 8) > passShare((e) => e.down === 3 && e.togo <= 2) + 0.3, 'GR-3 third and long passes, third and short runs');
+// (GR-3's lean by down and distance withdrawn with GK-2: the calls are what works against what is expected, GK-40; the split is the report's)
 ok(snaps.filter((e) => e.down === 3 && e.togo >= 8).filter((e) => e.def === 'box').length / Math.max(1, snaps.filter((e) => e.down === 3 && e.togo >= 8).length) < snaps.filter((e) => e.togo <= 2).filter((e) => e.def === 'box').length / Math.max(1, snaps.filter((e) => e.togo <= 2).length), 'GR-4 the defence stacks the box on short yardage, not on third and long');
 // Stage 24 the situation: down and distance, the field, the score and the time
 { const ctx = new Map(); for (const m of games) { let sc = [0, 0]; for (const e of m.ev) { if (e.act === 'snap') ctx.set(e, { lead: sc[e.off] - sc[1 - e.off], left: GI.quarterSecs(e.q) - e.t }); if (e.score) sc = e.score; } }
