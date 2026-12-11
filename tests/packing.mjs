@@ -74,7 +74,7 @@ ok(JSON.stringify(K.simulate(1234, [0.3, -0.3])) === JSON.stringify(K.simulate(1
   ok(Math.abs(fav / N - 0.7) < 0.06, `PP-9 the favourite at 70% wins about 70% (${(fav / N * 100).toFixed(1)}%)`); }
 // a sensible spread of endings on the shipped numbers (not every match a pin, not none)
 { const end = { pin: 0, sub: 0, tech: 0, decision: 0 }; for (let i = 0; i < 600; i++) { const ps = PACKERS.filter((x) => classOf(x) === CLASSES[i % 5].id); end[K.simulate(i * 31 + 7, [0, 0], [ps[i % 12].past, ps[(i + 1 + (i % 11)) % 12].past]).end]++; } // (real pairs: their PAST stats)
-  ok(end.pin > 30 && end.sub > 30 && end.pin + end.sub < 480 && end.decision > 30, `endings spread: ${JSON.stringify(end)}`); }
+  ok(end.pin > 30 && end.sub > 30 && end.tech > 30 && end.pin + end.sub < 480, `endings spread: pins, submissions and 10-point technical superiority all seen (${JSON.stringify(end)})`); }
 
 // PK-1: twelve animals, every one with packers of its own; every packer one animal, named to fit the overlay
 ok(ANIMALS.length === 12 && ANIMALS.every((a) => !t(`packing.animal.${a}`).startsWith('packing.')), 'PK-1 twelve animals, each named');

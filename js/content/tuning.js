@@ -130,7 +130,7 @@ export const TUNING = {
     ptsHold: 2, // what the attacker scores when the defense escapes a grip
     ptsDanger: 4, // … escapes a hold (a takedown to danger)
     reverse: 1, // how much a defender who reads the move favours breaking out through its opposite part (a reversal) over each of the other two (1: no more or less; 0: never)
-    techLead: 25, // a lead this big ends the match (0: never)
+    techLead: 10, // a lead this big ends the match: technical superiority (0: never)
     circleMax: 5, // phase 0: most exchanges of circling before the referee calls one of them in to go
     pastWary: 0.3, // how much less a defender answers with an element the aggressor is stronger in (1: no less)
     ringEdge: 60, // the ring's edge, px from the mat's middle (its ellipse is 58 to 62 across): a packer's body past it is out
