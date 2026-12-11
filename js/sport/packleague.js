@@ -38,13 +38,18 @@ export const BRACKET = [
   [['GF', 'W:WF', 'W:LF']],
   [['GF2', 'W:GF', 'L:GF']], // (only if the losers' side won the first: the winners' side's champion has lost once)
 ];
-// a class's round robin standings from its results ([{ a, b, w }]) → names, best first: wins, then the head to head
-// among those level, then the roster's order (the earlier the better)
+// LG-5 bonus points, folkstyle's team points for a win by how it was won: a fall (pin or submission) or a
+// disqualification 6, a technical fall 5, a major decision 4, a decision (in sudden victory or on criteria too) 3
+export const BONUS = { pin: 6, sub: 6, dq: 6, tech: 5, major: 4, decision: 3, sv: 3, criteria: 3 };
+// a class's round robin standings from its results ([{ a, b, w, end, sc: [a's points, b's] }]) → [{ name, w, l, bp
+// (bonus points), pd (points for less against) }], best first: wins, then bonus points, then points for less against,
+// then the head to head among those level, then the roster's order
 export function standings(cls, results) {
-  const names = classPackers(cls), wins = Object.fromEntries(names.map((n) => [n, 0]));
-  for (const r of results) if (r.w in wins) wins[r.w]++;
+  const names = classPackers(cls), row = Object.fromEntries(names.map((n) => [n, { name: n, w: 0, l: 0, bp: 0, pd: 0 }]));
+  for (const r of results) { const W = row[r.w], L = row[r.w === r.a ? r.b : r.a]; if (!W || !L) continue; W.w++; L.l++; W.bp += BONUS[r.end] ?? 3;
+    if (r.sc) { const d = r.w === r.a ? r.sc[0] - r.sc[1] : r.sc[1] - r.sc[0]; W.pd += d; L.pd -= d; } }
   const h2h = (a, b) => { const g = results.find((r) => (r.a === a && r.b === b) || (r.a === b && r.b === a)); return g ? (g.w === a ? -1 : 1) : 0; };
-  return names.slice().sort((a, b) => wins[b] - wins[a] || h2h(a, b) || names.indexOf(a) - names.indexOf(b)).map((name) => ({ name, w: wins[name], l: results.filter((r) => (r.a === name || r.b === name) && r.w !== name).length }));
+  return names.map((n) => row[n]).sort((a, b) => b.w - a.w || b.bp - a.bp || b.pd - a.pd || h2h(a.name, b.name) || names.indexOf(a.name) - names.indexOf(b.name));
 }
 // The bouts on at a stage, in each class, given the tournament's results so far (res: { [stage]: { [cls]: [{ id, a, b,
 // w }] } }) → { [cls]: [{ id, a, b }] } (empty in the offseason and on a grand final's spare day)

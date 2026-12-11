@@ -898,23 +898,51 @@ export const bookEvent = (run, id) => genBook(run, run.floor, [D.SPORTS.find((x)
 // pays well. Two packers on the same streak are priced on their records instead (wins less losses), more gently. The
 // odds are only the House's price: how likely a packer really is to win is TUNING.packing.trueOdds of the way from a
 // coin flip to that price (0: a coin flip whatever the price says).
+// BW-4 a record kept by season (what the price leans on, BW-2), each season folded into a career as the next one starts:
+// nothing is thrown away. seasonNow() → the league's season. → { now() (this season's records by name), put(all),
+// career(name) (every season's numbers added up, this one too, and how many seasons) }
+function seasonal(key, seasonNow) {
+  const read = () => { try { const o = JSON.parse(store()?.getItem(key) || '{}'); return o && typeof o === 'object' && 'r' in o ? o : { career: {} }; } catch { return { career: {} }; } };
+  const add = (into, g) => { for (const [f, v] of Object.entries(g || {})) if (typeof v === 'number' && !['form', 'streak', 's'].includes(f)) into[f] = (into[f] || 0) + v; return into; };
+  const roll = (o) => { if (o.r && o.season !== seasonNow()) { o.career ||= {}; for (const [n, g] of Object.entries(o.r)) { const c = (o.career[n] ||= { seasons: 0 }); c.seasons++; add(c, g); } o.r = {}; } o.season = seasonNow(); return o; };
+  return {
+    now: () => { const o = read(); return o.season === seasonNow() && o.r ? o.r : {}; },
+    put: (all) => { const o = roll(read()); o.r = all; try { store()?.setItem(key, JSON.stringify(o)); } catch { /* storage unavailable */ } },
+    career: (name) => { const o = read(), c = add({ seasons: o.career?.[name]?.seasons || 0, ...(o.career?.[name] || {}) }, o.r?.[name]); if (o.r?.[name]) c.seasons++; return c; },
+  };
+}
 const RECORD_KEY = 'rollingparadise.packers.v1';
-const savedRecords = () => { try { return JSON.parse(store()?.getItem(RECORD_KEY) || '{}'); } catch { return {}; } };
+// BW-2 this season's only: the records start again with every season of the league (no career, no history)
+const packSeason = () => PL.phaseAt(PL.stageAt(CAL.calendar().day ?? 0, 1), PK()).season;
+const PACK_REC = seasonal(RECORD_KEY, packSeason), savedRecords = PACK_REC.now, writeRecords = PACK_REC.put;
+// CA-1 a packer's career: every season's wins and losses, and their tournaments: how many, ladder (playoff) appearances,
+// their record on the ladder, their wins in each of its rounds, and titles → { seasons, w, l, tourneys, ladders, lw, ll,
+// rounds: { W1, W2, WF, L1, L2, L3, LF, GF, GF2 }, titles }
+const CAREER_KEY = 'rollingparadise.packcareer.v1';
+const careerBook = () => { try { return JSON.parse(store()?.getItem(CAREER_KEY) || '{}'); } catch { return {}; } };
+export function packerCareer(name) { const c = PACK_REC.career(name), t = careerBook()[name] || {}; return { seasons: c.seasons || 0, w: c.w || 0, l: c.l || 0, tourneys: t.tourneys || 0, ladders: t.ladders || 0, lw: t.lw || 0, ll: t.ll || 0, rounds: t.rounds || {}, titles: t.titles || 0 }; }
+// a tournament over (or left behind): its classes' ladders and champions into the careers, once
+function foldTournament(L) {
+  if (!L?.id || L.folded || !Object.keys(L.res || {}).length || !store()) return; const book = careerBook();
+  for (const c of D.PACKER_CLASSES) {
+    const res = Object.values(L.res).flatMap((r) => r[c.id] || []), seeds = new Set(PL.standings(c.id, res.filter((r) => r.id.startsWith('rr'))).slice(0, PL.SEEDED).map((x) => x.name)), champ = PL.championOf(c.id, res), ladder = res.filter((r) => !r.id.startsWith('rr'));
+    for (const n of PL.classPackers(c.id)) { const k = (book[n] ||= { tourneys: 0, ladders: 0, lw: 0, ll: 0, rounds: {}, titles: 0 }); k.tourneys++; if (ladder.length && seeds.has(n)) k.ladders++; if (champ === n) k.titles++; }
+    for (const r of ladder) { const W = book[r.w], L2 = book[r.w === r.a ? r.b : r.a], rd = r.id.replace(/[a-d]$/, ''); if (W) { W.lw++; W.rounds[rd] = (W.rounds[rd] || 0) + 1; } if (L2) L2.ll++; }
+  }
+  L.folded = true; try { store()?.setItem(CAREER_KEY, JSON.stringify(book)); } catch { /* storage unavailable */ }
+}
 const PK = () => D.TUNING.packing;
 // a packer's lifetime numbers: { w, l, s } (wins, losses, the streak)
 export function packerStats(name) {
-  const base = D.PACKERS.find((x) => x.name === name) || {}, got = savedRecords()[name], g = Array.isArray(got) ? { w: got[0], l: got[1] } : got || {};
-  return { w: (base.w || 0) + (g.w || 0), l: (base.l || 0) + (g.l || 0), s: g.s ?? base.s ?? 0 };
+  const g = savedRecords()[name] || {};
+  return { w: g.w || 0, l: g.l || 0, s: g.s ?? 0 };
 }
 export const packerRecord = (name) => { const st = packerStats(name); return [st.w, st.l]; };
-// the House's price on packer a beating packer b: their chance as the odds have it
-export function packingPrice(a, b) {
-  const A = packerStats(a), B = packerStats(b), T = PK(), streaks = A.s - B.s;
-  const lean = streaks ? T.streakEdge * Math.tanh(streaks / T.streakScale) : T.recordEdge * Math.tanh((A.w - A.l - (B.w - B.l)) / T.recordScale);
-  return banded(0.5 + lean);
-}
-// how likely the packer priced at p really is to win
-export const packingChance = (p) => 0.5 + (p - 0.5) * (PK().trueOdds ?? 0);
+// BW-3 the House's price on packer a beating packer b: this season's records only (wins less losses), loosely, and
+// never anything more. A price only, never the match.
+export function packingPrice(a, b) { const A = packerStats(a), B = packerStats(b), T = PK(); return banded(0.5 + (T.seasonLean ?? 0.15) * Math.tanh((A.w - A.l - (B.w - B.l)) / (T.seasonScale ?? 6))); }
+// how likely the packer priced at p really is to win, as the House reckons it: its price
+export const packingChance = (p) => p;
 // Prize Packing's two packers: two of the roster in the same weight class, never the same animal. p: the price (the odds); win: the real chance.
 // Each packer's price on the ladder: the plain win from the odds, the rest that far down by how often matches between
 // them end that way (sampled at the price's strengths for the price, at the real ones for the real chance).
@@ -952,7 +980,7 @@ function packingField(rng, a = rng.pick(D.PACKERS), props = true, b = rng.pick(D
   const p = packingPrice(a.name, b.name);
   const field = [{ name: a.name, animal: a.animal, past: a.past, p, win: packingChance(p) }, { name: b.name, animal: b.animal, past: b.past, p: 1 - p, win: 1 - packingChance(p) }];
   // the margin from what the House knows of the two: their lifetime matches, and how far their streaks pull (BK-3)
-  const A = packerStats(a.name), Bs = packerStats(b.name), ctx = { known: Math.min(A.w + A.l, Bs.w + Bs.l), swing: Math.min(1, (Math.abs(A.s) + Math.abs(Bs.s)) / 8) }, vig = marginOf(ctx);
+  const vig = 0; // (BW-3 no margin: loose odds, in the player's favour either way)
   // every price made up from the price alone (sport/lines.js, BK-11): no matches played to set them
   const ch = LN.marketChances('packing', field[0].p, PACK_MARKETS), real = LN.marketChances('packing', field[0].win, PACK_MARKETS);
   field.forEach((x, i) => { x.mk = Object.fromEntries(PACK_MARKETS.map((m) => [m, offer(ch[i][m], real[i][m], m !== 'win', 2, { vig })])); });
@@ -966,7 +994,7 @@ function recordMatch(field, winner, all = savedRecords(), save = true) {
     const st = packerStats(x.name), got = all[x.name], g = Array.isArray(got) ? { w: got[0], l: got[1] } : { w: 0, l: 0, ...(got || {}) }, won = i === winner;
     g.w = (g.w || 0) + (won ? 1 : 0); g.l = (g.l || 0) + (won ? 0 : 1); g.s = won ? Math.max(0, g.s ?? st.s) + 1 : Math.min(0, g.s ?? st.s) - 1; all[x.name] = g;
   });
-  if (save) { try { store()?.setItem(RECORD_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ } }
+  if (save) writeRecords(all);
   return all;
 }
 // The league's tournaments (LG-1 … LG-6, sport/packleague.js), kept in this browser: the tournament under way and every
@@ -984,7 +1012,7 @@ const netBouts = [];
 function leagueTo(stage, save = true) {
   if (!save && leagueMemo?.stage === stage && leagueMemo.seen === leagueSeen) return leagueMemo.L;
   const ph = PL.phaseAt(stage, PK()); let L = loadLeague();
-  if (!L || (ph.id && L.id !== ph.id) || L.stage >= stage + PL.STAGES) L = { id: ph.id, stage: ph.start != null ? ph.start - 1 : stage - 1, res: {} }; // (a new tournament, or the offseason: started afresh)
+  if (!L || (ph.id && L.id !== ph.id) || L.stage >= stage + PL.STAGES) { if (save) foldTournament(L); L = { id: ph.id, stage: ph.start != null ? ph.start - 1 : stage - 1, res: {} }; } // (a new tournament, or the offseason: started afresh; the one before folded into the careers: CA-1)
   if (!ph.id) return L;
   const all = savedRecords();
   for (let st = Math.max(L.stage + 1, ph.start); st < stage; st++) {
@@ -995,16 +1023,17 @@ function leagueTo(stage, save = true) {
         const got = had.find((r) => r.id === x.id); if (got) { out.push(got); continue; } // (watched on a TV: counted when it finished)
         const a = D.PACKERS.find((q) => q.name === x.a), b = D.PACKERS.find((q) => q.name === x.b), p = packingChance(packingPrice(a.name, b.name)), sd = seedOf('pk', L.id, st, x.id, cls);
         const M = scriptPacking(sd, [{ name: a.name, past: a.past, p }, { name: b.name, past: b.past, p: 1 - p }]);
-        recordMatch([a, b], M.winner, all, false); out.push({ ...x, w: M.winner ? b.name : a.name });
+        recordMatch([a, b], M.winner, all, false); out.push({ ...x, w: M.winner ? b.name : a.name, end: M.end, sc: M.score.slice() }); // (LG-5 how it was won counts in the seeding)
         netBouts.push({ f: [a, b].map((q, k) => ({ name: q.name, animal: q.animal, p: k ? 1 - p : p })), w: M.winner, seed: sd, cls });
       }
       L.res[st][cls] = out;
     }
     L.stage = st;
   }
+  if (save && ph.id && L.stage >= ph.start + PL.STAGES - 1) foldTournament(L); // (its last stage wrestled: into the careers now)
   if (save && netBouts.length) netEvent({ sport: 'packing', league: true, day: CAL.calendar().day ?? 0, bouts: netBouts.splice(0) }); // (TV-23 the league's day, for SportNet)
   netBouts.length = 0;
-  if (save) { try { store()?.setItem(RECORD_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ } saveLeague(L); }
+  if (save) { writeRecords(all); saveLeague(L); }
   else leagueMemo = { stage, seen: leagueSeen, L };
   return L;
 }
@@ -1019,10 +1048,10 @@ export function todaysBouts(run, floor = run.floor) { const stage = stageOf(run,
 export const packingOn = (run, floor = run.floor) => Object.values(todaysBouts(run, floor).bouts).some((l) => l.length);
 // a bout watched on a TV, counted in the tournament as it went
 // (→ false when the league had already wrestled it without the TV: counted already)
-function noteBout(stage, cls, id, field, winner) {
+function noteBout(stage, cls, id, field, winner, M = null) {
   if (stage == null || !id || !store()) return true; const L = loadLeague(); if (!L || L.id !== PL.phaseAt(stage, PK()).id) return true; const at = ((L.res[stage] ||= {})[cls] ||= []);
   if (at.some((r) => r.id === id) || L.stage >= stage) return false;
-  at.push({ id, a: field[0].name, b: field[1].name, w: field[winner].name }); saveLeague(L); return true;
+  at.push({ id, a: field[0].name, b: field[1].name, w: field[winner].name, end: M?.end, sc: M?.score?.slice() }); saveLeague(L); return true;
 }
 // the tournament as it stands: each class's round robin table, its ladder's results so far and its champion
 export function tournamentNow(run) {
@@ -1038,15 +1067,11 @@ export function tournamentNow(run) {
 // as }), the bets it takes, the primes its league days are seeded by, and a made-up score for a match
 // nobody watched (the winner's, then the loser's).
 function league(key, list, tune, G, markets, [pf, pd]) {
-  const saved = () => { try { return JSON.parse(store()?.getItem(key) || '{}'); } catch { return {}; } };
-  const keep = (all) => { try { store()?.setItem(key, JSON.stringify(all)); } catch { /* storage unavailable */ } };
+  // BW-2 this season only: the record starts again with each of the league's seasons (no career, no history carried over)
+  const REC = seasonal(key, () => CAL.phaseOf(G.id, CAL.calendar().day ?? 0).season), saved = REC.now, keep = REC.put; // (BW-2, BW-4: this season's, past ones kept as the career)
   const stats = (name) => {
-    const base = list.find((x) => x.name === name) || {}, g = saved()[name] || {};
-    // home and road (HA-1): the career record split as most sides' are (a little better at home), then every match since
-    const bw = base.w || 0, bl = base.l || 0, bhw = base.hw ?? Math.round(bw * 0.55), bhl = base.hl ?? Math.round(bl * 0.45);
-    return { w: bw + (g.w || 0), l: bl + (g.l || 0), gf: (base.gf || 0) + (g.gf || 0), ga: (base.ga || 0) + (g.ga || 0), form: g.form ?? base.form ?? 0, streak: g.streak ?? Math.sign(base.form || 0) * Math.min(3, Math.abs(base.form || 0)), // (the run of wins or losses it is on: W3, L2)
-     
-      hw: bhw + (g.hw || 0), hl: bhl + (g.hl || 0), aw: bw - bhw + (g.aw || 0), al: bl - bhl + (g.al || 0) };
+    const g = saved()[name] || {}; void list;
+    return { w: g.w || 0, l: g.l || 0, gf: g.gf || 0, ga: g.ga || 0, form: g.form ?? 0, streak: g.streak ?? 0, hw: g.hw || 0, hl: g.hl || 0, aw: g.aw || 0, al: g.al || 0 };
   };
   // the House's price on side a beating side b, and how likely the side priced at p really is to win. The home side
   // (the first listed; Kickball's second: it kicks last, as its game plays it) gets the Book's homeEdge (HA-2).
@@ -1106,10 +1131,10 @@ function league(key, list, tune, G, markets, [pf, pd]) {
     record(names, m.score, m.winner, all, false); if (G.id) seasonGame(G.id, names, m, go.map((x) => list.indexOf(x))); keep(all); return m;
   };
   let last = null;
-  return { stats, price, chance, field, record, day, playOne, list, home: G.home ?? 0, get last() { return last; } };
+  return { stats, career: REC.career, price, chance, field, record, day, playOne, list, home: G.home ?? 0, get last() { return last; } };
 }
 const GLL = league('rollingparadise.clubs.v1', CLUBS, () => D.TUNING.globall, { id: 'globall', play: GL.script, as: 'club' }, GL.GL_MARKETS, [6271, 92821]);
-export const clubStats = GLL.stats, globallPrice = GLL.price, globallChance = GLL.chance, clubDay = GLL.day;
+export const clubCareer = GLL.career, clubStats = GLL.stats, globallPrice = GLL.price, globallChance = GLL.chance, clubDay = GLL.day;
 export const clubRecord = (name) => { const st = clubStats(name); return [st.w, st.l]; };
 // a side's home and road records (HA-1), by sport: [home won, home lost, road won, road lost]
 export const homeAway = (sport, name) => { const st = (sport === 'globall' ? clubStats : sport === 'kickball' ? teamStats : sport === 'gridiron' ? gridStats : hoopStats)(name); return [st.hw, st.hl, st.aw, st.al]; };
@@ -1151,10 +1176,10 @@ const BACK_COLS = {
 };
 const DEF_POS = new Set(['DE', 'DT', 'OLB', 'MLB', 'CB', 'FS', 'SS']), OL_POS = new Set(['LT', 'LG', 'C', 'RG', 'RT', 'P']);
 // AC-12 every back the same sections: a table of the sport's columns, the career or the seasons as its rows
-const CAREER_COLS = { fastcar: [['ST', 'starts'], ['W', 'wins'], ['POD', 'podiums'], ['FORM', 'form']], packing: [['W', 'w'], ['L', 'l'], ['STK', 's']], beast: [['ST', 'starts'], ['1ST', 'wins'], ['2ND', 'places'], ['3RD', 'shows']] };
+const CAREER_COLS = { fastcar: [['ST', 'starts'], ['W', 'wins'], ['POD', 'podiums'], ['FORM', 'form']], packing: [['W', 'w'], ['L', 'l'], ['TTL', 'titles']], beast: [['ST', 'starts'], ['1ST', 'wins'], ['2ND', 'places'], ['3RD', 'shows']] };
 export function athleteLine(card) {
   const sp = card.sport, C = BACK_COLS[sp];
-  if (!C) { const K = CAREER_COLS[sp]; if (!K) return null; const r = sp === 'fastcar' ? driverStats(card.name) : sp === 'packing' ? packerStats(card.name) : beastStats(card.name);
+  if (!C) { const K = CAREER_COLS[sp]; if (!K) return null; const r = sp === 'fastcar' ? driverStats(card.name) : sp === 'packing' ? packerCareer(card.name) : beastStats(card.name);
     return { cols: K.map(([c]) => c), rows: [[tx('ac.career'), ...K.map(([, k]) => String(r?.[k] ?? 0))]] }; }
   const pos = sp === 'gridiron' ? (DEF_POS.has(card.pos) ? 'DEF' : OL_POS.has(card.pos) ? 'OL' : card.pos) : card.pos, cols = C[pos] || C._ || C.OL;
   const list = LEAGUE_STATS[sp]?.[0], team = list ? list.findIndex((x) => x.name === card.team) : -1;
@@ -1186,12 +1211,12 @@ export function buyAthletePack(run, sport = null) {
 export const homeOf = (ev) => { const i = ev?.field?.findIndex((x) => x.home); return i >= 0 ? i : null; };
 const globallField = (rng) => GLL.field(rng, 'club'), recordClubs = GLL.record;
 const KBL = league('rollingparadise.teams.v1', TEAMS, () => D.TUNING.kickball, { id: 'kickball', home: 1, play: KB.script, as: 'team' }, KB.KB_MARKETS, [5449, 81611]);
-export const teamStats = KBL.stats, kickballPrice = KBL.price, kickballChance = KBL.chance, teamDay = KBL.day;
+export const teamCareer = KBL.career, teamStats = KBL.stats, kickballPrice = KBL.price, kickballChance = KBL.chance, teamDay = KBL.day;
 export const teamRecord = (name) => seasonRecord('kickball', name); // (SL-5 this season's: the league keeps its seasons)
 const kickballField = (rng) => KBL.field(rng, 'team');
 // DribbleHoops' league (docs/DRIBBLEHOOPS.md, DC-5, DS-4): twelve teams of its own; a match nobody watches is played without keeping where everyone stood
 const DHL = league('rollingparadise.hoops.v1', HOOPS, () => D.TUNING.dribblehoops, { id: 'dribblehoops', play: (seed, field) => DH.script(seed, field, true), as: 'team' }, DH.DH_MARKETS, [4409, 70123]);
-export const hoopStats = DHL.stats, hoopsPrice = DHL.price, hoopsChance = DHL.chance, hoopDay = DHL.day;
+export const hoopCareer = DHL.career, hoopStats = DHL.stats, hoopsPrice = DHL.price, hoopsChance = DHL.chance, hoopDay = DHL.day;
 export const hoopRecord = (name) => { const st = hoopStats(name); return [st.w, st.l]; };
 const hoopsField = (rng) => DHL.field(rng, 'team');
 // Grid Iron's league (docs/GRIDIRON.md, GT-3): twelve teams of its own; a game nobody watches is played without the paths
@@ -1203,7 +1228,7 @@ const gridToday = () => GI.setSeason(gridSeasonOf(CAL.calendar().day ?? 0));
 // reel and its calls); a Book game's result counts once it is settled
 const gridLog = (m, field, done) => { GSV.logGame(m, field.map((x) => x.team), CAL.calendar().day ?? 0, done); return m; };
 const GIL = league('rollingparadise.grid.v1', GRID, () => D.TUNING.gridiron, { id: 'gridiron', play: (seed, field) => { gridToday(); return gridLog(GI.script(seed, field, true), field, true); }, as: 'team' }, GI.GI_MARKETS, [3613, 60317]);
-export const gridStats = GIL.stats, gridPrice = GIL.price, gridChance = GIL.chance, gridDay = GIL.day;
+export const gridCareer = GIL.career, gridStats = GIL.stats, gridPrice = GIL.price, gridChance = GIL.chance, gridDay = GIL.day;
 export const gridRecord = (name) => { const st = gridStats(name); return [st.w, st.l]; };
 const gridField = (rng) => GIL.field(rng, 'team');
 // ---------- SL-1 … SL-4 the day's games ----------
@@ -1713,7 +1738,7 @@ export function finishGame(run, ev) {
   if (!ev || ev.done || !ev.bet) return false;
   netAt = ev.slate?.day ?? run.day ?? null; // (its players' numbers count for the season it was played in: TV-23)
   const winner = ev.match ? ev.match.winner : run.rng.weighted(ev.field.map((_, i) => i), (i) => ev.field[i].p); ev.done = true; ev.winner = winner; ev.doneAt = Date.now();
-  if (ev.sport === 'packing' && ev.match?.bouts) ev.match.bouts.forEach((M, k) => { if (noteBout(ev.card.stage, ev.card.bouts[k].cls, ev.card.bouts[k].id, boutField(ev, k), M.winner)) recordMatch(boutField(ev, k), M.winner); }); // (PP-14: every bout on the card counts, in the tournament too)
+  if (ev.sport === 'packing' && ev.match?.bouts) ev.match.bouts.forEach((M, k) => { if (noteBout(ev.card.stage, ev.card.bouts[k].cls, ev.card.bouts[k].id, boutField(ev, k), M.winner, M)) recordMatch(boutField(ev, k), M.winner); }); // (PP-14: every bout on the card counts, in the tournament too)
   else if (ev.sport === 'packing') recordMatch(ev.field, winner);
   if (ev.sport === 'fastcar' && ev.match) recordRace(ev.field, ev.match.order, ev);
   if (ev.sport === 'beast' && ev.match) { ev.card.races.forEach((c, k) => recordBeasts(c.runners, ev.match.races[k].order)); beastDay(run, ev.card, ev.key); } // (every race on the card counts, and the undercard is run too)

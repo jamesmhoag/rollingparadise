@@ -54,10 +54,9 @@ ok(evs.length > 100, `BK-5 checked on ${evs.length} boards`);
 // BK-1: prices mean something: a side priced at p wins about p of the time (each sport's games played from their seeds
 // at the strengths their prices say; brackets of chance, each within 5 points)
 const N = Number(process.env.BOOK_N || 2000), play = {
-  packing: (sd, f, a, b) => { const ps = PK.PACKERS.filter((x) => PK.classOf(x) === PK.CLASSES[(a + b) % 5].id); return P.script(sd, [{ ...f[0], ...ps[a] }, { ...f[1], ...ps[b] }]); }, // (real packers: their PAST stats)
-  globall: (sd, f, a, b) => G.script(sd, [{ ...f[0], club: a }, { ...f[1], club: b }]),
-  // (Kickball is played at even since 9 December, KS-3: its prices are the House's guess, not a strength, so it is not here)
-  dribblehoops: (sd, f, a, b) => DH.script(sd, [{ ...f[0], team: a }, { ...f[1], team: b }], true),
+
+  // (BW-1, 10 December: no sport is played from its odds any more, so a price is the House's guess, not a promise: the
+  // team sports join Kickball out of this check)
 };
 for (const [sport, go] of Object.entries(play)) {
   const n = sport === 'dribblehoops' ? Math.round(N / 2) : N, br = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];

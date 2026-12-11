@@ -32,54 +32,49 @@ for (const id of K.HOLD_IDS) { ok(hasPose(`hold:${id}`), `BC-2 a pose for the ${
   ok(W(agi, spd).res === 'pass' && W(pwr, tch).res === 'pass' && W(spd, spd).how === 'runpast' && W(pwr, pwr).how === 'standoff' && W(tch, tch).res === 'circle', 'CR-1 the no-matches: same way circles (speed runs past, power stands off), agility and speed or power and technique each go their way');
   for (let seed = 1; seed < 200; seed++) for (const e of K.simulate(seed).ex) if (e.depth === 0 && e.res !== 'bell') {
     ok(e.circ?.length > 0 && e.circ.at(-1).res === 'win' && e.circ.at(-1).w === e.att && e.circ.slice(0, -1).every((c) => c.res !== 'win'), 'CR-1 every first contact comes out of circling, its winner the aggressor'); } }
-// CR-3, CR-4 first contact and on: the same answer as the move: it is in; the counter: taken over into the counter's
-// grip; the other two: an escape. The held part's element can't be used.
-withRules({ read0: 0.5, read1: 0.5, read2: 0.5, edge: 0 }, () => { let n = { on: 0, counter: 0, escape: 0 };
-  for (let seed = 1; seed < 300; seed++) { const m = K.simulate(seed, [0, 0], [[5, 5, 5, 5], [5, 5, 5, 5]]); let sc = [0, 0];
-    m.ex.forEach((e, i) => { if (e.pts) sc[K.scorerOf(e)] += e.pts; for (const o of K.outsOf(e)) sc[1 - o] += T.ptsRingOut; if (e.res === 'bell') return;
-      if (e.depth >= 1) ok(e.guard !== e.grip || e.guard === e.move, 'CR-4 the held part\'s element is not answered with');
-      if (e.guard === e.move) { n.on++; ok(['takedown', 'hold', 'finish'].includes(e.res), 'CR-3 the same answer: the move is in'); }
-      else if (e.guard === K.COUNTER[e.move]) { n.counter++; ok(e.res === 'reverse' && e.route === e.guard && (e.rev === 1 ? m.ex[i + 1]?.r !== e.r || m.ex[i + 1]?.res === 'bell' || m.ex[i + 1].grip === e.guard : true), 'CR-3 the counter: taken over into the counter\'s grip'); }
-      else { n.escape++; ok(e.res === (e.depth === 0 ? 'block' : 'escape'), 'CR-3 the other two answers escape'); } });
-    ok(sc.join() === m.score.join(), 'CR-3 the score is every shoot\'s points, and a point for every ring-out'); }
+// real pairs from the roster (PAST and all): a seed's own pairing
+const pairOf = (sd) => { const ps = PACKERS.filter((x) => classOf(x) === CLASSES[sd % 5].id), i = sd % 12, j = (i + 1 + (sd % 11)) % 12; return [ps[i].past, ps[j].past]; };
+const sim = (sd) => K.simulate(sd, pairOf(sd));
+// CR-3, CR-4 the answer: the same as the move, in; the move's counter, taken over (a takedown from neutral, a reversal
+// from underneath); the other two, an escape; never the element of the part held. PA-1 the day's stats move it a step.
+{ let n = { on: 0, counter: 0, escape: 0 };
+  for (let seed = 1; seed < 300; seed++) { const m = sim(seed); let sc = [0, 0];
+    m.ex.forEach((e) => { if (e.pts) sc[K.scorerOf(e)] += e.pts; for (const pn of K.pensOf(e)) sc[1 - pn.who] += pn.pts; if (e.res === 'bell' || e.res === 'dq') return;
+      if (e.depth >= 1) ok(e.guard !== e.grip, 'CR-4 the held part\'s element is never the answer');
+      const base = e.guard === e.move ? 'on' : e.guard === K.COUNTER[e.move] ? 'counter' : 'escape', up = e.eff[0] > e.eff[1];
+      const want = base === 'on' || (base === 'escape' && up) ? 'on' : base === 'counter' && !up ? 'counter' : 'escape';
+      n[want]++;
+      ok(want === 'on' ? ['takedown', 'hold', 'finish', 'held'].includes(e.res) : want === 'counter' ? e.res === 'reverse' : e.res === (e.depth === 0 ? 'block' : 'escape'), `CR-3 PA-1 the answer and the day's stats decide it (${base}, ${e.res})`);
+      if (e.res === 'reverse') ok(e.pts === (e.depth === 0 ? T.ptsTakedown : T.ptsReversal), 'SC-1 a counter: a takedown from neutral, a reversal from underneath');
+      if (e.res === 'takedown') ok(e.pts === T.ptsTakedown, 'SC-1 a takedown is 3');
+      if (e.res === 'escape') ok(e.pts === T.ptsEscape && K.scorerOf(e) === 1 - e.att, 'SC-1 an escape is the escaper\'s point');
+      if (e.res === 'block') ok(e.pts === 0, 'SC-1 nothing for getting away at first contact');
+      if (e.res === 'hold') ok([2, 3, 4].includes(e.pts) && e.pts === T.nearFall[e.nf], 'SC-1 SC-4 a hold going on (a pin hold or a submission hold) is a near fall of 2, 3 or 4');
+      if (e.res === 'finish') ok(e.eff && m.end === K.finishOf(e.hold) && m.winner === e.att, 'PN-1 a fall: the hold\'s own finish'); });
+    ok(sc.join() === m.score.join(), 'SC-1 the score is every shoot\'s points and the stalling points');
+    if (m.end === 'tech') ok(m.margin >= T.techLead, 'SC-3 a technical fall is a 15-point lead');
+    if (m.end === 'major') ok(m.margin >= T.majorAt && m.margin < T.techLead, 'SC-3 a major decision: 8 to 14');
+    if (m.end === 'decision') ok(m.margin >= 1 && m.margin < T.majorAt, 'SC-3 a decision: 1 to 7');
+    if (['major', 'decision', 'tech'].includes(m.end)) ok(m.score[m.winner] > m.score[1 - m.winner], 'SC-3 on points, the higher score'); }
   ok(n.on > 50 && n.counter > 50 && n.escape > 50, `CR-3 all three seen (${JSON.stringify(n)})`);
-  ok(K.escapesOf(3).join() === '0,1' && K.COUNTER[3] === 2 && K.COUNTER[1] === 0, 'CR-3 the arm (agility): technique counters, power and speed escape; the leg (speed): power counters'); });
-// PA-1 the PAST checks: stronger than the defender in the element they answered with, the aggressor takes it a step:
-// a counter is only an escape, an escape is caught; equal or weaker, as it was
-withRules({ read0: 0.9, read1: 0.9, read2: 0.9, edge: 0 }, () => { let blunt = 0, caught = 0;
-  for (let seed = 1; seed < 300; seed++) { const past = [[9, 9, 9, 9], [1, 1, 1, 1]], m = K.simulate(seed, [0, 0], past);
-    for (const e of m.ex) { if (e.res === 'bell' || !e.circ && e.depth === 0) continue; const a = past[e.att], d = past[1 - e.att], x = K.statOf(a, e.guard) > K.statOf(d, e.guard);
-      if (e.guard !== e.move && x) ok(e.past && e.res !== 'reverse', 'PA-1 the stronger aggressor is never countered'); if (e.past === 'blunt') blunt++; if (e.past === 'caught') caught++; } }
-  ok(blunt > 10 && caught > 10, `PA-1 counters blunted and escapes caught (${blunt}, ${caught})`);
-  for (let seed = 1; seed < 100; seed++) ok(!K.simulate(seed, [0, 0], [[5, 5, 5, 5], [5, 5, 5, 5]]).ex.some((e) => e.past), 'PA-1 level stats change nothing'); });
-// PA-2 every packer: one strong stat, one weak, two in the middle; every class every strong-and-weak pairing once
-for (const p of PACKERS) { const v = p.past.slice().sort((a, b) => a - b); ok(p.past.length === 4 && v[0] >= 1 && v[0] <= 3 && v[1] >= 4 && v[2] <= 6 && v[3] >= 7 && v[3] <= 9, `PA-2 ${p.name}: strong, weak, two mid`); }
-for (const c of CLASSES) { const ps = PACKERS.filter((p) => classOf(p) === c.id); ok(ps.length === 12 && new Set(ps.map((p) => `${p.past.indexOf(Math.max(...p.past))}${p.past.indexOf(Math.min(...p.past))}`)).size === 12, `PA-2 the ${c.id} class: twelve, every pairing of strong and weak`); }
-// OR-1 out of the ring: a point to the other packer, and back to the middle
-{ let outs = 0; for (let seed = 1; seed < 200; seed++) { const m = K.simulate(seed, [0, 0], [PACKERS[0].past, PACKERS[1].past]); for (const e of m.ex) for (const c of e.circ || []) if (c.out != null) { outs++; ok(c.x === 0, 'OR-1 a ring-out starts them again in the middle'); } outs += m.ex.filter((e) => e.out != null).length; }
-  ok(outs > 50, `OR-1 ring-outs happen (${outs} in 200 matches)`); }
-// PP-8, PP-6: a 0-0 is the referee's call
-withRules({ read0: 1, read1: 1, read2: 1, edge: 0, reverse: 0, ringEdge: 9999 }, () => { const m = K.simulate(11); ok(m.ex.every((e) => e.res === 'block') && m.end === 'decision' && m.tie === 'ref', 'PP-6 always escaped: nobody scores, the referee\'s call'); });
-// PP-7: a lead of the margin ends it
-withRules({ read0: 0, read1: 0.5, read2: 1, techLead: 6, edge: 0 }, () => {
-  let seen = 0; for (let seed = 1; seed < 60; seed++) { const m = K.simulate(seed); if (m.end === 'tech') { seen++; ok(Math.abs(m.score[0] - m.score[1]) >= 6 && m.score[m.winner] > m.score[1 - m.winner], 'PP-7 technical superiority goes to the leader'); } }
-  ok(seen > 0, 'PP-7 a big enough lead ends a match');
-});
-// PP-6: with no pin the higher score wins
-for (let seed = 1; seed < 400; seed++) { const m = K.simulate(seed); if (m.end === 'decision' && m.score[0] !== m.score[1]) ok(m.score[m.winner] > m.score[1 - m.winner], 'PP-6 the higher score wins'); ok(m.ex.length <= T.rounds * (T.shoots + 1), 'PP-6 never more than the rounds\' shoots'); }
-// PP-8: the same seed, the same match
-ok(JSON.stringify(K.simulate(1234, [0.3, -0.3])) === JSON.stringify(K.simulate(1234, [0.3, -0.3])), 'PP-8 a seed always plays the same match');
-// PP-9: the match is played, not drawn, and played matches hold to the odds
-{ let fav = 0; const N = 1500; for (let i = 0; i < N; i++) { const c = CLASSES[i % 5].id, ps = PACKERS.filter((x) => classOf(x) === c), A = ps[i % 12], B = ps[(i * 7 + 1 + i % 11) % 12 === i % 12 ? (i + 1) % 12 : (i * 7 + 1 + i % 11) % 12], m = K.script(i * 977 + 5, [{ ...A, p: 0.7 }, { ...B, p: 0.3 }]); fav += m.winner === 0; ok(K.simulate(m.seed, m.s, m.past).winner === m.winner, 'PP-9 the match a bet watches is the one its seed plays'); }
-  ok(Math.abs(fav / N - 0.7) < 0.06, `PP-9 the favourite at 70% wins about 70% (${(fav / N * 100).toFixed(1)}%)`); }
-// a sensible spread of endings on the shipped numbers (not every match a pin, not none)
-{ const end = { pin: 0, sub: 0, tech: 0, decision: 0 }; for (let i = 0; i < 600; i++) { const ps = PACKERS.filter((x) => classOf(x) === CLASSES[i % 5].id); end[K.simulate(i * 31 + 7, [0, 0], [ps[i % 12].past, ps[(i + 1 + (i % 11)) % 12].past]).end]++; } // (real pairs: their PAST stats)
-  ok(end.pin > 30 && end.sub > 30 && end.tech > 30 && end.pin + end.sub < 480, `endings spread: pins, submissions and 10-point technical superiority all seen (${JSON.stringify(end)})`); }
+  ok(K.escapesOf(3).join() === '0,1' && K.COUNTER[3] === 2 && K.COUNTER[1] === 0, 'CR-3 the arm (agility): technique counters, power and speed escape; the leg (speed): power counters'); }
+// PA-4 the day's stats: fatigue wears a stat down, momentum moves it; nothing else
+ok(K.effStat(8, 0, 0) === 8 && K.effStat(8, 1, 0) < 8 && K.effStat(8, 0, 1) === 9, 'PA-4 effective stat: the stat, worn by fatigue, moved by momentum');
+// PU-1 pure: a match is the seed and the two packers; nothing else goes in (no price, no record, no bet)
+ok(K.simulate.length <= 2 && JSON.stringify(K.simulate(77, pairOf(77))) === JSON.stringify(K.simulate(77, pairOf(77))), 'PU-1 a seed and two packers always wrestle the same match');
+ok(JSON.stringify(K.script(77, [{ past: pairOf(77)[0], p: 0.9 }, { past: pairOf(77)[1], p: 0.1 }])) === JSON.stringify(K.script(77, [{ past: pairOf(77)[0], p: 0.1 }, { past: pairOf(77)[1], p: 0.9 }])), 'PU-1 the price changes nothing about the match');
+// SC-2 stalling: a warning, then 1, 1, 2, then disqualified
+ok(K.stallAt(0).join() === '0,false' && K.stallAt(1).join() === '1,false' && K.stallAt(3).join() === '2,false' && K.stallAt(4)[1] === true, 'SC-2 stalling escalates to disqualification');
+// AG-1 and OR-1 still
+{ let outs = 0; for (let seed = 1; seed < 300; seed++) for (const e of sim(seed).ex) outs += K.outsOf(e).length; ok(outs > 20, `OR-1 out of the ring happens (${outs} in 300 matches)`); }
+// SC-3 endings: falls, technical falls and decisions all seen
+{ const end = {}; for (let i = 0; i < 600; i++) { const m = sim(i * 31 + 7); end[m.end] = (end[m.end] || 0) + 1; }
+  ok(end.pin > 30 && end.sub > 30 && end.tech > 10 && (end.decision || 0) + (end.major || 0) > 10, `SC-3 endings spread: falls, technical falls and decisions (${JSON.stringify(end)})`); }
 
 // PK-1: twelve animals, every one with packers of its own; every packer one animal, named to fit the overlay
 ok(ANIMALS.length === 12 && ANIMALS.every((a) => !t(`packing.animal.${a}`).startsWith('packing.')), 'PK-1 twelve animals, each named');
 for (const a of ANIMALS) ok(PACKERS.some((x) => x.animal === a), `PK-1 a packer for the ${a}`);
-ok(new Set(PACKERS.map((x) => x.name)).size === PACKERS.length && PACKERS.every((x) => ANIMALS.includes(x.animal) && x.name.length <= 11 && x.w >= 0 && x.l >= 0), 'PK-1 packers: unique names, 11 letters at most, one animal, a career');
+ok(new Set(PACKERS.map((x) => x.name)).size === PACKERS.length && PACKERS.every((x) => ANIMALS.includes(x.animal) && x.name.length <= 11 && x.w == null), 'PK-1 packers: unique names, 11 letters at most, one animal, no career (BW-2: records are this season\'s)');
 // BC-2: a slam (a throw, a trip) goes up through the air on its way to the mat: every hold that does has an air pose of
 // its own, and no other has one
 for (const id of K.HOLD_IDS) ok(hasPose(`air:${id}`) === K.AIR_HOLDS.has(id), `BC-2 the ${id} ${K.AIR_HOLDS.has(id) ? 'goes' : 'does not go'} up through the air`);
@@ -103,7 +98,7 @@ ok(t('packing.hold.trip') === 'Ankle lock', 'PP-1 the trip finishes as the ankle
   ok(bridgeFigs('stance', 'back', 1, 1).at(-1) !== undefined && bridgeFigs('stance', 'flat', 1, 1).length > 0, 'AP-7 going down to the mat has its in-betweens too'); }
 
 // ---------- the broadcast ----------
-const m = K.script(4242, [{ p: 0.55 }, { p: 0.45 }]), bc = K.broadcast(m), B = bc.beats;
+const m = [...Array(60).keys()].map((k) => K.script(4242 + k, [{ ...PACKERS[k % 60], p: 0.55 }, { ...PACKERS[(k * 7 + 12) % 60], p: 0.45 }])).find((x) => x.ex.length > 25 && x.ex.at(-1).r >= 1), bc = K.broadcast(m), B = bc.beats; // (a match that goes a while)
 // BC-3, BC-4: from the bet, a commercial break; then the match introduced (2:00, both sat by their chairs, "starts
 // shortly"), then out, a handshake and on
 ok(B[0].kind === 'ad' && B[1].kind === 'entrance' && B[1].w === 0 && B[1].from === 'out' && B[2].kind === 'entrance' && B[2].w === 1 && B[2].pose === 'sit' && B.slice(1, 3).every((b) => b.call.key === 'tv.call.enters' && b.call.w === b.w), 'BC-25 commercials first, then each packer\'s entrance, in from the tunnel to their chair');
@@ -134,12 +129,12 @@ for (const key of Object.keys(PAIRS).filter((k) => /^(grip|hold|end):/.test(k)))
   const across = /fireman/.test(key) || (lying ? side === 0 || Math.sign((fd[0][0] - fd[2][0]) * P.d[2]) === side : side === 0 || Math.sign(P.d[2]) === side);
   ok(K.BREAK_ACROSS.has(key) === across, `BC-17 breaking from ${key} goes ${across ? 'across' : 'out its own side'}`);
 }
-for (let s = 1; s < 60; s++) for (const b of K.broadcast(K.simulate(s * 29)).beats) if (b.kind === 'move' && (b.ex?.res === 'block' || (b.ex?.res === 'escape' && b.ex.depth > 0))) {
+for (let s = 1; s < 60; s++) for (const b of K.broadcast(sim(s * 29)).beats) if (b.kind === 'move' && (b.ex?.res === 'block' || (b.ex?.res === 'escape' && b.ex.depth > 0))) {
   const across = K.BREAK_ACROSS.has(K.breakKey(b.ex));
   ok((b.swap !== b.swapFrom) === across && b.pose === (across ? 'escapeX' : 'escape'), `BC-17 breaking from ${K.breakKey(b.ex)} ${across ? 'changes' : 'keeps'} sides`); }
 // BC-19: between rounds, before the break: the round's stats, the desk on it, then the round winner's moments again
 { let seen = 0;
-  for (let s = 1; s < 40; s++) { const bc = K.broadcast(K.simulate(s)), bb = bc.beats, rounds = K.roundsOf(bc.match);
+  for (let s = 1; s < 40; s++) { const bc = K.broadcast(sim(s)), bb = bc.beats, rounds = K.roundsOf(bc.match);
     bb.forEach((b, i) => { if (b.kind !== 'roundstats') return; seen++;
       const R = b.rs, n = bb.findIndex((x, j) => j > i && x.kind === 'ad');
       ok(bb[i - 1].kind === 'corner' && bb[i + 1].kind === 'rounddesk' && bb.slice(i + 2, n).every((x) => x.kind === 'replay'), 'BC-19 stats, the desk, replays, then the commercials');
@@ -150,7 +145,7 @@ for (let s = 1; s < 60; s++) for (const b of K.broadcast(K.simulate(s * 29)).bea
   }
   ok(seen > 10, 'BC-19 round breaks seen'); }
 // BC-15: the highlights: every T2 escape or better and every T2 execution or better, and nothing else
-for (let s = 1; s < 20; s++) { const bb = K.broadcast(K.simulate(s * 17)), hl = K.highlights(bb), want = bb.beats.filter((b) => b.kind === 'move' && b.ex && (((b.ex.res === 'escape' || b.ex.res === 'reverse') && b.ex.depth >= 1) || (b.ex.res === 'hold' && b.ex.depth === 1) || b.ex.res === 'finish'));
+for (let s = 1; s < 20; s++) { const bb = K.broadcast(sim(s * 17)), hl = K.highlights(bb), want = bb.beats.filter((b) => b.kind === 'move' && b.ex && (((b.ex.res === 'escape' || b.ex.res === 'reverse') && b.ex.depth >= 1) || (b.ex.res === 'hold' && b.ex.depth === 1) || b.ex.res === 'finish'));
   ok(hl.length === want.length && hl.every((c, n) => c.ex === want[n].ex && c.t0 < want[n].t && c.t1 > want[n].t + want[n].dur), 'BC-15 a highlight for each T2+ escape or execution, around its move'); }
 // BC-16: before a bet: highlights, the desk, a commercial break, the desk, highlights, and round again
 { const st = studioChannel(99), kinds = st.segs.map((g) => g.kind).join(' ');
@@ -158,11 +153,11 @@ for (let s = 1; s < 20; s++) { const bb = K.broadcast(K.simulate(s * 17)), hl = 
   ok(st.cast.every((a) => ANIMALS.includes(a)) && [0, 1, 2, 3].every((n) => !t(`tv.studio.${n}`).startsWith('tv.')), 'BC-16 the desk is two animals, its lines have words'); }
 // BC-14: every break (a block or an escape) goes from the hold to the break, the crouch apart, then closing in; and
 // in the match nobody stands upright (only walking out, at the handshake, at the chairs and at the end)
-for (let s2 = 1; s2 < 30; s2++) { const bb = K.broadcast(K.simulate(s2 * 23)).beats;
+for (let s2 = 1; s2 < 30; s2++) { const bb = K.broadcast(sim(s2 * 23)).beats;
   bb.forEach((b, i) => { if (b.kind === 'move' && (b.ex?.res === 'block' || b.ex?.res === 'escape')) ok(bb[i + 1].kind === 'react' && bb[i + 1].pose === 'apart' && ['circle', 'ringout', 'corner', 'result'].includes(bb[i + 2]?.kind ?? 'result'), 'BC-14 a break: apart, then circling again (or out of the ring)'); });
   for (const b of bb) if (!['ringout', 'recenter', 'walk', 'shake', 'corner', 'result', 'flex', 'flexback', 'entrance', 'pre', 'ad', 'intro', 'roundstats', 'rounddesk', 'replay'].includes(b.kind)) ok(!upright(b.pose), `BC-14 nobody upright in a ${b.kind} (${b.pose})`); }
 // BC-12: a break of three ads before the match and after every round played, never the same ad twice in a match
-for (let s = 1; s < 40; s++) { const mm = K.simulate(s * 11), bb = K.broadcast(mm), breaks = bb.beats.filter((b) => b.kind === 'ad'), rounds = new Set(mm.ex.map((e) => e.r)).size, ads = breaks.flatMap((b) => b.ads);
+for (let s = 1; s < 40; s++) { const mm = sim(s * 11), bb = K.broadcast(mm), breaks = bb.beats.filter((b) => b.kind === 'ad'), rounds = new Set(mm.ex.map((e) => e.r)).size, ads = breaks.flatMap((b) => b.ads);
   ok(breaks.length === rounds && breaks.every((b) => b.ads.length === 3) && new Set(ads).size === ads.length && ads.every((a) => a >= 0 && a < K.ADS), 'BC-12 three ads a break, one break a round, none repeated');
   for (const a of ads) ok(!t(`tv.ad.${a}.head`).startsWith('tv.'), `BC-12 ad ${a} has its words`);
   ok(ANIMALS.includes(bb.cast.ref) && bb.cast.desk.every((a) => ANIMALS.includes(a)), 'BC-13 the referee and announcers are animals'); }
@@ -170,12 +165,12 @@ ok(B.at(-1).kind === 'flexback' && B.find((b) => b.kind === 'result')?.score.joi
 // beats run end to end, every one with a pose the screen draws
 ok(B.every((b, i) => i === 0 || Math.abs(b.t - (B[i - 1].t + B[i - 1].dur)) < 1e-9) && Math.abs(bc.total - (B.at(-1).t + B.at(-1).dur)) < 1e-9, 'beats run end to end');
 // BC-6: the wriggle before a shoot varies, some quick, some long, never one fixed time
-{ const holds = []; for (let s = 1; s < 30; s++) holds.push(...K.broadcast(K.simulate(s * 13)).beats.filter((b) => b.kind === 'idle').map((b) => b.dur));
+{ const holds = []; for (let s = 1; s < 30; s++) holds.push(...K.broadcast(sim(s * 13)).beats.filter((b) => b.kind === 'idle').map((b) => b.dur));
   const lo = Math.min(...holds), hi = Math.max(...holds), distinct = new Set(holds.map((x) => x.toFixed(3))).size;
   ok(lo < T.holdMin && hi > T.holdMin * 2 && distinct > holds.length * 0.8 && hi <= T.holdMax + 1e-9, `BC-6 the wriggle varies (${lo.toFixed(2)}–${hi.toFixed(2)}s, ${distinct} lengths)`); }
 // BC-10: every shoot is called by name; the clock runs down a shoot at a time within a round
 { const moves = B.filter((b) => b.kind === 'move' && b.ex);
-  ok(moves.every((b) => ['tv.call.executes', 'tv.call.puts', 'tv.call.escapes', 'tv.call.blocks', 'tv.call.works', 'tv.call.reverses', 'tv.call.reversesHold'].includes(b.call?.key)), 'BC-10 every shoot is called');
+  ok(moves.every((b) => ['tv.call.caught', 'tv.call.caughtHold', 'tv.call.blunts', 'tv.call.executes', 'tv.call.puts', 'tv.call.escapes', 'tv.call.blocks', 'tv.call.works', 'tv.call.reverses', 'tv.call.reversesHold'].includes(b.call?.key)), 'BC-10 every shoot is called');
   for (const b of moves) { const e = b.ex;
     if (e.res === 'reverse') { ok(b.call.w === 1 - e.att && (e.rev === 2 ? b.call.hold === e.revHold : b.call.move === K.PARTS[e.route]), 'BC-21 a reversal names the reverser and the grip or hold they reverse into'); continue; }
     if (e.depth === 0 && e.res === 'takedown') ok(b.call.move === K.PARTS[e.move], 'BC-10 a takedown names the grab');
@@ -184,7 +179,7 @@ ok(B.every((b, i) => i === 0 || Math.abs(b.t - (B[i - 1].t + B[i - 1].dur)) < 1e
   const round1 = B.filter((b) => b.r === 0 && b.kind === 'move'); ok(round1.every((b, i) => i === 0 || b.clock[1] <= round1[i - 1].clock[1]), 'BC-10 the clock only runs down');
   ok(Math.abs(round1[0].clock[1] - (T.roundClock - K.shootSecs())) < 1e-9, 'BC-10 a shoot takes a shoot\'s seconds off the clock'); }
 // a finish holds the hold's end state while it is fought, then the pin or the tap is called
-for (let s = 1; s < 60; s++) { const m2 = K.simulate(s * 17); if (m2.end !== 'pin' && m2.end !== 'sub') continue; const bb = K.broadcast(m2).beats, i = bb.findIndex((b) => b.kind === 'endfight'), hold = m2.ex.at(-1).hold;
+for (let s = 1; s < 60; s++) { const m2 = sim(s * 17); if (m2.end !== 'pin' && m2.end !== 'sub') continue; const bb = K.broadcast(m2).beats, i = bb.findIndex((b) => b.kind === 'endfight'), hold = m2.ex.at(-1).hold;
   ok(bb[i].pose === `end:${hold}` && bb[i + 1].kind === 'end' && bb[i + 1].call.key === (m2.end === 'pin' ? 'tv.call.pins' : 'tv.call.taps') && bb[i + 1].call.hold === hold, 'a finish is the hold\'s end state, then the pin or the tap'); }
 // frame(): reads the right beat at any moment, and holds the last
 { const mid = B[10], f = K.frame(bc, mid.t + mid.dur / 2); ok(f.b === mid && Math.abs(f.k - 0.5) < 1e-9, 'frame finds the beat'); ok(K.frame(bc, bc.total + 99).over && K.frame(bc, bc.total + 99).b === B.at(-1), 'frame holds the end'); }
@@ -214,7 +209,7 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
   if (ev.field[0].animal) ok(ev.field.every((x) => PACKERS.some((p) => p.name === x.name && p.animal === x.animal)) && ev.field[0].animal !== ev.field[1].animal && classOf(PACKERS.find((p) => p.name === ev.field[0].name)) === classOf(PACKERS.find((p) => p.name === ev.field[1].name)), 'PK-2 a match is two packers of the roster, of different animals, of one weight class');
   ok(R.placeBet(run, ev.key, 0, run.fs.book.min) && ev.match && ev.match.on > 0, 'TV-3 a bet turns the match on');
   ok(ev.match.records.length === 2 && ev.match.records.every((r, i) => r.join() === R.packerRecord(ev.field[i].name).join()), 'PK-3 the match keeps both lifetime records as they stood');
-  ok(K.simulate(ev.match.seed, ev.match.s).winner === ev.match.winner, 'PP-8 the stored match replays from its seed');
+  ok(K.simulate(ev.match.seed, ev.match.past).winner === ev.match.winner, 'PP-8 the stored match replays from its seed');
   const before = run.purse, fin = R.settleWatched(run, ev.key), tk0 = R.ticketsHeld(run)[0];
   ok(fin && ev.done && ev.winner === ev.match.winner, 'TV-10 watching to the end finishes the game with the TV\'s winner');
   ok(run.purse === before && R.ticketReady(run, tk0), 'TK-5 nothing is paid until the ticket is checked at the Book');
@@ -232,17 +227,11 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
     ok(after[w][0] === before[w][0] + 1 && after[1 - w][1] === before[1 - w][1] + 1 && after[w][1] === before[w][1], 'PK-4 the winner gains a win, the loser a loss'); }
   delete globalThis.localStorage; }
 
-// PK-5: the odds follow the streaks (the better streak is the favourite, a wider gap a longer price); level streaks fall
-// back to the records, more gently; the real chance is the price by default
+// PK-5 the records and streaks move with every match (shown, never priced: PU-2)
 { const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
   const put = (o) => mem.set('rollingparadise.packers.v1', JSON.stringify(o));
-  put({ 'Midnight': { s: 4 }, 'Big Eyes': { s: -3 }, 'Red Ace': { s: 1 } });
-  const far = R.packingPrice('Midnight', 'Big Eyes'), near = R.packingPrice('Midnight', 'Red Ace');
-  ok(far >= near && near > 0.5 && far <= TUNING.book.bandHi + 1e-9 && R.packingPrice('Big Eyes', 'Midnight') < 0.5, `PK-5 the better streak is the favourite, the wider gap the longer price, inside the Book's band (${far.toFixed(2)} >= ${near.toFixed(2)})`);
-  put({ 'Codfather': { s: 2 }, 'Cold Streak': { s: 2 } });
-  const rec = R.packingPrice('Codfather', 'Cold Streak'); ok(rec > 0.5 && rec - 0.5 <= TUNING.packing.recordEdge + 1e-9, `PK-5 level streaks: the better record, gently (${rec.toFixed(2)})`);
-  ok(R.packingChance(0.7) === 0.7, 'PK-5 by default packers win as often as priced (docs/BOOK.md BK-1)');
-  withRules({ trueOdds: 0 }, () => ok(R.packingChance(0.7) === 0.5, 'PK-5 trueOdds 0: a coin flip, whatever the price'));
+  // BW-3 the price is this season's records only, loosely
+  put({}); ok(R.packingPrice('Midnight', 'Big Eyes') === R.packingPrice('Big Eyes', 'Midnight'), 'BW-3 level records: an even price');
   // a win and a loss move the streaks: a winner on a losing run starts again at +1
   const run = R.newRun('hustler', 'standard', 91); run.phase = 'floor'; R.enterFloor(run, 2); run.purse = 100000; put({});
   const ev = run.fs.book.events.find((e) => e.sport === 'packing');
@@ -260,7 +249,7 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
       const champ = PL.championOf(c.id, all); ok(champ && !(losses[champ] >= 2) && Object.entries(losses).filter(([, n]) => n >= 2).length === 7, 'LG-3 double elimination: everyone but the champion out on two losses'); }
     ok(PL.phaseAt(PL.STAGES * TUNING.packing.tournaments, TUNING.packing).kind === 'off' && PL.phaseAt(0, TUNING.packing).kind === 'rr', 'LG-1 a season of tournaments, then the offseason'); }
   put({}); localStorage.removeItem('rollingparadise.packleague.v1'); run.day = 3; run.floor = 2;
-  const n = R.leagueDay(run), saved = JSON.parse(mem.get('rollingparadise.packers.v1')), played = Object.values(saved).reduce((k, g) => k + g.w + g.l, 0), now = R.tournamentNow(run);
+  const n = R.leagueDay(run), saved = JSON.parse(mem.get('rollingparadise.packers.v1')).r, played = Object.values(saved).reduce((k, g) => k + g.w + g.l, 0), now = R.tournamentNow(run);
   ok(n >= 1 && played > 0 && played % 2 === 0, `LG-4 a new floor wrestles the league up to today (${n} stages, ${played / 2} bouts)`);
   ok(now.classes.length === 5 && now.classes.every((c) => c.table.length === 12), 'LG-4 the tournament as it stands, every class\'s table');
   const tb = R.todaysBouts(run); ok(Object.values(tb.bouts).every((l) => l.every((x) => PACKERS.find((p) => p.name === x.a) && classOf(PACKERS.find((p) => p.name === x.a)) === classOf(PACKERS.find((p) => p.name === x.b)))), 'LG-4 today\'s bouts, each in its own class');
@@ -295,7 +284,7 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
 // BC-28, BC-29, BC-30: the move played out in full, in its own time; each break ends its own way; a grip from behind
 // goes round the one grabbed, who stays put
 { let behind = null, esc = [], tumble = null, timed = 0, n = 0;
-  for (let s = 1; s < 400 && (!behind || !tumble || esc.length < 30); s++) { const bc = K.broadcast(K.simulate(s * 13));
+  for (let s = 1; s < 400 && (!behind || !tumble || esc.length < 30); s++) { const bc = K.broadcast(sim(s * 13));
     packingChannel(bc, { names: ['A', 'B'], animals: ['owl', 'hog'] });
     for (const b of bc.beats) { if (b.kind !== 'move' || !b.ex) continue;
       if (!behind && b.ex.res === 'takedown' && b.swap !== b.swapFrom) behind = b;
@@ -332,8 +321,18 @@ console.log('ok, Prize Packing: rules, broadcast, palette, TV bets and the ladde
   ok(n > 500 && worst <= 3 && turnJump === 0, `MR-4 no body cut from one place or facing to another between beats (worst ${worst.toFixed(1)} px, ${turnJump} turns cut, ${n} joins)`); }
 // AG-1, AG-2 agility turns them: an agility play swings the line round, and a spin goes all the way round, ending as it began
 { let pivots = 0, spins = 0;
-  for (let sd = 1; sd < 60; sd++) for (const e of K.simulate(sd, [0, 0], [PACKERS[0].past, PACKERS[1].past]).ex) {
-    if ((e.move === 3 || e.guard === 3) && e.res !== 'bell') { pivots++; ok(Math.abs(e.thT - e.th0) > 0.3, 'AG-1 an agility play turns the line round'); }
+  for (let sd = 1; sd < 60; sd++) for (const e of K.simulate(sd, [PACKERS[0].past, PACKERS[1].past]).ex) {
+    if ((e.move === 3 || e.guard === 3) && e.res !== 'bell' && e.res !== 'dq') { pivots++; ok(Math.abs(e.thT - e.th0) > 0.3, 'AG-1 an agility play turns the line round'); }
     for (const c of e.circ || []) if (c.c.filter((x) => x === 3).length === 1) { spins++; ok(Math.abs(Math.abs(c.spin[c.c.indexOf(3)]) - 2 * Math.PI) < 1e-9, 'AG-2 agility alone in circling spins all the way round'); } }
   ok(pivots > 50 && spins > 50, `AG-1 agility turns seen (${pivots} plays, ${spins} spins)`);
   const b = { t: 0, dur: 1, spin: [2 * Math.PI, 0] }; ok(spinOf(b, 0, 0) === 0 && Math.abs(spinOf(b, 1, 0) - 2 * Math.PI) < 1e-9, 'AG-2 a spin starts and ends facing the same way'); }
+
+// BW-4 CA-1 careers: a season ends, its records go into the career (the new season starts at 0-0); a tournament ends,
+// its ladder appearances, ladder record, round wins and titles go into each packer's career
+{ const mem = new Map(); globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  const year = T.tournaments * PL.STAGES + T.offStages, run = { seed: 7, floor: 1, day: 0 };
+  for (let st = 0; st <= year + 5; st += 5) { run.day = Math.floor(st / 5); mem.set('rollingparadise.calendar.v1', JSON.stringify({ day: run.day, played: {} })); R.leagueDay(run); }
+  const all = PACKERS.map((p) => [R.packerStats(p.name), R.packerCareer(p.name)]);
+  ok(all.every(([s, c]) => c.w >= s.w && c.l >= s.l && c.seasons >= 1) && all.some(([s, c]) => c.w > s.w), 'BW-4 last season\'s records kept in the career, this season\'s counted from 0');
+  ok(all.reduce((n, [, c]) => n + c.titles, 0) === T.tournaments * CLASSES.length && all.every(([, c]) => c.tourneys === T.tournaments && c.ladders <= c.tourneys && Object.keys(c.rounds).every((k) => /^(W1|W2|WF|L1|L2|L3|LF|GF|GF2)$/.test(k))), 'CA-1 every tournament\'s titles, ladders and round wins in the careers');
+  delete globalThis.localStorage; }
