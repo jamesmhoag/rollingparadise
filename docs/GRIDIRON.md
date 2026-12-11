@@ -741,16 +741,18 @@ GR-3's lean by down and distance is withdrawn with GK-2 (its check removed). A r
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| MX-26a | **A won tackle is a man down** (replacing MX-26's balance roll on a won trip, and the trip's own matchup table): a tackle from the side or behind won at the legs (the trip, the ankle tap) puts him down. **Keeping his feet** comes only when he gets out of a tackle at his legs (a low tackle or a dive he escaped clear of or turned round): gravity takes him one way (from behind it launches him: speed; from the side it spins him: agility; head on his weight goes over the top: power; a dive by its own move) and he stays up only if his carrying number in that same move is more than gravity's pull (0.3, up to 0.85 the faster he is going); else he goes down. Kept, he stumbles on slowed, and for a moment can only brace against the next man (the tackle on a stumbling man). The hurdle's landing is the same, by agility. | Report |
-| GM-31e | **Down to go low**: a man who went for the legs (the trip, the ankle tap, a low tackle) or dove and missed is on the grass and gets up before he can tackle again. | Report |
+| MX-26a | **A won tackle is a man down** (replacing MX-26's balance roll on a won trip, and the trip's own matchup table): a tackle from the side or behind won at the legs (the trip, the ankle tap) puts him down. **Keeping his feet** comes only when he gets out of a tackle at his legs (a low tackle or a dive he escaped clear of or turned round): gravity takes him one way (from behind it launches him: speed; from the side it spins him: agility; head on his weight goes over the top: power; a dive by its own move) and he answers it as a shoot is answered, his own pick by his numbers in carrying: only the answer in gravity's own move keeps him up (his feet faster than he falls, the spin fixed, power against power), any other and he is down. No threshold, no pull to tune: the outcomes decide, his numbers only lean his pick. Kept, he stumbles on slowed, and for a moment can only brace against the next man. The hurdle's landing is the same, by agility. | Report |
+| GM-31e | **Down to go low**: a man who went for the legs (the trip, the ankle tap, a low tackle) or dove and missed is on the grass until he gets up. | Report |
+| GM-10d | **A grab from the grass**: a runner on top of or into a man on the grass who faces him (the runner coming at him) is in a weak tackle with him: from the ground only his arms (agility and technique, no power, no speed); won, the runner is down; not won, he cannot hold him, and it is the runner's feet against gravity (head on: power, MX-26a). | Report |
 | GM-36a | **The fall forward** is as far as the speed he had going forward when he began to fall carries him in the time a man takes to fall (the ball at his chest, under gravity), never more than his own length; a man stood still gets further only by fighting forward. A hit head on drives him back (the ball at his forward progress). | Report |
 
 **As built (Stage 43)**: before it, about 35 trips a game ended in the runner keeping his feet three times in four (the
-won tackle turned into a balance roll he mostly won) and each counted as a broken tackle; now (12 games) a quarter of
-the runners clipped on the way out of a tackle keep their feet, and the next man to him is always another (the tripper
-is on the grass). In the balance report (24 games): tackles broken 14.8 a side a game (31.7), runs 6.1 yards a carry,
-2.9 before contact and 3.2 after; completions 62%, sacks 8%. In the picture a dive's flight ends where it got hold of
-him (however long the tackle then took), a lunge of under a yard is a reach, and only a man who launched is in the air.
+won tackle turned into a balance roll he mostly won) and each counted as a broken tackle. Now (12 games) a runner keeps
+his feet after about one clip in sixteen, the next man to him always another; a grab from the grass comes up about
+once a game. In the balance report (24 games): tackles broken 12.9 a side a game (31.7), runs 4.8 yards a carry, 2.9
+before contact and 1.9 after; completions 64%, sacks 8%. GR-5 (a screen beats the blitz) fails again: screens go for
+10.3 against the blitz and 11.4 against a zone. In the picture a dive's flight ends where it got hold of him (however
+long the tackle then took), a lunge of under a yard is a reach, and only a man who launched is in the air.
 
 ## Interpretations to confirm
 
