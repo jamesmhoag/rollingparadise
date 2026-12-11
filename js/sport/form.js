@@ -48,7 +48,25 @@ export function teamLine(sport, team, season = null) {
 // BK-14a the season as fans read it: totals and games played, not rates (this season's own; before a side has played,
 // last season's: the line's base, its averages times its games). → { gp, tot: { stat: total }, last }
 // Grid Iron's touchdowns as the sheet counts them: rushing, receiving and returns (a passer's are his receivers')
-const derive = (sport, o) => { if (sport === 'gridiron') o.td = (o.rtd || 0) + (o.ctd || 0) + (o.dtd || 0); return o; };
+// Kickball's rates as a box score gives them, each a version of its totals (a game's line or a season's sums alike):
+// average, on-base, a roller's innings (outs over three) and runs a nine innings (ERA)
+export const derive = (sport, o) => {
+  if (sport === 'gridiron') o.td = (o.rtd || 0) + (o.ctd || 0) + (o.dtd || 0);
+  if (sport === 'kickball') { const ab = o.ab || 0, bb = o.bb || 0; o.avg = ab ? (o.h || 0) / ab : 0; o.obp = ab + bb ? ((o.h || 0) + bb) / (ab + bb) : 0; o.ip = (o.outs || 0) / 3; o.era = o.outs ? ((o.r || 0) * 27) / o.outs : 0; }
+  return o;
+};
+// the rates (not summed, not times games: worked out again from the totals) and which of them fewer is better
+export const RATES = { kickball: new Set(['avg', 'obp', 'era']) };
+export const LOWER = new Set(['era']);
+// a number as baseball prints it, or null for a plain count: an average .312 (1.000 at best), ERA 3.18, innings 45.2
+// (whole innings and the outs over: .1 one, .2 two)
+export const avgStr = (v) => (v >= 1 ? v.toFixed(3) : v.toFixed(3).replace(/^0/, ''));
+export const ipStr = (v) => { const o = Math.round(v * 3); return `${Math.floor(o / 3)}.${o % 3}`; };
+export function statStr(sport, k, v) {
+  if (sport !== 'kickball' || typeof v !== 'number') return null;
+  return k === 'avg' || k === 'obp' || k === 'slg' ? avgStr(v) : k === 'era' ? v.toFixed(2) : k === 'ip' ? ipStr(v) : null;
+}
+export const weightOf = (sport, k) => STATS[sport]?.[k] ?? (LOWER.has(k) ? -1 : 1);
 // (the totals before this season: the base's averages times its games)
 const baseTotals = (sport, B, gp) => { const tot = {}; for (const [k, v] of Object.entries(B)) if (k !== 'gp' && k !== 'num') tot[k] = Math.round(v * gp); return { gp, tot: derive(sport, tot), last: true }; };
 export function playerSeason(sport, team, name, season = null) {
@@ -70,7 +88,7 @@ export function leagueAvg(sport, pos) {
     if (posOf(sport, Number(ti), name) !== pos || (T.gp && x.gp < T.gp * 0.5)) continue; n++;
     for (const [k, v] of Object.entries(x)) if (k !== 'gp') sum[k] = (sum[k] || 0) + v;
   }
-  const out = Object.fromEntries(Object.entries(sum).map(([k, v]) => [k, v / Math.max(1, n)])); AVG.set(ck, out); return out;
+  const out = derive(sport, Object.fromEntries(Object.entries(sum).map(([k, v]) => [k, v / Math.max(1, n)]))); AVG.set(ck, out); return out; // (the rates the league's own: its hits over its kicks)
 }
 // The stats each sport's props and comparisons use, how each is named (run.prop.stat.<sport>.<key>), and whether more
 // of it is good for whoever has it (a strikeout kicking is not)
@@ -84,7 +102,7 @@ export const STATS = {
 // the stats shown for a position (the comparisons)
 export const SHOWN = {
   globall: { GK: ['saves'], DF: ['tackles', 'goals'], MF: ['assists', 'tackles', 'goals'], FW: ['goals', 'shots', 'assists'] },
-  kickball: { K: ['h', 'hr', 'rbi', 'so'], R: ['k', 'outs', 'r'] },
+  kickball: { K: ['avg', 'h', 'hr', 'rbi', 'so'], R: ['era', 'k', 'ip'] }, // (a kicker's average and hits, a roller's ERA, strikeouts and innings: KB-60)
   dribblehoops: { G: ['pts', 'tpm', 'ast', 'stl'], F: ['pts', 'reb', 'tpm'], C: ['pts', 'reb'] },
   packing: { P: ['takedowns', 'escapes', 'holds', 'counters', 'outs'] },
   gridiron: { QB: ['pyd', 'ptd', 'int'], RB: ['ryd', 'rtd', 'rec'], WR: ['rec', 'cyd', 'ctd'], DL: ['tkl', 'sk'], LB: ['tkl', 'sk', 'pick'], DB: ['tkl', 'pick'], K: ['fgm'], OL: [], P: [] },

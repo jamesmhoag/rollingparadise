@@ -10,8 +10,9 @@
 //   stop or land (squash and stretch);
 // - one doing into the next eased over eight frames and more, from the pose they are really in (slow in, slow out);
 // - turned through the front, not flipped (the width of the body through nothing and out the other side);
-// - stood about, never still: breathing, the weight from foot to foot, the hands to the hips, the arms folded, bent on
-//   the knees, each their own way and pace;
+// - stood about, never still: on one leg and then the other, the feet apart and planted, the hips over the leg with
+//   the weight and the shoulders back over them, breathing, the hands to the hips, the arms folded, bent on the knees,
+//   each their own way and pace;
 // - a throw as a throw: the gather, the arm back, let go, over and through; a catch reached for before it comes.
 import { runPoseM } from './runcycle.js';
 import { HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF, K } from './pix.js';
@@ -60,6 +61,64 @@ export const MP = {
   roll: P_('0,-14 0,-12 0,-6 -3,-9 -4,-5 3,-7 4,-2 -3,-3 -5,0 3,-3 5,0'),
 };
 
+// ---- stood: weight on a leg (KB-60) ----
+// No one stands with the feet together and the trunk tipped to hold them up. A body at rest stands on one leg: the
+// feet apart (the stance seen side on, one a little ahead), the hips over the foot with the weight and that leg
+// straight, the other knee unlocked and bent, the foot on it light; the trunk back over the hips the other way (the
+// counterpoise: hips one way, shoulders the other), the head over the standing foot. The legs are solved to the feet
+// where they stand (two bones, the knee forward), so the feet never slide as the weight goes across.
+const THIGH = 4.3, SHIN = 5.0;
+function knee(H, F, bend = 1) {
+  const dx = F[0] - H[0], dy = F[1] - H[1], d0 = Math.hypot(dx, dy), d = Math.min(d0, THIGH + SHIN - 0.02), ux = dx / (d0 || 1), uy = dy / (d0 || 1);
+  const al = (THIGH * THIGH - SHIN * SHIN + d * d) / (2 * d), h = Math.sqrt(Math.max(0, THIGH * THIGH - al * al)), bx = H[0] + ux * al, by = H[1] + uy * al;
+  const a = [bx - uy * h, by + ux * h], b = [bx + uy * h, by - ux * h]; return (a[0] - b[0]) * bend > 0 ? a : b;
+}
+// arms from the shoulders (the neck): [elbow back, hand back, elbow front, hand front], units off the neck
+export const ARMS = {
+  hang: [[-0.7, 3.4], [-0.6, 6.7], [0.6, 3.4], [0.9, 6.6]],
+  hips: [[-3, 3], [-1.9, 6.1], [3, 3], [1.9, 6.1]],
+  hip1: [[-2.9, 3.1], [-1.8, 6.2], [0.6, 3.4], [1, 6.7]], // (the one hand on the hip, the other hung)
+  fold: [[-2, 3], [2, 2.2], [2, 3], [-2, 2.2]],
+  behind: [[-1.3, 3.3], [-2.2, 5.9], [-0.7, 3.3], [-1.7, 6]], // (hands clasped at the back)
+  chest: [[2, 2], [4, 1], [2, 2], [4, 1]],
+  show: [[-1, 4], [-1, 7], [2, -3], [3, -8]],
+  up: [[-1, -2], [1, -6], [2, -2], [3, -6]],
+  arms: [[-3, -1], [-4, -6], [3, -1], [4, -6]],
+  clap: [[-3, 3], [0, 2], [3, 3], [0, 2]],
+  head: [[-3, -1], [-1, -5], [3, -1], [1, -5]],
+  knees: [[1.6, 3.3], [3.4, 6.4], [2.6, 3.2], [4.4, 6.3]],
+};
+const mixA = (a, b, w) => a.map((p, i) => [p[0] + (b[i][0] - p[0]) * w, p[1] + (b[i][1] - p[1]) * w]);
+// w: where the weight is, -1 all on the back foot … +1 all on the front; o: { feet [back x, front x], arms (a set or
+// its points), bend (the trunk forward, radians), dip (down into both knees), look (the head up -1 … down +1), breath }
+export function standBody(w = 0.6, o = {}) {
+  const [fb, ff] = o.feet ?? [-2.2, 2.3], A = Array.isArray(o.arms) ? o.arms : ARMS[o.arms ?? 'hang'], L = THIGH + SHIN - 0.15;
+  const on = w >= 0 ? ff : fb, other = w >= 0 ? fb : ff, aw = Math.abs(w);
+  // (the hips over the standing foot as the weight goes on it, the leg under them straight: as high as it reaches)
+  // (bent over, the hips go back to keep the weight over the feet)
+  const hx = (fb + ff) / 2 + (on - (fb + ff) / 2) * (0.25 + 0.6 * aw) + 0.25 - (o.bend ?? 0) * 2.4, hy = -Math.sqrt(Math.max(1, L * L - (hx - on) ** 2)) + (o.dip ?? 0);
+  // (the free foot light: the heel up, the knee forward and unlocked; both feet where they stand, only the heel lifts)
+  const free = (x) => [x, -0.9 * aw], H = [hx, hy], FB_ = w > 0 ? free(fb) : [fb, 0], FF_ = w < 0 ? free(ff) : [ff, 0], bentFree = (F) => { const k = knee(H, F); return [k[0] + 0.5 * aw, k[1] + 0.2 * aw]; };
+  const lean = (o.bend ?? 0) - w * 0.05, trunk = 7, nx = hx + Math.sin(lean) * trunk - w * 0.45, ny = hy - Math.cos(lean) * trunk + (o.breath ?? 0);
+  const look = o.look ?? 0, head = [nx + 0.15 - w * 0.25 + look * 0.8 + Math.sin(lean) * 1.5, ny - 3 + Math.abs(look) * 0.4];
+  const out = [head, [nx, ny], H, null, null, null, null, w > 0 ? bentFree(FB_) : knee(H, FB_), FB_, w < 0 ? bentFree(FF_) : knee(H, FF_), FF_];
+  // (the arms hang from the shoulders whatever the trunk does; a set held to the body turns with it)
+  out[EB] = [nx + A[0][0], ny + A[0][1]]; out[HB] = [nx + A[1][0], ny + A[1][1]]; out[EF] = [nx + A[2][0], ny + A[2][1]]; out[HF] = [nx + A[3][0], ny + A[3][1]];
+  // (the hands on the knees, the elbows bowed out between: wherever the knees have gone)
+  const tk = o.toKnees ?? (o.arms === 'knees' ? 1 : 0);
+  if (tk > 0) for (const [e, h, kn, side] of [[EB, HB, KB, -1], [EF, HF, KF, 1]]) {
+    const hand = [out[kn][0] + 0.4, out[kn][1] - 0.6], elb = [(nx + hand[0]) / 2 + side * 0.4 + 0.8, (ny + hand[1]) / 2 - 0.2];
+    out[h] = [out[h][0] + (hand[0] - out[h][0]) * tk, out[h][1] + (hand[1] - out[h][1]) * tk]; out[e] = [out[e][0] + (elb[0] - out[e][0]) * tk, out[e][1] + (elb[1] - out[e][1]) * tk];
+  }
+  return out;
+}
+Object.assign(MP, {
+  stand: standBody(0.6), hips: standBody(-0.7, { arms: 'hips' }), fold: standBody(0.7, { arms: 'fold' }), head: standBody(0.5, { arms: 'head', look: -0.6 }),
+  lookUp: standBody(-0.6, { look: -1 }), slump: standBody(0.4, { bend: 0.32, look: 1, dip: 0.6 }), clap: standBody(0.5, { arms: 'clap' }),
+  arms: standBody(0.3, { arms: 'arms', look: -0.5 }), chest: standBody(0.6, { arms: 'chest' }), show: standBody(0.6, { arms: 'show' }), up: standBody(0.2, { arms: 'up', look: -1 }),
+  knees: standBody(0.1, { arms: 'knees', bend: 0.55, dip: 1.8, feet: [-2.6, 2.6], look: -0.3 }),
+});
+
 // ---- small ways to bend a body ----
 const shiftUp = (Pz, ids, dx, dy) => Pz.map((p, i) => (ids.includes(i) ? [p[0] + dx, p[1] + dy] : p));
 // down into the knees by d (the feet where they are, the knees forward, the trunk after them)
@@ -79,15 +138,23 @@ function squash(Pz, k) { if (Math.abs(k - 1) < 1e-3) return Pz; const w = 1 / Ma
 // the upper body of one over the legs of another (a throw or a catch on the run)
 function upperOver(legs, top) { const dx = legs[HIP][0] - top[HIP][0], dy = legs[HIP][1] - top[HIP][1]; return legs.map((p, i) => (UPPER.includes(i) ? [top[i][0] + dx, top[i][1] + dy] : p)); }
 
-// ---- stood about: never still ----
-const IDLES = ['stand', 'hips', 'stand', 'fold', 'stand', 'knees', 'lookUp'];
+// ---- stood about: never still (KB-60) ----
+// The weight goes from leg to leg every few seconds (each their own pace): the hips carried across over the better part
+// of a second, slow out and slow in, a little past and back (follow-through), the knees giving as it goes over the
+// middle; the arms after the hips, an eighth of a second late (overlap), and now and then a new way of holding them as
+// the weight goes over; now and then bent on the knees for a breather. The breath a slow lift in the shoulders.
+const IDLE_ARMS = ['hang', 'hip1', 'hang', 'fold', 'behind', 'hips', 'hang'];
+const idleSeg = (seed, i) => ({ w: (i % 2 ? -1 : 1) * (0.65 + 0.35 * hsh(seed * 5 + i * 3.1)), arms: IDLE_ARMS[Math.floor(hsh(i * 7 + seed * 31) * IDLE_ARMS.length)], knees: hsh(i * 11 + seed * 17) < 0.07, look: hsh(i * 13 + seed) < 0.12 ? -0.9 : 0, T: 0.6 + 0.35 * hsh(i + seed * 3) });
 function idlePose(t, seed) {
-  const L = 1.8 + 1.6 * hsh(seed), f = (t + hsh(seed + 3) * 9) / L, i = Math.floor(f), u = f - i, at = (j) => MP[IDLES[Math.floor(hsh(j * 7 + seed * 31) * IDLES.length)]];
-  let Pz = mixP(at(i - 1), at(i), ease(u / 0.3)); // (the next way of standing eased in over its first third)
-  // (the weight from foot to foot, the hips over the one that has it; the breath in the shoulders)
-  const sw = Math.sin((t + seed) * (0.9 + 0.5 * hsh(seed + 5)) * Math.PI), br = Math.sin((t + seed * 0.7) * 2.2);
-  Pz = Pz.map((p, i) => (i === FB || i === FF ? p : i === KB || i === KF ? [p[0] + sw * 0.35, p[1]] : [p[0] + sw * 0.7, p[1] + (i === HEAD || i === NECK || i === EB || i === EF ? br * 0.25 : 0)]));
-  return Pz;
+  const L = 2.6 + 2.4 * hsh(seed), tt = t + hsh(seed + 3) * 40, j = (i) => hsh(i * 3.7 + seed) * 0.35 * L;
+  let i = Math.floor(tt / L); if (tt < i * L + j(i)) i--;
+  const a = idleSeg(seed, i - 1), b = idleSeg(seed, i), u = tt - (i * L + j(i));
+  const q = clamp(u / b.T, 0, 1), e = ease(q), over = Math.sin(clamp((u - b.T * 0.75) / (b.T * 0.6), 0, 1) * Math.PI) * 0.12; // (past it and back)
+  const w = a.w + (b.w - a.w) * (e + over), ua = ease((u - 0.12) / b.T), dip = Math.sin(q * Math.PI) * 0.45; // (the arms an eighth late)
+  const breath = Math.sin((t + seed * 1.3) * 2 * Math.PI / (3.4 + hsh(seed + 9))) * 0.22;
+  const kA = a.knees ? 1 : 0, kB = b.knees ? 1 : 0, kw = kA + (kB - kA) * ease((u - 0.05) / 0.7);
+  const arms = mixA(ARMS[a.arms], ARMS[b.arms], ua);
+  return standBody(w * (1 - kw * 0.85), { arms, toKnees: kw, breath, dip: dip + kw * 1.8, bend: kw * 0.55, look: a.look + (b.look - a.look) * ua - kw * 0.3, feet: [-2.2 - kw * 0.4 - 0.3 * hsh(seed + 1), 2.3 + kw * 0.3 + 0.3 * hsh(seed + 2)] });
 }
 
 // ---- the doings, each a pose at s seconds into it (o: what more it needs) ----

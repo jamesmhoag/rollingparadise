@@ -334,9 +334,9 @@ export function historyHtml(hs) {
   // game beside, as the broadcasts give those)
   const tot = (x) => Math.round(x).toLocaleString('en-US'), pg = (k, per) => (PER_GAME.has(k) ? ` <span class="dim">${num(per)}/g</span>` : '');
   if (hs.kind === 'team') {
-    const rows = hs.rows.map((r) => `<tr class="${r.on ? 'bh-pick' : ''}"><td>${esc(r.name)}</td><td class="num">${tot(r.tot)}${pg(hs.key, r.gp ? r.tot / r.gp : 0)}</td><td class="num dim">${esc(tx(r.last ? 'book.hist.gpLast' : 'book.hist.gpN', { n: r.gp }))}</td></tr>`).join('');
+    const rows = hs.rows.map((r) => `<tr class="${r.on ? 'bh-pick' : ''}"><td>${esc(r.name)}</td><td class="num">${r.show ?? tot(r.tot)}${pg(hs.key, r.gp ? r.tot / r.gp : 0)}</td><td class="num dim">${esc(tx(r.last ? 'book.hist.gpLast' : 'book.hist.gpN', { n: r.gp }))}</td></tr>`).join('');
     return `<div class="bh"><div class="bh-h">${esc(tx('book.hist.teamTot', { stat: hs.stat }))}</div><table class="bh-t">${rows}</table></div>`;
   }
-  const rows = hs.rows.map((r) => `<tr class="${r.on ? 'bh-pick' : ''}"><td>${esc(r.stat)}</td><td class="num">${tot(r.tot)}${pg(r.key, r.per)}</td></tr>`).join('');
+  const rows = hs.rows.map((r) => `<tr class="${r.on ? 'bh-pick' : ''}"><td>${esc(r.stat)}</td><td class="num">${r.show ?? tot(r.tot)}${pg(r.key, r.per)}</td></tr>`).join('');
   return `<div class="bh"><div class="bh-h">${esc(tx('book.hist.playerTot', hs))}</div><table class="bh-t">${rows}</table><div class="bh-note">${esc(hs.gp ? tx(hs.last ? 'book.hist.gpLast' : 'book.hist.gpN', { n: hs.gp }) : tx('book.hist.gp0'))}</div></div>`;
 }

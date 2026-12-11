@@ -4,7 +4,8 @@
 // was and the score after it), DribbleHoops' quarter by quarter and its game flow, each side's players' lines; and
 // before a game, the two sides' numbers a game with their league ranks, and the key matchups by position, the two
 // players close up with their lines against the league's average there.
-import { PER_GAME } from '../../sport/preview.js';
+import { perGameOf } from '../../sport/preview.js';
+import { statStr } from '../../sport/form.js';
 import { ord } from './teamgame.js';
 import { W, E, S, K, H, M, TV_W as SW, TV_H as SH, textWidth } from '../pix.js';
 import { studioWall, centred } from './packing.js';
@@ -131,7 +132,7 @@ export function teamStatsCard(scr, k, sec, pv, teams, names) {
     const better = x.rank[0] === x.rank[1] ? -1 : x.rank[0] < x.rank[1] ? 0 : 1, l = fitWords(up(t(`tv.pv.stat.${pv.sport}.${x.key}`)), 13);
     centred(scr, l, y, H);
     // (the better of the two bright, the other a tone down; each rank after it, bright in the league's top three)
-    [0, 1].forEach((s) => { const v = fmt(x.per[s]), r = up(ord(x.rank[s])), lit = better === s || better < 0 ? W : H, rc = x.rank[s] <= 3 ? W : E;
+    [0, 1].forEach((s) => { const v = statStr(pv.sport, x.key, x.per[s]) ?? fmt(x.per[s]), r = up(ord(x.rank[s])), lit = better === s || better < 0 ? W : H, rc = x.rank[s] <= 3 ? W : E;
       if (s === 0) { scr.text(v, 9, y, lit); scr.text(r, 9 + textWidth(v) + 3, y, rc); }
       else { const rx = 151 - textWidth(r); scr.text(r, rx, y, rc); scr.text(v, rx - 3 - textWidth(v), y, lit); } }); });
 }
@@ -145,12 +146,12 @@ export function matchupCard(scr, k, sec, pv, mu, teams, names) {
     scr.rect(x + 2, 21, 68, 46, W); portrait(scr, x + 3, 22, 66, 44, { sport: pv.sport, animal: p.animal || sq?.animal || 'owl', num: p.num, kit: tm?.kit }, sec, { turn: s ? -1 : 1 });
     if (tm) badge(scr, x + 4, 23, 10, tm);
     scr.text(fitWords(up(`${p.num != null ? `#${p.num} ` : ''}${p.name}`), 17), x + 3, 69, W); scr.text(up(`${t(`tv.pv.pos.${pv.sport}.${mu.pos}`)} ${ord(p.rank)}`), x + 3, 76, p.rank <= 3 ? W : H); // (his rank at his position, right by it: no 'of so many')
-    p.stats.slice(0, 3).forEach(([key, v, avg, rk], i) => { const y = 84 + i * 11; const lab = fitWords(up(t(`run.prop.stat.${pv.sport}.${key}`)), 10), val = fmt(v), lg = fmt(avg), r = rk ? up(ord(rk)) : '';
+    p.stats.slice(0, 3).forEach(([key, v, avg, rk], i) => { const y = 84 + i * 11; const lab = fitWords(up(t(`run.prop.stat.${pv.sport}.${key}`)), 10), val = statStr(pv.sport, key, v) ?? fmt(v), lg = statStr(pv.sport, key, avg) ?? fmt(avg), r = rk ? up(ord(rk)) : '';
       scr.text(lab, x + 3, y, H); scr.text(r, x + 69 - textWidth(r), y, rk && rk <= 3 ? W : E); scr.text(val, x + 69 - textWidth(r) - (r ? 3 : 0) - textWidth(val), y, W); scr.text(`${up(t('tv.mv.lg'))} ${lg}`, x + 3, y + 5, E); }); }); // (the number, then his rank in it)
 }
 // each side's superlatives as the desk says them: its numbers in the league's top three (or last)
 export function superLines(pv, names) {
   // (for a number fewer of is better, conceded or thrown away, the fewest is the best: said that way round)
-  return pv.supers.map((x) => t(x.dir < 0 ? (x.worst ? 'tv.pv.super.worstLow' : x.rank === 1 ? 'tv.pv.super.bestLow' : 'tv.pv.super.topLow') : x.worst ? 'tv.pv.super.worst' : x.rank === 1 ? 'tv.pv.super.best' : 'tv.pv.super.top', { team: names[x.side], stat: t(`tv.pv.stat.${pv.sport}.${x.key}`).toLowerCase(), rank: ord(x.rank), v: fmt(x.v) }).replace(pv.totals && !PER_GAME.has(x.key) ? t('tv.pv.aGame') : '\u0000', pv.totals === 'last' ? t('tv.pv.lastSeason') : t('tv.pv.thisSeason')));
+  return pv.supers.map((x) => t(x.dir < 0 ? (x.worst ? 'tv.pv.super.worstLow' : x.rank === 1 ? 'tv.pv.super.bestLow' : 'tv.pv.super.topLow') : x.worst ? 'tv.pv.super.worst' : x.rank === 1 ? 'tv.pv.super.best' : 'tv.pv.super.top', { team: names[x.side], stat: t(`tv.pv.stat.${pv.sport}.${x.key}`).toLowerCase(), rank: ord(x.rank), v: statStr(pv.sport, x.key, x.v) ?? fmt(x.v) }).replace(pv.totals && !perGameOf(pv.sport, x.key) ? t('tv.pv.aGame') : '\u0000', pv.totals === 'last' ? t('tv.pv.lastSeason') : t('tv.pv.thisSeason')));
 }
 void E; void H; void K;

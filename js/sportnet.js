@@ -19,6 +19,7 @@ import { BEASTS } from './content/beasts.js';
 import { CIRCUIT } from './sport/track.js';
 import { RNG } from './util.js';
 import { t } from './text.js';
+import { avgStr, ipStr } from './sport/form.js';
 
 // the network's sports, in the order its tabs list them
 export const NET_SPORTS = ['gridiron', 'kickball', 'globall', 'dribblehoops', 'fastcar', 'beast', 'packing'];
@@ -118,7 +119,7 @@ export function playersOf(sport, day = today()) {
 const per = (a, b) => (b ? a / b : 0);
 const pctOf = (a, b) => (b ? (a / b) * 100 : 0);
 // the leaders' boards, by sport: [id, sort by, [[column, key or (line) → value, format]], least games]
-const F0 = 0, F1 = 1, FP = 'p'; // (how a number is shown: whole, one place, a percentage)
+const F0 = 0, F1 = 1, FP = 'p', FA = 'a', FE = 'e', FI = 'i'; // (how a number is shown: whole, one place, a percentage; baseball's average .312, ERA 3.18, innings 45.2)
 const col = (label, v, f = F0) => ({ label, v: typeof v === 'function' ? v : (x) => x[v] || 0, f });
 export const LEADERS = {
   gridiron: [
@@ -134,10 +135,10 @@ export const LEADERS = {
     ['defense', (x) => (x.tackles || 0) + (x.ints || 0) + (x.blocks || 0) + (x.clears || 0), [col('TKL', 'tackles'), col('INT', 'ints'), col('BLK', 'blocks'), col('CLR', 'clears'), col('GP', 'gp')]],
     ['keeping', (x) => (x.saves || 0) + (x.cs || 0) * 5, [col('SV', 'saves'), col('CS', 'cs'), col('GA', 'gc'), col('GP', 'gp')]],
   ],
-  kickball: [
-    ['batting', (x) => (x.h || 0) * 10 + (x.rbi || 0), [col('AB', 'ab'), col('H', 'h'), col('AVG', (x) => per(x.h, x.ab) * 1000), col('R', 'r'), col('BB', 'bb')]],
-    ['power', (x) => (x.hr || 0) * 10 + (x.rbi || 0), [col('HR', 'hr'), col('RBI', 'rbi'), col('H', 'h'), col('AB', 'ab')]],
-    ['rolling', (x) => (x.k || 0) * 10 + (x.outs || 0), [col('K', 'k'), col('OUTS', 'outs'), col('K/G', (x) => per(x.k, x.gp), F1), col('GP', 'gp')]],
+  kickball: [ // (KB-60 totals, and the rates baseball works out of them, printed as baseball prints them: .312, 3.18, 45.2)
+    ['batting', (x) => (x.h || 0) * 10 + (x.rbi || 0), [col('AB', 'ab'), col('H', 'h'), col('BB', 'bb'), col('SO', 'so'), col('AVG', (x) => per(x.h, x.ab), FA), col('OBP', (x) => per((x.h || 0) + (x.bb || 0), (x.ab || 0) + (x.bb || 0)), FA)]],
+    ['power', (x) => (x.hr || 0) * 10 + (x.rbi || 0), [col('HR', 'hr'), col('RBI', 'rbi'), col('H', 'h'), col('AB', 'ab'), col('AVG', (x) => per(x.h, x.ab), FA)]],
+    ['rolling', (x) => (x.k || 0) * 10 + (x.outs || 0), [col('IP', (x) => (x.outs || 0) / 3, FI), col('K', 'k'), col('R', 'r'), col('ERA', (x) => per((x.r || 0) * 27, x.outs), FE)]],
   ],
   dribblehoops: [
     ['scoring', (x) => per(x.pts, x.gp), [col('PPG', (x) => per(x.pts, x.gp), F1), col('PTS', 'pts'), col('FG%', (x) => pctOf(x.fgm, x.fga), FP), col('GP', 'gp')]],
@@ -147,7 +148,7 @@ export const LEADERS = {
     ['shooting', (x) => x.tpm, [col('3PM', 'tpm'), col('3PA', 'tpa'), col('3P%', (x) => pctOf(x.tpm, x.tpa), FP), col('GP', 'gp')]],
   ],
 };
-export const fmt = (v, f) => (f === F1 ? v.toFixed(1) : f === FP ? `${v.toFixed(0)}%` : String(Math.round(v)));
+export const fmt = (v, f) => (f === F1 ? v.toFixed(1) : f === FP ? `${v.toFixed(0)}%` : f === FA ? avgStr(v) : f === FE ? v.toFixed(2) : f === FI ? ipStr(v) : String(Math.round(v)));
 const boardHead = (sport, id, cols) => ({ id, title: t(`net.lead.${sport}.${id}`), cols: cols.map((c) => c.label) });
 export const ordinal = (n) => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`; };
 // each board's leaders (n a board): [{ id, title, cols, rows: [{ name, team, code, num, cells }] }]
@@ -179,9 +180,9 @@ export const TEAM_STATS = {
     ['special', [TS('PKS', tot('pg')), TS('PKA', tot('pt')), TS('FOUL', tot('fouls'), F0, -1), TS('YC', tot('yc'), F0, -1), TS('RC', tot('rc'), F0, -1)]],
   ],
   kickball: [
-    ['offense', [TS('R', pf), TS('R/G', pg(pf), F1), TS('H', tot('h')), TS('HR', tot('hr')), TS('RBI', tot('rbi')), TS('AVG', (T) => per(T.h, T.ab) * 1000), TS('BB', tot('bb'))]],
-    ['defense', [TS('RA', pa, F0, -1), TS('RA/G', pg(pa), F1, -1), TS('K', tot('k')), TS('OUTS', tot('outs')), TS('K/G', pg(tot('k')), F1)]],
-    ['special', [TS('HOME', (T, r) => pctOf(r.hw, r.hw + r.hl), FP), TS('ROAD', (T, r) => pctOf(r.aw, r.aw + r.al), FP), TS('DIFF', (T, r) => r.gf - r.ga), TS('SO', tot('so'), F0, -1)]],
+    ['offense', [TS('R', pf), TS('H', tot('h')), TS('HR', tot('hr')), TS('RBI', tot('rbi')), TS('BB', tot('bb')), TS('AVG', (T) => per(T.h, T.ab), FA), TS('OBP', (T) => per((T.h || 0) + (T.bb || 0), (T.ab || 0) + (T.bb || 0)), FA)]],
+    ['defense', [TS('RA', pa, F0, -1), TS('IP', (T) => (T.outs || 0) / 3, FI), TS('K', tot('k')), TS('ERA', (T) => per((T.r || 0) * 27, T.outs), FE, -1)]],
+    ['special', [TS('HOME', (T, r) => per(r.hw, r.hw + r.hl), FA), TS('ROAD', (T, r) => per(r.aw, r.aw + r.al), FA), TS('DIFF', (T, r) => r.gf - r.ga), TS('SO', tot('so'), F0, -1)]], // (home and road as a baseball table gives them: .583)
   ],
   dribblehoops: [
     ['offense', [TS('PTS', pf), TS('PPG', pg(pf), F1), TS('FG%', (T) => pctOf(T.fgm, T.fga), FP), TS('3PM', tot('tpm')), TS('3P%', (T) => pctOf(T.tpm, T.tpa), FP), TS('AST', tot('ast'))]],
