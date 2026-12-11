@@ -6,7 +6,7 @@
 // made from the one before from the league's own seed and the browser's own last season (GL-6: its table sets the draft;
 // its rosters are kept in the save, gridsave.js, and the next season starts from them). applySeason puts a season's men on the teams everything else reads (GRID).
 
-import { GRID, SQUAD, BENCH, PRACTICE_SQUAD, GROUP, shapeOf, KEYS, skillsOf, elusiveOf } from '../content/gridteams.js';
+import { GRID, SQUAD, BENCH, PRACTICE_SQUAD, GROUP, shapeOf, KEYS, skillsOf, elusiveOf, qbLegs } from '../content/gridteams.js';
 import { ANIMALS } from '../content/packers.js';
 import { RNG } from '../util.js';
 import * as SAVE from './gridsave.js';
@@ -43,7 +43,7 @@ const PRE = ['Ash', 'Blue', 'Cash', 'Dell', 'Ezra', 'Finn', 'Gage', 'Holt', 'Ive
 let SERIAL = 0;
 function youngMan(pos, f, rng, season, age = 21 + rng.int(2)) {
   const S = shapeOf(pos), salt = 5000 + season * 997 + (SERIAL++ % 100000), p = { name: (PRE[rng.int(PRE.length)] + SUF[rng.int(SUF.length)]).slice(0, 10), num: 0, animal: ANIMALS[rng.int(ANIMALS.length)], pos, age, exp: 0, yrs: 4, salt, steady: 0 };
-  for (const k of KEYS) p[k] = r2(clamp((S[k] + (rng.next() - 0.5) * 0.24) * f)); p.sk = skillsOf(p, salt); p.el = elusiveOf(p, salt); return p;
+  for (const k of KEYS) p[k] = r2(clamp((S[k] + (rng.next() - 0.5) * 0.24) * f)); qbLegs(p, rng.next()); p.sk = skillsOf(p, salt); p.el = elusiveOf(p, salt); return p;
 }
 // season 0: the league as written (its men copied, so the teams can be given another season's and back)
 let BASE = null;
