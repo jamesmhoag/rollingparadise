@@ -121,31 +121,30 @@ export const TUNING = {
     rounds: 3, // rounds in a match
     shoots: 20, // shoots in a round
     roundClock: 120, // the clock at the start of a round, in seconds (each shoot takes roundClock ÷ shoots)
-    read0: 0.85, // chance the defense reads the grab at first contact (answers with another element: a counter or an escape)
-    read1: 0.92, // … from a grip: reads the part the hold goes for
-    read2: 0.94, // … from a hold: reads the part being worked for the finish
-    edge: 0.5, // how far the favourite's odds lift their reads (and lower their opponent's)
-    ptsTakedown: 2, // what the attacker scores for a takedown into a grip
-    ptsHoldOn: 2, // … for putting a hold on from the grip (a takedown to danger: 4 in all)
-    ptsHold: 2, // what the attacker scores when the defense escapes a grip
-    ptsDanger: 4, // … escapes a hold (a takedown to danger)
-    reverse: 1, // how much a defender who reads the move favours breaking out through its opposite part (a reversal) over each of the other two (1: no more or less; 0: never)
-    techLead: 10, // a lead this big ends the match: technical superiority (0: never)
-    circleMax: 5, // phase 0: most exchanges of circling before the referee calls one of them in to go
-    pastWary: 0.3, // how much less a defender answers with an element the aggressor is stronger in (1: no less)
+    // SC-1 folkstyle scoring
+    ptsTakedown: 3, // control from neutral: a grab landed, or a grab countered from neutral
+    ptsEscape: 1, // out from under to neutral: the escaper's
+    ptsReversal: 2, // from underneath to on top: a counter from a grip or a hold
+    nearFall: [0, 0, 2, 3, 4], // SC-1 near fall by seconds the back is held to the mat (2, 3 or 4): a pin hold going on
+    stalling: [0, 1, 1, 2], // SC-2 fleeing the mat (out of the ring): a warning, then these to the other; the next time disqualified
+    techLead: 15, // SC-3 technical fall: a lead this big ends the match
+    majorAt: 8, // SC-3 a major decision: won on points by at least this much
+    svShoots: 10, // SC-3 sudden victory: shoots in each overtime period (first to score wins)
+    svPeriods: 4, // … overtime periods before it goes on criteria
+    circleMax: 5, // SC-2 exchanges of circling before the one giving more ground is called for it and the other goes
+    // PA-4, FT-1, CH-1 the packers on the day (choices and bodies, never the result)
+    scoutLean: 1.6, // CH-1 how much a packer leans to an element where they are stronger than the other
+    fatigueRate: 1, // FT-1 how fast plays tire a packer (each play's own cost times this)
+    fatigueBite: 0.35, // PA-4 how much of a stat a spent packer loses
+    recover: 0.4, // FT-1 share of fatigue back between periods
+    momentumFade: 0.8, // PA-4 momentum kept from one exchange to the next
+    scoutN: 200, // PU-2 matches the House wrestles a matchup to price it
     ringEdge: 60, // the ring's edge, px from the mat's middle (its ellipse is 58 to 62 across): a packer's body past it is out
-    retreat: 9, // how far an escaper backs off (and the aggressor closes the gap), px, plus up to 6 more
-    ptsRingOut: 1, // what going out of the ring gives the other packer
+    retreat: 9, // how far an escaper backs off (and the aggressor closes the gap), px, plus more the fresher and hotter the aggressor
     holdMin: 1.2, // shortest wriggle before a shoot resolves, in seconds
     holdMax: 4.8, // longest
     quick: 0.25, // share of shoots decided fast (well under the shortest wriggle)
     pace: 1, // playback speed of the broadcast
-    // the odds (run.js, packingPrice): from the streaks, or the records when the streaks are level
-    streakEdge: 0.4, // how far the odds lean to the packer on the better streak, at most
-    streakScale: 4, // the streak gap that leans them three quarters of that way
-    recordEdge: 0.2, // how far they lean to the better record when the streaks are level, at most
-    recordScale: 12, // the record gap (wins less losses) that leans them three quarters of that way
-    trueOdds: 1, // how much the odds really say who wins: 0 a coin flip whatever the price, 1 just as priced
     // the bets the Book takes on a match, besides the plain win
     betFinish: false, // to win by a finish (a pin or a submission). Off: the bet on a packer is to win, with the match's and the packers' stats on top (a parlay)
     betProps: true, // props: how many of a stat, the game's or a side's (T2) and a player's (T3), over or under a line (docs/BOOK.md BK-12)

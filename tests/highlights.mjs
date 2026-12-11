@@ -1,5 +1,6 @@
 // Highlights for every sport (docs/HIGHLIGHTS.md): the key moments each game marks, the replay rules, the story, the
 // recap, the legacy reel, the post-game show and the legacy montage after a studio show's commercials.
+import * as PKR from '../js/content/packers.js';
 import * as HL from '../js/sport/highlights.js';
 import * as P from '../js/sport/packing.js';
 import * as G from '../js/sport/globall.js';
@@ -17,7 +18,7 @@ import { t } from '../js/text.js';
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); };
 const two = (k) => [0, 1].map((i) => ({ name: `${k}${i}`, p: 0.5, team: i, club: i }));
 const SHOWS = {
-  packing: (s) => P.broadcast(P.script(s, [{ p: 0.5 }, { p: 0.5 }])),
+  packing: (s) => { const a = PKR.PACKERS[s % 60], b = PKR.rivalsOf(a)[s % 11]; return P.broadcast(P.script(s, [{ ...a, p: 0.5 }, { ...b, p: 0.5 }])); }, // (real packers: PU-1)
   globall: (s) => G.broadcast(G.script(s, two('c'))),
   kickball: (s) => KB.broadcast(KB.script(s, two('k'))),
   dribblehoops: (s) => DH.broadcast(DH.script(s, two('d'))),

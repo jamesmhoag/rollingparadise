@@ -8,6 +8,7 @@ import { forgePlan, castOut, castFaces, dyePrice, dyedFaces } from './forge.js';
 import { t as tx } from './text.js';
 import { script as scriptPacking, packHit, PACK_MARKETS, covers } from './sport/packing.js';
 import * as PL from './sport/packleague.js';
+import * as PK_RULES from './sport/packing.js';
 import * as LN from './sport/lines.js';
 import * as F from './sport/form.js';
 import * as FC from './sport/fastcar.js';
@@ -907,14 +908,11 @@ export function packerStats(name) {
   return { w: (base.w || 0) + (g.w || 0), l: (base.l || 0) + (g.l || 0), s: g.s ?? base.s ?? 0 };
 }
 export const packerRecord = (name) => { const st = packerStats(name); return [st.w, st.l]; };
-// the House's price on packer a beating packer b: their chance as the odds have it
-export function packingPrice(a, b) {
-  const A = packerStats(a), B = packerStats(b), T = PK(), streaks = A.s - B.s;
-  const lean = streaks ? T.streakEdge * Math.tanh(streaks / T.streakScale) : T.recordEdge * Math.tanh((A.w - A.l - (B.w - B.l)) / T.recordScale);
-  return banded(0.5 + lean);
-}
-// how likely the packer priced at p really is to win
-export const packingChance = (p) => 0.5 + (p - 0.5) * (PK().trueOdds ?? 0);
+// PU-2 the House's price on packer a beating packer b: its scouting of the matchup (the two wrestled, PAST against PAST,
+// sport/packing.js matchupChance). The records and streaks are shown, never priced: they don't decide anything.
+export function packingPrice(a, b) { return banded(PK_RULES.matchupChance(D.PACKERS.find((x) => x.name === a)?.past || null, D.PACKERS.find((x) => x.name === b)?.past || null)); }
+// how likely the packer priced at p really is to win: as priced (the price is the scouting)
+export const packingChance = (p) => p;
 // Prize Packing's two packers: two of the roster in the same weight class, never the same animal. p: the price (the odds); win: the real chance.
 // Each packer's price on the ladder: the plain win from the odds, the rest that far down by how often matches between
 // them end that way (sampled at the price's strengths for the price, at the real ones for the real chance).
