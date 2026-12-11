@@ -326,3 +326,13 @@ console.log('ok, Prize Packing: rules, broadcast, palette, TV bets and the ladde
     for (const c of e.circ || []) if (c.c.filter((x) => x === 3).length === 1) { spins++; ok(Math.abs(Math.abs(c.spin[c.c.indexOf(3)]) - 2 * Math.PI) < 1e-9, 'AG-2 agility alone in circling spins all the way round'); } }
   ok(pivots > 50 && spins > 50, `AG-1 agility turns seen (${pivots} plays, ${spins} spins)`);
   const b = { t: 0, dur: 1, spin: [2 * Math.PI, 0] }; ok(spinOf(b, 0, 0) === 0 && Math.abs(spinOf(b, 1, 0) - 2 * Math.PI) < 1e-9, 'AG-2 a spin starts and ends facing the same way'); }
+
+// BW-4 CA-1 careers: a season ends, its records go into the career (the new season starts at 0-0); a tournament ends,
+// its ladder appearances, ladder record, round wins and titles go into each packer's career
+{ const mem = new Map(); globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  const year = T.tournaments * PL.STAGES + T.offStages, run = { seed: 7, floor: 1, day: 0 };
+  for (let st = 0; st <= year + 5; st += 5) { run.day = Math.floor(st / 5); mem.set('rollingparadise.calendar.v1', JSON.stringify({ day: run.day, played: {} })); R.leagueDay(run); }
+  const all = PACKERS.map((p) => [R.packerStats(p.name), R.packerCareer(p.name)]);
+  ok(all.every(([s, c]) => c.w >= s.w && c.l >= s.l && c.seasons >= 1) && all.some(([s, c]) => c.w > s.w), 'BW-4 last season\'s records kept in the career, this season\'s counted from 0');
+  ok(all.reduce((n, [, c]) => n + c.titles, 0) === T.tournaments * CLASSES.length && all.every(([, c]) => c.tourneys === T.tournaments && c.ladders <= c.tourneys && Object.keys(c.rounds).every((k) => /^(W1|W2|WF|L1|L2|L3|LF|GF|GF2)$/.test(k))), 'CA-1 every tournament\'s titles, ladders and round wins in the careers');
+  delete globalThis.localStorage; }
