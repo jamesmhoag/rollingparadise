@@ -229,7 +229,8 @@ export function playSnap(ctx) {
   // power, so the line's moving parts hit with what their motion gives them
   const blockLean = (x) => { const u = clamp(spdOf(x) / Math.max(1, vmax(x) * 0.6), 0, 1); return { spd: 0.25 + 1.75 * u, pow: 1.4 + 0.3 * u, agi: 1.4 - 0.8 * u, tec: 1.6 - 0.9 * u }; };
   const step = (mu) => { const { kind, as, rs } = mu, ka = mu.ta ?? KINDS[kind]?.a ?? matchTable(kind)?.a, kb = mu.tb ?? KINDS[kind]?.b ?? matchTable(kind)?.b, bl = BLOCK_KINDS.has(kind) && as[0]?.side === 0 ? blockLean(as[0]) : null;
-    const s = resolve(rng, T, kind, as, rs, ka, kb, num, styled(as[0], bl ? { ...(mu.lean || {}), ...Object.fromEntries(Object.entries(bl).map(([k2, v]) => [k2, v * (mu.lean?.[k2] ?? 1)])) } : mu.lean));
+    const nm2 = TACKLE_FAM.has(kind) && rs.length > 1 ? (x, sk, m) => num(x, x !== rs[0] && x.side === rs[0].side && sk === 'carrying' ? 'blocking' : sk, m) : num; // (GM-10b a blocker in on the runner's side brings his blocking)
+    const s = resolve(rng, T, kind, as, rs, ka, kb, nm2, styled(as[0], bl ? { ...(mu.lean || {}), ...Object.fromEntries(Object.entries(bl).map(([k2, v]) => [k2, v * (mu.lean?.[k2] ?? 1)])) } : mu.lean));
     if (bl && as.length >= 2 && s.res === 'rev') s.res = 'hold'; // (GM-9h a double team leaves him no counter: at best he holds his ground and gets off it)
     if (PROBE.on) { const k2 = `${kind}|${as.length}v${rs.length}|${s.res}`; PROBE[k2] = (PROBE[k2] || 0) + 1; }
     return s; };
@@ -260,7 +261,7 @@ export function playSnap(ctx) {
   // `side` across it. A shoot's result moves them (ground) and the bodies follow, fluidly; E is free once he is along
   // past H (pastAlong) or beside him (pastSide).
   const CONTACT = new Set(['runblock', 'climb', 'stalk', 'passrush', 'tackle', 'sack']);
-  const BLOCK_KINDS = new Set(['runblock', 'climb', 'stalk']), STEP_KINDS = new Set(['runblock', 'climb', 'stalk', 'passrush']);
+  const TACKLE_FAM = new Set(['tackle', 'tackleSide', 'tackleBehind', 'tackleTripped', 'wrapped']), BLOCK_KINDS = new Set(['runblock', 'climb', 'stalk']), STEP_KINDS = new Set(['runblock', 'climb', 'stalk', 'passrush']);
   const holeW = () => (car ? car.w : BC?.w ?? w0); // (where the run is going across the field: the man with it, or the back who will have it)
   const escaperIsReader = (kind) => kind === 'runblock' || kind === 'climb' || kind === 'stalk' || kind === 'tackle' || kind === 'sack';
   const objOf = (mu) => { const E = mu.E; return mu.kind === 'passrush' ? [QB.d, QB.w] : mu.kind === 'tackle' ? [E.d + sign() * 10, E.w + E.vw * 0.5] : mu.kind === 'sack' ? [E.d + 3, E.w] : car ? [car.d, car.w] : [BC.d, BC.hole ?? BC.w]; };
@@ -341,7 +342,6 @@ export function playSnap(ctx) {
     return true;
   };
   const past = (mu) => { const H = mu.H[0], E = mu.E, r = reachOf(H, E) + body(E); return mu.along >= r || Math.abs(mu.side) >= r; }; // (GM-31 free when all of him is out of the holder's reach: along past it, or beside it)
-  const inWay = (mu) => { const E = mu.E, H = mu.H[0], g = axis(mu); return (H.d - E.d) * g[0] + (H.w - E.w) * g[1] > 0; }; // (MX-23b the holder between him and where he is going: what he wants is through him)
   const pressOn = (x) => { if (!threw && !car && x.side === 1) pres.add(x.i); }, hitOn = (x) => { if (x.side === 1) qbHits.add(x.i); }; // (GS-9 the passer pressured, the passer hit)
   const engage = (kind, a, rs, extra = {}) => { if (kind === 'sack') pressOn(a); if (rs.includes(car) && car && car.ctD == null && TACKLES.has(kind)) { car.ctD = car.d; car.ctBy = a.i; car.ctT = t; } /* (GS-9 the runner's first contact) */ const mu = { kind, a, as: [a], rs, at: t + KINDS[kind].secs, v0: Math.max(spdOf(a), rs[0] ? spdOf(rs[0]) : 0), ...extra }; /* (v0: how fast they came together) */ if (CONTACT.has(kind)) contact(mu); live.push(mu); a.eng = mu; for (const b of rs) b.eng = mu; return mu; };
   // (a man joins a matchup on a side, or comes off it)
@@ -1077,7 +1077,7 @@ export function playSnap(ctx) {
         // (GM-9i an escape: nobody won it; he gets off the block, but the block has moved him: away from the gap the line
         // is securing, by the move the blocker was making, as far as the blocker's number in it moves him against his
         // own (their PAST, as every ground is), and he needs his reaction (his own) to get going again; the blocker free to find the next man)
-        if (!W && mu.kind === 'runblock' && mu.as.length === 1 && (s.res === 'nil' || s.res === 'hold') && d0.side === 1 && !inWay(mu)) { /* (MX-23b only off a man who is not between him and the ball: one in the way takes wins to get through) */ /* (a double he only holds stays on him: GM-9h) */ const away = Math.sign(d0.w - holeW()) || (mu.side >= 0 ? 1 : -1), hb = holdOf(mu.as, s.m), x = (s.m === 'pow' ? T.gPow : s.m === 'spd' ? T.gSpd : T.gAgi) * hb * (1 - (s.m === 'pow' ? T.powHold : s.m === 'spd' ? T.spdHold : T.agiHold) * (d0.ef[s.m] ?? 0.5)); /* (by their PAST in the blocker's move: his number moving the man, the man's own holding his ground, as every ground is) */
+        if (!W && mu.kind === 'runblock' && mu.as.length === 1 && (s.res === 'nil' || s.res === 'hold') && d0.side === 1) { /* (MX-23b off a man who is not between him and the ball: one in the way takes wins to get through) */ /* (a double he only holds stays on him: GM-9h) */ const away = Math.sign(d0.w - holeW()) || (mu.side >= 0 ? 1 : -1), hb = holdOf(mu.as, s.m), x = (s.m === 'pow' ? T.gPow : s.m === 'spd' ? T.gSpd : T.gAgi) * hb * (1 - (s.m === 'pow' ? T.powHold : s.m === 'spd' ? T.spdHold : T.agiHold) * (d0.ef[s.m] ?? 0.5)); /* (by their PAST in the blocker's move: his number moving the man, the man's own holding his ground, as every ground is) */
           release(mu); if (s.m === 'pow') d0.d += sign() * x; else d0.w = clamp(d0.w + away * x, 0.5, WID - 0.5); d0.free = true; d0.beatTo = t + react(d0) * (s.res === 'nil' ? 1.2 : 0.8); for (const x2 of mu.as) { (x2.bumped ??= new Map()).set(d0, t); (d0.bumped ??= new Map()).set(x2, t); } tag('escape'); return; }
         if (W === 'H' && s.m === 'pow' && s.by > 0.35 && s.res === 'win') { release(mu); d0.downTo = t + rec(d0) * 2; d0.beatTo = t + rec(d0) * 2.6; d0.state = 'd'; if (a.side === 0) a.job = 'climb'; tag('pancake'); return; }
         if (mu.drive <= -1.5 && !mu.drove) { mu.drove = true; tag('drove'); } // (driven back a yard and a half: the hole is there)
@@ -1085,7 +1085,7 @@ export function playSnap(ctx) {
         return;
       }
       case 'passrush': { // the rusher against the protection: past them, he is free at the quarterback; reversed, stoned
-        const W = ground(mu, s), pro = mu.rs; if (!W && !inWay(mu) && split(mu)) return; // (MX-23b an escape parts them only once the blocker is no longer between him and the passer: run past him, round the edge)
+        const W = ground(mu, s), pro = mu.rs; if (!W && split(mu)) return; // (MX-23 an escape disengages them: free if he then keeps clear of the blocker; formerly: only once the blocker is no longer between him and the passer: run past him, round the edge)
         // GM-13e the passer in his reach from the block (pushed back into his lap, or the rusher working round to him): the
         // rusher goes for him from the block, his rush against the passer; got him, he is on him (the rush on the passer,
         // GM-13), the blocker still on his hip; missed, his play was not on the blocker, who has him for a step his own way
@@ -1163,7 +1163,11 @@ export function playSnap(ctx) {
   }
   function tackleOn(x, lean = null) { if (!car || car.eng || x.eng) return;
     const ram = !lean && rams(car, x); // (GM-30 the runner going at him too: two rams, both on power)
-    const l0 = ram ? { pow: 2 } : lean, mu = engage('tackle', x, [car], { lean: ctx.dclock === 'stop' ? { ...(l0 || {}), agi: (l0?.agi ?? 1) * T.stripLate } : l0 }); /* (behind late: at the ball, to knock it out) */ if (lean) mu.dive = true; if (ram) { mu.ram = true; moves.push({ tt: t, kind: 'ram', by: x.i, of: car.i, v: Math.round((spdOf(car) + spdOf(x)) * 10) / 10 }); } }
+    // (GM-10b the runner's blockers: a team-mate of his on his feet and not in a block of his own, with the tackler in his
+    // reach (the man who was blocking him, or anyone there), is in the tackle on the runner's side, his own counter beside
+    // the runner's, as a double team is: the runner slowed in it, not so often put down)
+    const help = A.filter((y) => y !== car && y.side === car.side && !y.eng && t >= y.downTo && y.state !== 'd' && y !== QB && dist(y, x) < reachOf(y, x) + body(x)).sort((p2, q2) => dist(p2, x) - dist(q2, x)).slice(0, 2);
+    const l0 = ram ? { pow: 2 } : lean, mu = engage('tackle', x, [car, ...help], { lean: ctx.dclock === 'stop' ? { ...(l0 || {}), agi: (l0?.agi ?? 1) * T.stripLate } : l0 }); /* (behind late: at the ball, to knock it out) */ if (help.length) moves.push({ tt: t, kind: 'helps', by: help[0].i, of: x.i, n: help.length }); if (lean) mu.dive = true; if (ram) { mu.ram = true; moves.push({ tt: t, kind: 'ram', by: x.i, of: car.i, v: Math.round((spdOf(car) + spdOf(x)) * 10) / 10 }); } }
   function catchIt(r, clean) { thr.res = 'catch'; becomeCarrier(r); for (const x of O) if (x !== r && x !== QB) { if (x.eng && x.eng.kind === 'passrush') release(x.eng); x.job = 'climb'; } /* (the rest block for him) */ r.state = 'c'; if (clean) for (const x of D) if (x.mark === r || x.zoneOn === r) { x.beatTo = t + rec(x) * 1.2; x.state = 'k'; } }
   // the ball arriving (GM-14). Off him, he gets to it only by beating the throw (an adjustment: a shoot of his route
   // running against the passer's passing, worth the ground his move gets him); a ball he cannot reach falls. At the catch
