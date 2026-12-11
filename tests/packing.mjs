@@ -49,7 +49,7 @@ const sim = (sd) => K.simulate(sd, pairOf(sd));
       if (e.res === 'takedown') ok(e.pts === T.ptsTakedown, 'SC-1 a takedown is 3');
       if (e.res === 'escape') ok(e.pts === T.ptsEscape && K.scorerOf(e) === 1 - e.att, 'SC-1 an escape is the escaper\'s point');
       if (e.res === 'block') ok(e.pts === 0, 'SC-1 nothing for getting away at first contact');
-      if (e.res === 'hold') ok(K.finishOf(e.hold) === 'pin' ? [2, 3, 4].includes(e.pts) && e.pts === T.nearFall[e.nf] : e.pts === 0, 'SC-1 a pin hold going on is a near fall of 2, 3 or 4; a submission hold none');
+      if (e.res === 'hold') ok([2, 3, 4].includes(e.pts) && e.pts === T.nearFall[e.nf], 'SC-1 SC-4 a hold going on (a pin hold or a submission hold) is a near fall of 2, 3 or 4');
       if (e.res === 'finish') ok(e.eff && m.end === K.finishOf(e.hold) && m.winner === e.att, 'PN-1 a fall: the hold\'s own finish'); });
     ok(sc.join() === m.score.join(), 'SC-1 the score is every shoot\'s points and the stalling points');
     if (m.end === 'tech') ok(m.margin >= T.techLead, 'SC-3 a technical fall is a 15-point lead');
@@ -63,9 +63,6 @@ ok(K.effStat(8, 0, 0) === 8 && K.effStat(8, 1, 0) < 8 && K.effStat(8, 0, 1) === 
 // PU-1 pure: a match is the seed and the two packers; nothing else goes in (no price, no record, no bet)
 ok(K.simulate.length <= 2 && JSON.stringify(K.simulate(77, pairOf(77))) === JSON.stringify(K.simulate(77, pairOf(77))), 'PU-1 a seed and two packers always wrestle the same match');
 ok(JSON.stringify(K.script(77, [{ past: pairOf(77)[0], p: 0.9 }, { past: pairOf(77)[1], p: 0.1 }])) === JSON.stringify(K.script(77, [{ past: pairOf(77)[0], p: 0.1 }, { past: pairOf(77)[1], p: 0.9 }])), 'PU-1 the price changes nothing about the match');
-// PU-2 the price is the scouting: the matchup wrestled, and it holds
-{ const [a, b] = pairOf(3), p = K.matchupChance(a, b); let w = 0; const N = 400; for (let k = 0; k < N; k++) w += K.simulate(5000 + k * 7919, [a, b]).winner === 0;
-  ok(Math.abs(w / N - p) < 0.08, `PU-2 a scouted price holds in matches played (${p.toFixed(2)} → ${(w / N).toFixed(2)})`); }
 // SC-2 stalling: a warning, then 1, 1, 2, then disqualified
 ok(K.stallAt(0).join() === '0,false' && K.stallAt(1).join() === '1,false' && K.stallAt(3).join() === '2,false' && K.stallAt(4)[1] === true, 'SC-2 stalling escalates to disqualification');
 // AG-1 and OR-1 still
@@ -77,7 +74,7 @@ ok(K.stallAt(0).join() === '0,false' && K.stallAt(1).join() === '1,false' && K.s
 // PK-1: twelve animals, every one with packers of its own; every packer one animal, named to fit the overlay
 ok(ANIMALS.length === 12 && ANIMALS.every((a) => !t(`packing.animal.${a}`).startsWith('packing.')), 'PK-1 twelve animals, each named');
 for (const a of ANIMALS) ok(PACKERS.some((x) => x.animal === a), `PK-1 a packer for the ${a}`);
-ok(new Set(PACKERS.map((x) => x.name)).size === PACKERS.length && PACKERS.every((x) => ANIMALS.includes(x.animal) && x.name.length <= 11 && x.w >= 0 && x.l >= 0), 'PK-1 packers: unique names, 11 letters at most, one animal, a career');
+ok(new Set(PACKERS.map((x) => x.name)).size === PACKERS.length && PACKERS.every((x) => ANIMALS.includes(x.animal) && x.name.length <= 11 && x.w == null), 'PK-1 packers: unique names, 11 letters at most, one animal, no career (BW-2: records are this season\'s)');
 // BC-2: a slam (a throw, a trip) goes up through the air on its way to the mat: every hold that does has an air pose of
 // its own, and no other has one
 for (const id of K.HOLD_IDS) ok(hasPose(`air:${id}`) === K.AIR_HOLDS.has(id), `BC-2 the ${id} ${K.AIR_HOLDS.has(id) ? 'goes' : 'does not go'} up through the air`);
@@ -233,10 +230,8 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
 // PK-5 the records and streaks move with every match (shown, never priced: PU-2)
 { const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
   const put = (o) => mem.set('rollingparadise.packers.v1', JSON.stringify(o));
-  // PU-2 the price is the scouted matchup, whatever the streaks say
-  put({ 'Midnight': { s: 4 }, 'Big Eyes': { s: -3 } }); const p1 = R.packingPrice('Midnight', 'Big Eyes'); put({ 'Midnight': { s: -4 }, 'Big Eyes': { s: 6 } });
-  ok(p1 === R.packingPrice('Midnight', 'Big Eyes') && Math.abs(R.packingPrice('Midnight', 'Big Eyes') + R.packingPrice('Big Eyes', 'Midnight') - 1) < 0.08, 'PU-2 streaks and records do not price a match: the scouted matchup does');
-  ok(R.packingChance(0.7) === 0.7, 'PU-2 packers win as often as the scouting prices them');
+  // BW-3 the price is this season's records only, loosely
+  put({}); ok(R.packingPrice('Midnight', 'Big Eyes') === R.packingPrice('Big Eyes', 'Midnight'), 'BW-3 level records: an even price');
   // a win and a loss move the streaks: a winner on a losing run starts again at +1
   const run = R.newRun('hustler', 'standard', 91); run.phase = 'floor'; R.enterFloor(run, 2); run.purse = 100000; put({});
   const ev = run.fs.book.events.find((e) => e.sport === 'packing');
@@ -254,7 +249,7 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
       const champ = PL.championOf(c.id, all); ok(champ && !(losses[champ] >= 2) && Object.entries(losses).filter(([, n]) => n >= 2).length === 7, 'LG-3 double elimination: everyone but the champion out on two losses'); }
     ok(PL.phaseAt(PL.STAGES * TUNING.packing.tournaments, TUNING.packing).kind === 'off' && PL.phaseAt(0, TUNING.packing).kind === 'rr', 'LG-1 a season of tournaments, then the offseason'); }
   put({}); localStorage.removeItem('rollingparadise.packleague.v1'); run.day = 3; run.floor = 2;
-  const n = R.leagueDay(run), saved = JSON.parse(mem.get('rollingparadise.packers.v1')), played = Object.values(saved).reduce((k, g) => k + g.w + g.l, 0), now = R.tournamentNow(run);
+  const n = R.leagueDay(run), saved = JSON.parse(mem.get('rollingparadise.packers.v1')).r, played = Object.values(saved).reduce((k, g) => k + g.w + g.l, 0), now = R.tournamentNow(run);
   ok(n >= 1 && played > 0 && played % 2 === 0, `LG-4 a new floor wrestles the league up to today (${n} stages, ${played / 2} bouts)`);
   ok(now.classes.length === 5 && now.classes.every((c) => c.table.length === 12), 'LG-4 the tournament as it stands, every class\'s table');
   const tb = R.todaysBouts(run); ok(Object.values(tb.bouts).every((l) => l.every((x) => PACKERS.find((p) => p.name === x.a) && classOf(PACKERS.find((p) => p.name === x.a)) === classOf(PACKERS.find((p) => p.name === x.b)))), 'LG-4 today\'s bouts, each in its own class');

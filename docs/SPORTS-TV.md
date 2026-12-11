@@ -215,6 +215,17 @@ their choices, their PAST, where they are on the mat, their momentum and their f
 | SC-3 | **Results.** Three periods from neutral. A fall (pin or submission) ends it; a 15-point lead is a technical fall; on points a major decision (8–14) or a decision (1–7); level, sudden victory (periods of 10 shoots, first to score), then criteria from the match (takedowns, points given away, aggression, the fresher). | Auto |
 | PN-1 | **The fall.** From a hold, the right part worked is a fall only if the holder is stronger on the day in it; otherwise the hold is held, the one underneath tiring. | Auto |
 
+## Stage 7 — The Book's rule, season-only records, fatigue by what happened (10 December 2026)
+
+| ID | Requirement | How it is checked |
+| --- | --- | --- |
+| BW-1 | **No game is played from its odds, in any sport.** Every sport's game goes in level (`scriptBet`): the sides play as they are, and the price is only the House's guess at the result. (Kickball already was, KS-3; Globall, DribbleHoops and Grid Iron now are too.) | Auto |
+| BW-2 | **Prices lean to this season only.** Records start again every season of each league; no career records and nothing carried over. Prize Packing prices a bout from its scouted matchup (PU-2) leaning to the better record this season (`seasonLean`); the team sports from this season's record and form. | Auto |
+| BW-3 | **Prize Packing's price** is this season's records only (wins less losses, `seasonLean`), with no House margin: loose odds in the player's favour either way. Nothing is simulated to price it (PU-2's scouting is withdrawn). | Auto |
+| LG-5 | **Points in the seeding.** Every tournament result keeps how it was won and its score. Round robin standings: wins, then bonus points (a fall or disqualification 6, technical fall 5, major decision 4, decision 3), then points for less against, then head to head. The ladder itself goes by wins and losses (double elimination). | Auto |
+| FT-2 | **Fatigue by what happened**, the same whichever element did it (units of `fatigueUnit`): an escape +1 both; a win (the move in) winner +1, the other +2; each win in a row past first contact (the hold going on) winner −1, the other +2; a pin check (a part worked from a hold) underneath +2, on top +1; a counter counterer +1, countered +2; a counter of a pin check or of a submission or slam going on counterer −1, countered +2. Replaces FT-1. Checked not to snowball: with it on, comebacks from 4 down are within 2 points of with it off. | Auto |
+| SC-4 | **Submissions score as pins.** A submission hold going on is a near fall (2, 3 or 4) like a pin hold, and a submission is a fall (6 bonus points). | Auto |
+
 ## Interpretations to confirm
 
 These were read one way to get something on screen; each is a tuner number, a table cell or a single line to change.

@@ -134,11 +134,12 @@ export const TUNING = {
     circleMax: 5, // SC-2 exchanges of circling before the one giving more ground is called for it and the other goes
     // PA-4, FT-1, CH-1 the packers on the day (choices and bodies, never the result)
     scoutLean: 1.6, // CH-1 how much a packer leans to an element where they are stronger than the other
-    fatigueRate: 1, // FT-1 how fast plays tire a packer (each play's own cost times this)
-    fatigueBite: 0.35, // PA-4 how much of a stat a spent packer loses
+    fatigueUnit: 0.03, // FT-2 one unit of fatigue (0 fresh … 1 spent): what each kind of play adds or takes off
+    fatigueBite: 0.25, // PA-4 how much of a stat a spent packer loses
     recover: 0.4, // FT-1 share of fatigue back between periods
     momentumFade: 0.8, // PA-4 momentum kept from one exchange to the next
-    scoutN: 200, // PU-2 matches the House wrestles a matchup to price it
+    seasonLean: 0.15, // BW-2 how far the price leans to the better record this season, at most (a price only)
+    seasonScale: 6, // BW-2 the record gap (wins less losses) that leans it three quarters of that way
     ringEdge: 60, // the ring's edge, px from the mat's middle (its ellipse is 58 to 62 across): a packer's body past it is out
     retreat: 9, // how far an escaper backs off (and the aggressor closes the gap), px, plus more the fresher and hotter the aggressor
     holdMin: 1.2, // shortest wriggle before a shoot resolves, in seconds

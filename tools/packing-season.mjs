@@ -8,16 +8,16 @@ const PL = await import('/home/claude/rollingparadise/js/sport/packleague.js');
 const { PACKERS, CLASSES, classOf } = await import('/home/claude/rollingparadise/js/content/packers.js');
 const { TUNING } = await import('/home/claude/rollingparadise/js/content/tuning.js');
 const T = TUNING.packing, KEY = 'rollingparadise.packers.v1', SEASONS = +(process.argv[2] || 2);
-const rec = () => JSON.parse(mem.get(KEY) || '{}');
-const record = (a, b, w) => { const all = rec(); [a, b].forEach((x, i) => { const st = R.packerStats(x.name), g = all[x.name] || { w: 0, l: 0 }, won = i === w; g.w += won; g.l += !won; g.s = won ? Math.max(0, g.s ?? st.s) + 1 : Math.min(0, g.s ?? st.s) - 1; all[x.name] = g; }); mem.set(KEY, JSON.stringify(all)); };
+let curSeason = 0; const rec = () => { const o = JSON.parse(mem.get(KEY) || '{}'); return o.season === curSeason && o.r ? o.r : {}; };
+const record = (a, b, w) => { const all = rec(); [a, b].forEach((x, i) => { const st = R.packerStats(x.name), g = all[x.name] || { w: 0, l: 0 }, won = i === w; g.w += won; g.l += !won; g.s = won ? Math.max(0, g.s ?? st.s) + 1 : Math.min(0, g.s ?? st.s) - 1; all[x.name] = g; }); mem.set(KEY, JSON.stringify({ season: curSeason, r: all })); };
 const year = T.tournaments * PL.STAGES + T.offStages, out = [];
 for (let season = 0; season < SEASONS; season++) for (let tn = 0; tn < T.tournaments; tn++) {
   const start = season * year + tn * PL.STAGES, res = {};
-  for (let st = start; st < start + PL.STAGES; st++) { const on = PL.boutsAt(st, res, T); res[st] = {};
+  for (let st = start; st < start + PL.STAGES; st++) { mem.set('rollingparadise.calendar.v1', JSON.stringify({ day: Math.floor(st / PL.STAGES_PER_DAY), played: {} })); curSeason = season; const on = PL.boutsAt(st, res, T); res[st] = {};
     for (const [cls, list] of Object.entries(on)) res[st][cls] = list.map((x, k) => {
       const a = PACKERS.find((q) => q.name === x.a), b = PACKERS.find((q) => q.name === x.b), p = R.packingChance(R.packingPrice(a.name, b.name));
       const m = K.script((st * 7919 + k * 104729 + cls.length * 31) >>> 0, [{ ...a, p }, { ...b, p: 1 - p }]); record(a, b, m.winner);
-      out.push({ season, tn, st: st - start, cls, id: x.id, a, b, p, m }); return { ...x, w: m.winner ? b.name : a.name }; }); }
+      out.push({ season, tn, st: st - start, cls, id: x.id, a, b, p, m }); return { ...x, w: m.winner ? b.name : a.name, end: m.end, sc: m.score.slice() }; }); }
   for (const c of CLASSES) out.push({ champ: true, season, tn, cls: c.id, name: PL.championOf(c.id, Object.values(res).flatMap((r) => r[c.id] || [])) });
 }
 // ---------- the numbers ----------
@@ -68,6 +68,7 @@ for (const c of CLASSES) { const ps = Object.entries(recs).filter(([, r]) => r.c
   const pp = (k) => (pc[k] / (2 * ms.length)).toFixed(2);
   console.log(`${c.id.padEnd(8)} per packer a match: points ${pp('pts')}, takedowns ${pp('td')}, escapes (scored) ${pp('esc')}, counters ${pp('ctr')}, near falls ${pp('nf')}`);
   console.log(`${c.id.padEnd(8)} best ${fmt(ps[0])} | worst ${fmt(ps.at(-1))} | ends ${JSON.stringify(e)} | champions ${JSON.stringify(cc)}`); }
+let seed1 = 0; for (const c of out.filter((x) => x.champ)) { const t = out.find((x) => !x.champ && x.season === c.season && x.tn === c.tn && x.cls === c.cls && x.id === 'W1a'); if (t && t.a.name === c.name) seed1++; } console.log(`the top seed (by wins, bonus points, points for less against) won ${seed1} of ${out.filter((x) => x.champ).length} ladders`);
 const gf2 = M.filter((x) => x.id === 'GF2').length; console.log(`\nGrand final resets: ${gf2} of ${SEASONS * T.tournaments * 5} ladders`);
 const src = { takedown: 0, 'near fall': 0, escape: 0, reversal: 0, stalling: 0 };
 for (const x of M) for (const e of x.m.ex) { if (e.res === 'takedown' || (e.res === 'reverse' && e.depth === 0)) src.takedown += e.pts; if (e.res === 'hold') src['near fall'] += e.pts; if (e.res === 'escape') src.escape += e.pts; if (e.res === 'reverse' && e.depth > 0) src.reversal += e.pts; src.stalling += K.pensOf(e).reduce((a, q) => a + q.pts, 0); }

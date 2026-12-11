@@ -91,9 +91,14 @@ export const classOf = (m) => m.end;
 // A packer's PAST as it plays at a moment: their stat worn down by fatigue (0 fresh … 1 spent) and lifted or dragged by
 // momentum (−1.5 … 1.5, from the run of play). Nothing else touches it: no odds, no record, no streak.
 export const effStat = (stat, fat, mom) => stat * (1 - (P().fatigueBite ?? 0.35) * fat) + mom;
-// what each kind of play costs in fatigue (FT-1): every exchange a little, power and speed plays more, being held
-// (and fighting out of it) most
-const COST = { circle: 0.004, attempt: 0.008, pwr: 0.01, spd: 0.008, tch: 0.004, agi: 0.006, held: 0.02, holding: 0.012, escape: 0.015 };
+// FT-2 fatigue by what happened, in units (fatigueUnit each), the same whichever element did it:
+//   an escape (at first contact or out from under): +1 to both
+//   a win (the move in): the winner +1, the one it went in on +2; every win past the first contact in a row (the hold
+//     going on from the grip), the winner −1 (it lifts them), the other +2
+//   a pin check (a part worked from a hold, a fall or not): the one underneath +2, the one on top +1
+//   a counter: the counterer +1, the countered +2; a counter of a pin check, or of a submission or a slam going on
+//     (the hold that leads to the fall), the counterer −1 (the lift of getting out of it), the countered +2
+export const FATIGUE = { escape: [1, 1], win: [1, 2], winOn: [-1, 2], pinCheck: [1, 2], counter: [1, 2], bigCounter: [-1, 2] }; // [the one doing it, the other]
 
 // where on the mat (px from the middle) a packer's body is from the pair's centre, and which end of the line they are on
 export const BODY_OFF = 27; // (the crouch apart: 15 figure units either side, drawn at 1.8)
@@ -115,7 +120,7 @@ export function simulate(seed, past = null) {
   const S = past || [[5, 5, 5, 5], [5, 5, 5, 5]], raw = (who, part) => statOf(S[who], part);
   const fat = [0, 0], mom = [0, 0], stalls = [0, 0], td = [0, 0], penPts = [0, 0], aggr = [0, 0];
   const eff = (who, part) => effStat(raw(who, part), fat[who], mom[who]);
-  const tire = (who, k) => { fat[who] = Math.min(1, fat[who] + (COST[k] ?? 0) * (T.fatigueRate ?? 1)); };
+  const tire = (who, kind) => { const [mine, theirs] = FATIGUE[kind], u = T.fatigueUnit ?? 0.03; fat[who] = clamp(fat[who] + mine * u, 0, 1); fat[1 - who] = clamp(fat[1 - who] + theirs * u, 0, 1); };
   // (momentum: a score lifts the scorer and drags the other; it fades a little with every exchange)
   const swingMom = (who, pts) => { mom[who] = clamp(mom[who] + 0.3 * pts, -1.5, 1.5); mom[1 - who] = clamp(mom[1 - who] - 0.15 * pts, -1.5, 1.5); };
   const fade = () => { for (const w of [0, 1]) mom[w] *= T.momentumFade ?? 0.8; };
@@ -126,7 +131,7 @@ export function simulate(seed, past = null) {
   // use (held there). Near their edge nobody steps back.
   const pick = (who, opts, o = {}) => rng.weighted(opts, (m) => {
     const mine = eff(who, m), theirs = eff(1 - who, m);
-    return Math.max(0.05, mine) ** 1.5 * (mine > theirs ? T.scoutLean ?? 1.6 : 1) * (m === 0 || m === 1 ? 1 - 0.5 * fat[who] : 1) * (o.edgy?.[who] && m === 3 ? 0.15 : 1);
+    return Math.max(0.05, mine) ** 1.5 * (mine > theirs ? T.scoutLean ?? 1.6 : 1) * (o.edgy?.[who] && m === 3 ? 0.15 : 1);
   });
   let xOut = 0, zOut = 0;
   const bodyAt = (who) => { const o = sideOf(who, swap) * BODY_OFF; return [x + o * Math.cos(th), z + o * Math.sin(th)]; };
@@ -161,7 +166,7 @@ export function simulate(seed, past = null) {
       const circ = []; let ground = [0, 0];
       for (let n = 0; ; n++) {
         const edgy = [nearEdge(0), nearEdge(1)], c = [0, 1].map((w) => pick(w, all, { edgy })), o = circleOutcome(c[0], c[1]), agi = [0, 1].filter((w) => c[w] === 3), spin = [0, 0];
-        for (const w of [0, 1]) { tire(w, 'circle'); if (c[w] === 3) ground[w]++; }
+        for (const w of [0, 1]) if (c[w] === 3) ground[w]++;
         if (o.how === 'circle' && c[0] === 2) pivot(null, swing(Math.PI * 0.5, Math.PI));
         else if (agi.length === 2) pivot(null, swing(Math.PI * 0.25, Math.PI * 0.5));
         else if (agi.length === 1) { const g = swing(0.5, 1.1); pivot(agi[0], g); spin[agi[0]] = Math.sign(g) * 2 * Math.PI; }
@@ -183,7 +188,6 @@ export function simulate(seed, past = null) {
     // CH-2 both pick at once, neither knowing the other's: the aggressor a move, the defender an answer
     const move = pick(att, all), guard = pick(def, all.filter((m) => m !== held));
     e.move = move; e.guard = guard; e.route = guard; e.hold = depth === 1 ? holdAt(grip, move) : hold;
-    tire(att, 'attempt'); tire(def, 'attempt'); tire(att, ELEMENTS[move]); tire(def, ELEMENTS[guard]); if (depth > 0) { tire(def, 'held'); tire(att, 'holding'); }
     let res = guard === move ? 'on' : guard === COUNTER[move] ? 'counter' : 'escape';
     // PA-1 the PAST check, on the day's stats: stronger in the element answered with, the aggressor takes it a step
     const ea = eff(att, guard), ed = eff(def, guard); e.eff = [ea, ed];
@@ -196,23 +200,23 @@ export function simulate(seed, past = null) {
       e.xT = x; e.zT = z; e.thT = th;
     }
     if (res === 'counter') { // a counter: from neutral a takedown for the counterer, from underneath a reversal
+      const big = depth === 2 || (depth === 1 && (finishOf(e.hold) === 'sub' || AIR_HOLDS.has(e.hold))); tire(def, big ? 'bigCounter' : 'counter');
       e.res = 'reverse'; e.rev = depth === 2 ? 2 : 1; grip = guard; hold = e.rev === 2 ? holdAt(guard, move) : null;
       e.pts = depth === 0 ? PTS.takedown() : PTS.reversal(); scoreFor(def, e.pts); if (depth === 0) td[def]++;
       depth = e.rev; if (e.rev === 1 && BEHIND(guard)) swap = !swap; att = def;
     } else if (res === 'escape') {
       const across = BREAK_ACROSS.has(breakKey({ res: depth === 0 ? 'block' : 'escape', depth, move, hold: e.hold }));
-      if (depth === 0) e.res = 'block'; else { e.res = 'escape'; e.pts = PTS.escape(); scoreFor(def, e.pts); tire(def, 'escape'); }
+      tire(def, 'escape'); if (depth === 0) e.res = 'block'; else { e.res = 'escape'; e.pts = PTS.escape(); scoreFor(def, e.pts); }
       depth = 0; grip = -1; hold = null; if (across) swap = !swap;
       retreat(def); e.out = outCheck(e); if (e.out != null) { e.xOut = xOut; e.zOut = zOut; }
       if (end) { e.x = x; e.z = z; e.th = th; e.swap = swap; ex.push(e); return true; }
-    } else if (depth === 0) { e.res = 'takedown'; depth = 1; grip = move; e.pts = PTS.takedown(); scoreFor(att, e.pts); td[att]++; if (BEHIND(move)) swap = !swap; }
-    else if (depth === 1) { // the hold goes on; a hold that puts the back to the mat is a near fall, counted by how long
-      e.res = 'hold'; depth = 2; hold = e.hold;
-      if (finishOf(hold) === 'pin') { const secs = clamp(Math.round(2 + (eff(att, move) - eff(def, move)) / 3), 2, 4); e.nf = secs; e.pts = (T.nearFall ?? [0, 0, 2, 3, 4])[secs]; scoreFor(att, e.pts); }
+    } else if (depth === 0) { tire(att, 'win'); e.res = 'takedown'; depth = 1; grip = move; e.pts = PTS.takedown(); scoreFor(att, e.pts); td[att]++; if (BEHIND(move)) swap = !swap; }
+    else if (depth === 1) { // SC-1 the hold goes on: a near fall, counted by how long (a submission hold as a pin hold: SC-4)
+      tire(att, 'winOn'); e.res = 'hold'; depth = 2; hold = e.hold;
+      { const secs = clamp(Math.round(2 + (eff(att, move) - eff(def, move)) / 3), 2, 4); e.nf = secs; e.pts = (T.nearFall ?? [0, 0, 2, 3, 4])[secs]; scoreFor(att, e.pts); }
     // PN-1 the fall: the right part worked, and the holder stronger on the day in it; level or weaker, the hold is only
     // held (the one underneath fighting it off, and tiring for it)
-    } else if (eff(att, move) > eff(def, move)) { e.res = 'finish'; end = finishOf(hold); winner = att; }
-    else { e.res = 'held'; tire(def, 'held'); }
+    } else { tire(att, 'pinCheck'); if (eff(att, move) > eff(def, move)) { e.res = 'finish'; end = finishOf(hold); winner = att; } else e.res = 'held'; }
     e.x = x; e.z = z; e.th = th; e.swap = swap; ex.push(e); fade();
     if (!end && T.techLead > 0 && Math.abs(score[0] - score[1]) >= T.techLead) { end = 'tech'; winner = score[0] > score[1] ? 0 : 1; }
     return !!end;
@@ -292,7 +296,9 @@ export const packChances = (past, seed = 1, N = 300) => sampleChances((sd) => si
 // The match a bet will watch: the one the seed plays, between the two as strong as their real chances make them. Nothing
 // is drawn first and nothing is steered: the tickets are on, the match is played, and the result is the result.
 // (also a team game's, Globall's and Kickball's: sim(seed, strengths) plays one)
-export function scriptBet(seed, field, sim, str = null) { return firstOnLine(seed, str ? str(field[0].win ?? field[0].p) : field.map((x) => clamp(((x.win ?? x.p) - 0.5) * 2, -1, 1)), sim, () => true, 1); }
+// BW-1 (the whole Book, every sport): a game is never played from its odds. The sides go in level ([0, 0]) and play
+// as they are; the price is the House's guess at the result, never a lever on it. (str is kept for the signature.)
+export function scriptBet(seed, field, sim, str = null) { void str; return firstOnLine(seed, [0, 0], sim, () => true, 1); }
 // A two-sided team game's strengths for the first side's chance p, calibrated (content/calibration.js, docs/BOOK.md
 // BK-1): the first side at the strength that wins p of the time over the league's pairings, the other at the opposite.
 // table: [[how often the first side wins, its strength] …], rising. → (p) → [s, −s]
@@ -307,14 +313,6 @@ export const pastsOf = (field) => { const p = field.map((x) => x?.past || (x?.na
 // PU-1 the match a bet watches: the one its seed plays between the two packers as they are. Nothing about the price,
 // the bet or anyone's record goes in.
 export const script = (seed, field) => simulate(seed, pastsOf(field));
-// PU-2 the House's price is its scouting: how often the first packer beats the second when the matchup is wrestled
-// `scoutN` times (the same matches every time it asks), kept per matchup
-const SCOUTED = new Map();
-export function matchupChance(pa, pb) {
-  const key = `${pa}|${pb}`; if (SCOUTED.has(key)) return SCOUTED.get(key);
-  const N = P().scoutN ?? 200; let w = 0; for (let k = 0; k < N; k++) w += simulate((0x9e3779b1 ^ Math.imul(k + 1, 0x85ebca6b)) >>> 0, [pa, pb]).winner === 0 ? 1 : 0;
-  const p = w / N; SCOUTED.set(key, p); return p;
-}
 // the end of a team game's broadcast (Globall's and Kickball's): the winners, then the result card; and the whole of it
 // at its pace
 // The end (PO-1, PO-3): the camera held back on the winners celebrating for WIDE_FINAL seconds, then the close-ups, longer
