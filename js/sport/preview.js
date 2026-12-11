@@ -9,12 +9,12 @@
 //             their line against the league's average at it, with their rank among the league's regulars there
 //
 // Pure: the season store is handed in.
-import { teamOf, squadOf, teamLine, playerLine, leagueAvg, posOf, SHOWN, STATS } from './form.js';
+import { teamOf, squadOf, teamLine, playerLine, leagueAvg, posOf, SHOWN, teamSeason, derive, RATES, weightOf } from './form.js';
 
 // a side's numbers a game, by sport: [key, +1 more is better | -1 fewer is better, where from: the line, or the record]
 export const TEAM_STATS = {
   globall: [['gf', 1, 'rec'], ['ga', -1, 'rec'], ['shots', 1], ['on', 1], ['tackles', 1], ['saves', 1], ['cs', 1]],
-  kickball: [['gf', 1, 'rec'], ['ga', -1, 'rec'], ['h', 1], ['hr', 1], ['k', 1], ['so', -1]],
+  kickball: [['gf', 1, 'rec'], ['ga', -1, 'rec'], ['avg', 1], ['h', 1], ['hr', 1], ['k', 1], ['era', -1]], // (KB-60 totals, and the rates that are versions of them)
   dribblehoops: [['gf', 1, 'rec'], ['ga', -1, 'rec'], ['reb', 1], ['ast', 1], ['stl', 1], ['tpm', 1]],
   gridiron: [['gf', 1, 'rec'], ['ga', -1, 'rec'], ['pyd', 1], ['ryd', 1], ['sk', 1], ['pick', 1], ['int', -1]],
 };
@@ -37,7 +37,7 @@ function ranksOf(sport, season) {
 }
 // a player's worth at their position: their shown numbers against the league's average there, summed (a number a
 // strikeout kicking counts against)
-function worthAt(sport, pos, line, avg) { return (SHOWN[sport]?.[pos] || []).reduce((s, k) => s + (STATS[sport]?.[k] ?? 1) * ((line[k] || 0) / Math.max(0.05, avg[k] || 0.05)), 0); }
+function worthAt(sport, pos, line, avg) { return (SHOWN[sport]?.[pos] || []).reduce((s, k) => s + weightOf(sport, k) * ((line[k] || 0) / Math.max(0.05, avg[k] || 0.05)), 0); }
 const BOARD = new Map();
 // every regular in the league at a position, best first: [{ team, name, worth }]
 function boardOf(sport, pos, season) {
@@ -47,30 +47,48 @@ function boardOf(sport, pos, season) {
   out.sort((a, b) => b.worth - a.worth); if (!season) BOARD.set(ck, out); return out;
 }
 
-// the sports whose broadcasts count a season in totals (a quarterback's yards, a side's sacks), not a game's average
-export const TOTALS = new Set(['gridiron']);
-// PG-11 a season's numbers as a football broadcast gives them: counts as whole numbers, this season's own once it has
-// games (the season store's sums, ST-7), else last season's (its line a game over a full season); points for and
-// against stay a game (points a game, as every scoring table has them)
+// the sports whose broadcasts count a season in totals (a quarterback's yards, a side's sacks, a kicker's hits), not a
+// game's average; a rate (a batting average, an ERA) is worked out from those totals, never a game's
+export const TOTALS = new Set(['gridiron', 'kickball']);
+// PG-11 a season's numbers as a broadcast gives them: counts as whole numbers, this season's own once it has games (the
+// season store's sums, ST-7), else last season's (its line a game over a full season); a football side's points for
+// and against stay a game (points a game, as every football table has them); baseball's runs are totals like the rest
 export const SEASON_GAMES = 17, PER_GAME = new Set(['gf', 'ga']);
+const perGame = (sport, k) => sport === 'gridiron' && PER_GAME.has(k);
+export const perGameOf = perGame;
 const seasonOf = (sport, i, season) => season?.[sport]?.[teamOf(sport, i % N)?.name] || null;
 const seasonGP = (sport, i, season) => { const S = seasonOf(sport, i, season); return S ? Math.max(0, ...Object.values(S).map((x) => x.gp || 0)) : 0; };
+// a full season's games, for last season's totals: Grid Iron's seventeen, else the history's own
+const gamesOf = (sport, i) => (sport === 'gridiron' ? SEASON_GAMES : teamSeason(sport, i % N).gp || SEASON_GAMES);
 export function previewOf(sport, teams, season = null) {
   if (!TEAM_STATS[sport] || teams?.length !== 2) return null;
   const { lines, ranks } = ranksOf(sport, season), tot = TOTALS.has(sport), live = tot && teams.every((i) => seasonGP(sport, i, season) > 0);
-  const teamVal = (i, k) => { const per = lines[i % N][k] || 0; if (!tot || PER_GAME.has(k)) return Math.round(per * 10) / 10; if (live) return Object.values(seasonOf(sport, i, season)).reduce((a, x) => a + (x[k] || 0), 0); return Math.round(per * SEASON_GAMES); };
-  const playerVal = (tm, name, k, per) => { if (!tot) return per; if (live) return seasonOf(sport, tm, season)?.[name]?.[k] ?? 0; return Math.round(per * SEASON_GAMES); };
-  const stats = TEAM_STATS[sport].map(([k, dir]) => ({ key: k, dir, per: teams.map((i) => teamVal(i, k)), rank: teams.map((i) => ranks[k].get(i % N)) }));
+  const rate = (k) => RATES[sport]?.has(k) || k === 'ip';
+  // (a total from a line a game: each count over the season's games, whole, then the rates again from those counts)
+  const totalOf = (line, G) => derive(sport, Object.fromEntries(Object.entries(line).filter(([k]) => typeof line[k] === 'number' && !rate(k) && k !== 'gp' && k !== 'base').map(([k, v]) => [k, Math.round(v * G)])));
+  const sumOf = (rows) => { const o = {}; for (const x of rows) for (const [k, v] of Object.entries(x)) if (typeof v === 'number' && k !== 'gp' && k !== 'num') o[k] = (o[k] || 0) + v; return derive(sport, o); };
+  const teamVal = (i, k) => { const L = lines[i % N], per = L[k] || 0; if (!tot || perGame(sport, k)) return Math.round(per * 10) / 10;
+    const G = live ? seasonGP(sport, i, season) : gamesOf(sport, i); if (k === 'gf' || k === 'ga') return Math.round(per * G);
+    if (live && sport === 'gridiron') return Object.values(seasonOf(sport, i, season)).reduce((a, x) => a + (x[k] || 0), 0);
+    return (live ? sumOf(Object.values(seasonOf(sport, i, season))) : totalOf(L, G))[k] ?? 0; };
+  const playerVal = (tm, name, k, per, L) => { if (!tot) return per; const own = live ? seasonOf(sport, tm, season)?.[name] : null;
+    if (live && sport === 'gridiron') return own?.[k] ?? 0; if (own) return derive(sport, { ...own })[k] ?? 0;
+    if (live) return 0; return totalOf(L, gamesOf(sport, tm))[k] ?? 0; };
+  const lgVal = (tm, k, a) => (!tot || rate(k) && k !== 'ip' ? a[k] || 0 : k === 'ip' ? Math.round((a.outs || 0) * (live ? seasonGP(sport, tm, season) : gamesOf(sport, tm))) / 3 : Math.round((a[k] || 0) * (live ? seasonGP(sport, tm, season) : gamesOf(sport, tm))));
+  // (Kickball's ranks by the totals shown, so the more hits is never ranked under the fewer: the league's sides played
+  // different numbers of games)
+  const rankBy = (k, dir) => { if (sport !== 'kickball') return (i) => ranks[k].get(i % N); const all = [...Array(N).keys()].map((i) => teamVal(i, k)); return (i) => 1 + all.filter((v) => v * dir > all[i % N] * dir).length; };
+  const stats = TEAM_STATS[sport].map(([k, dir]) => { const rk = rankBy(k, dir); return { key: k, dir, per: teams.map((i) => teamVal(i, k)), rank: teams.map((i) => rk(i)) }; });
   // (superlatives: a top three, or a bottom one, by how high; the side's best two)
-  const supers = [0, 1].flatMap((s) => stats.map((x) => ({ side: s, key: x.key, dir: x.dir, v: x.per[s], rank: x.rank[s], worst: x.rank[s] === N })).filter((x) => x.rank <= 3 || x.worst).sort((a, b) => a.rank - b.rank).slice(0, 2));
+  const supers = [0, 1].flatMap((s) => stats.map((x) => ({ side: s, key: x.key, dir: x.dir, v: x.per[s], rank: x.rank[s], worst: x.rank[s] === N })).filter((x) => (x.rank <= 3 || x.worst) && !(x.dir < 0 && RATES[sport]?.has(x.key))).sort((a, b) => a.rank - b.rank).slice(0, 2));
   // (the matchups: each position's best player on each side, the positions where the two are best between them first)
   const matchups = (POSITIONS[sport] || []).map((pos) => {
     const board = boardOf(sport, pos, season), avg = leagueAvg(sport, pos), keys = SHOWN[sport]?.[pos] || [];
     const sides = teams.map((tm) => { const mine = board.filter((x) => x.team === tm % N); const best = mine[0]; if (!best) return null;
       const sq = squadOf(sport, tm), idx = sq.findIndex((p) => p.name === best.name), p = sq[idx] || {}, l = playerLine(sport, tm, best.name, season);
       // (each of his numbers with his rank in it among the regulars at his position: a strikeout kicked, a pick thrown, the fewer the better)
-      const rk = (k) => { const dir = (STATS[sport]?.[k] ?? 1) < 0 ? -1 : 1, mine = l[k] || 0; return 1 + board.filter((x) => (playerLine(sport, x.team, x.name, season)[k] || 0) * dir > mine * dir).length; };
-      return { name: best.name, idx, num: p.num, animal: p.animal, pos, worth: best.worth, rank: board.indexOf(best) + 1, of: board.length, stats: keys.map((k) => [k, playerVal(tm, best.name, k, l[k] || 0), tot ? Math.round((avg[k] || 0) * (live ? seasonGP(sport, tm, season) : SEASON_GAMES)) : avg[k] || 0, rk(k)]) }; });
+      const rk = (k) => { const dir = weightOf(sport, k) < 0 ? -1 : 1, mine = l[k] || 0; return 1 + board.filter((x) => (playerLine(sport, x.team, x.name, season)[k] || 0) * dir > mine * dir).length; };
+      return { name: best.name, idx, num: p.num, animal: p.animal, pos, worth: best.worth, rank: board.indexOf(best) + 1, of: board.length, stats: keys.map((k) => [k, playerVal(tm, best.name, k, l[k] || 0, l), lgVal(tm, k, avg), rk(k)]) }; });
     return sides.every(Boolean) && keys.length ? { pos, sides } : null;
   }).filter(Boolean).sort((a, b) => Math.min(a.sides[0].rank, a.sides[1].rank) - Math.min(b.sides[0].rank, b.sides[1].rank));
   return { sport, teams, stats, supers, matchups, totals: tot ? (live ? 'season' : 'last') : null };

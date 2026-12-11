@@ -13,6 +13,7 @@ import { pose, bodyOf } from './body.js';
 import { move } from './moves.js';
 import { sited } from './bodyanim.js';
 import { toOld } from './sportbody.js';
+import { gaitSet } from './gaits.js';
 import { BUILDS } from './athlete.js';
 import { rollPoses, kickPoses, mirrored, KICK_AT } from './kbmoves.js';
 import * as KB from '../sport/kickball.js';
@@ -190,6 +191,18 @@ export function plateOf(B, i, sd, o = {}) {
 // (hands on the hips, a look down to the coach at third, a practice swing of the leg, a kick at the dirt: by their
 // manner, never the same twice running), stepped back in, and the stance's weight never still (three shapes in turn,
 // a bounce on the toes as the roller sets, sinking into the load as the approach starts).
+// the walk's cycle for the kicker's body (made once) and a whole rig pose mirrored for the other foot
+let WALK = null;
+const walkCycle = () => (WALK ??= gaitSet(bodyOf('kickball')).walk);
+const SIDED_J = ['hip', 'knee', 'ankle', 'toe', 'clav', 'shoulder', 'elbow', 'fore', 'wrist', 'hand'];
+function mirrorFull(P) {
+  const q = JSON.parse(JSON.stringify(P));
+  for (const j of SIDED_J) { const a = q[`${j}L`]; q[`${j}L`] = q[`${j}R`]; q[`${j}R`] = a; }
+  for (const j of ['lumbar', 'chest', 'neck', 'head']) if (q[j]) { if (q[j].twist != null) q[j].twist = -q[j].twist; if (q[j].side != null) q[j].side = -q[j].side; }
+  if (q.root) { if (q.root.yaw != null) q.root.yaw = -q.root.yaw; if (q.root.roll != null) q.root.roll = -q.root.roll; }
+  if (q.stretch) for (const k of Object.keys(q.stretch)) { const m = k.match(/^(.*)([LR])$/); if (m) { const o = `${m[1]}${m[2] === 'L' ? 'R' : 'L'}`; if (!(o in P.stretch)) { q.stretch[o] = q.stretch[k]; delete q.stretch[k]; } else q.stretch[o] = P.stretch[k]; } }
+  return q;
+}
 const KD = 35, KTH = (KD * Math.PI) / 180, KU = [Math.cos(KTH), Math.sin(KTH)], KN = [-KU[1], KU[0]];
 const KS0 = [KICK_AT[0] - 1.25 * M * KU[0], KICK_AT[1] - 1.25 * M * KU[1]];
 export const KICK_HOME = KS0; // (where the kicker stands in the box, the kick's own space, right-foot terms)
@@ -225,13 +238,20 @@ export function shifted(fn, off) {
 // The shortest any change of pose takes, and any loop's beat (8 frames at 24: a pose given less cannot ease in, settle
 // or be read, AN-0)
 export const MIN_T = 8 / 24 + 0.005;
-export function kickerRoutine(o, build = BUILDS.kickball) {
-  const body = bodyOf('kickball'), foot = o.foot, sg = foot === 'R' ? 1 : -1, sup = foot === 'R' ? 'L' : 'R', P = kickPoses('line');
+// the kicker's move as it is built: keys (a pose spec, or a whole rig pose of the walk's, in the kicking foot's terms,
+// turned to face a yaw), the hips' way on the ground, and each foot's prints (a foot in the air eight frames at least:
+// lifted, carried, set down)
+function kickerKit(foot) {
+  const body = bodyOf('kickball'), sg = foot === 'R' ? 1 : -1, sup = foot === 'R' ? 'L' : 'R';
   const sp = (s, yaw) => { const q = pose(foot === 'R' ? s : mirrored(s)); q.root = { ...(q.root || {}), yaw: yaw * sg }; return q; };
-  const keys = [], root = [], prints = { [foot]: [], [sup]: [] }, r = (n) => hsh((o.seed ?? 0) * 13 + n);
-  const key = (t, spec, yaw) => keys.push([t, sp(spec, yaw)]);
-  const rootAt = (t, xz) => root.push([t, xz[0], xz[1] * sg]);
-  const put = (f, land, xz, yaw, swing = MIN_T) => { const ps = prints[f]; if (ps.length) ps[ps.length - 1][1] = Math.min(ps[ps.length - 1][1], Math.max(land - swing, ps[ps.length - 1][0] + 0.05)); ps.push([land, 1e9, xz[0], xz[1] * sg, false, yaw * sg]); }; // (a foot in the air eight frames at least: lifted, carried, set down)
+  const keys = [], root = [], prints = { [foot]: [], [sup]: [] }, acts = [];
+  const key = (t, spec, yaw) => keys.push([t, sp(spec, yaw)]), rootAt = (t, xz) => root.push([t, xz[0], xz[1] * sg]);
+  const walkKey = (t, W, yaw) => { const q = foot === 'R' ? { ...W } : mirrorFull(W); delete q.downs; delete q.world; delete q.headSway; q.root = { ...q.root, x: 0, z: 0, yaw: (yaw + (W.root.yaw ?? 0)) * sg }; keys.push([t, q]); };
+  const put = (f, land, xz, yaw, swing = MIN_T) => { const ps = prints[f]; if (ps.length) ps[ps.length - 1][1] = Math.min(ps[ps.length - 1][1], Math.max(land - swing, ps[ps.length - 1][0] + 0.05)); ps.push([land, 1e9, xz[0], xz[1] * sg, false, yaw * sg]); };
+  return { body, foot, sg, sup, sp, keys, root, prints, key, walkKey, rootAt, put, acts };
+}
+export function kickerRoutine(o, build = BUILDS.kickball) {
+  const { body, foot, sg, sup, sp, keys, root, prints, key, walkKey, rootAt, put, acts } = kickerKit(o.foot), P = kickPoses('line'), r = (n) => hsh((o.seed ?? 0) * 13 + n);
   // (the box moved for this kick: where the ball comes decides where they stand to kick it (off1), and where they start
   // is where the last kick left them (off0); world feet {dx, dz}, here in right-foot terms. Every change of place is
   // walked: steps, never a slide)
@@ -248,9 +268,17 @@ export function kickerRoutine(o, build = BUILDS.kickball) {
   else key(t, K_WALK, yaw);
   const room = set0 - t;
   // (walked from where they are to `to`, a step at a time, facing the way they go; the hips over the feet)
+  // KB-60 a walk, not a shuffle: each foot either side of the line walked (across it, never along it: the feet set
+  // across the box's line on a walk along it made every other step long and the next short, a limp), the body going
+  // through the walk's own cycle (gaits.js: heel strike, loading, mid-stance, terminal stance, from Perry and
+  // Burnfield), timed to the prints so each heel strikes as its print is put down: the arms swinging against the legs,
+  // the hips rising over the standing leg and falling into the next step, the swing knee folding to clear the ground
   const go = (to, tA, tB, face) => {
-    const from = [root.at(-1)[1], root.at(-1)[2] * sg], n = Math.max(2, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / (0.55 * M))), dt = Math.max(MIN_T, (tB - tA) / n);
-    for (let i = 1; i <= n; i++) { const f = i % 2 ? sup : foot, u = i / n, p = [from[0] + (to[0] - from[0]) * u, from[1] + (to[1] - from[1]) * u], side = (f === foot ? 0.15 : -0.15) * M; put(f, tA + dt * i, [p[0] + KN[0] * side, p[1] + KN[1] * side], face, Math.max(MIN_T, Math.min(0.85 * dt, 0.6))); rootAt(tA + dt * (i - 0.5), [from[0] + (to[0] - from[0]) * (u - 0.5 / n), from[1] + (to[1] - from[1]) * (u - 0.5 / n)]); }
+    const from = [root.at(-1)[1], root.at(-1)[2] * sg], dist = Math.hypot(to[0] - from[0], to[1] - from[1]), n = Math.max(2, Math.round(dist / (0.55 * M))), dt = Math.max(MIN_T, (tB - tA) / n);
+    const d = dist > 1e-6 ? [(to[0] - from[0]) / dist, (to[1] - from[1]) / dist] : KU, across = [-d[1], d[0]];
+    const G = walkCycle(), half = G.T / 2; acts.push([tA + dt * 0.4, tA + dt * n]);
+    for (let j = 2; j <= 4 * n; j++) { const tau = (j / 4) * dt; walkKey(tA + tau, G.at((tau / dt) * half), face); } // (from the first step's swing: the start eased in from the pose before)
+    for (let i = 1; i <= n; i++) { const f = i % 2 ? sup : foot, u = i / n, p = [from[0] + (to[0] - from[0]) * u, from[1] + (to[1] - from[1]) * u], side = (f === foot ? 0.11 : -0.11) * M; put(f, tA + dt * i, [p[0] + across[0] * side, p[1] + across[1] * side], face, Math.max(MIN_T, Math.min(0.85 * dt, 0.6))); rootAt(tA + dt * (i - 0.5), [from[0] + (to[0] - from[0]) * (u - 0.5 / n), from[1] + (to[1] - from[1]) * (u - 0.5 / n)]); }
     rootAt(tA + dt * n, to); return tA + dt * n;
   };
   const far = Math.hypot(start[0] - home[0], start[1] - home[1]);
@@ -282,7 +310,7 @@ export function kickerRoutine(o, build = BUILDS.kickball) {
   const ST = [{ ...P.set, hip: { flex: 26 }, knee: { flex: 22 } }, { ...P.setB, spine: { flex: 30, side: 8 }, hip: { L: { flex: 52 }, R: { flex: 40 } }, knee: { L: { flex: 56 }, R: { flex: 40 } }, shoulder: { L: { flex: 40, abd: 30 }, R: { flex: 10, abd: 30 } } }, { ...setC(P), spine: { flex: 16, side: -8, twist: 10 }, shoulder: { L: { flex: 6, abd: 34 }, R: { flex: 44, abd: 24 } }, elbow: { L: { flex: 30 }, R: { flex: 80 } } }];
   for (let q = 0; ; q++) { const n = t + 0.38 + 0.3 * r(10 + q); if (n > set0 - 2 * MIN_T) break; t = n; key(t, ST[q % 3], Y); }
   key(Math.max(t + MIN_T, set0 - MIN_T), LOAD, Y); key(Math.max(t + 2 * MIN_T, set0 + 0.05), P.set, Y); rootAt(set0, home);
-  tidy(keys, root, prints);
+  tidy(keys, root, prints, acts);
   const mv = move({ body, keys, root, prints, lift: 1.1 });
   return (T) => toOld(mv(T), body, build);
 }
@@ -294,6 +322,42 @@ const K_HEAD = { spine: { flex: 14 }, look: { flex: -30 }, hip: { flex: 10 }, kn
 const K_HANG = { spine: { flex: 20 }, look: { flex: -40 }, hip: { flex: 12 }, knee: { flex: 14 }, shoulder: { flex: 8, abd: 8 }, elbow: { flex: 20 }, hand: 'relaxed' };
 const KPOSE = { out: K_OUT, coach: K_COACH, head: K_HEAD, hang: K_HANG, dirt: K_DIRT, walk: K_WALK, watch: K_WATCH };
 export function kickerPose(name, foot, yaw = -KD) { const q = pose(foot === 'R' ? KPOSE[name] : mirrored(KPOSE[name])); q.root = { ...(q.root || {}), yaw: yaw * (foot === 'R' ? 1 : -1), x: KS0[0], z: KS0[1] * (foot === 'R' ? 1 : -1) }; const body = bodyOf('kickball'); return toOld(sited(q, body), body, BUILDS.kickball); }
+
+// The at-bat's end at the plate (KB-60), as a move on the ground from where the last kick (or take) left the feet, so
+// nothing about it slides: struck out, the hands to the head, hung, a scuff at the dirt with the kicking foot (lifted,
+// dragged back over its print, set down), then turned for the dugout by stepping round (the feet put down a step at a
+// time on the new heading, never the body spun on its feet) and walked off; walked, turned for first and walked off;
+// else stood out of it where they are. o: { t0 (this move's start), c0 (the call's moment, or null), foot, from: 'take'
+// | 'kick', end: 'k' | 'walk' | other, seed }
+export function kickerTail(o, build = BUILDS.kickball) {
+  const P = kickPoses('line'), kit = kickerKit(o.foot), { foot, sup, put, key, acts, prints, root } = kit, { body, sg, keys, walkKey, rootAt } = kit;
+  const take = o.from === 'take', Y0 = take ? -KD : 14;
+  const fK = take ? kAlong(0, 0.15 * M) : KICK_END.K, fS = take ? kAlong(0, -0.15 * M) : KICK_END.S, at0 = take ? kAlong(0, 0) : KICK_END.at;
+  let t = o.t0; put(foot, t - 9, fK, Y0); put(sup, t - 9, fS, Y0); rootAt(t, at0);
+  key(t, take ? P.set : K_OUT, Y0);
+  const c0 = o.c0 ?? t + 0.4;
+  // (walked off on a heading: the first step a turning one, each after it on the new line, the walk's own cycle)
+  const walkOff = (yaw, tA, steps) => {
+    const d = [Math.cos((yaw * Math.PI) / 180), -Math.sin((yaw * Math.PI) / 180)], across = [-d[1], d[0]], from = [root.at(-1)[1], root.at(-1)[2] * sg], G = walkCycle(), half = G.T / 2, dt = Math.max(MIN_T + 0.02, half);
+    acts.push([tA + dt * 0.4, tA + dt * steps + 0.01]);
+    for (let j = 2; j <= 4 * steps; j++) { const tau = (j / 4) * dt; walkKey(tA + tau, G.at((tau / dt) * half), yaw); }
+    for (let i = 1; i <= steps; i++) { const f = i % 2 ? sup : foot, c = [from[0] + d[0] * 0.68 * M * (i - 0.5), from[1] + d[1] * 0.68 * M * (i - 0.5)], side = (f === foot ? 0.11 : -0.11) * M; put(f, tA + dt * i, [c[0] + across[0] * side, c[1] + across[1] * side], yaw, Math.max(MIN_T, 0.85 * dt)); rootAt(tA + dt * i, c); }
+    return tA + dt * steps;
+  };
+  if (o.end === 'k') {
+    key(c0 + 0.55, K_HEAD, Y0); key(c0 + 0.92, K_HANG, Y0);
+    // (the scuff: the kicking foot up off its print, dragged back across the dirt and set down where it was)
+    const u = c0 + 0.95, lp = prints[foot].at(-1); lp[1] = u; lp[4] = true; lp[6] = MIN_T; lp[7] = MIN_T; prints[foot].push([u + 2 * MIN_T, 1e9, lp[2], lp[3], false, lp[5]]);
+    acts.push([u, u + 2 * MIN_T]); key(u + MIN_T, K_DIRT, Y0); key(u + 2 * MIN_T, K_HANG, Y0);
+    walkOff(60, u + 2.5 * MIN_T, 5); // (round for the dugout)
+  } else if (o.end === 'walk') {
+    key(c0 + 0.4, K_OUT, Y0); walkOff(60, c0 + 0.4 + MIN_T, 4); // (ball four: down to first)
+  } else key(t + 0.4, take ? P.set : K_OUT, Y0);
+  rootAt(Math.max(t + 0.5, keys.at(-1)[0]), [root.at(-1)[1], root.at(-1)[2] * sg]);
+  tidy(keys, root, prints, acts);
+  const mv = move({ body, keys, root, prints, lift: 1.0 });
+  return (T) => toOld(mv(T), body, build);
+}
 
 // A take (AN-0, AN-6): the load as the roll comes, the start of the step (the kicking foot up and put down again a touch
 // ahead), checked, the head round after it into the catcher's hands, and the weight back into the stance. tc: when the
