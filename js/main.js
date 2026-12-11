@@ -193,4 +193,6 @@ app.meta = R.loadMeta();
 nav.title();
 // the commercials' frames, fetched while the title is up (ui/channels/adreel.js; developer mode: each checked as it airs)
 setTimeout(() => import('./ui/channels/ads.js').then((A) => A.wantReels(devOn())).catch(() => {}), 1500);
+// SL-11 a new game's season so far, played behind the game (ui/backfill.js)
+setTimeout(() => import('./ui/backfill.js').then((B) => B.startBackfill()).catch(() => {}), 4000);
 if (new URLSearchParams(location.search).has('debug')) window.RP = { app, R, D, nav, B, warmth };

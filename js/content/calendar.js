@@ -34,7 +34,19 @@ const store = () => { try { return globalThis.localStorage || null; } catch { re
 export const calendar = () => { try { return JSON.parse(store()?.getItem(KEY) || 'null') || { day: 0, played: {} }; } catch { return { day: 0, played: {} }; } };
 export const saveCalendar = (c) => { try { store()?.setItem(KEY, JSON.stringify(c)); } catch { /* storage unavailable */ } };
 // a new run: the next day (→ the day's number)
-export function nextDay() { const c = calendar(); c.day = (c.day ?? 0) + 1; for (const k of Object.keys(c.played || {})) if (+k.split(':')[1] < c.day - 10) delete c.played[k]; saveCalendar(c); return c.day; }
+// SL-11 (11 December) a new game starts on a day of the year picked at random, so no two start alike: any day of a week
+// in which at least two leagues are in their offseason (SL-10 lets no more than two be off: so exactly two), never in
+// Kickball's playoffs (a bracket needs its season whole first). The leagues in season are part way through it; what they
+// played before the first day is played behind the game (run.js fillDay, ui/backfill.js). In Node (the tests) the game
+// starts on day 1, the year's first, as it always did.
+export const yearWeekOf = (day) => ((Math.floor((day - 1) / WEEK_DAYS) % YEAR_WEEKS) + YEAR_WEEKS) % YEAR_WEEKS;
+export const startWeeks = () => Array.from({ length: YEAR_WEEKS }, (_, w) => w).filter((w) => offIn(w) >= 2 && phaseOf('kickball', 1 + w * WEEK_DAYS).phase !== 'post');
+export const firstDay = (rand = Math.random) => { const ws = startWeeks(); return 1 + ws[Math.floor(rand() * ws.length) % ws.length] * WEEK_DAYS + (Math.floor(rand() * WEEK_DAYS) % WEEK_DAYS); };
+let dynamic = typeof window !== 'undefined';
+export const dynamicStart = (on) => { dynamic = !!on; }; // (the tests: a game that starts as a player's does)
+const fresh = () => { try { return store() && store().getItem(KEY) == null; } catch { return false; } };
+export function nextDay() { if (dynamic && fresh()) { const d = firstDay(); saveCalendar({ day: d, first: d, played: {} }); return d; }
+  const c = calendar(); c.day = (c.day ?? 0) + 1; for (const k of Object.keys(c.played || {})) if (+k.split(':')[1] < c.day - 10) delete c.played[k]; saveCalendar(c); return c.day; }
 export const weekOf = (day) => Math.floor(day / WEEK_DAYS) + 1, weekdayOf = (day) => day % WEEK_DAYS;
 // where a league is on a day: { on (in its season or its playoffs), week (of the season, from 1), weeks, phase: 'season' |
 // 'post' | 'off', day (of its season, from 0; of the playoffs, in 'post'), season (which: the browser's first is 1 for Kickball), next (days until the

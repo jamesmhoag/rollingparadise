@@ -618,8 +618,9 @@ export function broadcast(m) {
   // the end: the winners celebrating, then the announcers with the match's numbers (and the result); the post-game show
   // follows, from its commercial break
   const finale = t;
-  add('final', 1.2 + (m.winner === 0 ? 8.5 : 5.5), { scene: 'final', team: m.winner, hype: 1, cheer: m.winner, home: m.winner === 0, wide: 1.2, call: { key: WON[m.end], team: m.winner } }); // (a home win: a bigger celebration, PO-3)
-  add('stats', STATS_SECS + 1.5, { scene: 'stats', title: m.end === 'pens' ? 'pens' : m.end === 'et' ? 'aet' : 'ft', stats: statsOf(m.ev), team: m.winner, hype: 0.5, cheer: m.winner, call: null });
+  const won = m.winner === 0 || m.winner === 1; // (GC-7 a league match level at the end: a draw, nobody celebrating)
+  if (won) add('final', 1.2 + (m.winner === 0 ? 8.5 : 5.5), { scene: 'final', team: m.winner, hype: 1, cheer: m.winner, home: m.winner === 0, wide: 1.2, call: { key: WON[m.end], team: m.winner } }); // (a home win: a bigger celebration, PO-3)
+  add('stats', STATS_SECS + 1.5, { scene: 'stats', title: m.end === 'pens' ? 'pens' : m.end === 'et' ? 'aet' : 'ft', stats: statsOf(m.ev), team: won ? m.winner : null, hype: 0.5, cheer: won ? m.winner : null, call: null });
   // BC-31 every beat in the match's time is a camera on the one game going on: a close-up, a cut to the scorers, a
   // replay shown in the dead time, all carry the world on (the ball where the play left it; the players moving on from
   // where they were), so the live picture after one finds everyone where the game has taken them, never reset

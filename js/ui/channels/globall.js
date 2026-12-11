@@ -2123,7 +2123,7 @@ function statsView(scr, b, k, sec, sd, cast, m) {
   // rows stand clear over their heads
   const pane = screen(SW, SH); pane.px.fill(255); anchors(pane, k * b.dur, sec, cast, '');
   for (let y = 0; y < SH - DESK_DROP; y++) for (let x = 0; x < SW; x++) { const c = pane.px[y * SW + x]; if (c !== 255) scr.px[(y + DESK_DROP) * SW + x] = c; }
-  bottomLine(scr, b.team == null ? t(`tv.gl.statsLine.${b.title}`) : t(`tv.gl.won.${m.end}`, { team: sd.c[b.team].name })); // (at the end, who won and how)
+  bottomLine(scr, b.team == null || !sd.c[b.team] ? t(`tv.gl.statsLine.${b.title}`) : t(`tv.gl.won.${m.end}`, { team: sd.c[b.team].name })); // (at the end, who won and how; a league match drawn: the stats' line, GC-7)
 }
 // Back from the break, before play: the score up big, the time and what comes next (the second half, extra time, penalties)
 function updateView(scr, b, k, sec, sd, LU, m) {

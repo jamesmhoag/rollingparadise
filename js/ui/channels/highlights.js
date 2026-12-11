@@ -341,7 +341,8 @@ export function matchSeg(rec, tag = null) {
 // it (r.k 'L'), or a Book game from its match as the Book kept it (r.k 'B', its sides r.c), its plays from its seed
 export function keptRec(sport, r, key) {
   if (!r || !SCRIPTS[sport]) return null; const as = sport === 'globall' ? 'clubs' : 'teams';
-  if (r.k === 'L' && r.f) return { sport, key, match: leagueGame(sport, r.seed, r.f), who: { [as]: r.f.map((x) => x.club ?? x.team) } };
+  // (a Globall league match is played as the league plays it: its league's and quick ways, r.o; SL-11)
+  if (r.k === 'L' && r.f) return { sport, key, match: r.o && sport === 'globall' ? costly(`script:${sport}:${r.seed >>> 0}:${JSON.stringify(r.f)}:${r.o.league ? 1 : 0}${r.o.quick ? 1 : 0}`, () => SCRIPTS.globall.script(r.seed, r.f, true, !!r.o.league, !!r.o.quick)) : leagueGame(sport, r.seed, r.f), who: { [as]: r.f.map((x) => x.club ?? x.team) } };
   if (r.k === 'B' && r.m) return { sport, key, match: r.m, who: { [as]: r.c || r.m.teams || [0, 1], records: r.m.records, forms: r.m.forms, streaks: r.m.streaks } };
   return null;
 }

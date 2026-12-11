@@ -19,6 +19,8 @@ export const JOBS = {
   script: (sport, seed, field, lite = false) => (LITE.has(sport) ? SPORT[sport].script(seed, field, lite) : SPORT[sport].script(seed, field)),
   // a game's plays, from what the Book kept of it (its seed, strengths and sides)
   sim: (sport, seed, s, sides) => SPORT[sport].simulate(seed, s, sides),
+  // SL-11 a league's game as the league plays it (run.js league().play), for the games before a new game's first day
+  league: (sport, seed, field, opt = {}) => (sport === 'globall' ? GL.script(seed, field, false, !!opt.league, !!opt.quick) : sport === 'kickball' ? KB.script(seed, field) : DH.script(seed, field, true)),
   // a Grand Prix run
   race: (seed, aggr, track) => FC.simulate(seed, { aggr, track }),
   // a FastCar circuit's ground (its scenery's heaviest part)

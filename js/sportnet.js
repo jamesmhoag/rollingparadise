@@ -9,7 +9,9 @@
 import * as R from './run.js';
 import * as D from './data.js';
 import * as CAL from './content/calendar.js';
-import { HOME_CLUBS } from './content/clubs.js';
+import { HOME_CLUBS, CLUBS, leagueClubs } from './content/clubs.js';
+import { COUNTRIES } from './content/abroad.js';
+import { CONFERENCES, groupsOf, placeOf, playoffField } from './content/conferences.js';
 import { TEAMS } from './content/teams.js';
 import { HOOPS } from './content/hoopteams.js';
 import { GRID } from './content/gridteams.js';
@@ -17,6 +19,7 @@ import { DRIVERS } from './content/drivers.js';
 import { PACKERS, CLASSES } from './content/packers.js';
 import { BEASTS } from './content/beasts.js';
 import { CIRCUIT } from './sport/track.js';
+import * as GY from './sport/gridyear.js';
 import { RNG } from './util.js';
 import { t } from './text.js';
 import { avgStr, ipStr } from './sport/form.js';
@@ -27,7 +30,7 @@ export const TEAM = new Set(CAL.TEAM_SPORTS);
 const LIST = { globall: HOME_CLUBS, kickball: TEAMS, dribblehoops: HOOPS, gridiron: GRID };
 export const sportOf = (id) => D.SPORTS.find((s) => s.id === id) || { id, name: id };
 export const teamsOf = (sport) => LIST[sport] || [];
-export const teamNamed = (sport, name) => teamsOf(sport).find((x) => x.name === name) || null;
+export const teamNamed = (sport, name) => (sport === 'globall' ? CLUBS : teamsOf(sport)).find((x) => x.name === name) || null; // (Globall's clubs abroad too)
 export const codeOf = (sport, name) => teamNamed(sport, name)?.code || String(name || '').slice(0, 3).toUpperCase();
 const hash = (...xs) => { let h = 2166136261; for (const ch of xs.join('|')) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
 const rngOf = (...xs) => new RNG(hash('sportnet', ...xs));
@@ -48,27 +51,50 @@ export function status(sport, day = today()) {
 const seasonGames = (sport, n) => { const own = R.keptSeason(sport); return { ...(own?.season === n ? own.games : {}), ...(R.netLedger(sport).seasons[n]?.games || {}) }; };
 // the season a table is of: this one, or in the off-season the one just played
 export const tableSeason = (sport, day = today()) => CAL.phaseOf(sport, day).season;
-// SL-5 the standings: every side's record this season (won, lost, for and against, home and road, the streak, the last
-// ten), best first; and each side's place in the playoffs where it stands (seed), the games behind the leader (gb)
+// SL-5 the standings: every side's record this season (won, lost, for and against and the difference, home and road,
+// the streak, the last ten), best first; and each side's place in the playoff picture where it stands (seed: its
+// conference's division winners first, then the wild cards: SL-12), the games behind the leader (gb) and behind its
+// division's leader (dgb). A league that keeps its season reads its own store; the others SportNet's ledger.
+const ownTable = (sport, n) => (R.keptSeason(sport) ? R.seasonTable(sport, n) : null);
 export function table(sport, day = today()) {
   if (!TEAM.has(sport)) return [];
-  const n = tableSeason(sport, day), own = sport === 'kickball' ? R.seasonTable(sport, n) : null;
-  const rows = own && own.some((x) => x.w + x.l) ? own : R.seasonTable(sport, n, { season: n, games: seasonGames(sport, n) });
-  const lead = rows.reduce((b, x) => (x.w - x.l > b.w - b.l ? x : b), rows[0] || { w: 0, l: 0 }), cut = playoffTeams(sport);
-  return rows.map((x, i) => ({ ...x, code: codeOf(sport, x.name), pct: R.winPct(x), gb: ((lead.w - x.w) + (x.l - lead.l)) / 2, seed: i < cut ? i + 1 : null }));
+  const n = tableSeason(sport, day), own = ownTable(sport, n);
+  const rows = own && own.some((x) => x.w + x.l + (x.d || 0)) ? own : R.seasonTable(sport, n, { season: n, games: seasonGames(sport, n) });
+  const back = (lead, x) => ((lead.w - x.w) + (x.l - lead.l)) / 2, lead = rows[0] || { w: 0, l: 0 };
+  const pf = playoffField(sport, rows, teamsOf(sport), playoffTeams(sport)), cut = playoffTeams(sport), seedOf = (nm, i) => (pf ? (pf.seeds.indexOf(nm) + 1 || null) : i < cut ? i + 1 : null);
+  const out = rows.map((x, i) => ({ ...x, code: codeOf(sport, x.name), pct: R.winPct(x), diff: x.gf - x.ga, gb: back(lead, x), seed: seedOf(x.name, i), divLead: !!pf?.divWinners.includes(x.name), place: placeOf(sport, teamsOf(sport).findIndex((y) => y.name === x.name), teamsOf(sport).length) }));
+  for (const x of out) { const mates = out.filter((y) => x.place && y.place && y.place.conf === x.place.conf && y.place.div === x.place.div); x.dgb = mates.length ? back(mates[0], x) : x.gb; }
+  return out;
+}
+// the standings as the league divides them: [{ title, sub, rows }] — each conference's divisions (Grid Iron, Kickball,
+// DribbleHoops), or Globall's leagues (the home league, then the three abroad, each a table by points)
+export function standings(sport, day = today()) {
+  const T = table(sport, day), G = groupsOf(sport, teamsOf(sport)), word = CONFERENCES[sport]?.word;
+  if (G) return G.flatMap((c) => c.divs.map((d) => ({ title: t(`conf.${sport}.${c.conf}`), sub: t(`div.${sport}.${c.conf}.${d.div}`), conf: c.conf, word, rows: T.filter((x) => d.teams.includes(x.name)) })));
+  if (sport === 'globall') { const n = tableSeason(sport, day), abroad = [1, 2, 3].map((k) => ({ title: COUNTRIES[k].league, sub: COUNTRIES[k].name, rows: R.seasonTable(sport, n, null, leagueClubs(k)).map((x) => ({ ...x, code: x.code || codeOf(sport, x.name), pct: R.winPct(x), diff: x.gf - x.ga, gb: 0, dgb: 0, seed: null })), abroad: true }));
+    return [{ title: COUNTRIES[0].league, sub: COUNTRIES[0].name, rows: T }, ...abroad]; }
+  return [{ title: '', sub: '', rows: T }];
 }
 export const playoffTeams = (sport) => CAL.SEASONS[sport]?.playoff?.teams ?? 8;
+// how far a league is into its season: games played a team, of how many (a game counted as each team's), and the share
+export function progress(sport, day = today()) {
+  const T = table(sport, day), S = CAL.SEASONS[sport]; if (!S || !T.length) return { played: 0, of: 0, f: 0 };
+  const per = (S.perDay.reduce((a, x) => a + x, 0) * 2) / T.length, of = Math.round(per * S.weeks), played = T.reduce((a, x) => a + x.w + x.l + (x.d || 0), 0) / T.length;
+  return { played: Math.round(played), of, f: of ? Math.min(1, played / of) : 0 };
+}
 // the games played so far this season (for "coverage": how much of the season the ledger has)
 export const gamesPlayed = (sport, day = today()) => Object.keys(seasonGames(sport, tableSeason(sport, day))).length;
-// SL-6 the bracket: Kickball's playoffs as they are played; the other leagues play no playoffs, so theirs is the picture
-// if the season ended today (1 v 8, 4 v 5, 2 v 7, 3 v 6), marked projected
+// SL-6 the bracket: Kickball's playoffs as they are played; Grid Iron and DribbleHoops play none, so theirs is the
+// picture if the season ended today (each conference's division winners and wild cards: SL-12), marked projected;
+// Globall's is its cup (each league's top two), once its leagues are played out
 export function bracket(sport, day = today()) {
   if (!TEAM.has(sport)) return null;
+  if (sport === 'globall') { const c = R.cupOf(sport); if (c) return { cup: true, ...c }; const T = standings(sport, day); return { cup: true, projected: true, leagues: T.map((g) => g.rows.slice(0, 2).map((x) => x.name)), rounds: [], champion: null }; }
   const real = sport === 'kickball' ? R.bracketOf(sport) : null;
   if (real && (CAL.phaseOf(sport, day).phase !== 'season')) return { ...real, projected: false, bestOf: CAL.SEASONS[sport].playoff.bestOf };
-  const T = table(sport, day), seeds = T.slice(0, playoffTeams(sport)).map((x) => x.name);
-  const order = [[0, 7], [3, 4], [1, 6], [2, 5]].filter(([, b]) => b < seeds.length);
-  return { seeds, rounds: [{ series: order.map(([a, b]) => ({ hi: seeds[a], lo: seeds[b], wins: [0, 0], winner: null })) }], champion: null, projected: true, bestOf: CAL.SEASONS[sport]?.playoff?.bestOf || [1, 1, 1] };
+  const T = table(sport, day), pf = playoffField(sport, T, teamsOf(sport), playoffTeams(sport)), seeds = pf ? pf.seeds : T.slice(0, playoffTeams(sport)).map((x) => x.name);
+  const order = (pf ? pf.order : [[0, 7], [3, 4], [1, 6], [2, 5]]).filter(([, b]) => b < seeds.length);
+  return { seeds, per: pf ? playoffTeams(sport) / CONFERENCES[sport].confs : null, rounds: [{ series: order.map(([a, b]) => ({ hi: seeds[a], lo: seeds[b], wins: [0, 0], winner: null })) }], champion: null, projected: true, bestOf: CAL.SEASONS[sport]?.playoff?.bestOf || [1, 1, 1] };
 }
 
 // ---------- the games: the week's schedule and results ----------
@@ -117,6 +143,7 @@ export function playersOf(sport, day = today()) {
   return { teams: R.season()[sport] || {}, since: true };
 }
 const per = (a, b) => (b ? a / b : 0);
+const everyPlayer = (teams) => Object.entries(teams).flatMap(([team, P]) => Object.entries(P).map(([name, x]) => ({ name, team, x }))); // (every player of a season's numbers, with his side)
 const pctOf = (a, b) => (b ? (a / b) * 100 : 0);
 // the leaders' boards, by sport: [id, sort by, [[column, key or (line) → value, format]], least games]
 const F0 = 0, F1 = 1, FP = 'p', FA = 'a', FE = 'e', FI = 'i'; // (how a number is shown: whole, one place, a percentage; baseball's average .312, ERA 3.18, innings 45.2)
@@ -154,7 +181,7 @@ export const ordinal = (n) => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
 // each board's leaders (n a board): [{ id, title, cols, rows: [{ name, team, code, num, cells }] }]
 export function leaders(sport, n = 10, day = today()) {
   const B = LEADERS[sport]; if (!B) return { boards: [], since: false };
-  const { teams, since } = playersOf(sport, day), all = Object.entries(teams).flatMap(([team, P]) => Object.entries(P).map(([name, x]) => ({ name, team, x })));
+  const { teams, since } = playersOf(sport, day), all = everyPlayer(teams);
   return { since, boards: B.map(([id, key, cols]) => ({ ...boardHead(sport, id, cols),
     rows: all.filter((p) => key(p.x) > 0).sort((a, b) => key(b.x) - key(a.x)).slice(0, n).map((p) => ({ name: p.name, team: p.team, code: codeOf(sport, p.team), num: p.x.num, cells: cols.map((c) => fmt(c.v(p.x), c.f)), lead: key(p.x) })) })) };
 }
@@ -263,9 +290,102 @@ export const defending = (sport, day = today()) => champions(sport, day)[0] || n
 // told from last season (its table and its leaders). → [{ team, arrived: [names], left: [names], better: { name, by } }]
 export function offseasonMoves(sport, season) {
   if (sport !== 'gridiron') return [];
+  return movesWithValue(season).map((m, i) => ({ team: GRID[i].name, arrived: m.in.map((p) => `${p.name} (${p.pos})`), left: m.out.map((p) => p.name) }));
+}
+
+// ---------- SL-13 expectations: what each side and its players were expected to do, and how it is going ----------
+// A side's expectation for a season: its last season (its record, or before this browser kept one, the record it came
+// in with: content), its men (the squad's talent beside the league's) and, where a league plays its offseason (Grid
+// Iron), what it gained and lost in it; a winning share projected from them, and so a place. A player's: his last
+// season's numbers (a game), and whether his talent says he will do better or worse (his place in the league by talent
+// against his place by output; Grid Iron's men by age too). Read against this season so far (the stories, netstories.js).
+const MEMO = new Map(), memo = (k, f) => { const c = MEMO.get(k); if (c && c.at > Date.now() - 4000) return c.v; const v = f(); MEMO.set(k, { v, at: Date.now() }); return v; };
+const ATTRS = (p) => Object.entries(p).filter(([k, v]) => typeof v === 'number' && v >= 0 && v <= 1 && !['num', 'age', 'exp', 'yrs', 'steady'].includes(k)).map(([, v]) => v);
+// a player's talent, 0 … 1 (Grid Iron's own measure; the others the mean of what he is made of)
+export const talentOf = (sport, p) => (sport === 'gridiron' ? GY.valueOf(p) : (() => { const a = ATTRS(p); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0.5; })());
+const squadOf = (sport, tm) => (sport === 'gridiron' ? R.gridRosters(R.gridSeasonOf(today()))?.[GRID.indexOf(tm)]?.squad ?? tm.squad : tm.squad) || [];
+// the season before (by name: { w, l, d, gf, ga, rank, games }), and where it came from: 'played' (this browser's), or
+// 'written' (the records each side came in with)
+export function lastSeason(sport, day = today()) {
+  return memo(`last:${sport}:${day}`, () => {
+    const ph = CAL.phaseOf(sport, day), n = ph.phase === 'off' ? ph.season : ph.season - 1, ann = R.annals(sport).find((a) => a.season === n);
+    let rows = ann?.table || null, source = 'played';
+    if (!rows) { const g = R.netLedger(sport).seasons[n]?.games || {}; if (Object.keys(g).length > ((CAL.SEASONS[sport].perDay.reduce((a, x) => a + x, 0) * CAL.SEASONS[sport].weeks) * 0.6)) rows = R.seasonTable(sport, n, { season: n, games: g }); }
+    if (ph.phase === 'off' && !rows) { const T = table(sport, day); if (T.some((x) => x.w + x.l > 10)) rows = T; }
+    if (!rows) { rows = teamsOf(sport).map((x) => ({ name: x.name, w: x.w || 0, l: x.l || 0, d: x.d || 0, gf: x.gf || 0, ga: x.ga || 0 })); source = 'written'; }
+    rows = rows.slice().sort((a, b) => R.winPct(b) - R.winPct(a) || (b.gf - b.ga) - (a.gf - a.ga));
+    return { season: n, source, by: new Map(rows.map((x, i) => [x.name, { ...x, rank: i + 1, pct: R.winPct(x), games: x.w + x.l + (x.d || 0) }])), champion: defending(sport, day)?.champion };
+  });
+}
+// each side's expectation for the season: { name, last (its row), talent (0 … 1 and its rank), moves ({ in, out, net }),
+// proj (a winning share), rank (where that puts it) }
+export function expectations(sport, day = today()) {
+  return memo(`exp:${sport}:${day}`, () => {
+    const L = lastSeason(sport, day), list = teamsOf(sport), ph = CAL.phaseOf(sport, day);
+    const tal = list.map((tm) => { const sq = squadOf(sport, tm).slice(0, sport === 'gridiron' ? 22 : 11); return sq.length ? sq.reduce((a, p) => a + talentOf(sport, p), 0) / sq.length : 0.5; });
+    const order = tal.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]), trank = new Map(order.map(([, i], r) => [i, r + 1]));
+    const moves = sport === 'gridiron' ? movesWithValue(ph.phase === 'off' ? ph.season + 1 : ph.season) : [];
+    const out = list.map((tm, i) => { const last = L.by.get(tm.name) || { pct: 0.5, rank: list.length / 2, w: 0, l: 0 }, tp = 1 - (trank.get(i) - 1) / Math.max(1, list.length - 1), mv = moves[i] || { in: [], out: [], net: 0 };
+      return { name: tm.name, last, talent: { v: tal[i], rank: trank.get(i) }, moves: mv, proj: Math.max(0.2, Math.min(0.8, 0.5 + 0.5 * (last.pct - 0.5) + 0.25 * (tp - 0.5) + Math.max(-0.06, Math.min(0.06, 2.5 * mv.net)))) }; });
+    out.slice().sort((a, b) => b.proj - a.proj).forEach((x, r) => { x.rank = r + 1; });
+    return new Map(out.map((x) => [x.name, x]));
+  });
+}
+// Grid Iron's offseason with what it was worth: each team's arrivals and departures, and the talent it gained or lost
+function movesWithValue(season) {
   let was, now; try { was = R.gridRosters(season - 1); now = R.gridRosters(season); } catch { return []; }
   if (!was || !now) return [];
-  return GRID.map((tm, i) => { const a = new Set([...(was[i]?.squad || []), ...(was[i]?.bench || [])].map((p) => p.name)), b = [...(now[i]?.squad || []), ...(now[i]?.bench || [])];
-    const arrived = b.filter((p) => !a.has(p.name)).map((p) => `${p.name} (${p.pos})`), left = [...a].filter((n) => !b.some((p) => p.name === n));
-    return { team: tm.name, arrived, left }; });
+  return GRID.map((tm, i) => { const A = [...(was[i]?.squad || []), ...(was[i]?.bench || [])], B = [...(now[i]?.squad || []), ...(now[i]?.bench || [])], an = new Set(A.map((p) => p.name)), bn = new Set(B.map((p) => p.name));
+    const inn = B.filter((p) => !an.has(p.name)).sort((a, b) => GY.valueOf(b) - GY.valueOf(a)), out = A.filter((p) => !bn.has(p.name)).sort((a, b) => GY.valueOf(b) - GY.valueOf(a)), top = (l) => l.slice(0, 3).reduce((a, p) => a + GY.valueOf(p), 0);
+    return { in: inn.map((p) => ({ name: p.name, pos: p.pos, age: p.age, v: GY.valueOf(p) })), out: out.map((p) => ({ name: p.name, pos: p.pos, age: p.age, v: GY.valueOf(p) })), net: (top(inn) - top(out)) / 10 }; });
+}
+// a side's season so far against its expectation: { exp, pct, played, wins (above or below what was expected so far), rank (now) }
+export function versus(sport, name, day = today()) {
+  const E = expectations(sport, day).get(name), T = table(sport, day), i = T.findIndex((x) => x.name === name), x = T[i]; if (!E || !x) return null;
+  const played = x.w + x.l + (x.d || 0);
+  return { exp: E, row: x, rank: i + 1, played, pct: R.winPct(x), wins: (R.winPct(x) - E.proj) * played };
+}
+// a side's leading man by the league's boards, his line this season and last (a game), and which way his talent says he
+// will go: { name, board, now, last (numbers a game, or null), trend: 'up' | 'down' | null, age }
+const KEY_STAT = { gridiron: ['pyd', 'ryd', 'cyd', 'tkl'], globall: ['goals', 'assists', 'saves', 'tackles'], kickball: ['hr', 'h', 'rbi', 'k'], dribblehoops: ['pts', 'reb', 'ast', 'stl'] };
+export function keyMan(sport, team, day = today()) {
+  return memo(`star:${sport}:${team}:${day}`, () => {
+    const n = tableSeason(sport, day), cur = playersOf(sport, day).teams[team] || {}, prev = R.netStats(sport, n - 1)?.[team] || {}, keys = KEY_STAT[sport] || [];
+    const tm = teamNamed(sport, team), sq = tm ? squadOf(sport, tm) : [], who = (nm) => sq.find((p) => p.name === nm);
+    const lead = (P) => { let best = null; for (const [nm, x] of Object.entries(P)) for (const k of keys) { const v = per(x[k] || 0, x.gp || 1); const sc = v / (LEAGUE_AVG[sport]?.[k] || 1); if (!best || sc > best.sc) best = { name: nm, k, v, sc, gp: x.gp || 0 }; } return best; };
+    const pick = () => { const pos = STAR_POS[sport] || [], c = sq.filter((p) => pos.includes(p.pos)).sort((a, b2) => talentOf(sport, b2) - talentOf(sport, a))[0] || sq[0]; return c ? { name: c.name, k: POS_STAT[sport]?.[c.pos] || keys[0], v: 0, sc: 1, gp: 0 } : null; };
+    const b = lead(Object.keys(prev).length ? prev : cur) || pick(); if (!b) return null; // (no numbers yet: his side's most talented at a position that scores)
+    const p = who(b.name), all = teamsOf(sport).flatMap((t0) => squadOf(sport, t0)).filter((q) => q.pos === p?.pos), tr = p ? all.filter((q) => talentOf(sport, q) > talentOf(sport, p)).length / Math.max(1, all.length) : 0.5;
+    const lastV = prev[b.name] ? per(prev[b.name][b.k] || 0, prev[b.name].gp || 1) : null, nowV = cur[b.name] ? per(cur[b.name][b.k] || 0, cur[b.name].gp || 1) : null, gpNow = cur[b.name]?.gp || 0;
+    const outRank = b.sc > 1.6 ? 0.15 : b.sc > 1.1 ? 0.4 : 0.7, age = p?.age ?? null;
+    const trend = age != null ? (age <= 25 ? 'up' : age >= 31 ? 'down' : null) : lastV == null ? null : tr + 0.25 < outRank ? 'up' : tr > outRank + 0.25 ? 'down' : null; // (talent against output: only with a season's numbers to set it against)
+    return { name: b.name, team, k: b.k, last: lastV, now: gpNow ? nowV : null, gp: gpNow, trend, age, pos: p?.pos };
+  });
+}
+// (a rough league average a game of each key number, to compare men of different trades)
+const POS_STAT = { gridiron: { QB: 'pyd', RB: 'ryd', WR: 'cyd', DE: 'tkl', MLB: 'tkl' }, globall: { FW: 'goals', MF: 'assists', GK: 'saves', DF: 'tackles' }, kickball: { R: 'k' }, dribblehoops: { PG: 'ast', C: 'reb' } };
+const LEAGUE_AVG = { gridiron: { pyd: 180, ryd: 50, cyd: 40, tkl: 4 }, globall: { goals: 0.3, assists: 0.25, saves: 3, tackles: 2 }, kickball: { hr: 0.3, h: 1.2, rbi: 0.8, k: 2 }, dribblehoops: { pts: 12, reb: 5, ast: 3, stl: 1 } };
+// the season's awards race: the men most valuable so far (their boards' leads, a side's winning share behind them)
+export function awardRace(sport, n = 3, day = today()) {
+  const B = LEADERS[sport]; if (!B) return [];
+  const { teams } = playersOf(sport, day), T = new Map(table(sport, day).map((x) => [x.name, x])), all = everyPlayer(teams);
+  const max = B.map(([, key]) => Math.max(1e-9, ...all.map((p) => key(p.x) || 0)));
+  return all.map((p) => ({ ...p, score: B.reduce((a, [, key], i) => a + Math.max(0, key(p.x) || 0) / max[i], 0) + 0.6 * (T.get(p.team)?.pct ?? 0.5) })).sort((a, b) => b.score - a.score).slice(0, n);
+}
+// where each side's offense and defense rank (scoring and stopping it, a game): { off, def } (1 the best)
+export function unitRanks(sport, day = today()) {
+  const T = table(sport, day), g = (x) => Math.max(1, x.w + x.l + (x.d || 0)), off = T.slice().sort((a, b) => b.gf / g(b) - a.gf / g(a)), def = T.slice().sort((a, b) => a.ga / g(a) - b.ga / g(b));
+  return new Map(T.map((x) => [x.name, { off: off.indexOf(x) + 1, def: def.indexOf(x) + 1, ppg: x.gf / g(x), papg: x.ga / g(x) }]));
+}
+// where the season is, for its stories: 'open' (its first tenth), 'early', 'mid', 'late' (its last third), 'post', 'off'
+export function arcOf(sport, day = today()) {
+  const ph = CAL.phaseOf(sport, day); if (ph.phase === 'off') return 'off'; if (ph.phase === 'post') return 'post';
+  const f = progress(sport, day).f; return f < 0.1 ? 'open' : f < 0.4 ? 'early' : f < 0.67 ? 'mid' : 'late';
+}
+// the playoff line: the last side in the field, and how far behind it a side is (or ahead of the first out)
+export function cutLine(sport, name, day = today()) {
+  const T = table(sport, day), x = T.find((r) => r.name === name); if (!x || !CONFERENCES[sport]) return null;
+  const conf = T.filter((r) => r.place?.conf === x.place?.conf), inn = conf.filter((r) => r.seed), out = conf.filter((r) => !r.seed), lastIn = inn.slice().sort((a, b) => R.winPct(a) - R.winPct(b))[0], firstOut = out[0];
+  const back = (a, b) => ((a.w - b.w) + (b.l - a.l)) / 2;
+  return x.seed ? { in: true, seed: x.seed, cushion: firstOut ? back(x, firstOut) : null, divLead: x.divLead } : { in: false, back: lastIn ? back(lastIn, x) : 0, lastIn: lastIn?.name };
 }

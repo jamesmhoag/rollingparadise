@@ -29,6 +29,8 @@ import { DRIVERS } from './content/drivers.js';
 import { CIRCUIT, TRACKS, REF_LAP } from './sport/track.js';
 import * as BR from './sport/beastrace.js';
 import { playedOn, once, simKey } from './played.js';
+import { runJob } from './sport/work.js';
+import { CONFERENCES, playoffField } from './content/conferences.js';
 import { BEASTS, styleOf } from './content/beasts.js';
 import { JOCKEYS, SILKS } from './content/jockeys.js';
 import { archive } from './archive.js';
@@ -1129,14 +1131,19 @@ function league(key, list, tune, G, markets, [pf, pd]) {
     return go.length / 2;
   };
   // SL-2 one game of the day played out where nobody bet on it (or before the Book opened): from a seed, never drawn
+  // (a game made ready to play: its own seed and its field, each side's chance as the league prices it now; and a game
+  // played put down: its result in the records, its players' numbers in the season. SL-11 the games before a new game's
+  // first day are played the same way on another core: prep here, the playing there, apply here)
+  const prep = (seed, names) => { const go = names.map((n) => list.find((x) => x.name === n)), rng = new RNG(seed >>> 0), p = chance(price(names[0], names[1]));
+    return { seed: rng.int(2 ** 31), field: go.map((x, k) => ({ name: x.name, [G.as]: list.indexOf(x), p: k ? 1 - p : p })) }; };
+  const apply = (names, m, fld) => { const all = saved(); last = { seed: m.seed ?? last?.seed, field: fld }; record(names, m.score, m.winner, all, false); if (G.id) seasonGame(G.id, names, m, fld.map((x) => x[G.as])); keep(all); return m; };
   const playOne = (seed, names, opt = {}) => {
-    if (!store()) return null; const go = names.map((n) => list.find((x) => x.name === n)), rng = new RNG(seed >>> 0), all = saved(), p = chance(price(names[0], names[1]));
-    const inner = rng.int(2 ** 31), fld = go.map((x, k) => ({ name: x.name, [G.as]: list.indexOf(x), p: k ? 1 - p : p })), m = G.play(inner, fld, opt);
-    last = { seed: inner, field: fld }; // (TV-23 what plays it again: SportNet's game pages and highlights)
-    record(names, m.score, m.winner, all, false); if (G.id) seasonGame(G.id, names, m, go.map((x) => list.indexOf(x))); keep(all); return m;
+    if (!store()) return null; const { seed: inner, field: fld } = prep(seed, names), m = G.play(inner, fld, opt);
+    apply(names, m, fld); last = { seed: inner, field: fld }; // (TV-23 what plays it again: SportNet's game pages and highlights)
+    return m;
   };
   let last = null;
-  return { stats, career: REC.career, price, chance, field, record, day, playOne, list, members: G.members ?? list, home: G.home ?? 0, get last() { return last; } };
+  return { stats, career: REC.career, price, chance, field, record, day, playOne, prep, apply, list, members: G.members ?? list, home: G.home ?? 0, get last() { return last; } };
 }
 const GLL = league('rollingparadise.clubs.v1', CLUBS, () => D.TUNING.globall, { id: 'globall', play: (sd, f, o) => GL.script(sd, f, false, !!o?.league, !!o?.quick), as: 'club', members: HOME_CLUBS }, [...GL.GL_MARKETS, 'draw'], [6271, 92821]); // (CLUBS: every club, at home and abroad, by its index; members: the home league's)
 export const clubCareer = GLL.career, clubStats = GLL.stats, globallPrice = GLL.price, globallChance = GLL.chance, clubDay = GLL.day;
@@ -1334,15 +1341,17 @@ export function bracketOf(sport, st = readJSON(SEASON_STORE(sport), null)) {
   const S = CAL.SEASONS[sport]; if (!S?.playoff || !st) return null;
   const regular = S.weeks * CAL.WEEK_DAYS, games = Object.entries(st.games), regDone = games.filter(([k]) => CAL.phaseOf(sport, +k.split(':')[0]).phase === 'season').length;
   if (regDone < regular * (S.perDay[0] ?? 0)) return null; // (not until every regular game is in)
-  const tab = seasonTable(sport, st.season, st), seeds = tab.slice(0, S.playoff.teams).map((x) => x.name), start = CAL.seasonStart(sport, st.season) + regular;
-  const order = [[0, 7], [3, 4], [1, 6], [2, 5]].filter(([a, b]) => b < seeds.length), rounds = []; let field = order.map(([a, b]) => [seeds[a], seeds[b]]), from = 0;
+  // (SL-12 by conference: each league's division winners, then its wild cards, each side of the bracket its own)
+  const tab = seasonTable(sport, st.season, st), pf = playoffField(sport, tab, LEAGUES[sport]().list, S.playoff.teams), start = CAL.seasonStart(sport, st.season) + regular;
+  const seeds = pf ? pf.seeds : tab.slice(0, S.playoff.teams).map((x) => x.name), per = pf ? S.playoff.teams / CONFERENCES[sport].confs : S.playoff.teams, rank = (n) => tab.findIndex((x) => x.name === n);
+  const order = (pf ? pf.order : [[0, 7], [3, 4], [1, 6], [2, 5]]).filter(([a, b]) => b < seeds.length), rounds = []; let field = order.map(([a, b]) => [seeds[a], seeds[b]]), from = 0;
   for (const [r, best] of S.playoff.bestOf.entries()) {
     if (!field.length) break;
     const need = Math.ceil(best / 2), series = field.map(([hi, lo]) => ({ hi, lo, wins: [0, 0], winner: null, games: [] }));
     for (let g = 0; g < best; g++) { const day = start + from + g, that = Object.entries(st.games).filter(([k]) => +k.split(':')[0] === day).map(([, v]) => v); series.forEach((x) => { const res = that.find((v) => v.p.includes(x.hi) && v.p.includes(x.lo)); if (!res || x.winner) return; const hiWon = res.p[res.w] === x.hi; x.wins[hiWon ? 0 : 1]++; x.games.push({ day, s: res.p[0] === x.hi ? res.s : [res.s[1], res.s[0]] }); if (x.wins[0] >= need) x.winner = x.hi; else if (x.wins[1] >= need) x.winner = x.lo; }); }
     rounds.push({ best, from, series }); from += best;
     if (series.some((x) => !x.winner)) break;
-    const won = series.map((x) => x.winner); field = []; for (let i = 0; i + 1 < won.length; i += 2) { const a = won[i], b = won[i + 1], better = seeds.indexOf(a) <= seeds.indexOf(b); field.push(better ? [a, b] : [b, a]); }
+    const won = series.map((x) => x.winner); field = []; for (let i = 0; i + 1 < won.length; i += 2) { const a = won[i], b = won[i + 1], sa = seeds.indexOf(a), sb = seeds.indexOf(b), better = Math.floor(sa / per) === Math.floor(sb / per) ? sa <= sb : rank(a) <= rank(b); field.push(better ? [a, b] : [b, a]); }
   }
   const last = rounds.at(-1), champion = last && last.series.length === 1 && last.series[0].winner && rounds.length === S.playoff.bestOf.length ? last.series[0].winner : null;
   return { seeds, rounds, champion };
@@ -1420,7 +1429,7 @@ function toAnnals(sport, st) {
 // SL-8 every game of the days before today in the season played (the floors not visited, a day missed), in order, so
 // the table and the bracket are whole before today's games are drawn up
 export function catchUp(sport, today) {
-  if (!keeps(sport) || !store()) return 0; const ph = CAL.phaseOf(sport, today), from = Math.max(CAL.seasonStart(sport, ph.season), today - CAL.yearOf(sport)); let n = 0;
+  if (!keeps(sport) || !store()) return 0; const ph = CAL.phaseOf(sport, today), from = Math.max(CAL.seasonStart(sport, ph.season), today - CAL.yearOf(sport), CAL.calendar().first ?? -Infinity); let n = 0; // (SL-11 before a new game's first day: fillDay's)
   for (let d = from; d < today; d++) { n += playAbroad(sport, d); gamesToday(sport, d).forEach((pair, j) => { if (played(sport, d, j)) return; if (playKept(sport, d, j, pair, gameSeed(d, { sport, j, pair }))) n++; }); }
   n += playAbroad(sport, today); // (GC-5 the leagues abroad: all of today's as the day begins)
   return n;
@@ -1438,10 +1447,40 @@ const gameSeed = (day, g) => seedOf(g.sport, day, g.j, ...g.pair);
 // a game of a league's day played (nobody's bet on it): its season opened, the game played from its seed, counted for a
 // kept league's season, and into SportNet's ledger with what plays it again (TV-23)
 function playKept(sport, day, j, pair, seed) {
-  opened(sport, day); netAt = day; const L = LEAGUES[sport](), m = L.playOne(seed, pair, { league: leagueGameOn(sport, day), quick: true }); netAt = null;
-  if (m) { noteResult(sport, day, j, pair, m.score, m.winner); netGame(sport, day, j, pair, m, { k: 'L', seed: L.last?.seed, f: L.last?.field }); }
+  const o = { league: leagueGameOn(sport, day), quick: true }; opened(sport, day); netAt = day; const L = LEAGUES[sport](), m = L.playOne(seed, pair, o); netAt = null;
+  if (m) { noteResult(sport, day, j, pair, m.score, m.winner); netGame(sport, day, j, pair, m, { k: 'L', seed: L.last?.seed, f: L.last?.field, o }); }
   return m;
 }
+// ---------- SL-11 the season before a new game's first day ----------
+// A new game starts part way through the year (calendar.js firstDay): the leagues in season have played the weeks before
+// it, and a league in its offseason the season just ended. Those games are played behind the game, a day at a time, a
+// league at a time, in order (each day's prices as the records stand at its start), each one on another core where
+// there are workers (ui/backfill.js); then put down as any game of the day is (its record, its season, the ledger).
+// Grid Iron's are not (its seasons' men: gridyear.js), so its last season is the one written before this browser.
+export const FILL_SPORTS = ['kickball', 'globall', 'dribblehoops'];
+// the days to fill for a league: [from, to) (none for a game that began on day 1, or once filled)
+export function fillRange(sport) {
+  const c = CAL.calendar(); if (c.first == null || !store()) return null; const first = c.first, ph = CAL.phaseOf(sport, first - 1);
+  const from = Math.max(CAL.seasonStart(sport, ph.season), first - CAL.yearOf(sport) + 1), done = c.filled?.[sport] ?? from;
+  return done < first ? { from: done, to: first } : null;
+}
+// a day's games still to fill, each { key, job (to play it anywhere: sport/work.js), put(match) }; at once, the day's
+// prices as the league stands
+export function fillDay(sport, d) {
+  const L = LEAGUES[sport](), out = [], quick = { league: leagueGameOn(sport, d), quick: true }, ledger = netLedger(sport).seasons[CAL.phaseOf(sport, d).season]?.games || {};
+  opened(sport, d);
+  gamesToday(sport, d).forEach((pair, j) => { if (keeps(sport) ? played(sport, d, j) : ledger[`${d}:${j}`]) return; const pr = L.prep(gameSeed(d, { sport, j, pair }), pair);
+    out.push({ key: `fill:${sport}:${d}:${j}`, job: ['league', sport, pr.seed, pr.field, quick], put: (m) => { netAt = d; L.apply(pair, m, pr.field); netAt = null; noteResult(sport, d, j, pair, m.score, m.winner); netGame(sport, d, j, pair, m, { k: 'L', seed: pr.seed, f: pr.field, o: quick }); } }); });
+  if (CAL.SEASONS[sport]?.cup && CAL.phaseOf(sport, d).phase === 'season') { const st = seasonState(sport, CAL.phaseOf(sport, d).season);
+    for (const k of ABROAD) abroadToday(sport, k, d).forEach((pair, j) => { if (st.abroad?.[k]?.[`${d}:${j}`]) return; const ix = pair.map((nm) => CLUBS.findIndex((c) => c.name === nm));
+      out.push({ key: `fill:${sport}:a${k}:${d}:${j}`, job: ['league', sport, seedOf(sport, 'abroad', k, d, j, ...pair), ix.map((club, i) => ({ name: pair[i], club, p: 0.5 })), { league: true, quick: true }],
+        put: (m) => { const s0 = seasonState(sport, CAL.phaseOf(sport, d).season), A = (s0.abroad ||= {})[k] ||= {}; A[`${d}:${j}`] = { p: pair, s: m.score, w: m.winner }; writeJSON(SEASON_STORE(sport), s0); } }); }); }
+  return out;
+}
+// a day filled: the next to fill from
+export function filled(sport, d) { const c = CAL.calendar(); (c.filled ||= {})[sport] = d + 1; CAL.saveCalendar(c); }
+// (everything to fill, played here at once: the tests, and a page with no workers that wants it done)
+export function fillAll(play = (job) => runJob(job)) { let n = 0; for (const sp of FILL_SPORTS) { const r = fillRange(sp); if (!r) continue; for (let d = r.from; d < r.to; d++) { for (const g of fillDay(sp, d)) { g.put(play(g.job)); n++; } filled(sp, d); } } return n; }
 // ---------- TV-23 SportNet's ledger: every league game played, by season, kept in this browser ----------
 // For each team league, a season's games as a kept league's season store has them ({ 'day:j': { p, s, w } }: the
 // standings are read off them the same way, sport by sport) and, for each, what plays it again (r: a league game's

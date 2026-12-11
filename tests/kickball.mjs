@@ -4,6 +4,7 @@ import { TUNING } from '../js/content/tuning.js';
 import * as KB from '../js/sport/kickball.js';
 import { LOSE, ESCAPE, COUNTER } from '../js/sport/kbplay.js';
 import * as R from '../js/run.js';
+import { playoffField, groupsOf } from '../js/content/conferences.js';
 import * as D from '../js/data.js';
 import { screen, TV_W, TV_H } from '../js/ui/pix.js';
 import { kickballChannel, kickballStudio } from '../js/ui/channels/kickball.js';
@@ -219,8 +220,9 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   ok(tab.every((x) => x.w + x.l === 100) && tab.reduce((a, x) => a + x.w, 0) === 1200, 'KC-4 a hundred games each over the regular season');
   { const meet = {}, home = {}; for (let d = 1; d < 101; d++) for (const [a, b] of R.gamesToday('kickball', d)) { const k = [a, b].sort().join('|'); meet[k] = (meet[k] || 0) + 1; home[a] = (home[a] || 0) + 1; }
     const m = Object.values(meet); ok(m.length === 276 && Math.min(...m) >= 4 && Math.max(...m) <= 5 && Object.values(home).every((n) => n === 50), 'KC-4 a round robin: every team meets every other four or five times, fifty games at home'); }
-  ok(br && br.seeds.join() === tab.slice(0, 8).map((x) => x.name).join() && br.rounds.map((r) => r.series.length).join() === '4,2,1' && br.rounds.every((r) => r.series.every((x) => x.winner && Math.max(...x.wins) === need(r.best) && x.wins[0] + x.wins[1] <= r.best)) && br.champion === br.rounds[2].series[0].winner,
-    `KC-6 the best eight, three rounds best of three, five and seven, a champion (${br?.champion})`);
+  const PF = playoffField('kickball', tab, TEAMS, 8), G = groupsOf('kickball', TEAMS), divLead = (d) => d.teams.slice().sort((a, b) => tab.findIndex((x) => x.name === a) - tab.findIndex((x) => x.name === b))[0];
+  ok(br && br.seeds.join() === PF.seeds.join() && G.every((c, k) => c.divs.every((d) => br.seeds.slice(k * 4, k * 4 + 4).includes(divLead(d)))) && br.rounds.map((r) => r.series.length).join() === '4,2,1' && br.rounds.every((r) => r.series.every((x) => x.winner && Math.max(...x.wins) === need(r.best) && x.wins[0] + x.wins[1] <= r.best)) && br.champion === br.rounds[2].series[0].winner,
+    `KC-6 SL-12 each league's three division winners and its wild card, three rounds best of three, five and seven, a champion (${br?.champion})`);
   R.catchUp('kickball', S0 + CAL.yearOf('kickball') + 2); const A = R.annals('kickball');
   ok(A.length === 1 && A[0].season === 1 && A[0].champion === br.champion && A[0].table.length === 24 && A[0].playoffs.length === 3 && A[0].leaders.homers?.n > 0, 'KC-7 the season into the annals: its table, its playoffs, its champion, its leaders');
   const next = R.seasonTable('kickball', 2), lead = A[0].leaders;
