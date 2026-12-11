@@ -60,4 +60,25 @@ ok(Object.keys(G.FORMATIONS.reduce((o, f) => ((o[PLAN_OF[f]] = 1), o), {})).leng
 ok(JSON.stringify(simulate(4321)) === JSON.stringify(simulate(4321)), 'GS-1 the same seed plays the same match');
 { const lg = Array.from({ length: 10 }, (_, k) => simulate(700 + k, [0, 0], null, { league: true })), draws = lg.filter((m) => m.end === 'draw');
   ok(lg.every((m) => !m.pens && m.ev.every((e) => e.ph < 2)) && draws.every((m) => m.winner === -1 && m.score[0] === m.score[1]), `GC-8 a league match ends at ninety minutes, drawn or not (${draws.length} of 10 drawn)`); }
+// SL-10 the year: every league's offseason staggered, never more than two off in a week (over three years of days)
+{ const CAL = await import('../js/content/calendar.js'); let worst = 0; for (let d = 0; d < CAL.YEAR_WEEKS * 5 * 3; d++) worst = Math.max(worst, CAL.TEAM_SPORTS.filter((sp) => CAL.phaseOf(sp, d).phase === 'off').length);
+  ok(worst <= 2 && CAL.TEAM_SPORTS.every((sp) => CAL.yearOf(sp) === CAL.YEAR_WEEKS * 5) && CAL.SEASONS.globall.weeks === 30 && CAL.SEASONS.globall.post === 3 && CAL.SEASONS.globall.off > 0, `SL-10 the offseasons staggered: at most ${worst} leagues off in any week, one year for all`); }
+// GC-5 … GC-10 a season of the four leagues and the cup, played out (short halves, so it plays in a minute)
+{ const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  const keepHalf = TUNING.globall.half; TUNING.globall.half = 3;
+  try {
+    const R = await import('../js/run.js'), CAL = await import('../js/content/calendar.js'), { CLUBS, leagueClubs } = await import('../js/content/clubs.js'), S0 = CAL.seasonStart('globall', 1), reg = CAL.SEASONS.globall.weeks * 5;
+    ok(CLUBS.length === 64 && [0, 1, 2, 3].every((k) => leagueClubs(k).length === 16) && new Set(CLUBS.map((c) => c.code)).size === 64 && CLUBS.every((c) => c.squad.length === 16 && c.squad.every((p) => p.sk && p.eff)), 'GC-5 four leagues of sixteen clubs, each a squad and a bench with their PAST');
+    { const meet = {}, home = {}, wk = {}; for (let d = S0; d < S0 + reg; d++) for (const [a, b] of R.gamesToday('globall', d)) { const k = [a, b].sort().join('|'); meet[k] = (meet[k] || 0) + 1; home[a] = (home[a] || 0) + 1; for (const n of [a, b]) { const w = `${n}:${CAL.weekOf(d - S0)}`; wk[w] = (wk[w] || 0) + 1; } }
+      ok(Object.keys(meet).length === 120 && Object.values(meet).every((n) => n === 2) && Object.values(home).every((n) => n === 15) && Object.values(wk).every((n) => n === 1), 'GC-6 thirty matches a club, every other club twice (home and away), one a week'); }
+    R.catchUp('globall', S0 + reg + 16);
+    const tab = R.seasonTable('globall', 1), c = R.cupOf('globall');
+    ok(tab.every((x) => x.w + x.d + x.l === 30 && x.pts === 3 * x.w + x.d) && tab.every((x, i) => i === 0 || x.pts < tab[i - 1].pts || (x.pts === tab[i - 1].pts && x.gf - x.ga <= tab[i - 1].gf - tab[i - 1].ga)) && tab.some((x) => x.d > 0), 'GC-7, GC-8 the table: three points a win, one a draw, then goal difference');
+    ok(c && c.rounds.map((r) => r.ties.length).join() === '4,2,1' && c.rounds.every((r) => r.ties.every((x) => x.winner && [x.a, x.b].includes(x.winner))) && c.champion && c.leagues.every((l, k) => l.every((n) => leagueClubs(k).some((x) => x.name === n))), `GC-9 the cup: each league's top two, quarter-finals, semi-finals and a final, every tie won (${c?.champion})`);
+    R.catchUp('globall', S0 + CAL.yearOf('globall') + 2); const A = R.annals('globall');
+    ok(A.length === 1 && A[0].champion === tab[0].name && A[0].cup?.winner === c.champion && A[0].abroad.length === 3 && A[0].abroad.every((x) => x.champion), 'GC-9, GC-10 the season into the annals: each league\'s champion and the cup\'s winner; then the offseason and the next season');
+    ok(CAL.phaseOf('globall', S0 + reg + 15).phase === 'off' && R.gamesToday('globall', S0 + reg + 15).length === 0, 'GC-10 the offseason after the cup: no matches');
+    const run = R.newRun('hustler', 'standard', 7); run.day = S0 + 40; run.phase = 'floor'; R.enterFloor(run, 1); const ev = run.fs?.book?.events?.find((e) => e.sport === 'globall');
+    ok(!ev || (ev.field[0].mk.draw && !ev.field[0].mk.draw.off && ev.field[0].mk.reg.off && Math.abs(ev.field[0].mk.win.real + ev.field[1].mk.win.real + ev.field[0].mk.draw.real - 1) < 1e-6), 'GC-8 a league match on the Book: home, draw or away, the three chances adding up');
+  } finally { TUNING.globall.half = keepHalf; delete globalThis.localStorage; } }
 if (fails.length) { console.log('FAIL ' + [...new Set(fails)].join('\nFAIL ')); process.exit(1); }

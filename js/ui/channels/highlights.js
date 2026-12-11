@@ -25,7 +25,7 @@ import { raceShow as fcShow } from '../../sport/fastcar-broadcast.js';
 import { raceShow as brShow } from '../../sport/beastrace-broadcast.js';
 import { momentsOf, recapOf, replayOf, matchReelOf, offerLegacy, legacyScore, pickPlays, RACES, isScoring } from '../../sport/highlights.js';
 import { DRIVERS } from '../../content/drivers.js';
-import { CLUBS } from '../../content/clubs.js';
+import { CLUBS, HOME_CLUBS } from '../../content/clubs.js';
 import { TEAMS } from '../../content/teams.js';
 import { HOOPS } from '../../content/hoopteams.js';
 import { GRID } from '../../content/gridteams.js';
@@ -354,7 +354,7 @@ function playLeague(sport, seed, track, side) {
   const rng = new RNG(seed >>> 0), pair = (n) => { const a = side ?? rng.int(n); return [a, (a + 1 + rng.int(n - 1)) % n]; }, key = `${sport}:league:${seed >>> 0}`;
   if (sport === 'packing') { const [a] = pair(PACKERS.length), rv = rivalsOf(PACKERS[a]), two = [PACKERS[a], rv[rng.int(rv.length)]]; // (a pair of one weight class)
     return { sport, key, match: pkScript(seed, two.map((x) => ({ ...x, p: 0.5 }))), who: { names: two.map((x) => x.name), animals: two.map((x) => x.animal), records: two.map((x) => [x.w, x.l]), streaks: two.map((x) => x.s) } }; }
-  if (sport === 'globall') { const c = pair(CLUBS.length); return { sport, key, match: leagueGame('globall', seed, c.map((club) => ({ p: 0.5, club }))), who: { clubs: c } }; }
+  if (sport === 'globall') { const c = pair(HOME_CLUBS.length); return { sport, key, match: leagueGame('globall', seed, c.map((club) => ({ p: 0.5, club }))), who: { clubs: c } }; }
   if (sport === 'kickball') { const c = pair(TEAMS.length); return { sport, key, match: leagueGame('kickball', seed, c.map((team) => ({ p: 0.5, team }))), who: { teams: c } }; }
   if (sport === 'dribblehoops') { const c = pair(HOOPS.length); return { sport, key, match: leagueGame('dribblehoops', seed, c.map((team) => ({ p: 0.5, team }))), who: { teams: c } }; }
   if (sport === 'gridiron') { const c = pair(GRID.length); return { sport, key, match: leagueGame('gridiron', seed, c.map((team) => ({ p: 0.5, team }))), who: { teams: c } }; }

@@ -15,7 +15,7 @@ import { qualiPlan, qualiDone } from './sport/fastcar-broadcast.js';
 import { statsOf as sheetOf, addSeason, keyPlayers as keyOf } from './sport/stats.js';
 import * as AC from './athletes.js';
 import * as GL from './sport/globall.js';
-import { CLUBS } from './content/clubs.js';
+import { CLUBS, HOME_CLUBS, leagueClubs } from './content/clubs.js';
 import { SEASON0 } from './content/season0.js';
 import * as KB from './sport/kickball.js';
 import { TEAMS } from './content/teams.js';
@@ -851,7 +851,7 @@ export const fmtLine = (x) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x)}
 // a two-sided game's price held inside the Book's band (BK-2: most games live, an upset common)
 const banded = (p) => clamp(p, D.TUNING.book.bandLo ?? 0.25, D.TUNING.book.bandHi ?? 0.75);
 // the bets each sport takes: the winner, or a ladder (Packing) or places (Fastcar)
-export const MARKETS = { packing: [...PACK_MARKETS, 'spread'], fastcar: FC.MARKET_IDS, globall: [...GL.GL_MARKETS, 'spread'], kickball: [...KB.KB_MARKETS, 'spread'], dribblehoops: [...DH.DH_MARKETS, 'spread'], gridiron: [...GI.GI_MARKETS, 'spread'], beast: BR.MARKET_IDS };
+export const MARKETS = { packing: [...PACK_MARKETS, 'spread'], fastcar: FC.MARKET_IDS, globall: [...GL.GL_MARKETS, 'draw', 'spread'], kickball: [...KB.KB_MARKETS, 'spread'], dribblehoops: [...DH.DH_MARKETS, 'spread'], gridiron: [...GI.GI_MARKETS, 'spread'], beast: BR.MARKET_IDS };
 // which of them the Book takes: each bet past the plain win has its switch in the sport's tuning (all priced either way)
 const OFFERED = { packing: { finish: 'betFinish', r1: 'betRound', r2: 'betRound', r3: 'betRound', spread: 'betSpread' }, fastcar: { podium: 'betPodium', top10: 'betTop' }, globall: { reg: 'betReg', by2: 'betBy', spread: 'betSpread' }, kickball: { runs2: 'betRuns', runs5: 'betRunsBig', spread: 'betSpread' }, dribblehoops: { by6: 'betBy', by12: 'betByBig', spread: 'betSpread' }, gridiron: { by7: 'betBy', by14: 'betByBig', spread: 'betSpread' }, beast: { place: 'betPlace', show: 'betShow' } };
 export const marketsOf = (sport) => (MARKETS[sport] || ['win']).filter((m) => { const k = OFFERED[sport]?.[m]; return !k || D.TUNING[sport]?.[k] !== false; });
@@ -870,7 +870,7 @@ function genBook(run, floor, sports = null) {
   // screens left)
   const slate = sports ? [] : slateFor(run.day ?? 0, floor), teamIds = new Set(CAL.TEAM_SPORTS);
   const others = sports || pickSports(); void teamIds;
-  const slateEvents = slate.map((g) => { const L = LEAGUES[g.sport](), field = L.field(rng, g.sport === 'globall' ? 'club' : 'team', g.pair);
+  const slateEvents = slate.map((g) => { const L = LEAGUES[g.sport](), field = L.field(rng, g.sport === 'globall' ? 'club' : 'team', g.pair, { league: leagueGameOn(g.sport, run.day ?? 0) });
     const ev = { key: run.nextId++, sport: g.sport, field: Object.assign(field.map((x) => ({ ...x, ...oddsFor(x.p, 2) })), field.line ? { line: field.line } : {}), /* (the House's guess behind a line kept with it: TK-13) */ bet: null, slate: { day: run.day ?? 0, j: g.j, pair: g.pair, sport: g.sport }, ...(field.props ? { props: field.props } : {}) }; settleProps(run, ev); return ev; });
   const events = [...slateEvents, ...others.map((sp) => {
     let field, extra = {};
@@ -1071,7 +1071,7 @@ function league(key, list, tune, G, markets, [pf, pd]) {
   const REC = seasonal(key, () => CAL.phaseOf(G.id, CAL.calendar().day ?? 0).season), saved = REC.now, keep = REC.put; // (BW-2, BW-4: this season's, past ones kept as the career)
   const stats = (name) => {
     const g = saved()[name] || {}; void list;
-    return { w: g.w || 0, l: g.l || 0, gf: g.gf || 0, ga: g.ga || 0, form: g.form ?? 0, streak: g.streak ?? 0, hw: g.hw || 0, hl: g.hl || 0, aw: g.aw || 0, al: g.al || 0 };
+    return { w: g.w || 0, l: g.l || 0, d: g.d || 0, gf: g.gf || 0, ga: g.ga || 0, form: g.form ?? 0, streak: g.streak ?? 0, hw: g.hw || 0, hl: g.hl || 0, aw: g.aw || 0, al: g.al || 0 };
   };
   // the House's price on side a beating side b, and how likely the side priced at p really is to win. The home side
   // (the first listed; Kickball's second: it kicks last, as its game plays it) gets the Book's homeEdge (HA-2).
@@ -1080,8 +1080,8 @@ function league(key, list, tune, G, markets, [pf, pd]) {
   // two sides, never the same one. p: the price; win: the real chance. Each side's price on the ladder: the plain win
   // from the odds, the rest that far down by how often matches between them end that way. as: what a side's index is
   // called on its field entry.
-  const field = (rng, as, pair = null) => {
-    const a = pair ? list.find((x) => x.name === pair[0]) : rng.pick(list), b = pair ? list.find((x) => x.name === pair[1]) : rng.pick(list.filter((x) => x !== a)), p = price(a.name, b.name);
+  const field = (rng, as, pair = null, opt = {}) => {
+    const pool = G.members ?? list, a = pair ? list.find((x) => x.name === pair[0]) : rng.pick(pool), b = pair ? list.find((x) => x.name === pair[1]) : rng.pick(pool.filter((x) => x !== a)), p = price(a.name, b.name);
     const A = stats(a.name), B = stats(b.name), H = G.home ?? 0, note = (st, home) => (home ? tx('run.home-note', { w: st.hw, l: st.hl }) : tx('run.road-note', { w: st.aw, l: st.al }));
     const out = [{ name: a.name, [as]: list.indexOf(a), p, win: chance(p), home: H === 0, note: note(A, H === 0) }, { name: b.name, [as]: list.indexOf(b), p: 1 - p, win: 1 - chance(p), home: H === 1, note: note(B, H === 1) }];
     // the margin from what the House knows: the sides' lifetime records, how far form pulls, and whether either side's key
@@ -1089,11 +1089,15 @@ function league(key, list, tune, G, markets, [pf, pd]) {
     const fa = stats(a.name), fb = stats(b.name), kp = (n) => (G.id ? keyPlayers(G.id, n, 1)[0] : null);
     const ctx = { known: Math.min(fa.w + fa.l, fb.w + fb.l), swing: Math.min(1, (Math.abs(fa.form || 0) + Math.abs(fb.form || 0)) / 6), thin: !!G.id && [a.name, b.name].some((n) => (kp(n)?.gp ?? 0) < 3) }, vig = marginOf(ctx);
     // every price made up from the price alone (sport/lines.js, BK-11): no matches played to set them
-    const by = (m) => marketN(G.id, m) ?? 1, ch = LN.marketChances(G.id, p, markets, by), real = LN.marketChances(G.id, out[0].win, markets, by);
-    out.forEach((x, i) => { x.mk = Object.fromEntries(markets.map((m) => [m, offer(ch[i][m], real[i][m], m !== 'win', 2, { vig })])); });
+    // (GC-8 a league match: the win is in ninety minutes and the draw is a bet of its own, no 'in normal time'; the cup's
+    // as the ladder was)
+    const mks = opt.league ? [...new Set([...markets.filter((m) => m !== 'reg'), 'draw'])] : markets.filter((m) => m !== 'draw');
+    const by = (m) => marketN(G.id, m) ?? 1, ch = LN.marketChances(G.id, p, mks, by, opt), real = LN.marketChances(G.id, out[0].win, mks, by, opt);
+    out.forEach((x, i) => { x.mk = Object.fromEntries(mks.map((m) => [m, offer(ch[i][m], real[i][m], m !== 'win', 2, { vig })])); for (const m of markets) x.mk[m] ??= { p: 0, real: 0, pay: 0, label: '', off: true }; }); // (a bet this match does not take: off)
+    if (opt.league) { out[1].mk.draw = { ...out[1].mk.draw, off: true }; out.league = true; } // (the draw is one bet: on the first row)
     spreadMarket(G.id, p, vig).forEach((sp, i) => { out[i].mk.spread = sp; }); // (BK-10)
     if (G.id === 'gridiron') { const L = gridLine(A, B, vig); L.forEach((sp, i) => { out[i].mk.spread = sp; }); out.line = L.guess; } // (BK-25 Grid Iron: the House's own line, from what it knows, before a snap is played)
-    if (keeps(G.id)) { const T = seasonTable(G.id), at = (n) => { const x = T.find((y) => y.name === n) || {}; return { ...x, w: x.w || 0, l: x.l || 0, gf: x.gf || 0, ga: x.ga || 0, streak: x.streak || 0 }; };
+    if (keeps(G.id) && LINE_SCALE[G.id]) { const T = seasonTable(G.id), at = (n) => { const x = T.find((y) => y.name === n) || {}; return { ...x, w: x.w || 0, l: x.l || 0, gf: x.gf || 0, ga: x.ga || 0, streak: x.streak || 0 }; };
       // (H: which listed side is at home; gridLine gives the first listed the home runs, so for Kickball (the second at home) the sides go in turned round)
       const L = H === 1 ? gridLine(at(b.name), at(a.name), vig, G.id) : gridLine(at(a.name), at(b.name), vig, G.id), lines = H === 1 ? [L[1], L[0]] : L; lines.forEach((sp, i) => { out[i].mk.spread = sp; }); out.line = { ...L.guess, score: H === 1 ? [L.guess.score[1], L.guess.score[0]] : L.guess.score, margin: H === 1 ? -L.guess.margin : L.guess.margin }; } // (KS-2 a kept league's line: the House's guess from this season's table, both sides even)
     out.props = propMarkets(G.id, out, { [`${as}s`]: out.map((x) => x[as]) }, vig); // (BK-12)
@@ -1103,6 +1107,7 @@ function league(key, list, tune, G, markets, [pf, pd]) {
   const record = (names, score, winner, all = saved(), save = true) => {
     names.forEach((name, i) => {
       const g = all[name] || {}, base = list.find((x) => x.name === name) || {}, won = i === winner;
+      if (winner < 0) { g.d = (g.d || 0) + 1; g.gf = (g.gf || 0) + score[i]; g.ga = (g.ga || 0) + score[1 - i]; g.streak = 0; all[name] = g; return; } // (GC-8 a draw: neither won nor lost)
       g.w = (g.w || 0) + (won ? 1 : 0); g.l = (g.l || 0) + (won ? 0 : 1); g.gf = (g.gf || 0) + score[i]; g.ga = (g.ga || 0) + score[1 - i];
       if (i === (G.home ?? 0)) { g.hw = (g.hw || 0) + (won ? 1 : 0); g.hl = (g.hl || 0) + (won ? 0 : 1); } else { g.aw = (g.aw || 0) + (won ? 1 : 0); g.al = (g.al || 0) + (won ? 0 : 1); } // (HA-1)
       g.form = clamp((g.form ?? base.form ?? 0) + (won ? 1 : -1), -2, 2); g.streak = won ? Math.max(0, g.streak ?? 0) + 1 : Math.min(0, g.streak ?? 0) - 1; all[name] = g;
@@ -1115,7 +1120,7 @@ function league(key, list, tune, G, markets, [pf, pd]) {
   const day = (run, played = [], n = 0) => {
     if (!store()) return 0;
     const rng = new RNG(((run.seed >>> 0) + Math.imul(run.floor || 1, pf) + Math.imul(n + 1, pd)) >>> 0), all = saved();
-    const go = rng.shuffle(list.filter((x) => !played.includes(x.name))); if (go.length % 2) go.pop();
+    const go = rng.shuffle((G.members ?? list).filter((x) => !played.includes(x.name))); if (go.length % 2) go.pop();
     for (let i = 0; i < go.length; i += 2) {
       const [a, b] = [go[i].name, go[i + 1].name], p = chance(price(a, b)), m = G.play(rng.int(2 ** 31), [go[i], go[i + 1]].map((x, k) => ({ name: x.name, [G.as]: list.indexOf(x), p: k ? 1 - p : p })));
       record([a, b], m.score, m.winner, all, false); if (G.id) seasonGame(G.id, [a, b], m, [list.indexOf(go[i]), list.indexOf(go[i + 1])]);
@@ -1124,16 +1129,16 @@ function league(key, list, tune, G, markets, [pf, pd]) {
     return go.length / 2;
   };
   // SL-2 one game of the day played out where nobody bet on it (or before the Book opened): from a seed, never drawn
-  const playOne = (seed, names) => {
+  const playOne = (seed, names, opt = {}) => {
     if (!store()) return null; const go = names.map((n) => list.find((x) => x.name === n)), rng = new RNG(seed >>> 0), all = saved(), p = chance(price(names[0], names[1]));
-    const inner = rng.int(2 ** 31), fld = go.map((x, k) => ({ name: x.name, [G.as]: list.indexOf(x), p: k ? 1 - p : p })), m = G.play(inner, fld);
+    const inner = rng.int(2 ** 31), fld = go.map((x, k) => ({ name: x.name, [G.as]: list.indexOf(x), p: k ? 1 - p : p })), m = G.play(inner, fld, opt);
     last = { seed: inner, field: fld }; // (TV-23 what plays it again: SportNet's game pages and highlights)
     record(names, m.score, m.winner, all, false); if (G.id) seasonGame(G.id, names, m, go.map((x) => list.indexOf(x))); keep(all); return m;
   };
   let last = null;
-  return { stats, career: REC.career, price, chance, field, record, day, playOne, list, home: G.home ?? 0, get last() { return last; } };
+  return { stats, career: REC.career, price, chance, field, record, day, playOne, list, members: G.members ?? list, home: G.home ?? 0, get last() { return last; } };
 }
-const GLL = league('rollingparadise.clubs.v1', CLUBS, () => D.TUNING.globall, { id: 'globall', play: GL.script, as: 'club' }, GL.GL_MARKETS, [6271, 92821]);
+const GLL = league('rollingparadise.clubs.v1', CLUBS, () => D.TUNING.globall, { id: 'globall', play: (sd, f, o) => GL.script(sd, f, false, !!o?.league, !!o?.quick), as: 'club', members: HOME_CLUBS }, [...GL.GL_MARKETS, 'draw'], [6271, 92821]); // (CLUBS: every club, at home and abroad, by its index; members: the home league's)
 export const clubCareer = GLL.career, clubStats = GLL.stats, globallPrice = GLL.price, globallChance = GLL.chance, clubDay = GLL.day;
 export const clubRecord = (name) => { const st = clubStats(name); return [st.w, st.l]; };
 // a side's home and road records (HA-1), by sport: [home won, home lost, road won, road lost]
@@ -1239,20 +1244,21 @@ const gridField = (rng) => GIL.field(rng, 'team');
 const LEAGUES = { globall: () => GLL, kickball: () => KBL, dribblehoops: () => DHL, gridiron: () => GIL };
 export function gamesToday(sport, day) {
   const L = LEAGUES[sport]?.(), S = CAL.SEASONS[sport]; if (!L) return [];
-  if (S?.playoff && CAL.phaseOf(sport, day).phase === 'post') return playoffGames(sport, day); // (SL-6 the series still on)
+  if ((S?.playoff || S?.cup) && CAL.phaseOf(sport, day).phase === 'post') return playoffGames(sport, day); // (SL-6 the series still on)
   const n = CAL.gamesOn(sport, day); if (!n) return [];
-  const names = L.list.map((x) => x.name), wd = CAL.weekdayOf(day);
+  const names = L.members.map((x) => x.name), wd = CAL.weekdayOf(day);
   if (S.pairs === 'week') { const wk = new RNG(seedOf(sport, 'week', CAL.weekOf(day))).shuffle(names), pairs = []; for (let i = 0; i + 1 < wk.length; i += 2) pairs.push([wk[i], wk[i + 1]]); const from = S.perDay.slice(0, wd).reduce((a, x) => a + x, 0); return pairs.slice(from, from + n); }
   if (S.pairs === 'round') return roundOf(sport, day, names).slice(0, n);
+  if (S.pairs === 'weekround') { const ph = CAL.phaseOf(sport, day), from = S.perDay.slice(0, wd).reduce((a, x) => a + x, 0); return roundOf(sport, day, names, Math.floor(ph.day / CAL.WEEK_DAYS)).slice(from, from + n); } // (GC-6 a round a week, its matches over the week's days)
   const sh = new RNG(seedOf(sport, 'day', day)).shuffle(names), pairs = []; for (let i = 0; i + 1 < sh.length && pairs.length < n; i += 2) pairs.push([sh[i], sh[i + 1]]); return pairs;
 }
 // SL-3 a kept league's regular season as a round robin (the circle: one team fixed, the rest turned a place a day), so
 // every team plays every other in each turn of it (twenty-three days for twenty-four teams), home and away swapped
 // from one turn to the next; the season's order of teams drawn from its own seed, and the days past the last whole
 // turn (a hundred is four turns and eight days) the first days of a fifth
-function roundOf(sport, day, names) {
-  const ph = CAL.phaseOf(sport, day), t = new RNG(seedOf(sport, 'round', ph.season)).shuffle(names), N = t.length - (t.length % 2), R = N - 1;
-  const turn = Math.floor(ph.day / R), r = ph.day % R, ring = t.slice(1, N), at = (i) => ring[(((i + r) % R) + R) % R], pairs = [];
+function roundOf(sport, day, names, k = null, tag = null) {
+  const ph = CAL.phaseOf(sport, day), t = new RNG(tag == null ? seedOf(sport, 'round', ph.season) : seedOf(sport, 'round', ph.season, tag)).shuffle(names), N = t.length - (t.length % 2), R = N - 1, at0 = k ?? ph.day; // (k: the round, where it is not the day's)
+  const turn = Math.floor(at0 / R), r = at0 % R, ring = t.slice(1, N), at = (i) => ring[(((i + r) % R) + R) % R], pairs = [];
   for (let i = 0; i < N / 2; i++) { let a = i ? at(i - 1) : t[0], b = at(R - 1 - i); if (i === 0 && r % 2) [a, b] = [b, a]; if ((turn + i) % 2) [a, b] = [b, a]; pairs.push([a, b]); }
   return pairs;
 }
@@ -1265,7 +1271,9 @@ function roundOf(sport, day, names) {
 // season goes into the annals when it is over (its table, its playoffs, its champion, its leaders), and the next starts
 // from nothing.
 const SEASON_STORE = (sport) => `rollingparadise.league.${sport}.v1`, ANNALS_KEY = 'rollingparadise.annals.v1';
-const keeps = (sport) => !!CAL.SEASONS[sport]?.playoff;
+const keeps = (sport) => !!(CAL.SEASONS[sport]?.playoff || CAL.SEASONS[sport]?.cup);
+// GC-8 a game of a league with a cup in its season (not the cup's): it can be drawn
+export const leagueGameOn = (sport, day) => day != null && !!CAL.SEASONS[sport]?.cup && CAL.phaseOf(sport, day).phase === 'season';
 const readJSON = (k, d) => { try { return JSON.parse(store()?.getItem(k) || 'null') ?? d; } catch { return d; } };
 const writeJSON = (k, v) => { try { store()?.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } };
 export const annals = (sport) => readJSON(ANNALS_KEY, {})[sport] || [];
@@ -1294,22 +1302,28 @@ export function renameTeam(sport, was, now) {
 function noteResult(sport, day, j, pair, score, winner) {
   if (!keeps(sport) || !store()) return; const ph = CAL.phaseOf(sport, day); if (!ph.on) return;
   const st = seasonState(sport, ph.season); st.games[`${day}:${j}`] = { p: pair, s: score, w: winner }; writeJSON(SEASON_STORE(sport), st);
-  if (ph.phase === 'post') { const b = bracketOf(sport, st); if (b?.champion && !annals(sport).some((a) => a.season === st.season)) toAnnals(sport, st); } // (the final out: into the annals at once)
+  if (ph.phase === 'post') { const b = postOf(sport, st); if (b?.champion && !annals(sport).some((a) => a.season === st.season)) toAnnals(sport, st); } // (the final out: into the annals at once)
 }
 // (a kept league's season opened (the last put away) before a game of the day is played, so its numbers start clean)
 const opened = (sport, day) => { if (keeps(sport) && store()) { const ph = CAL.phaseOf(sport, day); if (ph.on) seasonState(sport, ph.season); } };
 const played = (sport, day, j) => { const st = readJSON(SEASON_STORE(sport), null), ph = CAL.phaseOf(sport, day); return !!(st && st.season === ph.season && st.games[`${day}:${j}`]); };
 // SL-5 the table: every team's record from this season's regular games (won, lost, runs for and against, home and road,
 // the streak, the last ten), best first by winning share, then the run difference, then the name
-export function seasonTable(sport, seasonNo = null, st = null) {
+export function seasonTable(sport, seasonNo = null, st = null, members = null) {
   const L = LEAGUES[sport]?.(); if (!L) return [];
-  st ||= readJSON(SEASON_STORE(sport), null); if (!st || (seasonNo != null && st.season !== seasonNo)) return L.list.map((x) => ({ name: x.name, w: 0, l: 0, gf: 0, ga: 0, hw: 0, hl: 0, aw: 0, al: 0, streak: 0, last: [] }));
-  const T = Object.fromEntries(L.list.map((x) => [x.name, { name: x.name, w: 0, l: 0, gf: 0, ga: 0, hw: 0, hl: 0, aw: 0, al: 0, streak: 0, last: [] }])), home = L.home ?? 0;
-  const keys = Object.keys(st.games).map((k) => k.split(':').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  for (const [d, j] of keys) { if (CAL.phaseOf(sport, d).phase !== 'season') continue; const g = st.games[`${d}:${j}`];
-    g.p.forEach((name, i) => { const x = T[name]; if (!x) return; const won = g.w === i; x[won ? 'w' : 'l']++; x.gf += g.s[i]; x.ga += g.s[1 - i]; if (i === home) x[won ? 'hw' : 'hl']++; else x[won ? 'aw' : 'al']++;
+  const M = members ?? L.members, blank = (x) => ({ name: x.name, w: 0, l: 0, d: 0, pts: 0, gf: 0, ga: 0, hw: 0, hl: 0, aw: 0, al: 0, streak: 0, last: [] });
+  st ||= readJSON(SEASON_STORE(sport), null); if (!st || (seasonNo != null && st.season !== seasonNo)) return M.map(blank);
+  const games = members ? st.abroad?.[M[0]?.league] || {} : st.games; // (a league abroad: its own games, GC-5)
+  const T = Object.fromEntries(M.map((x) => [x.name, blank(x)])), home = L.home ?? 0;
+  const keys = Object.keys(games).map((k) => k.split(':').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  for (const [d, j] of keys) { if (CAL.phaseOf(sport, d).phase !== 'season') continue; const g = games[`${d}:${j}`];
+    g.p.forEach((name, i) => { const x = T[name]; if (!x) return; x.gf += g.s[i]; x.ga += g.s[1 - i];
+      if (g.w < 0) { x.d++; x.pts += 1; x.streak = 0; x.last.push(0.5); if (x.last.length > 10) x.last.shift(); return; } // (GC-7 a draw: a point each)
+      const won = g.w === i; x[won ? 'w' : 'l']++; x.pts += won ? 3 : 0; if (i === home) x[won ? 'hw' : 'hl']++; else x[won ? 'aw' : 'al']++;
       x.streak = won ? Math.max(0, x.streak) + 1 : Math.min(0, x.streak) - 1; x.last.push(won ? 1 : 0); if (x.last.length > 10) x.last.shift(); }); }
-  return Object.values(T).sort((a, b) => (b.w / Math.max(1, b.w + b.l)) - (a.w / Math.max(1, a.w + a.l)) || (b.gf - b.ga) - (a.gf - a.ga) || a.name.localeCompare(b.name));
+  // (GC-7 a league that can draw goes by points, then goal difference, then goals scored; the others by winning share)
+  const byPts = !!CAL.SEASONS[sport]?.cup;
+  return Object.values(T).sort((a, b) => (byPts ? b.pts - a.pts : (b.w / Math.max(1, b.w + b.l)) - (a.w / Math.max(1, a.w + a.l))) || (b.gf - b.ga) - (a.gf - a.ga) || (byPts ? b.gf - a.gf : 0) || a.name.localeCompare(b.name));
 }
 // SL-6 the bracket, once the regular season is played out: each round's series ({ hi, lo, wins: [hi's, lo's], winner }),
 // and the champion. Round r is played on the playoffs' days from the sum of the rounds before it, one game a day a series
@@ -1331,10 +1345,61 @@ export function bracketOf(sport, st = readJSON(SEASON_STORE(sport), null)) {
   const last = rounds.at(-1), champion = last && last.series.length === 1 && last.series[0].winner && rounds.length === S.playoff.bestOf.length ? last.series[0].winner : null;
   return { seeds, rounds, champion };
 }
+// ---------- GC-5 … GC-10 Globall's leagues abroad and the cup (10 December) ----------
+// The three leagues abroad play their seasons alongside the home league's, a round a week, every match played out from
+// its seed (quick: nobody watches them) as the day begins; their games are kept with the home league's season
+// (st.abroad[league]['day:j']). After the season, the cup: each league's top two; the quarter-finals on the cup's first
+// day (each league's winner at home to the next league's runner-up), the semi-finals a week on, the final a week after.
+const ABROAD = [1, 2, 3];
+export const postOf = (sport, st) => (CAL.SEASONS[sport]?.cup ? cupOf(sport, st) : bracketOf(sport, st));
+const perWeek = (sport) => CAL.SEASONS[sport].perDay.reduce((a, x) => a + x, 0);
+// a league abroad's games on a day (its round that week, as the home league's)
+function abroadToday(sport, k, day) {
+  const S = CAL.SEASONS[sport], ph = CAL.phaseOf(sport, day); if (!S?.cup || ph.phase !== 'season') return [];
+  const n = S.perDay[CAL.weekdayOf(day)] ?? 0, from = S.perDay.slice(0, CAL.weekdayOf(day)).reduce((a, x) => a + x, 0);
+  return roundOf(sport, day, leagueClubs(k).map((c) => c.name), Math.floor(ph.day / CAL.WEEK_DAYS), k).slice(from, from + n);
+}
+function playAbroad(sport, day) {
+  if (!CAL.SEASONS[sport]?.cup || !store()) return 0; const ph = CAL.phaseOf(sport, day); if (ph.phase !== 'season') return 0;
+  const st = seasonState(sport, ph.season); let n = 0;
+  for (const k of ABROAD) abroadToday(sport, k, day).forEach((pair, j) => {
+    const A = (st.abroad ||= {})[k] ||= {}; if (A[`${day}:${j}`]) return;
+    const ix = pair.map((nm) => CLUBS.findIndex((c) => c.name === nm)), m = GL.script(seedOf(sport, 'abroad', k, day, j, ...pair), ix.map((club, i) => ({ name: pair[i], club, p: 0.5 })), false, true, true);
+    A[`${day}:${j}`] = { p: pair, s: m.score, w: m.winner }; n++;
+  });
+  if (n) writeJSON(SEASON_STORE(sport), st);
+  return n;
+}
+export function cupOf(sport, st = readJSON(SEASON_STORE(sport), null)) {
+  const S = CAL.SEASONS[sport]; if (!S?.cup || !st) return null;
+  const isReg = (k) => CAL.phaseOf(sport, +k.split(':')[0]).phase === 'season', need = S.weeks * perWeek(sport);
+  if (Object.keys(st.games).filter(isReg).length < need || ABROAD.some((k) => Object.keys(st.abroad?.[k] || {}).filter(isReg).length < need)) return null; // (not until every league's season is in)
+  const tables = [seasonTable(sport, st.season, st), ...ABROAD.map((k) => seasonTable(sport, st.season, st, leagueClubs(k)))], W = tables.map((t) => t[0].name), R = tables.map((t) => t[1].name);
+  const start = CAL.seasonStart(sport, st.season) + S.weeks * CAL.WEEK_DAYS, rounds = [];
+  const result = (day, a, b) => { const g = Object.entries(st.games).find(([k, v]) => +k.split(':')[0] === day && v.p.includes(a) && v.p.includes(b)); return g ? { s: g[1].p[0] === a ? g[1].s : [g[1].s[1], g[1].s[0]], winner: g[1].p[g[1].w] ?? null } : null; };
+  let ties = W.map((w, k) => ({ a: w, b: R[(k + 1) % W.length] }));
+  for (let r = 0; r < 3; r++) {
+    const day = start + r * CAL.WEEK_DAYS; ties.forEach((x) => { if (!x.a || !x.b) return; const g = result(day, x.a, x.b); if (g) { x.s = g.s; x.winner = g.winner; } });
+    rounds.push({ day, ties }); const won = ties.map((x) => x.winner ?? null); if (won.length < 2) break;
+    ties = []; for (let i = 0; i + 1 < won.length; i += 2) ties.push({ a: won[i], b: won[i + 1] });
+  }
+  const fin = rounds.at(-1).ties.length === 1 ? rounds.at(-1).ties[0] : null;
+  return { leagues: tables.map((t) => t.slice(0, 2).map((x) => x.name)), rounds, champion: fin?.winner ?? null, runnerUp: fin?.winner ? (fin.winner === fin.a ? fin.b : fin.a) : null };
+}
+// GC-9 into the annals: each league's table and champion, the cup and its winner
+function cupAnnals(sport, st, all, list) {
+  const tab = seasonTable(sport, st.season, st), c = cupOf(sport, st), sea = season()[sport] || {}, players = Object.entries(sea).flatMap(([team, P]) => Object.entries(P).map(([name, x]) => ({ name, team, ...x })));
+  const lead = (k) => { const best = players.filter((x) => (x[k] || 0) > 0).sort((a, b) => (b[k] || 0) - (a[k] || 0))[0]; return best ? { name: best.name, team: best.team, n: best[k] } : null; };
+  const row = ({ name, w, d, l, gf, ga, pts }) => ({ name, w, d, l, gf, ga, pts });
+  list.push({ season: st.season, table: tab.map(row), champion: tab[0]?.name ?? null, runnerUp: tab[1]?.name ?? null, abroad: ABROAD.map((k) => ({ league: k, champion: seasonTable(sport, st.season, st, leagueClubs(k))[0]?.name ?? null })),
+    cup: c ? { winner: c.champion, runnerUp: c.runnerUp, rounds: c.rounds.map((r) => r.ties.map(({ a, b, s, winner }) => ({ a, b, s, winner }))) } : null, leaders: { goals: lead('goals'), assists: lead('assists') } });
+  writeJSON(ANNALS_KEY, all);
+}
 // the playoffs' games on a day: each series still on in the round that day falls in (the lower seed listed first, the
 // better seed at home: Kickball's home side is the second)
 function playoffGames(sport, day) {
   const ph = CAL.phaseOf(sport, day), st = readJSON(SEASON_STORE(sport), null); if (!st || st.season !== ph.season) return [];
+  if (CAL.SEASONS[sport]?.cup) { const c = cupOf(sport, st), r = c?.rounds.find((x) => x.day === day); return r ? r.ties.filter((x) => x.a && x.b).map((x) => [x.a, x.b]) : []; } // (GC-9 the cup's ties that day)
   const b = bracketOf(sport, st); if (!b) return [];
   const r = b.rounds.find((x) => ph.day >= x.from && ph.day < x.from + x.best); if (!r) return [];
   const today = Object.entries(st.games).filter(([k]) => +k.split(':')[0] === day).map(([, v]) => v);
@@ -1343,6 +1408,7 @@ function playoffGames(sport, day) {
 // SL-7 into the annals: a season's table, its playoffs, its champion, and its leaders (from the players' numbers)
 function toAnnals(sport, st) {
   const all = readJSON(ANNALS_KEY, {}), list = (all[sport] ||= []); if (list.some((a) => a.season === st.season)) return;
+  if (CAL.SEASONS[sport]?.cup) return cupAnnals(sport, st, all, list);
   const tab = seasonTable(sport, st.season, st), b = bracketOf(sport, st), sea = season()[sport] || {}, players = Object.entries(sea).flatMap(([team, P]) => Object.entries(P).map(([name, x]) => ({ name, team, ...x })));
   const lead = (k, min = 0) => { const best = players.filter((x) => (x[k] || 0) > min).sort((a, c) => (c[k] || 0) - (a[k] || 0))[0]; return best ? { name: best.name, team: best.team, n: best[k] } : null; };
   list.push({ season: st.season, table: tab.map(({ name, w, l, gf, ga }) => ({ name, w, l, gf, ga })), champion: b?.champion ?? null, runnerUp: b?.champion ? b.rounds.at(-1).series[0][b.rounds.at(-1).series[0].winner === b.rounds.at(-1).series[0].hi ? 'lo' : 'hi'] : null,
@@ -1353,11 +1419,12 @@ function toAnnals(sport, st) {
 // the table and the bracket are whole before today's games are drawn up
 export function catchUp(sport, today) {
   if (!keeps(sport) || !store()) return 0; const ph = CAL.phaseOf(sport, today), from = Math.max(CAL.seasonStart(sport, ph.season), today - CAL.yearOf(sport)); let n = 0;
-  for (let d = from; d < today; d++) gamesToday(sport, d).forEach((pair, j) => { if (played(sport, d, j)) return; if (playKept(sport, d, j, pair, gameSeed(d, { sport, j, pair }))) n++; });
+  for (let d = from; d < today; d++) { n += playAbroad(sport, d); gamesToday(sport, d).forEach((pair, j) => { if (played(sport, d, j)) return; if (playKept(sport, d, j, pair, gameSeed(d, { sport, j, pair }))) n++; }); }
+  n += playAbroad(sport, today); // (GC-5 the leagues abroad: all of today's as the day begins)
   return n;
 }
 // where a kept league stands on a day, for the screens: { phase, season, week, day, table, bracket }
-export function leagueNow(sport, day) { const ph = CAL.phaseOf(sport, day); return { ...ph, table: seasonTable(sport, ph.season), bracket: ph.phase === 'post' || ph.phase === 'off' ? bracketOf(sport) : null }; }
+export function leagueNow(sport, day) { const ph = CAL.phaseOf(sport, day); return { ...ph, table: seasonTable(sport, ph.season), bracket: ph.phase === 'post' || ph.phase === 'off' ? postOf(sport) : null, cup: ph.phase === 'post' || ph.phase === 'off' ? cupOf(sport) : null, abroad: CAL.SEASONS[sport]?.cup ? [1, 2, 3].map((k) => seasonTable(sport, ph.season, null, leagueClubs(k))) : null }; } // (GC-9 the cup, GC-5 the leagues abroad)
 // a team's record this season ([won, lost]) in a kept league
 export const seasonRecord = (sport, name) => { const x = seasonTable(sport).find((t) => t.name === name); return x ? [x.w, x.l] : [0, 0]; };
 // the day's games: [{ sport, pair, early, j }] (j: its place in the league's day)
@@ -1369,7 +1436,7 @@ const gameSeed = (day, g) => seedOf(g.sport, day, g.j, ...g.pair);
 // a game of a league's day played (nobody's bet on it): its season opened, the game played from its seed, counted for a
 // kept league's season, and into SportNet's ledger with what plays it again (TV-23)
 function playKept(sport, day, j, pair, seed) {
-  opened(sport, day); netAt = day; const L = LEAGUES[sport](), m = L.playOne(seed, pair); netAt = null;
+  opened(sport, day); netAt = day; const L = LEAGUES[sport](), m = L.playOne(seed, pair, { league: leagueGameOn(sport, day), quick: true }); netAt = null;
   if (m) { noteResult(sport, day, j, pair, m.score, m.winner); netGame(sport, day, j, pair, m, { k: 'L', seed: L.last?.seed, f: L.last?.field }); }
   return m;
 }
@@ -1582,7 +1649,7 @@ const TV_GAMES = {
   },
   fastcar: (seed, ev) => ({ kind: 'fastcar', ...FC.script(seed, ev.field.map((x) => DRIVERS[x.driver].aggr), ev.track) }),
   // (kept in the run without its plays: the screen has them from the one playing, played.js)
-  globall: (seed, ev) => { const { ev: _plays, ...m } = GL.script(seed, ev.field, true); return { kind: 'globall', ...m, records: ev.field.map((x) => clubRecord(x.name)), forms: ev.field.map((x) => clubStats(x.name).form), seasons: ev.field.map((x) => clubSeason(x.name)) }; },
+  globall: (seed, ev) => { const { ev: _plays, ...m } = GL.script(seed, ev.field, true, leagueGameOn('globall', ev.slate?.day)); return { kind: 'globall', ...m, records: ev.field.map((x) => clubRecord(x.name)), forms: ev.field.map((x) => clubStats(x.name).form), seasons: ev.field.map((x) => clubSeason(x.name)) }; },
   kickball: (seed, ev) => { const { ev: _plays, ...m } = KB.script(seed, ev.field, true); return { kind: 'kickball', ...m, records: ev.field.map((x) => teamRecord(x.name)), forms: ev.field.map((x) => teamStats(x.name).form) }; },
   dribblehoops: (seed, ev) => { const { ev: _plays, ...m } = DH.script(seed, ev.field, false, true); return { kind: 'dribblehoops', ...m, records: ev.field.map((x) => hoopRecord(x.name)), forms: ev.field.map((x) => hoopStats(x.name).form) }; },
   gridiron: (seed, ev) => { gridToday(); const { ev: _plays, ...m } = gridLog(GI.script(seed, ev.field, false, true), ev.field, false); return { kind: 'gridiron', ...m, season: GY.seasonOn(), records: ev.field.map((x) => gridRecord(x.name)), streaks: ev.field.map((x) => gridStats(x.name).streak) }; }, // (football speaks of records and streaks, never form)
@@ -1744,7 +1811,7 @@ export function finishGame(run, ev) {
   if (ev.sport === 'beast' && ev.match) { ev.card.races.forEach((c, k) => recordBeasts(c.runners, ev.match.races[k].order)); beastDay(run, ev.card, ev.key); } // (every race on the card counts, and the undercard is run too)
   if (ev.slate) opened(ev.sport, ev.slate.day);
   if (['globall', 'kickball', 'dribblehoops'].includes(ev.sport) && ev.match) seasonGame(ev.sport, ev.field.map((x) => x.name), ev.match, ev.field.map((x) => x.club ?? x.team)); // (ST-7)
-  if (ev.sport === 'globall' && ev.match) { recordClubs(ev.field.map((x) => x.name), ev.match.score, winner); }
+  if (ev.sport === 'globall' && ev.match) { recordClubs(ev.field.map((x) => x.name), ev.match.score, winner); if (ev.slate && !played('globall', ev.slate.day, ev.slate.j)) noteResult('globall', ev.slate.day, ev.slate.j, ev.field.map((x) => x.name), ev.match.score, winner); }
   if (ev.sport === 'kickball' && ev.match) { KBL.record(ev.field.map((x) => x.name), ev.match.score, winner); if (ev.slate && !played('kickball', ev.slate.day, ev.slate.j)) noteResult('kickball', ev.slate.day, ev.slate.j, ev.field.map((x) => x.name), ev.match.score, winner); } // (SL-5 a slate game watched or bet on counts for the season)
   if (ev.sport === 'dribblehoops' && ev.match) { DHL.record(ev.field.map((x) => x.name), ev.match.score, winner); }
   if (ev.sport === 'gridiron' && ev.match) { GIL.record(ev.field.map((x) => x.name), ev.match.score, winner); if (ev.match.season != null) GSV.settle(ev.match.season, ev.match.seed, ev.field.map((x) => x.team)); }
@@ -1828,7 +1895,7 @@ export const propName = (ev, pr, pick) => (pr ? tx(pick === 0 ? 'run.prop.over' 
 // and form. A side's or the game's prop: each side's count per game (its history and this season, BK-14) and the
 // league's average side. A player's prop: their line per game at what their position is judged by, against the
 // league's average at that position, and how many games this season it rests on. → null (a race: its own hover)
-const LEAGUE_STATS = { globall: [CLUBS, (n) => clubStats(n)], kickball: [TEAMS, (n) => teamStats(n)], dribblehoops: [HOOPS, (n) => hoopStats(n)], gridiron: [GRID, (n) => gridStats(n)] };
+const LEAGUE_STATS = { globall: [HOME_CLUBS, (n) => clubStats(n)], kickball: [TEAMS, (n) => teamStats(n)], dribblehoops: [HOOPS, (n) => hoopStats(n)], gridiron: [GRID, (n) => gridStats(n)] };
 export function standings(sport, names = null) {
   if (sport === 'packing') { const list = names ? [...new Set(names.flatMap((n) => { const p = D.PACKERS.find((x) => x.name === n); return p ? [p, ...D.rivalsOf(p)] : []; }))] : D.PACKERS;
     return list.map((p) => { const st = packerStats(p.name); return { name: p.name, w: st.w, l: st.l, form: st.s }; }).sort((a, b) => b.w - b.l - (a.w - a.l) || b.w - a.w); }

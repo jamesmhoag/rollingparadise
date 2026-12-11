@@ -3,7 +3,7 @@
 // Book: they are for collecting. The collection is kept in this browser across runs, like the leagues' records.
 // A card: { id, sport, name, team, num, animal, kit, kind (Beast Racing: the runner's kind), rank (1 … PER) }.
 import { RNG } from './util.js';
-import { CLUBS } from './content/clubs.js';
+import { HOME_CLUBS } from './content/clubs.js';
 import { TEAMS } from './content/teams.js';
 import { HOOPS } from './content/hoopteams.js';
 import { GRID } from './content/gridteams.js';
@@ -21,7 +21,7 @@ export const collection = () => { if (mem) return mem; try { mem = JSON.parse(st
 const save = () => { try { store()?.setItem(KEY, JSON.stringify(collection())); } catch { /* storage unavailable */ } };
 export const resetCollection = () => { mem = { sets: {}, have: {} }; save(); };
 
-const LEAGUES = { globall: CLUBS, kickball: TEAMS, dribblehoops: HOOPS, gridiron: GRID };
+const LEAGUES = { globall: HOME_CLUBS, kickball: TEAMS, dribblehoops: HOOPS, gridiron: GRID };
 // a player's standing before the season has a line for them: how good they are by their numbers (the same for every set)
 const RATE = { globall: (p) => (p.pos === 'FW' ? 3 : p.pos === 'MF' ? 2 : p.pos === 'GK' ? 1.5 : 1), kickball: (p) => (p.pow || 0) * 2 + (p.spd || 0) + (p.arm || 0),
   dribblehoops: (p) => (p.close || 0) + (p.mid || 0) + (p.three || 0) + (p.pass || 0) + (p.reb || 0), gridiron: (p) => (p.spd || 0) + (p.str || 0) + (p.agi || 0) + (p.pos === 'QB' ? 1 : 0) };

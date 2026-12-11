@@ -26,7 +26,7 @@ const named = (k) => !t(k).startsWith(k.split('.')[0] + '.');
 
 // GL-0: Xoccer is Globall, with its bets on the board
 ok(D.SPORTS.some((s) => s.id === 'globall' && s.name === 'Globall') && !D.SPORTS.some((s) => /xoccer/i.test(s.id + s.name)), 'GL-0 Xoccer is renamed Globall');
-ok(R.tvGame('globall') && R.marketsOf('globall').join() === 'win,reg,by2,spread' && ['reg', 'by2'].every((m) => named(`floor.col.${m}`) && named(`run.market.${m}`)), 'GL-0 Globall plays on the TV, with its three bets named, and the spread (docs/BOOK.md BK-10)');
+ok(R.tvGame('globall') && R.marketsOf('globall').join() === 'win,reg,by2,draw,spread' && ['reg', 'by2', 'draw'].every((m) => named(`floor.col.${m}`) && named(`run.market.${m}`)), 'GL-0 Globall plays on the TV, with its three bets named, and the spread (docs/BOOK.md BK-10)');
 
 // GF-2, GR-12: from a side four targets, from the centre all six
 ok(G.ANGLES.length === 5 && G.targetsFrom(0.3).length === 4 && G.targetsFrom(0.7).length === 4 && G.targetsFrom(0.5).length === 6, 'GR-12 four targets from left or right, six from the centre');
@@ -57,7 +57,7 @@ ok(G.formationsOf([{ club: 2 }, { club: 7 }]).join() === `${CLUBS[2].formation},
   ok(new Set(L.trait.slice(1).map((tr) => tr.lag.toFixed(3))).size >= 9 && L.trait.slice(1).every((tr) => tr.lag >= 0 && tr.lag <= 0.6 && tr.roam > 0), 'GP-7 each player has their own reaction time and wander'); }
 
 // GC-1, GC-2: the clubs
-ok(CLUBS.length === 12 && new Set(CLUBS.map((c) => c.name)).size === 12 && new Set(CLUBS.map((c) => c.code)).size === 12, 'GC-1 twelve clubs, each its own name and code');
+ok(CLUBS.length === 64 && CLUBS.filter((c) => c.league === 0).length === 16 && [1, 2, 3].every((k) => CLUBS.filter((c) => c.league === k).length === 16) && new Set(CLUBS.map((c) => c.name)).size === 64 && new Set(CLUBS.map((c) => c.code)).size === 64, 'GC-1, GC-5 sixty-four clubs in four leagues of sixteen, each its own name and code');
 for (const c of CLUBS) {
   const xi = c.squad.slice(0, 11), bench = c.squad.slice(11), [nd, nm] = c.formation.split('-').map(Number), placeOf = (i) => (i === 0 ? 'GK' : i <= nd ? 'DF' : i <= nd + nm ? 'MF' : 'FW');
   ok(xi.length === 11 && c.squad.every((p) => p.name.length <= 10 && ANIMALS.includes(p.animal)) && new Set(c.squad.map((p) => p.num)).size === c.squad.length && new Set(c.squad.map((p) => p.name)).size === c.squad.length && xi.every((p, i) => p.pos === placeOf(i)), `GC-1 ${c.name}: a squad of eleven, numbered, each an animal, each in his place`);

@@ -336,7 +336,30 @@ everything a football broadcast would show that is not named below too.
 | GC-8 | **A league match can be drawn**: ninety minutes and stoppage time, no extra time or penalties. The Book's match bet has three outcomes (home, draw, away). | Auto · Game |
 | GC-9 | **The cup**: after the season, the top two of each league go to an eight-club knockout across the countries: quarter-finals (each league's winner drawn against a runner-up from another league), semi-finals and a final, each one match with extra time and penalties if level. A champion of each league and a cup winner, kept in the annals. | Auto |
 | GC-10 | **The offseason** after the cup. | Auto |
-| SL-5 | **Offseasons staggered**: across every sport with a season, no more than two sports are off in any week of the year. Checked over several years of the calendar. | Auto |
+| SL-10 | **Offseasons staggered**: across every sport with a season, no more than two sports are off in any week of the year. Checked over several years of the calendar. | Auto |
+
+### Stage 13 as built
+
+- **The year** (SL-10, `content/calendar.js`): every league now keeps one year of 36 weeks (180 runs), each season at
+  its own place in it. Grid Iron (14 weeks) and Kickball (20, then its 3 of playoffs) open the year; Globall's 30 weeks
+  start in the fourth week, then its cup's 3; DribbleHoops' 18 start in the 24th week and run into the next year. Off
+  per week: Globall alone (weeks 1–3), nobody (4–5), DribbleHoops (6–14), DribbleHoops and Grid Iron (15–23), Kickball
+  and Grid Iron (24–36). A browser's first run is still Kickball's first day; Globall's season starts on its 16th.
+- **The clubs** (GC-5, `content/clubs.js`, `content/abroad.js`): the home league's 16 (the twelve and Velvet Croupiers,
+  Neon Jackpots, Harbor Dealers, Copper Chips) and three countries abroad: **Vellmark** (Vellmark Premier: Ostrand
+  Ravens, Kelby Anchors …), **Corazón** (Liga Corazón: Atlético Valdera, Deportivo San Telmo …) and **Tessaly**
+  (Tessaly Serie: Aurenza Calcio, Belmonte Lupi …), each country with its own naming, players' names, kits and
+  formations. All 64 are `CLUBS` (by index); the Book, SportNet, the athletes and the logo maker list the home 16.
+- **The season** (GC-6, GC-7): a double round robin, one round a week (eight matches over the week's five days: one,
+  two, two, two, one); the table by points, then goal difference, then goals scored, then the name (the points between
+  the clubs level are not yet a tie-break). The leagues abroad play theirs alongside, every match played out from its
+  seed as the day begins (quick: without keeping where everyone stood), about three seconds of play a day.
+- **The Book** (GC-8): a league match's bets are the win in ninety minutes, the draw (on the first row) and the win
+  by two; the cup's are the ladder as before. The three chances come from the price's margin (sport/lines.js).
+- **The cup** (GC-9): the quarter-finals on the cup's first day (each league's winner at home to the next league's
+  runner-up: home against Vellmark's, Vellmark's against Corazón's …), the semi-finals a week on, the final a week
+  after; every tie one match, extra time and penalties if level. The annals keep each league's champion, the table,
+  the cup's rounds and winner, and the leading scorers.
 
 ## Interpretations to confirm
 

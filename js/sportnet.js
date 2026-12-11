@@ -9,7 +9,7 @@
 import * as R from './run.js';
 import * as D from './data.js';
 import * as CAL from './content/calendar.js';
-import { CLUBS } from './content/clubs.js';
+import { HOME_CLUBS } from './content/clubs.js';
 import { TEAMS } from './content/teams.js';
 import { HOOPS } from './content/hoopteams.js';
 import { GRID } from './content/gridteams.js';
@@ -24,7 +24,7 @@ import { avgStr, ipStr } from './sport/form.js';
 // the network's sports, in the order its tabs list them
 export const NET_SPORTS = ['gridiron', 'kickball', 'globall', 'dribblehoops', 'fastcar', 'beast', 'packing'];
 export const TEAM = new Set(CAL.TEAM_SPORTS);
-const LIST = { globall: CLUBS, kickball: TEAMS, dribblehoops: HOOPS, gridiron: GRID };
+const LIST = { globall: HOME_CLUBS, kickball: TEAMS, dribblehoops: HOOPS, gridiron: GRID };
 export const sportOf = (id) => D.SPORTS.find((s) => s.id === id) || { id, name: id };
 export const teamsOf = (sport) => LIST[sport] || [];
 export const teamNamed = (sport, name) => teamsOf(sport).find((x) => x.name === name) || null;

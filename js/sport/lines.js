@@ -39,12 +39,15 @@ const atLeast = (mu, sd, n) => 1 - Phi((n - 0.5 - mu) / sd);
 
 // Each side's chance of landing each of a sport's bets, from the first side's chance p: [{ market: chance }, { … }].
 // by(market) → the margin a margin bet needs (run.js marketN)
-export function marketChances(sport, p, markets, by = () => 1) {
+export function marketChances(sport, p, markets, by = () => 1, opt = {}) {
   const L = LINES[sport], { mu, sd } = marginOf(sport, p), win = [p, 1 - p];
+  // (GC-8 a league match that can be drawn: each side's win is its margin of one or more, the draw the rest)
+  const w90 = [atLeast(mu, sd, 1), atLeast(-mu, sd, 1)], draw = Math.max(0, 1 - w90[0] - w90[1]);
   return [0, 1].map((i) => {
     const m = i ? -mu : mu, out = {};
     for (const k of markets) {
-      if (k === 'win') out[k] = win[i];
+      if (k === 'win') out[k] = opt.league ? w90[i] : win[i];
+      else if (k === 'draw') out[k] = draw;
       else if (k === 'reg') out[k] = win[i] * L.reg;
       else if (k === 'finish' || /^r\d$/.test(k)) { const f = Math.min(0.9, Math.max(0.15, L.finish + L.finishLean * (win[i] - 0.5))); out[k] = k === 'finish' ? win[i] * f : win[i] * f * L.rounds[Number(k.slice(1)) - 1]; }
       else out[k] = L.tail ? win[i] * tailOf(L, win[i], by(k)) : Math.min(win[i], atLeast(m, sd, by(k))); // (to win by n or more: never likelier than to win)
