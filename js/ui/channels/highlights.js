@@ -828,6 +828,7 @@ function resultLine(rec, g, fit = Infinity) {
   const st = g.recap.story, long = g.names, list = CODES[rec.sport], codes = list && (rec.who?.clubs || rec.who?.teams || []).map((i) => list[i % list.length].code);
   const n = codes && line(long).length > fit ? codes : long;
   function line(x) { if (st.end === 'pin' || st.end === 'sub') return t(`tv.hl.result.${st.end}`, { w: x[st.winner] ?? '', l: x[st.loser] ?? '' });
+    if (st.tie) return t('tv.hl.result.tie', { w: x[0] ?? '', l: x[1] ?? '', score: `${st.score[0]}-${st.score[1]}` }); // (GR-19a)
     return RACES.has(rec.sport) ? t('tv.hl.result.race', { w: x[st.winner] ?? '' }) : t('tv.hl.result', { w: x[st.winner] ?? '', l: x[st.loser] ?? '', score: `${st.score[st.winner]}-${st.score[st.loser]}` }); }
   return line(n);
 }
@@ -845,6 +846,7 @@ function flagOf(g) { for (const tag of ['nohitter', 'walkoff', 'grandslam', 'pho
 // the story's words: who won, who lost, by how much, from how far down
 function storyLine(st, n, sport) {
   const unit = t(`tv.hl.unit.${sport}`, { n: st.down ?? 0 });
+  if (st.tie) return { w: n[0] ?? '', l: n[1] ?? '', d: unit, score: `${st.score[0]}-${st.score[1]}`, place: '', pct: 0 }; // (GR-19a)
   return { w: n[st.winner] ?? '', l: n[st.loser] ?? '', d: unit, score: st.score ? `${st.score[st.winner]}-${st.score[st.loser]}` : '', place: ordinal(st.place ?? 1), pct: st.share ?? 0 };
 }
 const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;

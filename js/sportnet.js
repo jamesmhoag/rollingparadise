@@ -55,7 +55,7 @@ export function table(sport, day = today()) {
   const n = tableSeason(sport, day), own = sport === 'kickball' ? R.seasonTable(sport, n) : null;
   const rows = own && own.some((x) => x.w + x.l) ? own : R.seasonTable(sport, n, { season: n, games: seasonGames(sport, n) });
   const lead = rows.reduce((b, x) => (x.w - x.l > b.w - b.l ? x : b), rows[0] || { w: 0, l: 0 }), cut = playoffTeams(sport);
-  return rows.map((x, i) => ({ ...x, code: codeOf(sport, x.name), pct: x.w + x.l ? x.w / (x.w + x.l) : 0, gb: ((lead.w - x.w) + (x.l - lead.l)) / 2, seed: i < cut ? i + 1 : null }));
+  return rows.map((x, i) => ({ ...x, code: codeOf(sport, x.name), pct: R.winPct(x), gb: ((lead.w - x.w) + (x.l - lead.l)) / 2, seed: i < cut ? i + 1 : null }));
 }
 export const playoffTeams = (sport) => CAL.SEASONS[sport]?.playoff?.teams ?? 8;
 // the games played so far this season (for "coverage": how much of the season the ledger has)
@@ -213,7 +213,10 @@ export function rankings(sport) {
 }
 export const sign = (n) => (n > 0 ? `+${n}` : String(n || 0));
 export const streakOf = (s) => (s > 0 ? `+${s}` : s < 0 ? `-${-s}` : '0');
-export const pctStr = (w, l) => (w + l ? (w / (w + l)).toFixed(3).replace(/^0/, '') : '.000');
+export const pctStr = (w, l, t = 0) => (w + l + t ? ((w + t / 2) / (w + l + t)).toFixed(3).replace(/^0/, '') : '.000'); // (GR-19a a tie half a win)
+// a record as the league says it: won-lost, and the ties when there are any (8-5-1)
+export const recStr = (w, l, t = 0) => (t ? `${w}-${l}-${t}` : `${w}-${l}`);
+export const TIES = new Set(['gridiron']); // (GR-19a the leagues whose games can end level)
 
 // ---------- history: the champions, the most valuable, the legends ----------
 // how strong a side is in the league's eyes before this browser (its record as written): a share of its games won
@@ -233,7 +236,7 @@ export function champions(sport, day = today()) {
     const a = annals[n]; if (a?.champion) { out.push({ season: n, champion: a.champion, runnerUp: a.runnerUp, mvp: a.leaders?.hits ? { name: a.leaders.hits.name, team: a.leaders.hits.team } : null, real: true }); continue; }
     const games = seasonGames(sport, n);
     if (Object.keys(games).length >= Math.max(10, (CAL.SEASONS[sport].weeks * CAL.WEEK_DAYS * 0.8) | 0) && sport !== 'kickball') {
-      const T = R.seasonTable(sport, n, { season: n, games }); out.push({ season: n, champion: T[0].name, runnerUp: T[1]?.name, record: `${T[0].w}-${T[0].l}`, mvp: null, real: true }); continue; }
+      const T = R.seasonTable(sport, n, { season: n, games }); out.push({ season: n, champion: T[0].name, runnerUp: T[1]?.name, record: recStr(T[0].w, T[0].l, T[0].t), mvp: null, real: true }); continue; }
     const rng = rngOf(sport, 'season', n), champ = pickBy(rng, list, (x) => strength(x) ** 3), ru = pickBy(rng, list.filter((x) => x !== champ), (x) => strength(x) ** 2), star = starOf(sport, pickBy(rng, [champ, champ, ru, ...list], (x) => strength(x)), rng);
     out.push({ season: n, champion: champ.name, runnerUp: ru.name, mvp: star ? { name: star.name, team: list.find((x) => x.squad?.includes(star))?.name } : null, real: false });
   }

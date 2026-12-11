@@ -319,13 +319,13 @@ export const STORY = {
 };
 export function storyOf(sport, show, moments = momentsOf(sport, show)) {
   if (RACES.has(sport)) return raceStory(sport, show, moments);
-  const m = show.match, w = m.winner, l = 1 - w, B = show.beats, S = STORY[sport];
+  const m = show.match, tie = m.winner == null, w = tie ? 0 : m.winner, l = 1 - w, B = show.beats, S = STORY[sport]; // (GR-19a a tie: told from the first side's, kind 'tie')
   let down = 0, ahead = false, changes = 0, lead = 0;
   for (const b of B) { if (!b.score) continue; const d = b.score[w] - b.score[l]; down = Math.max(down, -d); if (d > 0) ahead = true; const s = Math.sign(d); if (s && lead && s !== lead) changes++; if (s) lead = s; }
   const score = m.score.slice(), margin = score[w] - score[l];
-  const kind = down >= S.come ? 'comeback' : margin >= S.rout && down < S.come / 2 ? 'dominant' : 'battle';
+  const kind = tie ? 'tie' : down >= S.come ? 'comeback' : margin >= S.rout && down < S.come / 2 ? 'dominant' : 'battle';
   const decider = moments.find((x) => x.tags.includes('decider')) || moments.filter((x) => DECIDERS.has(x.kind)).at(-1) || null;
-  return { sport, kind, winner: w, loser: l, score, margin, down, changes, ahead, end: m.end ?? null, pens: m.pens ?? null, decider: decider?.id ?? null };
+  return { sport, kind, winner: tie ? null : w, loser: tie ? null : l, tie, score, margin, down, changes, ahead, end: m.end ?? null, pens: m.pens ?? null, decider: decider?.id ?? null };
 }
 function raceStory(sport, show, moments) {
   const r = show.r, isFc = sport === 'fastcar', order = isFc ? fcOrderAt : brOrderAt, fin = r.finish, B = fin.b;

@@ -54,10 +54,10 @@ export function saveRosters(n, R) {
   const keep = Object.keys(sv.seasons).map(Number).filter((k) => sv.seasons[k].rosters).sort((a, b) => b - a).slice(ROSTER_SEASONS);
   for (const k of keep) delete sv.seasons[k].rosters; write();
 }
-// a season's table: { [team index]: { w, l, pf, pa } } (null: the browser has none for it)
-export function tableOf(n) { const T = read().seasons[n]?.table; if (!T) return null; return Object.fromEntries(Object.entries(T).map(([k, [w, l, pf, pa]]) => [k, { w, l, pf, pa }])); }
+// a season's table: { [team index]: { w, l, pf, pa, t } } (null: the browser has none for it; t: ties, GR-19a)
+export function tableOf(n) { const T = read().seasons[n]?.table; if (!T) return null; return Object.fromEntries(Object.entries(T).map(([k, [w, l, pf, pa, t = 0]]) => [k, { w, l, pf, pa, t }])); }
 const count = (sv, g) => { if (g.counted || !g.done) return; const T = ((sv.seasons[g.n] ||= {}).table ||= {});
-  g.t.forEach((ti, i) => { const x = (T[ti] ||= [0, 0, 0, 0]); x[g.w === i ? 0 : 1]++; x[2] += g.sc[i]; x[3] += g.sc[1 - i]; }); g.counted = 1; };
+  g.t.forEach((ti, i) => { const x = (T[ti] ||= [0, 0, 0, 0]); if (g.w == null) x[4] = (x[4] || 0) + 1; else x[g.w === i ? 0 : 1]++; x[2] += g.sc[i]; x[3] += g.sc[1 - i]; }); g.counted = 1; };
 
 // ---------- GL-7 a game, its pin and its reel ----------
 export const gameKey = (n, seed, teams) => `${n}:${(seed >>> 0).toString(36)}:${teams.join('.')}`;

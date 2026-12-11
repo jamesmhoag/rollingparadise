@@ -1071,7 +1071,7 @@ function league(key, list, tune, G, markets, [pf, pd]) {
   const REC = seasonal(key, () => CAL.phaseOf(G.id, CAL.calendar().day ?? 0).season), saved = REC.now, keep = REC.put; // (BW-2, BW-4: this season's, past ones kept as the career)
   const stats = (name) => {
     const g = saved()[name] || {}; void list;
-    return { w: g.w || 0, l: g.l || 0, gf: g.gf || 0, ga: g.ga || 0, form: g.form ?? 0, streak: g.streak ?? 0, hw: g.hw || 0, hl: g.hl || 0, aw: g.aw || 0, al: g.al || 0 };
+    return { w: g.w || 0, l: g.l || 0, t: g.t || 0, gf: g.gf || 0, ga: g.ga || 0, form: g.form ?? 0, streak: g.streak ?? 0, hw: g.hw || 0, hl: g.hl || 0, aw: g.aw || 0, al: g.al || 0 };
   };
   // the House's price on side a beating side b, and how likely the side priced at p really is to win. The home side
   // (the first listed; Kickball's second: it kicks last, as its game plays it) gets the Book's homeEdge (HA-2).
@@ -1102,10 +1102,10 @@ function league(key, list, tune, G, markets, [pf, pd]) {
   // a match counted: a win or a loss, the score and the form, for both sides
   const record = (names, score, winner, all = saved(), save = true) => {
     names.forEach((name, i) => {
-      const g = all[name] || {}, base = list.find((x) => x.name === name) || {}, won = i === winner;
-      g.w = (g.w || 0) + (won ? 1 : 0); g.l = (g.l || 0) + (won ? 0 : 1); g.gf = (g.gf || 0) + score[i]; g.ga = (g.ga || 0) + score[1 - i];
-      if (i === (G.home ?? 0)) { g.hw = (g.hw || 0) + (won ? 1 : 0); g.hl = (g.hl || 0) + (won ? 0 : 1); } else { g.aw = (g.aw || 0) + (won ? 1 : 0); g.al = (g.al || 0) + (won ? 0 : 1); } // (HA-1)
-      g.form = clamp((g.form ?? base.form ?? 0) + (won ? 1 : -1), -2, 2); g.streak = won ? Math.max(0, g.streak ?? 0) + 1 : Math.min(0, g.streak ?? 0) - 1; all[name] = g;
+      const g = all[name] || {}, base = list.find((x) => x.name === name) || {}, tie = winner == null, won = !tie && i === winner; // (GR-19a a tie: nobody's win, nobody's loss)
+      g.w = (g.w || 0) + (won ? 1 : 0); g.l = (g.l || 0) + (won || tie ? 0 : 1); if (tie) g.t = (g.t || 0) + 1; g.gf = (g.gf || 0) + score[i]; g.ga = (g.ga || 0) + score[1 - i];
+      if (!tie) { if (i === (G.home ?? 0)) { g.hw = (g.hw || 0) + (won ? 1 : 0); g.hl = (g.hl || 0) + (won ? 0 : 1); } else { g.aw = (g.aw || 0) + (won ? 1 : 0); g.al = (g.al || 0) + (won ? 0 : 1); } } else if (i === (G.home ?? 0)) g.ht = (g.ht || 0) + 1; else g.at = (g.at || 0) + 1; // (HA-1)
+      g.form = clamp((g.form ?? base.form ?? 0) + (tie ? 0 : won ? 1 : -1), -2, 2); g.streak = tie ? 0 : won ? Math.max(0, g.streak ?? 0) + 1 : Math.min(0, g.streak ?? 0) - 1; all[name] = g;
     });
     if (save) keep(all);
     return all;
@@ -1229,7 +1229,7 @@ const gridToday = () => GI.setSeason(gridSeasonOf(CAL.calendar().day ?? 0));
 const gridLog = (m, field, done) => { GSV.logGame(m, field.map((x) => x.team), CAL.calendar().day ?? 0, done); return m; };
 const GIL = league('rollingparadise.grid.v1', GRID, () => D.TUNING.gridiron, { id: 'gridiron', play: (seed, field) => { gridToday(); return gridLog(GI.script(seed, field, true), field, true); }, as: 'team' }, GI.GI_MARKETS, [3613, 60317]);
 export const gridCareer = GIL.career, gridStats = GIL.stats, gridPrice = GIL.price, gridChance = GIL.chance, gridDay = GIL.day;
-export const gridRecord = (name) => { const st = gridStats(name); return [st.w, st.l]; };
+export const gridRecord = (name) => { const st = gridStats(name); return st.t ? [st.w, st.l, st.t] : [st.w, st.l]; }; // (GR-19a a record with ties says them: 8-5-1)
 const gridField = (rng) => GIL.field(rng, 'team');
 // ---------- SL-1 … SL-4 the day's games ----------
 // Each team league's games today (content/calendar.js): Grid Iron's from the week's schedule (every team once a week,
@@ -1301,15 +1301,17 @@ const opened = (sport, day) => { if (keeps(sport) && store()) { const ph = CAL.p
 const played = (sport, day, j) => { const st = readJSON(SEASON_STORE(sport), null), ph = CAL.phaseOf(sport, day); return !!(st && st.season === ph.season && st.games[`${day}:${j}`]); };
 // SL-5 the table: every team's record from this season's regular games (won, lost, runs for and against, home and road,
 // the streak, the last ten), best first by winning share, then the run difference, then the name
+// GR-19a the winning share, a tie as half a win (football's way)
+export const winPct = (x) => { const g = (x.w || 0) + (x.l || 0) + (x.t || 0); return g ? ((x.w || 0) + (x.t || 0) / 2) / g : 0; };
 export function seasonTable(sport, seasonNo = null, st = null) {
   const L = LEAGUES[sport]?.(); if (!L) return [];
-  st ||= readJSON(SEASON_STORE(sport), null); if (!st || (seasonNo != null && st.season !== seasonNo)) return L.list.map((x) => ({ name: x.name, w: 0, l: 0, gf: 0, ga: 0, hw: 0, hl: 0, aw: 0, al: 0, streak: 0, last: [] }));
-  const T = Object.fromEntries(L.list.map((x) => [x.name, { name: x.name, w: 0, l: 0, gf: 0, ga: 0, hw: 0, hl: 0, aw: 0, al: 0, streak: 0, last: [] }])), home = L.home ?? 0;
+  st ||= readJSON(SEASON_STORE(sport), null); if (!st || (seasonNo != null && st.season !== seasonNo)) return L.list.map((x) => ({ name: x.name, w: 0, l: 0, t: 0, gf: 0, ga: 0, hw: 0, hl: 0, aw: 0, al: 0, ht: 0, at: 0, streak: 0, last: [] }));
+  const T = Object.fromEntries(L.list.map((x) => [x.name, { name: x.name, w: 0, l: 0, t: 0, gf: 0, ga: 0, hw: 0, hl: 0, aw: 0, al: 0, ht: 0, at: 0, streak: 0, last: [] }])), home = L.home ?? 0;
   const keys = Object.keys(st.games).map((k) => k.split(':').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   for (const [d, j] of keys) { if (CAL.phaseOf(sport, d).phase !== 'season') continue; const g = st.games[`${d}:${j}`];
-    g.p.forEach((name, i) => { const x = T[name]; if (!x) return; const won = g.w === i; x[won ? 'w' : 'l']++; x.gf += g.s[i]; x.ga += g.s[1 - i]; if (i === home) x[won ? 'hw' : 'hl']++; else x[won ? 'aw' : 'al']++;
-      x.streak = won ? Math.max(0, x.streak) + 1 : Math.min(0, x.streak) - 1; x.last.push(won ? 1 : 0); if (x.last.length > 10) x.last.shift(); }); }
-  return Object.values(T).sort((a, b) => (b.w / Math.max(1, b.w + b.l)) - (a.w / Math.max(1, a.w + a.l)) || (b.gf - b.ga) - (a.gf - a.ga) || a.name.localeCompare(b.name));
+    g.p.forEach((name, i) => { const x = T[name]; if (!x) return; const tie = g.w == null, won = g.w === i; x[tie ? 't' : won ? 'w' : 'l']++; x.gf += g.s[i]; x.ga += g.s[1 - i]; if (i === home) x[tie ? 'ht' : won ? 'hw' : 'hl']++; else x[tie ? 'at' : won ? 'aw' : 'al']++;
+      x.streak = tie ? 0 : won ? Math.max(0, x.streak) + 1 : Math.min(0, x.streak) - 1; x.last.push(tie ? 0.5 : won ? 1 : 0); if (x.last.length > 10) x.last.shift(); }); } // (GR-19a a tie: half a win in the share, the streak broken)
+  return Object.values(T).sort((a, b) => winPct(b) - winPct(a) || (b.gf - b.ga) - (a.gf - a.ga) || a.name.localeCompare(b.name));
 }
 // SL-6 the bracket, once the regular season is played out: each round's series ({ hi, lo, wins: [hi's, lo's], winner }),
 // and the champion. Round r is played on the playoffs' days from the sum of the rounds before it, one game a day a series
@@ -1359,7 +1361,7 @@ export function catchUp(sport, today) {
 // where a kept league stands on a day, for the screens: { phase, season, week, day, table, bracket }
 export function leagueNow(sport, day) { const ph = CAL.phaseOf(sport, day); return { ...ph, table: seasonTable(sport, ph.season), bracket: ph.phase === 'post' || ph.phase === 'off' ? bracketOf(sport) : null }; }
 // a team's record this season ([won, lost]) in a kept league
-export const seasonRecord = (sport, name) => { const x = seasonTable(sport).find((t) => t.name === name); return x ? [x.w, x.l] : [0, 0]; };
+export const seasonRecord = (sport, name) => { const x = seasonTable(sport).find((t) => t.name === name); return x ? (x.t ? [x.w, x.l, x.t] : [x.w, x.l]) : [0, 0]; };
 // the day's games: [{ sport, pair, early, j }] (j: its place in the league's day)
 export const dayName = (run) => tx('book.day', { w: CAL.weekOf(run.day ?? 0), d: CAL.weekdayOf(run.day ?? 0) + 1 });
 export function dayGames(day) { return CAL.TEAM_SPORTS.flatMap((sport) => { const g = gamesToday(sport, day), early = g.length >= 2 ? Math.max(1, Math.floor(g.length / 3)) : 0; return g.map((pair, j) => ({ sport, pair, early: j < early, j })); }); }
@@ -1718,6 +1720,9 @@ function propCountOf(ev, pr) {
   return ev.propCounts[pr.id];
 }
 // whether a settled game's result lands a bet
+// GR-19a a game that ends in a tie: a bet on either side to win is neither won nor lost, its stake back (a push), as a
+// leg off a parlay is when its game goes
+const pushes = (ev, bet) => !!ev?.done && ev.field?.length === 2 && ev.match && ev.match.score?.[0] === ev.match.score?.[1] && ev.match.winner == null && (bet.market || 'win') === 'win';
 function betHits(ev, bet) {
   const m = bet.market || 'win';
   if (ev.sport === 'packing' && ev.match?.bouts && !m.startsWith('prop:')) { const { k, i } = boutPick(ev, bet.pick), M = ev.match.bouts[k]; return m === 'spread' ? !!M.score && covers(M, i, ev.field[bet.pick].mk.spread.line) : packHit(M, i, m); } // (PP-14: by its own bout)
@@ -1776,7 +1781,7 @@ export function legState(run, leg, now = null) { return legNow(run, leg, now).st
 // line, or the count against a prop's line), count (a prop's count so far) }
 export function legNow(run, leg, now = null) {
   const ev = eventOf(run, leg.key); if (!ev) return { state: 'void' };
-  if (ev.done) return { state: betHits(ev, leg) ? 'won' : 'lost' };
+  if (ev.done) return { state: pushes(ev, leg) ? 'void' : betHits(ev, leg) ? 'won' : 'lost' };
   if (!ev.bet || (ev.match && ev.match.on > Date.now())) return { state: 'starting' };
   const m = leg.market || 'win', score = Array.isArray(now) ? now : now?.score, players = Array.isArray(now) ? null : now?.players;
   const of = (d) => ({ state: d > 0 ? 'winning' : d < 0 ? 'losing' : 'level', by: Math.abs(d) });
@@ -1796,7 +1801,7 @@ export function legWhy(run, leg) {
 export const ticketReady = (run, t) => t.legs.every((l) => { const ev = eventOf(run, l.key); return !ev || ev.done; }); // (a game gone: void)
 // how a ticket went: each leg landed or not, whether it pays and what. → { won, pay, legs: [bool] }
 export function ticketResult(run, t) {
-  const gone = t.legs.map((l) => !eventOf(run, l.key)), hit = t.legs.map((l, i) => { const ev = eventOf(run, l.key); return !gone[i] && !!ev.done && betHits(ev, l); });
+  const gone = t.legs.map((l) => { const ev = eventOf(run, l.key); return !ev || pushes(ev, l); }), hit = t.legs.map((l, i) => { const ev = eventOf(run, l.key); return !gone[i] && !!ev.done && betHits(ev, l); });
   if (t.parlay) { const won = hit.every((x, i) => x || gone[i]), all = !gone.some(Boolean); return { won, pay: won ? (all ? Math.round(t.stake * (1 + t.pay)) : t.stake) : 0, legs: hit }; }
   const pay = t.legs.reduce((n, l, i) => n + (gone[i] ? l.stake : hit[i] ? Math.round(l.stake * (1 + l.pay)) : 0), 0);
   return { won: pay > 0, pay, legs: hit };
@@ -1834,7 +1839,7 @@ export function standings(sport, names = null) {
     return list.map((p) => { const st = packerStats(p.name); return { name: p.name, w: st.w, l: st.l, form: st.s }; }).sort((a, b) => b.w - b.l - (a.w - a.l) || b.w - a.w); }
   if (keeps(sport)) return seasonTable(sport).map((x) => ({ name: x.name, w: x.w, l: x.l, form: Math.sign(x.streak) * Math.min(2, Math.abs(x.streak)), hw: x.hw, hl: x.hl, aw: x.aw, al: x.al })); // (SL-5 a kept league's table is this season's)
   const L = LEAGUE_STATS[sport]; if (!L) return [];
-  return L[0].map((x) => { const st = L[1](x.name); return { name: x.name, w: st.w, l: st.l, form: st.form ?? 0, hw: st.hw, hl: st.hl, aw: st.aw, al: st.al }; }).sort((a, b) => (b.w / Math.max(1, b.w + b.l)) - (a.w / Math.max(1, a.w + a.l)) || b.w - a.w);
+  return L[0].map((x) => { const st = L[1](x.name); return { name: x.name, w: st.w, l: st.l, t: st.t || 0, form: st.form ?? 0, hw: st.hw, hl: st.hl, aw: st.aw, al: st.al }; }).sort((a, b) => winPct(b) - winPct(a) || b.w - a.w);
 }
 export function betHistory(ev, pick, m) {
   if (!ev || ev.field.length !== 2) return null;

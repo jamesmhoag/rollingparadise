@@ -63,7 +63,7 @@ export const forgetRosters = () => SEASONS.clear(); // (the save cleared: the te
 // GL-6 the draft's order: the worst record last season first (then the fewest points against the most), else (no table
 // kept) the weakest roster first. teams: [[men]]; table: tableOf(). → [team index]
 const strength = (men) => men.reduce((a, p) => a + valueOf(p), 0) / Math.max(1, men.length);
-export function draftOrder(teams, table = null) { const rec = (k) => { const x = table?.[k]; return x && x.w + x.l ? [x.w / (x.w + x.l), x.pf - x.pa] : [0.5, 0]; };
+export function draftOrder(teams, table = null) { const rec = (k) => { const x = table?.[k], g = x ? x.w + x.l + (x.t || 0) : 0; return g ? [(x.w + (x.t || 0) / 2) / g, x.pf - x.pa] : [0.5, 0]; }; // (a tie half a win, GR-19a)
   return teams.map((men, k) => [k, ...rec(k), strength(men)]).sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[3] - b[3]).map(([k]) => k); }
 function offseason(prev, n, table = null) {
   SERIAL = 0; const rng = new RNG((n * 0x9e3779b1) >>> 0), teams = prev.map((t) => [...t.squad, ...t.bench].map((p) => ({ ...p }))), pool = [], released = [];

@@ -56,7 +56,7 @@ const short = (s) => fitWords(String(s).toUpperCase(), 20); // (whole words: A-4
 // Each team's squad here runs on into its bench (24 on), so a player's index names him either way; sd.lu: the lineup the
 // moment being drawn has (each place's player, as injuries change it: GR-20)
 // (a side's record and its streak as football says them: 8-5, W3)
-const recLine = (rec, st) => [rec ? `${rec[0]}-${rec[1]}` : '', st > 0 ? `W${st}` : st < 0 ? `L${-st}` : ''].filter(Boolean).join('  ');
+const recLine = (rec, st) => [rec ? rec.join('-') : '', st > 0 ? `W${st}` : st < 0 ? `L${-st}` : ''].filter(Boolean).join('  ');
 function people(who) { const sd = sides({ clubs: who.teams, records: who.records, forms: who.forms }, GRID); sd.c = sd.c.map((c) => ({ ...c, squad: [...c.squad, ...(c.bench || [])] })); sd.ix = who.teams; sd.streaks = who.streaks || []; sd.kit = sd.tone.map((x) => LOOK[x]); sd.cap = sd.tone.map((x) => (x === 'light' ? W : S)); sd.lu = null; return sd; }
 // a man by his place on the field (raw: by his index in the squad and bench)
 const man = (sd, team, i, raw = false) => sd.c[team].squad[raw ? i : sd.lu?.[team]?.[i] ?? i] || sd.c[team].squad[0];
@@ -325,7 +325,7 @@ function snapScene(e, tt, ballOnly = false) {
   // (the ball stays in the hands that have it: put down with the man who has it, under him on the grass, never left in
   // the air where he was or through the men on him)
   if (fin && fin.of >= 0 && tt >= fin.tt - 0.25 && e.res !== 'fum' && e.res !== 'inc' && !(e.moves || []).some((m) => m.kind === 'fumble' || m.kind === 'strip')) { const r = P[fin.of], k2 = key[fin.of], lie = LYING.has(k2); ball = [r[0] + (lie ? 0.45 : 0.25), r[1], k2 === 'tumble' ? 0.6 : lie ? 0.22 : Math.min(ball[2], 1.1)]; }
-  for (const m of e.moves || []) if (m.miss && m.by >= 0 && tt > m.tt - 0.2 && tt < m.tt + 0.5) { const M0 = sampled(e, Math.max(0, m.tt - 0.35)).P[m.by], M1 = sampled(e, Math.max(0, m.tt - 0.2)).P[m.by], mv = M0 && M1 ? Math.hypot(M1[0] - M0[0], M1[1] - M0[1]) / 0.15 : 0; /* (GB-3d how fast he was really going into it) */
+  for (const m of e.moves || []) if (m.miss && m.by >= 0 && tt > m.tt - 0.2 && tt < m.tt + 0.5 && !(fin && Math.abs(fin.tt - m.tt) < 0.05)) { /* (MX-26a got out of it but down on his own feet at once: the tackle's picture, not the miss's) */ const M0 = sampled(e, Math.max(0, m.tt - 0.35)).P[m.by], M1 = sampled(e, Math.max(0, m.tt - 0.2)).P[m.by], mv = M0 && M1 ? Math.hypot(M1[0] - M0[0], M1[1] - M0[1]) / 0.15 : 0; /* (GB-3d how fast he was really going into it) */
     key[m.by] = m.kind === 'hurdle' ? 'sprawl' : m.kind === 'stumble' ? (mv > 3 ? 'run' : 'lunge') : m.m === 'pow' ? (mv >= 3 ? 'sprawl' : 'push') : m.m === 'spd' && mv >= 3 ? 'dive' : 'lunge';
     // (GB-3f missed from where he stood: stiff armed, he is knocked back on his feet, half a yard off the man, not laid out)
     if (m.m === 'pow' && mv < 3 && m.of >= 0 && P[m.of] && P[m.by]) { const a = P[m.by], r = P[m.of], dx = a[0] - r[0], dz = a[1] - r[1], l = Math.hypot(dx, dz) || 1, kb = 0.55 * Math.sin(Math.PI * clamp((tt - m.tt + 0.2) / 0.7, 0, 1)); P[m.by] = [a[0] + (dx / l) * kb, a[1] + (dz / l) * kb]; } /* (made to miss by the move that beat him: stiff armed onto the grass, hurdled over flat out, outrun diving at air, juked or spun reaching for where he was) */ up[m.by] = key[m.by] === 'dive' ? 0.3 * Math.sin(Math.PI * clamp((tt - m.tt + 0.2) / 0.5, 0, 1)) : 0; } // (made to miss: left diving at air, or on the grass)
@@ -1392,15 +1392,15 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
       if (b.card === 'pre') { card(scr, [t('tuner.gridiron').toUpperCase(), short(sd.c[0].name), recLine(sd.records?.[0], sd.streaks?.[0] ?? 0), t('tv.vs').toUpperCase(), short(sd.c[1].name), recLine(sd.records?.[1], sd.streaks?.[1] ?? 0)]); /* (GT-3 football's way: the record and the streak, not form) */ scr.rect(0, 104, SW, 9, K); centred(scr, short(sd.c[0].stadium), 106, H); scr.rect(SAFE_X, 46, 24, 24, K); drawLogo(scr, sd.c[1], SAFE_X + 1, 47, 2); scr.rect(SW - SAFE_X - 24, 46, 24, 24, K); drawLogo(scr, sd.c[0], SW - SAFE_X - 23, 47, 2); } // (GT-6 the visitors' mark and the home side's)
       else if (b.card === 'half' || b.card === 'result') { const S = m.stats || [{}, {}], rows = [['yds', 'yds'], ['pass', 'pass'], ['rush', 'rush'], ['first', 'first'], ['to', 'to']];
         card(scr, [(b.card === 'half' ? t('tv.gi.half') : t('tv.gi.final')).toUpperCase(), `${sd.c[1].code} ${b.score[1]}-${b.score[0]} ${sd.c[0].code}`, ...(b.card === 'result' ? rows.map(([key, lab]) => `${t(`tv.gi.stat.${lab}`).toUpperCase().padEnd(12)} ${String(S[1][key] ?? 0).padStart(4)} ${String(S[0][key] ?? 0).padStart(4)}`) : []),
-          ...(b.card === 'result' ? [t('tv.gi.call.wins', { team: short(sd.c[b.team].name) }).toUpperCase()] : [])]); scr.rect(SAFE_X, 46, 24, 24, K); drawLogo(scr, sd.c[1], SAFE_X + 1, 47, 2); scr.rect(SW - SAFE_X - 24, 46, 24, 24, K); drawLogo(scr, sd.c[0], SW - SAFE_X - 23, 47, 2); }
+          ...(b.card === 'result' ? [(b.team == null ? t('tv.gi.call.tie') : t('tv.gi.call.wins', { team: short(sd.c[b.team].name) })).toUpperCase()] : [])]); scr.rect(SAFE_X, 46, 24, 24, K); drawLogo(scr, sd.c[1], SAFE_X + 1, 47, 2); scr.rect(SW - SAFE_X - 24, 46, 24, 24, K); drawLogo(scr, sd.c[0], SW - SAFE_X - 23, 47, 2); }
       return;
     }
     if (b.scene === 'desk') { studioDesk(scr, k * b.dur, sec, cast.desk, `${sd.c[1].code} ${b.score[1]}-${b.score[0]} ${sd.c[0].code}`, [t('tuner.gridiron'), t('tv.gi.half')]); return; } // (A-3 half time in the studio)
     if (b.scene === 'halftime') return halftime(scr, b, k, sec);
     if (b.scene === 'final') { // the winners on the field, the home crowd up if it was theirs
-      const w = b.team, A = []; for (let i = 0; i < 11; i++) { // (A-7 a loose knot, each celebrating their own way at their own pace: jumping, arms up to the sky, a fist, the horns, a spike; not a row of the same)
-        const own = hash(i * 29 + w * 3 + 7), r = hash(i * 17 + 4), key = own < 0.8 ? 'up' : 'clap', way = Math.floor(hash(i * 41 + 3) * 4), bounce = key === 'up' && way === 0;
-        A.push({ team: w, i, at: [(i - 5) * 1.5 + (r - 0.5) * 2.2, (hash(i * 5 + 9) - 0.5) * 3.4], key, po: { way }, head: [(r - 0.5) * 30, MID + 30], up: bounce ? Math.max(0, Math.sin(sec * (5.5 + r * 3) + i * 2.1)) * (0.3 + r * 0.4) : 0 }); }
+      const tie = b.team == null, A = []; for (let i = 0; i < (tie ? 22 : 11); i++) { const w = tie ? (i < 11 ? 0 : 1) : b.team; // (GR-19a a tie: both sides on the field, nobody celebrating) // (A-7 a loose knot, each celebrating their own way at their own pace: jumping, arms up to the sky, a fist, the horns, a spike; not a row of the same)
+        const own = hash(i * 29 + w * 3 + 7), r = hash(i * 17 + 4), key = tie ? 'set' : own < 0.8 ? 'up' : 'clap', way = Math.floor(hash(i * 41 + 3) * 4), bounce = key === 'up' && way === 0, j = i % 11;
+        A.push({ team: w, i: j, at: [(j - 5) * 1.5 + (r - 0.5) * 2.2, (hash(i * 5 + 9) - 0.5) * 3.4 + (tie ? (w ? 3 : -3) : 0)], key, po: { way }, head: [(r - 0.5) * 30, MID + 30], up: bounce ? Math.max(0, Math.sin(sec * (5.5 + r * 3) + i * 2.1)) * (0.3 + r * 0.4) : 0 }); }
       A.push({ team: -1, at: [-3, -4], key: 'set', head: [3, -4], look: SUIT, animal: sd.c[0].coach, gear: CAP[sd.cap[0]] }, { team: -1, at: [3, -4], key: 'set', head: [-3, -4], look: SUIT, animal: sd.c[1].coach, gear: CAP[sd.cap[1]] }); // (the coaches meeting at midfield)
       paint(scr, close([0, 4, 16], [0, 1.4, 0], 0.75), sd, b, sec, A, null); return;
     }

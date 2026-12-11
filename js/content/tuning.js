@@ -781,7 +781,6 @@ export const TUNING = {
     dayGames: 3, // GL-4 games' worth of reps each practice day between games
     quarterMins: 15, // minutes in a quarter (four of them)
     otMins: 10, // minutes in an overtime period
-    otMax: 3, // overtime periods at most before the game is settled on a coin
     timeouts: 3, // timeouts a side has each half
     whistle: 1.5, // … a pile that has stopped going forward this long (seconds) is whistled dead, the ball down at his forward progress
     huddleBreak: 20, // GK-11 the play clock as the huddle breaks (it starts at 40 as the play ends)

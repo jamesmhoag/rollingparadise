@@ -783,7 +783,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       fin(push('end', { off: -1, q }));
       if (q === 4 && score[0] !== score[1]) break;
       if (q >= 5 && score[0] !== score[1]) break;
-      if (q >= 5 + T.otMax) break;
+      if (q >= 5) break; // (GR-19a one overtime period: still level after it, the game is a tie)
       rest(q === 2 ? T.halfRest : T.quarterRest);
       q++; t = 0; warned = false; running = false; push('period', { off: -1 }); fin(ev.at(-1));
       if (q === 3) { tos[0] = tos[1] = T.timeouts; yl = 0; off = 1 - secondRec; kickoff(1 - secondRec); }
@@ -801,7 +801,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     if (q >= 5 && otDone()) over = true;
   }
   if (over || ev.at(-1).act !== 'end') fin(push('end', { off: -1, q }));
-  const winner = score[0] > score[1] ? 0 : score[1] > score[0] ? 1 : rng.int(2);
+  const winner = score[0] > score[1] ? 0 : score[1] > score[0] ? 1 : null; // (GR-19a level after overtime: a tie, nobody's win)
   if (lite) for (const e of ev) { delete e.path; delete e.thr; delete e.ret; delete e.moves; }
   credit(); const out = { seed, s, teams, ev, score, lines, winner, periods: q, stats: ST, players: PL };
   return Object.defineProperty(out, 'pin', { value: pin, enumerable: false }); // (GL-7 the staff it was played with, for the save; not carried where the game is copied)
@@ -1156,7 +1156,7 @@ export function broadcast(m) {
     if (e.act === 'punt' && !e.td && e.res !== 'block') tv.window('punt');
   }
   narrate(m, beats);
-  return signOff(add, beats, finale, pace, m, cast, clips, { key: 'tv.gi.call.wins', team: m.winner });
+  return signOff(add, beats, finale, pace, m, cast, clips, m.winner == null ? { key: 'tv.gi.call.tie' } : { key: 'tv.gi.call.wins', team: m.winner }); // (GR-19a level after overtime: a tie)
 }
 // GB-19 the story of the game, told in the quiet moments (a sideline shot, the huddle, the walk back, the crowd), not
 // the plays' details: before it, one side's strength against the other's (where each ranks coming in); during it, how

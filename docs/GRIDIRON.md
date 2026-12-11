@@ -111,7 +111,8 @@ animals), a way of playing, a squad, and a record from before the House started 
 | GR-16 | **The clock runs** through a play and on between plays, **except**: an **incomplete pass**, a runner **out of bounds**, a **timeout**, the **two-minute warning** (at 2:00 of each half), a **score**, a **change of possession**, a penalty's flag being sorted out. Stopped, it starts again at the snap. | Auto |
 | GR-17 | **The tempo is the offence's**: from the play clock's 40, a huddle uses most of it; **behind late (or to catch the defence)**, they go **no huddle** and snap it fast; **ahead late** they bleed it and **kneel** when the clock can run out. | Auto · Report |
 | GR-18 | **Timeouts**: three a side a half. Taken by the head coach to **stop the clock** late (behind, on defence, or to save time on offence), to **ice the kicker**, or ~~to get out of a play~~ (withdrawn, GR-18a). | Auto · Report |
-| GR-19 | **Overtime**, level after four quarters: a 10:00 period; both sides get the ball once (a touchdown on the first possession can be answered), then the next score wins. Still level, another. | Auto |
+| GR-19 | **Overtime**, level after four quarters: one 10:00 period; both sides get the ball once (a touchdown on the first possession can be answered), then the next score wins. | Auto |
+| GR-19a | **A tie** (10 December): still level after the one overtime period, the game ends a tie, nobody's win. The league counts it (W-L-T: *8-5-1*; a tie half a win in the winning share, the streak broken; home and road ties too), the House's tables and the draft's order take it as half a win, a bet on either side to win is a push (the stake back; a parlay plays on without that leg), the margins lose, the spread is settled on the score. The broadcast's end: both sides on the field, nobody celebrating, *A tie* on the final card; the Sport Network's standings show a T column for Grid Iron (and the records, home and road with their ties), its recap tells it as a tie, the highlights say *X and Y tie*. | Auto · Game |
 | GR-20 | **Injuries**: a hit can hurt either man (the tackled or the tackler; more for the tired, less for those with stamina; tuner *A hit hurts a man*), about one or two a game. He goes down where the play ended and **the game stops for him** (the clock too). He is off **a few snaps** (2 to 7, and then back in), **the rest of the game**, or **weeks** (carted off; the weeks kept with the event, not yet carried to the next game). His group's backup comes on (GT-5); if that backup is already on, he plays through it. | Auto · Report |
 
 ### Fairness, the seed and the bet
@@ -754,6 +755,13 @@ before contact and 1.9 after; completions 64%, sacks 8%. GR-5 (a screen beats th
 10.3 against the blitz and 11.4 against a zone. In the picture a dive's flight ends where it got hold of him (however
 long the tackle then took), a lunge of under a yard is a reach, and only a man who launched is in the air.
 
+**The checks (10 December, the owner)**: the tests no longer hold the game to expected rates (points, plays and yards a
+game like football's, a side priced at 80% winning most, a run doing better against a lighter front, a screen beating
+the blitz, the heave's scoring share, long kicks missed more, tired sides drawing more flags, the box on short yardage,
+passing when behind late, injuries a game): outcomes are opportunities seized or missed and the chain of rule-based
+resolutions after them, not numbers to tune to. The tests check the rules (the field, the clock, the downs, the scoring,
+the calls being made, the matchups happening, determinism, the broadcast's order); the report shows the numbers.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
@@ -762,8 +770,7 @@ long the tackle then took), a lunge of under a yard is a reach, and only a man w
    table (GR-5) is mine; the tuner has every weight.
 3. **The kickoff**: the 2026 rules as you gave them (the landing zone, no fair catch there, touchback to the 35, short
    or out of bounds to the 40). A kick into the end zone is always a touchback (the returner never brings it out).
-4. **Overtime**: a 10:00 period, both sides get the ball, then sudden death; a game still level after several is
-   decided by the next score in another.
+4. **Overtime**: a 10:00 period, both sides get the ball, then sudden death; still level after it, a tie (GR-19a).
 5. **The clock**: as you gave it, an out-of-bounds run stops the clock until the next snap all game (the real rule
    restarts it on the referee's signal outside the last two minutes of the first half and five of the second).
 6. **Two-point tries**: a side goes for two by a short chart (behind by 2, 5, 9, 10 or 12 late, or by its

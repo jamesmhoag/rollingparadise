@@ -16,7 +16,7 @@ const pickV = (...xs) => { let h = 2166136261; for (const ch of xs.join('|')) h 
 // a line of a kind, in one of its ways (a kind with fewer ways falls back to its first)
 const say = (kind, seed, vars) => { const k = `net.story.${kind}.${pickV(kind, seed)}`; return hasText(k) ? t(k, vars) : t(`net.story.${kind}.1`, vars); };
 const ord = N.ordinal;
-const rec = (x) => `${x.w}-${x.l}`;
+const rec = (x) => (x.t ? `${x.w}-${x.l}-${x.t}` : `${x.w}-${x.l}`); // (GR-19a ties said when there are any)
 // a story: { id, sport, kind ('preview', 'recap', 'off', 'race'), head, body: [sentences], game (its id, to open), w (how big), day }
 
 // the sides' rows in the table, by name
@@ -39,12 +39,15 @@ export function preview(g, day = N.today()) {
   const head = say(`${kind}.head`, g.id, { ...vars, champ: champ?.champion });
   const body = [say(`${kind}.body`, g.id, { ...vars, champ: champ?.champion })];
   const H2H = N.teamGames(sport, a, day).filter((x) => x.pair.includes(b));
-  if (H2H.length) { const aw = H2H.filter((x) => x.pair[x.result.w] === a).length; body.push(t('net.story.note.h2h', { a, b, aw, bw: H2H.length - aw })); }
+  if (H2H.length) { const aw = H2H.filter((x) => x.pair[x.result.w] === a).length; body.push(t('net.story.note.h2h', { a, b, aw, bw: H2H.filter((x) => x.pair[x.result.w] === b).length })); } // (a tie is neither's)
   body.push(...sideNotes(sport, hn, m.get(hn), champ, day).slice(0, 2), ...sideNotes(sport, an, m.get(an), champ, day).slice(0, 2));
   return { id: `pv:${g.id}`, sport, kind: 'preview', head, body, game: g.id, w: 5 + (top ? 3 : 0) + (kind === 'champ' ? 2 : 0) + (g.live ? 6 : 0), day: g.day, live: !!g.live };
 }
 // a game played: its recap
 export function recap(g, day = N.today()) {
+  if (g.result.w == null) { const { m } = rowsOf(g.sport, day), [a, b] = g.pair, ra = m.get(a), rb = m.get(b); // (GR-19a level after overtime: a tie, nobody's win)
+    const vars = { a, b, score: `${g.result.s[0]}-${g.result.s[1]}`, arec: ra ? rec(ra) : '', brec: rb ? rec(rb) : '' };
+    return { id: `rc:${g.id}`, sport: g.sport, kind: 'recap', head: say('tie.head', g.id, vars), body: [say('tie.body', g.id, vars)], game: g.id, w: 5 - (day - g.day), day: g.day }; }
   const { sport } = g, { m } = rowsOf(sport, day), w = g.result.w, win = g.pair[w], lose = g.pair[1 - w], ws = g.result.s[w], ls = g.result.s[1 - w], margin = ws - ls;
   const rw = m.get(win), rl = m.get(lose), BIG = { gridiron: 21, globall: 3, kickball: 6, dribblehoops: 20 }[sport] ?? 10, CLOSE = { gridiron: 3, globall: 1, kickball: 1, dribblehoops: 3 }[sport] ?? 1;
   const upset = rw && rl && rw.rank - rl.rank >= 4, kind = ls === 0 && sport !== 'dribblehoops' ? 'shutout' : margin >= BIG ? 'blowout' : upset ? 'upset' : margin <= CLOSE ? 'close' : 'win';
