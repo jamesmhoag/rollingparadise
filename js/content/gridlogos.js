@@ -6,7 +6,7 @@
 // that picture's. The TV turns its colours into its greens by how light each is.
 import { GRID } from './gridteams.js';
 import { TEAMS as KB_TEAMS } from './teams.js';
-import { CLUBS as GL_CLUBS } from './clubs.js';
+import { HOME_CLUBS as GL_CLUBS } from './clubs.js';
 import { HOOPS } from './hoopteams.js';
 import { MASCOT_ART } from './logoart.js';
 import { LOGO_FACES } from './logofonts.js';

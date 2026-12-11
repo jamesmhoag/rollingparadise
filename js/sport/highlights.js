@@ -319,7 +319,7 @@ export const STORY = {
 };
 export function storyOf(sport, show, moments = momentsOf(sport, show)) {
   if (RACES.has(sport)) return raceStory(sport, show, moments);
-  const m = show.match, tie = m.winner == null, w = tie ? 0 : m.winner, l = 1 - w, B = show.beats, S = STORY[sport]; // (GR-19a a tie: told from the first side's, kind 'tie')
+  const m = show.match, tie = m.winner == null || m.winner < 0, w = tie ? 0 : m.winner, l = 1 - w, B = show.beats, S = STORY[sport]; // (GR-19a a tie: told from the first side's, kind 'tie')
   let down = 0, ahead = false, changes = 0, lead = 0;
   for (const b of B) { if (!b.score) continue; const d = b.score[w] - b.score[l]; down = Math.max(down, -d); if (d > 0) ahead = true; const s = Math.sign(d); if (s && lead && s !== lead) changes++; if (s) lead = s; }
   const score = m.score.slice(), margin = score[w] - score[l];

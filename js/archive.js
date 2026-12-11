@@ -16,7 +16,7 @@
 // nothing), as before.
 export const HISTORY = ['rollingparadise.grid.save.v1', 'rollingparadise.grid.books.v1', 'rp.library.v2', 'rp.legacy.v1', 'rollingparadise.packers.v1',
   'rollingparadise.season.v1', 'rollingparadise.annals.v1', 'rollingparadise.drivers.v1', 'rollingparadise.beasts.v1', 'rollingparadise.clubs.v1',
-  'rollingparadise.teams.v1', 'rollingparadise.hoops.v1', 'rollingparadise.grid.v1'];
+  'rollingparadise.teams.v1', 'rollingparadise.hoops.v1', 'rollingparadise.grid.v1', 'rollingparadise.packcareer.v1', 'rollingparadise.packleague.v1'];
 export const HISTORY_PREFIX = ['rollingparadise.league.'];
 export const isHistory = (k) => HISTORY.includes(k) || HISTORY_PREFIX.some((p) => k.startsWith(p));
 const DB = 'rollingparadise', STORE = 'archive', WAIT = 2000, MAX = 10000;

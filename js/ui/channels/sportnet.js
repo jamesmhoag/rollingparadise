@@ -183,7 +183,7 @@ export function sportnetChannel(ctx = {}, open = null) {
     const day = N.today(), T = N.table(sport, day), cut = N.playoffTeams(sport), out = [heading(t('net.tab.standings'), N.status(sport, day).label)];
     const ties = N.TIES.has(sport); // (GR-19a a league whose games can tie shows them: W L T)
     out.push(...table([{ label: '#', right: true }, { label: 'TEAM' }, { label: 'W', right: true }, { label: 'L', right: true }, ...(ties ? [{ label: 'T', right: true }] : []), { label: 'PCT', right: true }, { label: 'GB', right: true }, { label: 'HOME', right: true }, { label: 'ROAD', right: true }, { label: 'PF', right: true }, { label: 'PA', right: true }, { label: 'STREAK', right: true }],
-      T.map((x, i) => ({ cells: [i + 1, nick(x.name), x.w, x.l, ...(ties ? [x.t || 0] : []), N.pctStr(x.w, x.l, x.t || 0), x.gb ? x.gb.toFixed(1) : '-', N.recStr(x.hw, x.hl, x.ht || 0), N.recStr(x.aw, x.al, x.at || 0), x.gf, x.ga, N.streakOf(x.streak)], tone: x.seed ? H : E, bold: !!x.seed, line: i + 1 === cut })), { name: 1 }));
+      T.map((x, i) => ({ cells: [i + 1, nick(x.name), x.w, x.l, ...(ties ? [x.d || 0] : []), N.pctStr(x.w, x.l, x.d || 0), x.gb ? x.gb.toFixed(1) : '-', N.recStr(x.hw, x.hl), N.recStr(x.aw, x.al), x.gf, x.ga, N.streakOf(x.streak)], tone: x.seed ? H : E, bold: !!x.seed, line: i + 1 === cut })), { name: 1 }));
     const n = N.gamesPlayed(sport, day); out.push(gap(3), ...para(`${t('net.playoffs')}: ${ordinal(1)}-${ordinal(cut)} · ${t('net.coverage', { n })}`, E));
     return out;
   }
@@ -302,7 +302,7 @@ export function sportnetChannel(ctx = {}, open = null) {
     const rowOf = (n) => T.find((x) => x.name === n) || { w: 0, l: 0, hw: 0, hl: 0, aw: 0, al: 0, gf: 0, ga: 0, streak: 0 };
     const [A, B] = g.pair.map(rowOf);
     out.push(heading(t('net.tab.preview')), ...table([{ label: '' }, { label: N.codeOf(g.sport, g.pair[0]), right: true }, { label: N.codeOf(g.sport, g.pair[1]), right: true }],
-      [['RECORD', N.recStr(A.w, A.l, A.t || 0), N.recStr(B.w, B.l, B.t || 0)], ['PLACE', ordinal(T.indexOf(T.find((x) => x.name === g.pair[0])) + 1), ordinal(T.indexOf(T.find((x) => x.name === g.pair[1])) + 1)], ['HOME', N.recStr(A.hw, A.hl, A.ht || 0), N.recStr(B.hw, B.hl, B.ht || 0)], ['ROAD', N.recStr(A.aw, A.al, A.at || 0), N.recStr(B.aw, B.al, B.at || 0)], ['FOR', A.gf, B.gf], ['AGAINST', A.ga, B.ga], ['STREAK', N.streakOf(A.streak), N.streakOf(B.streak)]].map((c) => ({ cells: c }))));
+      [['RECORD', N.recStr(A.w, A.l, A.d || 0), N.recStr(B.w, B.l, B.d || 0)], ['PLACE', ordinal(T.indexOf(T.find((x) => x.name === g.pair[0])) + 1), ordinal(T.indexOf(T.find((x) => x.name === g.pair[1])) + 1)], ['HOME', N.recStr(A.hw, A.hl), N.recStr(B.hw, B.hl)], ['ROAD', N.recStr(A.aw, A.al), N.recStr(B.aw, B.al)], ['FOR', A.gf, B.gf], ['AGAINST', A.ga, B.ga], ['STREAK', N.streakOf(A.streak), N.streakOf(B.streak)]].map((c) => ({ cells: c }))));
     const L = N.leaders(g.sport, 40).boards; for (const b of L) { const mine = b.rows.filter((r) => g.pair.includes(r.team)).slice(0, 4); if (mine.length) out.push(gap(3), heading(b.title), ...table([{ label: 'PLAYER' }, { label: 'TM' }, ...b.cols.map((c) => ({ label: c, right: true }))], mine.map((r) => ({ cells: [r.name, r.code, ...r.cells] })))); }
     return out;
   }

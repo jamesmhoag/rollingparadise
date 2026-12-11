@@ -326,7 +326,7 @@ const PER_GAME = new Set(['pyd', 'ryd', 'cyd', 'pts', 'reb', 'ast']);
 export function historyHtml(hs) {
   if (!hs) return '';
   if (hs.kind === 'table') {
-    const rows = hs.rows.map((r, k) => `<tr class="${r.name === hs.pick ? 'bh-pick' : r.name === hs.other ? 'bh-other' : ''}"><td>${k + 1}</td><td>${esc(r.name)}</td><td class="num">${r.w}-${r.l}${r.t ? `-${r.t}` : ''}</td><td class="num">${r.form > 0 ? '+' : ''}${r.form ?? ''}</td></tr>`).join('');
+    const rows = hs.rows.map((r, k) => `<tr class="${r.name === hs.pick ? 'bh-pick' : r.name === hs.other ? 'bh-other' : ''}"><td>${k + 1}</td><td>${esc(r.name)}</td><td class="num">${r.w}-${r.l}${r.d ? `-${r.d}` : ''}</td><td class="num">${r.form > 0 ? '+' : ''}${r.form ?? ''}</td></tr>`).join('');
     const ha = [hs.pick, hs.other].map((n) => hs.rows.find((r) => r.name === n)).filter((r) => r && r.hw != null).map((r) => `<div class="bh-note">${esc(tx('book.hist.homeRoad', r))}</div>`).join('');
     return `<div class="bh"><div class="bh-h">${esc(tx('book.hist.table'))} <span class="dim">${esc(tx('book.hist.table.cols'))}</span></div><table class="bh-t">${rows}</table>${ha}</div>`;
   }

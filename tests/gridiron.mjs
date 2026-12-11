@@ -173,12 +173,12 @@ ok(games.every((m) => { let used = [0, 0], q = 1; for (const e of m.ev) { if (e.
 ok(all.some((e) => e.act === 'to' && e.why === 'clock'), 'GR-18 timeouts to stop the clock');
 ok(!all.some((e) => e.act === 'to' && e.why === 'call') && all.filter((e) => e.act === 'to' && e.why === 'clock').every((e) => e.q === 2 || e.q >= 4), 'GR-18a no timeout to get out of a call; the clock\'s only late in a half');
 ok(snaps.some((e) => e.hurry) && all.some((e) => e.o === 'kneel'), 'GR-17 the no huddle when behind late; a knee to run it out');
-ok(games.every((m) => m.score[0] !== m.score[1] ? m.winner === (m.score[0] > m.score[1] ? 0 : 1) : m.periods === 5 && m.winner === null), 'GR-19 GR-19a a game level after four goes to one overtime, and level after it is a tie');
-ok(games.every((m) => m.winner === 0 || m.winner === 1 || (m.winner === null && m.score[0] === m.score[1])), 'GS-3 GR-19a every game has a winner, or is a tie level after overtime');
+ok(games.every((m) => m.score[0] !== m.score[1] ? m.winner === (m.score[0] > m.score[1] ? 0 : 1) : m.periods === 5 && m.winner === -1), 'GR-19 GR-19a a game level after four goes to one overtime, and level after it is a tie');
+ok(games.every((m) => m.winner === 0 || m.winner === 1 || (m.winner === -1 && m.score[0] === m.score[1])), 'GS-3 GR-19a every game has a winner, or is a tie level after overtime');
 
 // ---------- the bets (GS-2 … GS-4) ----------
 const m0 = games[0];
-{ const mw = games.find((m) => m.winner != null), mt = { ...mw, score: [17, 17], winner: null }; ok(GI.gridHit(mw, mw.winner) && !GI.gridHit(mw, 1 - mw.winner) && !GI.gridHit(mt, 0) && !GI.gridHit(mt, 1), 'GS-2 to win: the winner (a tie wins neither: the Book gives the stake back, GR-19a)'); }
+{ const mw = games.find((m) => m.winner >= 0), mt = { ...mw, score: [17, 17], winner: -1 }; ok(GI.gridHit(mw, mw.winner) && !GI.gridHit(mw, 1 - mw.winner) && !GI.gridHit(mt, 0) && !GI.gridHit(mt, 1), 'GS-2 to win: the winner (a tie wins neither: the Book gives the stake back, GR-19a)'); }
 ok(games.every((m) => GI.gridHit(m, 0, 'by14') ? GI.gridHit(m, 0, 'by7') : true), 'GS-2 to win by 14 is to win by 7 too');
 ok(['by7', 'by14'].every((m) => R.marketN('gridiron', m) === (m === 'by7' ? T.byLow : T.byHigh)), 'GS-2 the margins are the tuner\'s');
 // GS-5 every number is in the tuner, labelled and explained

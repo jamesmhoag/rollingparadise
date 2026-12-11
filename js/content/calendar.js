@@ -12,12 +12,22 @@ export const WEEK_DAYS = 5;
 // (Kickball, 9 December: twenty-four teams, every one playing every day, a hundred games over twenty weeks of runs;
 // three weeks of playoffs, the best eight, a series best of three, then five, then seven; seven weeks off. The first
 // run of a browser is the season's first day)
+// SL-10 (10 December) every league keeps one year of thirty-six weeks, each its season at its own place in it, so
+// their offseasons are staggered and never more than two are off in any week (Grid Iron and Kickball both open the
+// year; Globall's thirty weeks and its cup from the fourth week; DribbleHoops' eighteen from the twenty-fourth, into the
+// next year). start: the week of the year its season opens
+export const YEAR_WEEKS = 36;
+const yearly = (o) => ({ ...o, off: YEAR_WEEKS - o.weeks - (o.post || 0), at: (((YEAR_WEEKS * WEEK_DAYS - 1 - o.start * WEEK_DAYS) % (YEAR_WEEKS * WEEK_DAYS)) + YEAR_WEEKS * WEEK_DAYS) % (YEAR_WEEKS * WEEK_DAYS) });
 export const SEASONS = {
-  gridiron: { weeks: 14, off: 6, at: 12, perDay: [0, 1, 0, 9, 2], pairs: 'week' }, // (GT-7 twenty-four teams: twelve games a week)
-  globall: { weeks: 22, off: 5, at: 40, perDay: [0, 3, 0, 3, 3], pairs: 'day' },
-  kickball: { weeks: 20, post: 3, off: 7, at: 149, perDay: [12, 12, 12, 12, 12], pairs: 'round', playoff: { teams: 8, bestOf: [3, 5, 7] } },
-  dribblehoops: { weeks: 18, off: 7, at: 75, perDay: [3, 2, 3, 2, 4], pairs: 'day' },
+  gridiron: yearly({ weeks: 14, start: 0, perDay: [0, 1, 0, 9, 2], pairs: 'week' }), // (GT-7 twenty-four teams: twelve games a week)
+  // (GC-6 sixteen clubs, each the other fifteen twice: thirty weeks of one round each, eight matches a week over its
+  // days; GC-9 then the cup's three weeks)
+  globall: yearly({ weeks: 30, post: 3, start: 3, perDay: [1, 2, 2, 2, 1], pairs: 'weekround', cup: true }),
+  kickball: yearly({ weeks: 20, post: 3, start: 0, perDay: [12, 12, 12, 12, 12], pairs: 'round', playoff: { teams: 8, bestOf: [3, 5, 7] } }),
+  dribblehoops: yearly({ weeks: 18, start: 23, perDay: [3, 2, 3, 2, 4], pairs: 'day' }),
 };
+// how many leagues are off in a week of the year (SL-10)
+export const offIn = (week) => Object.values(SEASONS).filter((S) => { const w = (((week - S.start) % YEAR_WEEKS) + YEAR_WEEKS) % YEAR_WEEKS; return w >= S.weeks + (S.post || 0); }).length;
 export const TEAM_SPORTS = Object.keys(SEASONS);
 const KEY = 'rollingparadise.calendar.v1';
 const store = () => { try { return globalThis.localStorage || null; } catch { return null; } };

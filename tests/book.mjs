@@ -151,8 +151,8 @@ const fresh = (seed = 7, floor = 1) => { const run = R.newRun('hustler', 'standa
 
 // SB-8: each sport's bets past the win switch off (gone from the board) and their numbers tune what they pay on
 { TUNING.globall.betBy = false; TUNING.kickball.betRunsBig = false; TUNING.packing.betRound = false; TUNING.fastcar.betTop = false;
-  ok(R.marketsOf('globall').join() === 'win,reg,spread' && R.marketsOf('kickball').join() === 'win,runs2,spread' && R.marketsOf('packing').join() === 'win' && R.marketsOf('fastcar').join() === 'win,podium', 'SB-8 a bet switched off is not offered');
-  TUNING.globall.betSpread = false; ok(R.marketsOf('globall').join() === 'win,reg', 'SB-8 the spread switches off too (BK-10)'); TUNING.globall.betSpread = true;
+  ok(R.marketsOf('globall').join() === 'win,reg,draw,spread' && R.marketsOf('kickball').join() === 'win,runs2,spread' && R.marketsOf('packing').join() === 'win' && R.marketsOf('fastcar').join() === 'win,podium', 'SB-8 a bet switched off is not offered');
+  TUNING.globall.betSpread = false; ok(R.marketsOf('globall').join() === 'win,reg,draw', 'SB-8 the spread switches off too (BK-10)'); TUNING.globall.betSpread = true;
   { const run = fresh(14), ev = R.bookEvent(run, 'globall'); run.fs.book.events.push(ev); ok(!R.placeBet(run, ev.key, 0, run.fs.book.min, 'by2'), 'SB-8 nor can it be placed'); }
   restore();
   const m = { winner: 0, reg: [4, 1], score: [7, 3] };

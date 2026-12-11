@@ -16,7 +16,7 @@ const pickV = (...xs) => { let h = 2166136261; for (const ch of xs.join('|')) h 
 // a line of a kind, in one of its ways (a kind with fewer ways falls back to its first)
 const say = (kind, seed, vars) => { const k = `net.story.${kind}.${pickV(kind, seed)}`; return hasText(k) ? t(k, vars) : t(`net.story.${kind}.1`, vars); };
 const ord = N.ordinal;
-const rec = (x) => (x.t ? `${x.w}-${x.l}-${x.t}` : `${x.w}-${x.l}`); // (GR-19a ties said when there are any)
+const rec = (x) => (x.d ? `${x.w}-${x.l}-${x.d}` : `${x.w}-${x.l}`); // (GR-19a ties said when there are any)
 // a story: { id, sport, kind ('preview', 'recap', 'off', 'race'), head, body: [sentences], game (its id, to open), w (how big), day }
 
 // the sides' rows in the table, by name
@@ -45,7 +45,7 @@ export function preview(g, day = N.today()) {
 }
 // a game played: its recap
 export function recap(g, day = N.today()) {
-  if (g.result.w == null) { const { m } = rowsOf(g.sport, day), [a, b] = g.pair, ra = m.get(a), rb = m.get(b); // (GR-19a level after overtime: a tie, nobody's win)
+  if (g.result.w == null || g.result.w < 0) { const { m } = rowsOf(g.sport, day), [a, b] = g.pair, ra = m.get(a), rb = m.get(b); // (GR-19a level after overtime: a tie, nobody's win)
     const vars = { a, b, score: `${g.result.s[0]}-${g.result.s[1]}`, arec: ra ? rec(ra) : '', brec: rb ? rec(rb) : '' };
     return { id: `rc:${g.id}`, sport: g.sport, kind: 'recap', head: say('tie.head', g.id, vars), body: [say('tie.body', g.id, vars)], game: g.id, w: 5 - (day - g.day), day: g.day }; }
   const { sport } = g, { m } = rowsOf(sport, day), w = g.result.w, win = g.pair[w], lose = g.pair[1 - w], ws = g.result.s[w], ls = g.result.s[1 - w], margin = ws - ls;

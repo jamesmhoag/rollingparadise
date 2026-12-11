@@ -55,7 +55,8 @@ export const accelSecs = (run, legs = 1) => Math.max(0.6, T().accMax - T().accSp
 export const turnKeeps = (run, cos) => 1 - ((1 - cos) / 2) * (1 - run.agi) * T().turnCost;
 
 export function simulate(seed, s = [0, 0], formations = null, o = {}) {
-  const Tn = T(), rng = new RNG(seed), ev = [], score = [0, 0], stop = [], first = rng.int(2);
+  const Tn = T(), quick = !!o.quick, rng = new RNG(seed), // (quick: a match nobody will watch, played without keeping where everyone stood)
+    ev = [], score = [0, 0], stop = [], first = rng.int(2);
   formations ??= GL.drawnFormations(seed);
   const L = GL.lineups({ seed, formations }), cards = [new Map(), new Map()];
   // the two squads (each club's own, GE-1; a match with no clubs named plays two made from its seed) and their plans (GE-20)
@@ -142,7 +143,7 @@ export function simulate(seed, s = [0, 0], formations = null, o = {}) {
       if (hold) { const c = P[hold.t][hold.i], v = Math.hypot(c.vx, c.vy); ball.x = c.x + (v > 0.5 ? (c.vx / v) * 0.6 : 0); ball.y = c.y + (v > 0.5 ? (c.vy / v) * 0.6 / W : 0); }
       clock += dt; tire(dt);
     }
-    trkBuf.push([clock, posNow()]); // (GV-1 where everyone was, along the way: the cameras play the match from it)
+    if (!quick) trkBuf.push([clock, posNow()]); // (GV-1 where everyone was, along the way: the cameras play the match from it)
   }
   const tire = (dt) => { if (ph > 3) return; for (const X of L) X.roles.forEach((r, i) => { if (!X.off.has(i)) X.legs[i] = Math.max(0.05, X.legs[i] - (dt * Tn.tireRate * TIRE_ROLE[r]) / X.engine[X.sq[i]]); }); };
   // GE-9 marks: the side without the ball, each outfield man on the attacker nearest his place (the most dangerous
@@ -169,7 +170,7 @@ export function simulate(seed, s = [0, 0], formations = null, o = {}) {
   const push = (act, c0, s1, e = {}) => {
     if (changes) { e = { ...e, changes, subSecs: Tn.subSecs * changes.length }; changes = null; if (subFrom != null) c0 = Math.min(c0, subFrom); }
     subFrom = null; const trk = trkBuf.filter((k) => k[0] > c0 + 1e-6 && k[0] < clock - 1e-6); trkBuf = [];
-    const p = { ph, c0, c1: clock, rest: 0, act, s0: st && { ...st }, s1: s1 && { ...s1 }, ...e, pos0: lastPos, pos: (lastPos = posNow()), ...(trk.length ? { trk } : {}) };
+    const p = { ph, c0, c1: clock, rest: 0, act, s0: st && { ...st }, s1: s1 && { ...s1 }, ...e, ...(quick ? {} : { pos0: lastPos, pos: (lastPos = posNow()) }), ...(trk.length ? { trk } : {}) };
     if (s1) { if (s1.team !== possAt.team) possAt = { team: s1.team, x: s1.x, at: clock }; st = { ...s1 }; }
     p.score = score.slice(); ev.push(p); return p;
   };

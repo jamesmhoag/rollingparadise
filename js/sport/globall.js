@@ -272,7 +272,8 @@ export function statsOf(ev, n = ev.length) {
 // time; to win by two or more in normal time.
 export const GL_MARKETS = ['win', 'reg', 'by2'];
 export function globHit(m, pick, market = 'win') {
-  if (market === 'win') return m.winner === pick;
+  if (market === 'win') return m.winner === pick; // (a league match drawn: nobody's, GC-8)
+  if (market === 'draw') return m.winner < 0;
   const d = m.reg[pick] - m.reg[1 - pick];
   return market === 'reg' ? d > 0 : d >= (G().byGoals ?? 2); // (by2: by the tuned margin, two unless changed)
 }
@@ -287,7 +288,7 @@ export const clubsOf = (field) => (field?.every((x) => CLUBS[x.club]) ? field.ma
 // (what a match was played from, as its played-once key holds it)
 export const sidesOf = (m) => [m.formations, m.clubs ?? null, !!m.league];
 export const replay = (m) => simulate(m.seed, m.s, m.formations, { ...(m.clubs ? { clubs: m.clubs } : {}), ...(m.league ? { league: true } : {}) });
-export const script = (seed, field, keep = false, league = false) => { const f = formationsOf(field), c = clubsOf(field), o = { ...(c ? { clubs: c } : {}), ...(league ? { league: true } : {}) };
+export const script = (seed, field, keep = false, league = false, quick = false) => { const f = formationsOf(field), c = clubsOf(field), o = { ...(c ? { clubs: c } : {}), ...(league ? { league: true } : {}), ...(quick && !keep ? { quick: true } : {}) };
   return scriptBet(seed, field, (sd, st) => (keep ? once(simKey('globall', sd, st, [f, c, league]), () => simulate(sd, st, f, o)) : simulate(sd, st, f, o)), () => [0, 0]); };
 // each club's chance of landing each bet at strengths s, by sampling matches between them → [{ win, reg, by2 }, …]
 export const globChances = (s, seed = 1, N = 240) => sampleChances(simulate, globHit, GL_MARKETS, s, seed, N, 0x9e3779b1);

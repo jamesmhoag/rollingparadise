@@ -9,7 +9,7 @@
 import * as R from './run.js';
 import * as D from './data.js';
 import * as CAL from './content/calendar.js';
-import { CLUBS } from './content/clubs.js';
+import { HOME_CLUBS } from './content/clubs.js';
 import { TEAMS } from './content/teams.js';
 import { HOOPS } from './content/hoopteams.js';
 import { GRID } from './content/gridteams.js';
@@ -24,7 +24,7 @@ import { avgStr, ipStr } from './sport/form.js';
 // the network's sports, in the order its tabs list them
 export const NET_SPORTS = ['gridiron', 'kickball', 'globall', 'dribblehoops', 'fastcar', 'beast', 'packing'];
 export const TEAM = new Set(CAL.TEAM_SPORTS);
-const LIST = { globall: CLUBS, kickball: TEAMS, dribblehoops: HOOPS, gridiron: GRID };
+const LIST = { globall: HOME_CLUBS, kickball: TEAMS, dribblehoops: HOOPS, gridiron: GRID };
 export const sportOf = (id) => D.SPORTS.find((s) => s.id === id) || { id, name: id };
 export const teamsOf = (sport) => LIST[sport] || [];
 export const teamNamed = (sport, name) => teamsOf(sport).find((x) => x.name === name) || null;
@@ -236,7 +236,7 @@ export function champions(sport, day = today()) {
     const a = annals[n]; if (a?.champion) { out.push({ season: n, champion: a.champion, runnerUp: a.runnerUp, mvp: a.leaders?.hits ? { name: a.leaders.hits.name, team: a.leaders.hits.team } : null, real: true }); continue; }
     const games = seasonGames(sport, n);
     if (Object.keys(games).length >= Math.max(10, (CAL.SEASONS[sport].weeks * CAL.WEEK_DAYS * 0.8) | 0) && sport !== 'kickball') {
-      const T = R.seasonTable(sport, n, { season: n, games }); out.push({ season: n, champion: T[0].name, runnerUp: T[1]?.name, record: recStr(T[0].w, T[0].l, T[0].t), mvp: null, real: true }); continue; }
+      const T = R.seasonTable(sport, n, { season: n, games }); out.push({ season: n, champion: T[0].name, runnerUp: T[1]?.name, record: recStr(T[0].w, T[0].l, T[0].d), mvp: null, real: true }); continue; }
     const rng = rngOf(sport, 'season', n), champ = pickBy(rng, list, (x) => strength(x) ** 3), ru = pickBy(rng, list.filter((x) => x !== champ), (x) => strength(x) ** 2), star = starOf(sport, pickBy(rng, [champ, champ, ru, ...list], (x) => strength(x)), rng);
     out.push({ season: n, champion: champ.name, runnerUp: ru.name, mvp: star ? { name: star.name, team: list.find((x) => x.squad?.includes(star))?.name } : null, real: false });
   }
