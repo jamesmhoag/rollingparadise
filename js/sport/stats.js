@@ -36,7 +36,7 @@ const by = (n, f) => { const out = [0, 0]; for (const x of n) { const k = f(x); 
 // (penalties saved), pc (penalties given away), fouls, yc, rc (yellow and red cards).
 const GL_LINE = ['min', 'start', 'sub', 'goals', 'assists', 'shots', 'on', 'key', 'tackles', 'ints', 'blocks', 'clears', 'saves', 'cs', 'gc', 'pt', 'pg', 'ps', 'pc', 'fouls', 'yc', 'rc'];
 export function globallStats(m, clubs) {
-  const run = m.ev ? m : GL.simulate(m.seed, m.s, m.formations), E = run.ev, sq = (t) => CLUBS[clubs?.[t] ?? t]?.squad || [];
+  const run = m.ev ? m : GL.replay(m), E = run.ev, sq = (t) => CLUBS[clubs?.[t] ?? t]?.squad || [];
   const P = [0, 1].map(() => new Map()), pl = (t, w) => { const k = P[t]; if (!k.has(w)) k.set(w, Object.fromEntries(GL_LINE.map((x) => [x, 0]))); return k.get(w); };
   const cur = [0, 1].map(() => Array.from({ length: 11 }, (_, i) => i)), from = [0, 1].map(() => Array(11).fill(0)), gone = [new Set(), new Set()];
   const at = (t, slot) => pl(t, cur[t][slot]); // (whoever is in that place now)

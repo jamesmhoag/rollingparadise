@@ -24,7 +24,7 @@ const RELATED = {
 // what belongs to the gear is tuned in the Gear maker, with the gear: the drinks' table settings (on every drink's
 // page) and the foil packs' (on every pack's page); not here as well
 const IN_GEAR = { drinks: true, shops: PACK_TUNING };
-const MATCH_OF = { gridMatch: 'gridiron', kbMatch: 'kickball' }; // (each sport's matchup tables, and the section they follow)
+const MATCH_OF = { gridMatch: 'gridiron', kbMatch: 'kickball', glMatch: 'globall' }; // (each sport's matchup tables, and the section they follow)
 export const TUNER_SECTIONS = (() => { const ks = Object.keys(D.TUNING).filter((k) => IN_GEAR[k] !== true && !MATCH_OF[k]); for (const [m, sp] of Object.entries(MATCH_OF)) { if (!D.TUNING[m]) continue; const at = ks.indexOf(sp); ks.splice(at < 0 ? ks.length : at + 1, 0, m); } return ks; })(); // (the matchups right after their sport's numbers)
 
 // MX-21 Grid Iron's matchups: each its plays and counters (named, and what each does), how many phases, and the grid of

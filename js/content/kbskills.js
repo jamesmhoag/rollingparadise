@@ -20,8 +20,7 @@
 import { mix, ON } from './gridteams.js'; // (a skill on the body and the trade, as Grid Iron's are made)
 
 export const KB_SKILLS = ['rolling', 'kicking', 'reading', 'chasing', 'catching', 'throwing', 'running', 'sliding', 'tagging'];
-const frac = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-const r2 = (x) => Math.round(x * 100) / 100, clamp = (x) => Math.max(0.02, Math.min(0.99, x));
+import { frac, r2, cl as clamp, skillsBy } from './skillmake.js';
 const GROUP = (pos) => (pos === 'R' ? 'r' : pos === 'C' ? 'c' : ['1B', '2B', 'SS', '3B'].includes(pos) ? 'if' : 'of');
 // (how much each position trains each skill: 1 its own trade, less the further from it; everyone kicks and runs)
 const TRAIN = {
@@ -59,10 +58,6 @@ export function bodyOf(p, salt = 0) {
 }
 // MX-2 the thirty-six: each skill's four from the body and trade, worked up by the position's training (0.45 untrained
 // … 1) and the player's own spread in each
-export function kbSkillsOf(p, salt = 0) {
-  const g = GROUP(p.pos), o = {};
-  KB_SKILLS.forEach((sk, j) => { const f = MAKE[sk](p), tr = 0.45 + 0.55 * TRAIN[sk][g]; o[sk] = {}; ['pow', 'agi', 'spd', 'tec'].forEach((m, n) => { o[sk][m] = r2(clamp(f[m] * tr + (frac(salt * 13 + j * 7 + n * 3 + 1) - 0.5) * 0.16)); }); });
-  return o;
-}
+export const kbSkillsOf = (p, salt = 0) => skillsBy(KB_SKILLS, MAKE, TRAIN, GROUP(p.pos), p, salt);
 // a whole player, as the matchups use them (the team's own numbers kept)
 export const kbPlayer = (p, salt = 0) => { const q = { ...p, ...bodyOf(p, salt) }; q.sk = kbSkillsOf(q, salt); return q; };

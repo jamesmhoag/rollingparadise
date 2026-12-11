@@ -108,7 +108,7 @@ const fresh = (seed = 7, floor = 1) => { const run = R.newRun('hustler', 'standa
 { for (const sport of ['packing', 'globall', 'kickball', 'fastcar', 'beast']) {
     const run = fresh(31), ev = R.bookEvent(run, sport); run.fs.book.events.push(ev); const i = ev.field.findIndex((x) => !R.priceOf(x, 'win').off);
     R.placeBet(run, ev.key, i, run.fs.book.min, 'win'); const m = ev.match; R.resolveBets(run);
-    const again = sport === 'globall' ? GL.simulate(m.seed, m.s, m.formations) : sport === 'kickball' ? KB.simulate(m.seed, m.s, m.teams) : sport === 'fastcar' ? FC.replay(m) : null;
+    const again = sport === 'globall' ? GL.replay(m) : sport === 'kickball' ? KB.simulate(m.seed, m.s, m.teams) : sport === 'fastcar' ? FC.replay(m) : null;
     ok(ev.done && ev.winner === m.winner && (!again || (again.winner ?? again.finish?.winner) === m.winner) && (!again?.score || again.score.join() === m.score.join()), `SIM-1 ${sport}: unwatched, the same game the screen plays`); }
   restore(); }
 // WV-4: a ticket placed mid-segment starts its game at the end of the segment on screen (at most the Book's wait)

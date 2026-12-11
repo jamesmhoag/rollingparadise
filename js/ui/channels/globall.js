@@ -474,6 +474,15 @@ function curve(key, prev, next, n, u, dur) {
   const m0 = prev ? slope(prev.A[n], b, prev.dur + dur) : slope(a, b, dur), m1 = next ? slope(a, next.B[n], dur + next.dur) : slope(a, b, dur);
   return [hermite(a[0], b[0], m0[0], m1[0], u, dur), hermite(a[1], b[1], m0[1], m1[1], u, dur)];
 }
+// GV-1 where the sim had everyone at a moment of a play (its match clock): along its track, between the snapshots
+const flatOf = (P) => [...P[0], ...P[1]].map((q) => [q[0], q[1]]);
+function simAt(e, c) {
+  if (!e.pos) return null; if (!e.pos0) return flatOf(e.pos);
+  const seq = [[e.c0, e.pos0], ...(e.trk || []), [e.c1, e.pos]], at = clamp(c, e.c0, e.c1);
+  let k = 1; while (k < seq.length - 1 && seq[k][0] < at) k++;
+  const [t0, P0] = seq[k - 1], [t1, P1] = seq[k], u = t1 > t0 ? clamp((at - t0) / (t1 - t0), 0, 1) : 1, a = flatOf(P0), z = flatOf(P1);
+  return a.map((p, n) => [p[0] + (z[n][0] - p[0]) * u, p[1] + (z[n][1] - p[1]) * u]);
+}
 // the keys of a broadcast's beats on the pitch, and which beats run on from one another
 const DRIBBLE = new Set(['run', 'face', 'loose', 'kickoff']);
 function keysOf(bc) {
@@ -486,15 +495,17 @@ function keysOf(bc) {
     if (!b.e || b.kind === 'goalreact' || (b.scene !== 'pitch' && b.scene !== 'kickoff')) return last && { ...last, A: last.B, dur: b.dur, dribble: false }; // (a whistle, a goal sinking in, a camera elsewhere: everyone where the last play left them)
     const s0 = b.e.s0, s1 = b.e.s1 || s0, ends = [[b.ball[0], b.ball[1]], [b.ball[2], b.ball[3]]];
     if (b.kind === 'setup') { // a restart set up: from where the last play left everyone to the restart's shape
-      const tk = { ...(b.set === 'hold' ? s1 : s0), mk: -1 }, B = setLayout(b.set, ends[1], tk.team, tk.who, b.ph, L, b.wall), A = last ? last.B : layout(ends[0], tk, b.ph, L);
+      const tk = { ...(b.set === 'hold' ? s1 : s0), mk: -1 }, B = setLayout(b.set, ends[1], tk.team, tk.who, b.ph, L, b.wall), A = simAt(b.e, b.clock[0]) ?? (last ? last.B : layout(ends[0], tk, b.ph, L)); // (GV-1 from where the sim had them as it went dead)
       // (its close-up after it is the rest of the same set-up: the shape reached over both, part way at the cut)
       const rc = BB[i + 1]?.kind === 'restart' && Math.abs(b.t + b.dur - BB[i + 1].t) < 1e-6 ? BB[i + 1].dur : 0, w = b.dur / (b.dur + rc), mid = rc ? A.map((a, n) => [a[0] + (B[n][0] - a[0]) * w, a[1] + (B[n][1] - a[1]) * w]) : B;
       return (last = { L, st: [tk, tk], A, B: Object.assign(mid, { wall: B.wall }), to: B, dur: b.dur, ball: ends, dribble: false, set: b.set, wall: B.wall });
     }
     // (a restart's kick starts from its shape)
-    const A = b.from ? setLayout(b.from, ends[0], s0.team, s0.who, b.ph, L, b.e.wall) : layout(ends[0], s0, b.ph, L);
+    // (GE-23 where the sim had everyone, when it says: the play's own start and end, the cameras playing the match)
+    const simA = simAt(b.e, b.clock[0]), simB = simAt(b.e, b.clock[1]);
+    const A = b.from ? setLayout(b.from, ends[0], s0.team, s0.who, b.ph, L, b.e.wall) : simA ?? layout(ends[0], s0, b.ph, L);
     // (after a shot the shape is taken from in front of the goal, not where the ball went: nobody follows it into the net)
-    return (last = { L, st: [s0, s1], A, B: layout(b.kind === 'shot' ? [clamp(ends[1][0], 9, 91), ends[1][1]] : ends[1], s1, b.ph, L), dur: b.dur, ball: ends, dribble: DRIBBLE.has(b.kind) && !['pass', 'intercept'].includes(b.e.res), wall: A.wall || [] });
+    return (last = { L, st: [s0, s1], A, B: simB ?? layout(b.kind === 'shot' ? [clamp(ends[1][0], 9, 91), ends[1][1]] : ends[1], s1, b.ph, L), dur: b.dur, ball: ends, dribble: DRIBBLE.has(b.kind) && !['pass', 'intercept'].includes(b.e.res), wall: A.wall || [] });
   });
 }
 // the players at a moment of a beat (ctx: its key and the ones either side), each one's sprite and facing; the verbs
@@ -2172,7 +2183,7 @@ export const INSET = { w: 53, h: 40, y: 66 };
 const onPitch = (b) => b.scene === 'pitch' && !!b.ball;
 export function cutTo(bc, cs) {
   const B = bc.beats, keep = new Set(), at = (sec) => { let i = 0; while (i < B.length - 1 && B[i + 1].t <= sec) i++; return i; };
-  const from = (i) => { let s = Math.max(0, i - RUN_IN); while (s > 0 && onPitch(B[s]) && onPitch(B[s - 1])) s--; return s; };
+  const K = keysOf(bc), from = (i) => { let s = Math.max(0, i - RUN_IN); while (s > 0 && ((onPitch(B[s]) && onPitch(B[s - 1])) || (K[s] && K[s - 1] && joined(B, s - 1, s)))) s--; return s; }; // (back to where its run of play began: everyone moves on from there as they did)
   for (const c of cs) for (let i = from(at(c.t0)); i <= Math.min(B.length - 1, at(c.t1) + 1); i++) keep.add(i);
   return { ...bc, beats: [...keep].sort((a, b) => a - b).map((i) => B[i]), match: { ...bc.match, ev: null } };
 }
@@ -2225,7 +2236,7 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
         stadium(scr, b, k, sec, sd, { ball: [50, 0.5, 0], cam: hub[0], players: ps }); bar(scr, f, sd, m.stop, sec, false, calls[f.i]); return;
       }
       if (b.scene === 'final' && b.wide) { const into = k * b.dur - b.wide, d = b.dur - b.wide; view(scr, { ...b, dur: d }, into / d, sec, sd); }
-      else if (view) { view(scr, b, k, sec, sd); if (b.scene === 'ad') return; }
+      else if (view && !(again && field && b.scene === 'close' && ctxAt(f.i).key)) { view(scr, b, k, sec, sd); if (b.scene === 'ad') return; } // (a camera on the game, shown again: from the ground's cameras, not the close-up's)
       else if (b.scene === 'desk') { desk(scr, k * b.dur, sec, cast.desk, `${sd.c[0].code} ${b.score[0]}-${b.score[1]} ${sd.c[1].code}`); return; } // (A-3 the studio: no score bug or LIVE over it, its own line carries the score)
       else if (b.scene === 'pre' || b.scene === 'walk' || b.scene === 'card') {
         // (GB-38: out of the tunnel to a line by halfway, the home side on the left; after the anthems and the introductions,

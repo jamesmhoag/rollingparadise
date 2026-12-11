@@ -15,6 +15,7 @@ import { nameable } from './clubnames.js';
 const MULTI = ['Snake Eyes', 'High Rollers', 'Pit Bosses'];
 import { ANIMALS } from './packers.js';
 import { SEASON0 } from './season0.js';
+import { glPlayer } from './glskills.js';
 
 export { KIT_PATTERNS } from './kits.js'; // (the patterns a kit can have: kits.js)
 const NUMS = [1, 2, 4, 5, 3, 7, 6, 8, 11, 9, 10];
@@ -62,4 +63,6 @@ export const CLUBS = [
 ];
 const MASCOT = { BUR:'ghost',PAR:'dice',BAS:'pool',HAV:'mask',ROY:'shark',ALL:'pips',LUN:'snakeeyes',MOL:'boxcars',FEL:'tophat',SAT:'chip',POL:'marker',URB:'eye' }; // (each club's symbol: the House's own things, logoart.js th.*)
 CLUBS.forEach((c) => { c.mascot = `th.${MASCOT[c.code]}`; });
-CLUBS.forEach((c) => nameable(c, { prefix: 'GL_', nick: MULTI.find((m) => c.name.endsWith(` ${m}`)) })); // (place, name and code as Build mode has them: clubnames.js)
+CLUBS.forEach((c) => nameable(c, { prefix: 'GL_', nick: MULTI.find((m) => c.name.endsWith(` ${m}`)) }));
+// GE-1 every player's PAST in Globall's ten skills (content/glskills.js), from his place, his kind and his own spread
+CLUBS.forEach((c, k) => { c.squad = c.squad.map((p, i) => glPlayer(p, k * 31 + i)); }); // (place, name and code as Build mode has them: clubnames.js)

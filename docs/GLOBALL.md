@@ -443,7 +443,25 @@ everything a football broadcast would show that is not named below too.
 43. **Like football** (GE-25): the targets are a real top league's averages; the old game's 29 shots a match with 16
     missed was a game of rates, and comes down.
 
-## As built: the numbers the report shows
+44. **The broadcast's clock and the sim's** (GE-23, GV-4): the sim moves everyone at their true pace in match seconds,
+    and the broadcast shows seven match seconds a second. Until the animation pass, the stadium camera's men run toward
+    where the sim has them at each moment of a play (its track: GV-1's record) at a footballer's pace on the screen, so
+    on a long play they arrive late; GB-24 (over a sprint 4% of the time against 3%) and GB-27 (a lunge that missed is
+    sometimes still near the ball at the play's end) fail on it, and docs/BROADCAST's CC-3 (the stadium camera turns
+    about 12 times a minute against under 7, the ball outrunning it): a real match's 800 passes at seven times their pace
+    is more than a camera, or an eye, can follow. The animation pass settles how the broadcast shows real play.
+45. **Throw-ins** come from the ball as it runs: a misplaced pass runs on the way it was struck, a deflection keeps
+    half its pace off its line, a tackle near the line goes the safe way, out over it, and a long clearance misses by
+    more the longer it is. About 16 a match (a real league has nearer 40).
+
+## Stage 11 as built (the engine, 600 ms a match)
+
+From 30 matches with the tuner's defaults: 2.8 goals a match, 19 shots (6.8 on target, 2.6 scored, 3.8 saved, 6.4
+blocked, 5.9 missed), 810 passes (75% found their man), 27 tackles won and 30 balls poked loose, 26 fouls (2.3 yellow
+cards, 0.1 red), 8.4 corners, 3.7 offsides, 28 crosses, 16 throw-ins, 1.7 penalties in play; about one league match in
+four drawn.
+
+## As built: the numbers the report shows (the old rules, before Stage 11)
 
 With the tuner's defaults, 300 matches (`npm run report:globall 300`): 2.6 goals a match in normal time; about 29
 shots a match (2.7 goals, 7.9 saved, 15.9 missed, 2.5 blocked). About 126 passes (67 found their man), 21 of them

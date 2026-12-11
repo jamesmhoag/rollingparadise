@@ -57,7 +57,7 @@ const leagueGame = (sport, seed, field) => costly(`script:${sport}:${seed >>> 0}
 // A team game's plays, kept by the Book without them (match: its seed, strengths and sides): the one playing of it this
 // run, the one its result came from (played.js: the Book played it, its set shows it, the highlights cut it)
 const SIMS = { globall: GL.simulate, kickball: KB.simulate, dribblehoops: DH.simulate, gridiron: GI.keptSim }; // (Grid Iron's as the save kept it: GL-7)
-export const playsOf = (sport, m) => { const sides = sport === 'globall' ? m.formations : m.teams; return costly(simKey(sport, m.seed, m.s, sides), () => SIMS[sport](m.seed, m.s, sides), ['sim', sport, m.seed, m.s, sides]); };
+export const playsOf = (sport, m) => { const sides = sport === 'globall' ? GL.sidesOf(m) : m.teams; return costly(simKey(sport, m.seed, m.s, sides), () => (sport === 'globall' ? GL.replay(m) : SIMS[sport](m.seed, m.s, sides)), ['sim', sport, m.seed, m.s, sides]); };
 // (the game's broadcast, made once a run from its playing: costly, kept, ui/channels/soon.js)
 export const showOf = (rec) => costly(`show:${rec.key}`, () => playShow(rec));
 function playShow(rec) {

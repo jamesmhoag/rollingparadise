@@ -130,7 +130,7 @@ function globall(bc) {
     if (b.kind === 'corner') out.push(mk('globall', 'corner', { side: e.s0.team, pl: pl(e, e.s0.team, e.s0.who), t0: B[i - 2]?.kind === 'setup' ? B[i - 2].t + Math.max(0, B[i - 2].dur - 1.2) : b.t - 0.6, tk: b.t + b.dur * 0.5, t1: endOf(B[i + 1] || b) + 1.5, score: b.score.slice(), w: e.res === 'chance' ? 2 : 1.5 }));
     else if (b.kind === 'face' && (e.res === 'tackled' || e.res === 'poked' || e.res === 'intercept') || b.kind === 'pass' && e.res === 'intercept') {
       const late = (e.ph % 2 === 1 || e.ph === 3) && e.c1 > phaseLen(e.ph) - 120;
-      out.push(mk('globall', 'steal', { side: 1 - (e.s0?.team ?? e.team), pl: e.s1 && e.s1.team !== e.s0?.team ? pl(e, e.s1.team, e.s1.who) : null, t0: Math.max(B[i - 1]?.t ?? b.t, b.t - 2.5), tk: b.t + b.dur * 0.6, t1: endOf(b) + 0.6, score: b.score.slice(), tags: late ? ['late'] : [] }));
+      out.push(mk('globall', 'steal', { side: 1 - (e.s0?.team ?? e.team), pl: e.s1 && e.s1.team !== e.s0?.team ? pl(e, e.s1.team, e.s1.who) : e.s0 && (e.by ?? e.s0.mk) >= 0 ? pl(e, 1 - e.s0.team, e.by ?? e.s0.mk) : null, t0: Math.max(B[i - 1]?.t ?? b.t, b.t - 2.5) /* (a ball poked or cut out: the man who did it) */, tk: b.t + b.dur * 0.6, t1: endOf(b) + 0.6, score: b.score.slice(), tags: late ? ['late'] : [] }));
     } else if (b.kind === 'pen' && B[i + 1]?.kind === 'penRes') {
       const last = !B.slice(i + 2).some((x) => x.kind === 'pen');
       if (last) out.push(mk('globall', 'shootout', { side: bc.match.winner, t0: b.t, tk: B[i + 1].t + 0.3, t1: endOf(B[i + 1]), score: b.score.slice(), tags: ['shootout'] }));

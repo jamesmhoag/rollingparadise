@@ -109,7 +109,7 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
 // TV-15: a game is played once a run: the one playing the Book made when its ticket went on is the one its set shows
 { const P = await import('../js/played.js'), FC = await import('../js/sport/fastcar.js');
   for (const sport of ['gridiron', 'dribblehoops', 'kickball', 'globall']) {
-    const { run, ev } = game(sport, 12), m = ev.match, sides = sport === 'globall' ? m.formations : m.teams, key = P.simKey(sport, m.seed, m.s, sides);
+    const { run, ev } = game(sport, 12), m = ev.match, sides = sport === 'globall' ? (await import('../js/sport/globall.js')).sidesOf(m) : m.teams, key = P.simKey(sport, m.seed, m.s, sides);
     const had = P.playedKeys().includes(key); liveGame(ev, { name: sport }, run);
     ok(had && P.playedKeys().filter((k) => k.startsWith(`sim:${sport}:${m.seed >>> 0}:`)).length === 1, `TV-15 ${sport}: its game played once, when the ticket went on, and shown from that playing`); }
   { const { ev } = game('fastcar', 12); ok(FC.replay(ev.match) === FC.replay(ev.match), 'TV-15 FastCar: the race the screen runs is the one the result came from, not run again'); }

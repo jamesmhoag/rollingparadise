@@ -1612,7 +1612,7 @@ function dueUp(scr, sd, team, ids, s, d) {
   if (s < 0.5 || y0 + h <= 0) return;
   const T = sd.c[team], cols = [x0 + w - 42, x0 + w - 20, x0 + w - 3]; // (the season's average, hits and home runs, right-aligned in their columns)
   const right = (str, x, y, c) => scr.text(str, x - textWidth(str), y, c);
-  scr.rect(x0, y0, w, h, K); scr.rect(x0, y0 + h - 1, w, 1, W); drawLogoSmall(scr, T, x0 + 2, y0 + 2); scr.text(t("tv.kb.dueUp").toUpperCase(), x0 + 10, y0 + 2, W);
+  scr.rect(x0, y0, w, h, K); scr.rect(x0, y0 + h - 1, w, 1, W); drawLogoSmall(scr, T, x0 + 2, y0 + 2); scr.text(t('tv.kb.dueUp').toUpperCase(), x0 + 10, y0 + 2, W);
   ['AVG', 'H', 'HR'].forEach((c, i) => right(c, cols[i], y0 + 2, H));
   ids.forEach((id, i) => { const u = (s - 0.9 - i * 0.3) / 0.3; if (u <= 0) return; const { p, s: S } = seasonOf(sd, team, id), y = y0 + 8 + i * 6, dx = Math.round((1 - backOut(u)) * 16);
     scr.text(`${p.num} ${p.name.toUpperCase()}`.slice(0, 11), x0 + 3 + dx, y, W);

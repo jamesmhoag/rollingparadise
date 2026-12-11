@@ -1,5 +1,6 @@
 import { GRID_MATCH } from './gridmatch.js';
 import { KB_MATCH } from './kbmatch.js';
+import { GL_MATCH } from './glmatch.js';
 // The gameplay tuner: the numbers behind the game's systems (not any one trick or chip). Edit them in Build mode
 // (Gameplay tuner) or here. Tables of things (drinks, wallets, jackets, sports, odds, chip tiers, floors) are edited
 // in Build mode's tables; the tuner links to them.
@@ -8,6 +9,7 @@ export const TUNING = {
   gridMatch: GRID_MATCH,
   // Kickball's matchups, the same way (js/content/kbmatch.js, docs/MATCHUPS.md "Kickball")
   kbMatch: KB_MATCH,
+  glMatch: GL_MATCH,
   // what a bout is played for
   wager: {
     base: 1.5, // a table bout's wager multiplier
@@ -298,6 +300,31 @@ export const TUNING = {
   },
   // Globall on the Sports Book's TV (docs/GLOBALL.md; the rules are in sport/globall.js)
   globall: {
+    // the matchup engine (docs/GLOBALL.md Stage 11, js/sport/glsim.js): how men get about (metres a second: vMin + vSpan ×
+    // running speed, down a fifth as the legs go; seconds to reach it: accMax − accSpan × running power; a turn keeps 1 −
+    // (the turn's share of a half turn) × (1 − agility) × turnCost of the pace, and costs turnSecs × that in a race;
+    // reaction: react − reactSpan × reading speed; legs lost a second sprinting, over his engine)
+    vMin: 6.0, vSpan: 3.2, accMax: 2.6, accSpan: 1.6, turnCost: 0.9, turnSecs: 0.6, react: 0.45, reactSpan: 0.3, sprintTire: 0.00012,
+    // a man is on the ball carrier (marking him) when he is this near (metres) or can be on him this soon (seconds)
+    markDist: 3, engage: 0.9,
+    // a place's worth to the side on the ball (GE-15): how quickly it falls away with the distance from the goal (metres)
+    danger: 12,
+    // the man on the ball: his moment to decide (think − thinkSpan × reading speed, seconds), how far a man beaten has to
+    // turn (seconds down: beaten − 0.4 × marking agility), how sure he must be of a pass's line (a margin of passRead
+    // seconds counts as an even chance) and of a ball over the top (× loftSure)
+    think: 0.7, thinkSpan: 0.45, beaten: 0.75, passRead: 0.3, loftSure: 0.85, passRoom: 1.2, // (passRoom: how little time on the ball a receiver can still take it in, seconds)
+    // GE-21 patience: how much less a pass that goes nowhere is worth for each one before it in the move (the side wants it forward)
+    patience: 0.0009,
+    // the ball (metres, seconds): a pass along the grass struck at passV0 + passV0Span × passing power at most, to arrive
+    // at passArrive, slowing at roll a second; a ball in the air over loftBase + its length / loftV
+    passV0: 13, passV0Span: 11, passArrive: 5, roll: 1.6, loftBase: 0.9, loftV: 22,
+    // the shot (GE-16): shooting from (metres from goal at most), how much a man makes of the goal he can see (× shotSee),
+    // its pace (shotV0 + shotVSpan × shooting power; a header headV0 + headVSpan × heading power)
+    shootFrom: 32, shotSee: 0.38, shotV0: 18, shotVSpan: 13, headV0: 9, headVSpan: 7,
+    // the goalkeeper (GE-24): his standing reach (metres), how far his dive takes him (keepDive + keepDiveSpan × keeping
+    // power), how fast across (keepV + keepVSpan × keeping agility, metres a second), how soon he moves (keepReact − 0.1 ×
+    // keeping speed), and the moment the ball takes from his line to the goal line (keepFloat)
+    keepStand: 1.0, keepDive: 2.1, keepDiveSpan: 1.3, keepV: 6.2, keepVSpan: 3, keepReact: 0.24, keepFloat: 0.08,
     half: 45, // minutes in a half
     extra: 22.5, // minutes in each period of extra time
     stopMin: 1, // fewest whole minutes of stoppage time a half
