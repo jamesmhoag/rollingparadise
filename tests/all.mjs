@@ -1,6 +1,6 @@
 // npm test: every test file, several at once (one per core, up to RP_JOBS, default 4), each in its own process with a
-// time limit (RP_TEST_LIMIT seconds, default 1200): a file that runs past it is stopped and counted as failed, named, so
-// a hung file can never hold the run up for hours. The slowest files are listed at the end.
+// time limit (RP_TEST_LIMIT seconds, default 60): a file that runs past it is stopped and counted as failed, named, so
+// a slow or hung file never holds the run up (docs/TESTING.md TS-8, TS-12). Files over the 30 s budget are listed at the end.
 // The rule tests name stock numbers (a 2¢ skip, a 25¢ chip on floor 3), so they run on the content as the tables have
 // it (RP_CONTENT=stock). The whole-game tests then run again on the content the game ships with (content/overrides.js laid
 // over it), so a Build-mode export that breaks a run, a hover or the text is caught here.
@@ -17,7 +17,7 @@ const STOCK = ['sim', 'marks', 'kits', 'round19', 'round21', 'round24', 'round25
   'trickmaker', 'chipmaker', 'chipwork', 'movers', 'keep', 'opponents', 'tuner', 'testtable', 'paint', 'pit', 'assets', 'chipterms', 'puddle', 'guidance', 'restore', 'stacks', 'flavor', 'music', 'sfx', 'idle', 'fxchips', 'debt', 'refill', 'bizcards', 'packing', 'fastcar', 'globall', 'globall-engine', 'kickball', 'dribblehoops', 'gridiron', 'beastrace', 'animation', 'anim-run', 'moves', 'body', 'variety', 'broadcast', 'book', 'devmode', 'dupes', 'syntax', 'highlights', 'archive', 'bookmath', 'bookshow', 'trades', 'athletes', 'powerstack', 'sportnet', 'requirements', 'determinism'];
 const SHIPPED = ['sim', 'fieldhelp', 'ascent', 'text', 'build', 'assets', 'guidance', 'content', 'fxchips'];
 const EXTRA = process.argv.includes('--predeploy') ? ['reels'] : []; // (npm run predeploy: the commercials' frames, on the shipped content)
-const LIMIT = Number(process.env.RP_TEST_LIMIT) || 1200, JOBS = Math.max(1, Number(process.env.RP_JOBS) || Math.min(4, os.availableParallelism?.() ?? os.cpus().length));
+const LIMIT = Number(process.env.RP_TEST_LIMIT) || 60, BUDGET = 30, JOBS = Math.max(1, Number(process.env.RP_JOBS) || Math.min(4, os.availableParallelism?.() ?? os.cpus().length));
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 // the longest first, so the short ones fill in round them (seconds on a slow two-core machine; a guess for new files)
 const COST = { kickball: 600, globall: 400, broadcast: 400, book: 300, bookshow: 300, highlights: 250, gridiron: 200, trades: 200, sim: 150, packing: 150, sportnet: 150, round17: 150, fastcar: 130, 'globall-engine': 110, 'anim-run': 100, bookmath: 100, coupons: 85 };
@@ -38,6 +38,7 @@ const t0 = Date.now();
 await Promise.all(Array.from({ length: Math.min(JOBS, jobs.length) }, worker));
 const failed = jobs.filter((j) => !j.ok);
 console.log(`\nslowest: ${jobs.slice().sort((a, b) => b.secs - a.secs).slice(0, 8).map((j) => `${j.name} ${j.secs.toFixed(0)} s`).join(', ')}`);
+const over = jobs.filter((j) => j.secs > BUDGET); if (over.length) console.log(`over the ${BUDGET} s budget (TS-8, TS-12: cut what they check down to the code that carries it): ${over.map((j) => j.name).join(', ')}`);
 console.log(`${jobs.length} test file(s) in ${((Date.now() - t0) / 60000).toFixed(1)} min on ${Math.min(JOBS, jobs.length)} at once`);
 if (failed.length) { console.log(`${failed.length} failed: ${failed.map((j) => `${j.name} (${j.label})`).join(', ')}`); process.exit(1); }
 console.log('all tests passed');

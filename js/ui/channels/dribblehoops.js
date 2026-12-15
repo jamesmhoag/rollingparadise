@@ -28,7 +28,7 @@ import { camera, onScreen, poly, line3 } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf, LIGHT, setLight, shadowsOf } from '../fieldcam.js';
 import { HEIGHT } from '../athlete.js';
 import { composeAround } from '../compose.js';
-import { followTrack, liveliness } from '../follow.js';
+import { followTrackAhead, liveliness } from '../follow.js';
 import { inFrame } from '../targets.js';
 import { stopPlan, shotIn } from '../cutaway.js';
 import { clamp } from '../../util.js';
@@ -626,7 +626,7 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
   // while the ball is worked round the arc, moving once and smoothly when it goes the length of the floor)
   let track = null;
   const playX = (sec) => { const p = ballAt(sec); return Array.isArray(p) ? p[0] : null; };
-  const courtAim = (sec) => (track || (track = followTrack(playX, 0, bc.total ?? B.at(-1).t + B.at(-1).dur, { dead: 11, vmax: 34, acc: 40, jump: 12, lo: 14, hi: DH.LEN - 14 })))(sec);
+  const courtAim = (sec) => (track || (track = followTrackAhead(playX, 0, bc.total ?? B.at(-1).t + B.at(-1).dur, { dead: 11, vmax: 34, acc: 40, jump: 12, lo: 14, hi: DH.LEN - 14 })))(sec);
   const focus = (sec) => wx(courtAim(sec));
   const endOf = (b, e) => (e && e.off >= 0 ? (DH.hoopOf(e.act === 'ft' ? e.team : e.off, b.q)[0] > CX ? 1 : -1) : 1);
   // one beat of the court from a camera

@@ -14,7 +14,7 @@ import { poseOf as trackPose, DIVE, variant } from '../animstate.js';
 import { mannerOf, styled, tire, tiredAt, keep } from '../variety.js';
 import { runPose, runPoseM, runner, cycleLen, cycleM, FOOT, PX_M } from '../runcycle.js';
 import { strideTo, reach as reachTo, eyesOn } from '../fit.js';
-import { followTrack, liveliness } from '../follow.js';
+import { followTrackAhead, liveliness } from '../follow.js';
 import { W, E, S, K, H, M, HEAD, NECK, KB, KF, darker, TV_W as SW, TV_H as SH, mix, textWidth, HIP, HB, HF, FB, FF, screen, SAFE_X, SAFE_Y } from '../pix.js';
 import { athlete, rig, BUILDS } from '../athlete.js';
 import { head3 } from '../heads3d.js';
@@ -2340,7 +2340,7 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
   // a dribble: the calm of the dead zone)
   const LEAD = 0.5, ahead = (sec) => { const a = playAt(sec), z = playAt(sec + LEAD); return a == null ? null : z == null ? a : a + (z - a) * 0.6; };
   const deadAt = (sec) => { const a = playAt(sec), z = playAt(sec + 0.2); if (a == null || z == null) return null; const v = Math.abs(z - a) / 0.2; return clamp(9 - (v - 6) * 0.5, 2.5, 9); };
-  const aimAt = (sec) => (track || (track = followTrack(ahead, 0, bc.total, { dead: 9, deadAt, vmax: 32, acc: 30, lo: 24, hi: 76 })))(sec); // (CC-2 eased: up to its pace and down again by acc)
+  const aimAt = (sec) => (track || (track = followTrackAhead(ahead, 0, bc.total, { dead: 9, deadAt, vmax: 32, acc: 30, lo: 24, hi: 76 })))(sec); // (CC-2 eased: up to its pace and down again by acc; worked out as far as the moment asked, the rest as it is reached)
   const house = houseOf(bc.match?.seed ?? 1, bc.finale ? 1 : 0); const light = lightOf(bc.match?.seed ?? 1, [0, -1]); // (ST-3 the sun behind the main stand: the shadows fall toward the far side)
   // (BR-2, ED-4 the station's stinger over every cut into and out of a replay: one over live play, or a goal again)
   const edges = replay || cams ? [] : [...overs.flatMap((o) => [o.t0, o.t1]), ...replayEdges(bc.beats, (b) => b.replay || b.scene === 'slowmo')].sort((a, b) => a - b);

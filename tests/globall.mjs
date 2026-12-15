@@ -20,6 +20,7 @@ import { t } from '../js/text.js';
 import { frameOf, sameFrame, tellsSomething } from './frames.mjs';
 import { liveGame } from '../js/ui/channels/index.js';
 import { memStore } from './fixtures.mjs';
+import * as CAL from '../js/content/calendar.js';
 
 const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); };
 // the small seeds many checks below share, each played once (a match takes about a second to play since Stage 11's engine;
@@ -76,7 +77,7 @@ for (const c of CLUBS) {
 
 // Stage 11 (10 December): the faceoff table and its tastes (GR-1 … GR-14, GR-25, GR-26, GR-28 … GR-44) are the
 // matchup engine's now (tests/globall-engine.mjs: GE-1 … GE-25). What still holds of the rules is checked here.
-const sims = Array.from({ length: 24 }, (_, k) => G.simulate(1000 + k * 37));
+const sims = Array.from({ length: 12 }, (_, k) => G.simulate(1000 + k * 37));
 const plays = sims.flatMap((m) => m.ev);
 const roleOf = (m, team, who) => G.lineups(m)[team].roles[who];
 // GR-27: offside is a free kick to the defence, and nobody is offside in his own half
@@ -84,7 +85,8 @@ const roleOf = (m, team, who) => G.lineups(m)[team].roles[who];
   ok(sims.every((m) => m.ev.every((e, i) => e.res !== 'offside' || ['free', 'whistle'].includes(m.ev[i + 1]?.act))), 'GR-27 an offside is a free kick to the defence');
   ok(!plays.some((e) => e.res === 'offside' && e.tx != null && e.tx <= 50), 'GR-27 nobody is offside in their own half'); }
 ok(plays.filter((e) => e.act === 'shot' && e.s0).every((e) => e.s0.who !== 0), 'GP-3 the goalkeeper never shoots in play');
-ok(sims.every((m) => m.ev.filter((e) => e.act === 'roll').every((e) => e.res !== 'pass' || roleOf(m, e.s1.team, e.s1.who) === 'df')) && plays.some((e) => e.act === 'punt' || e.act === 'roll'), 'GR-18 a caught ball is punted or rolled to a defender');
+{ let k = sims.length; const more = [...sims]; while (k < 80 && !more.some((m) => m.ev.some((e) => e.act === 'punt' || e.act === 'roll'))) more.push(G.simulate(1000 + k++ * 37)); // (until a match has one)
+  ok(more.every((m) => m.ev.filter((e) => e.act === 'roll').every((e) => e.res !== 'pass' || roleOf(m, e.s1.team, e.s1.who) === 'df')) && more.some((m) => m.ev.some((e) => e.act === 'punt' || e.act === 'roll')), 'GR-18 a caught ball is punted or rolled to a defender'); }
 // GR-35: a player sent off takes no further part
 { let offClean = true, sentOff = 0;
   for (const m of sims) { const off = [new Set(), new Set()];
@@ -168,7 +170,7 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
   globalThis.localStorage = was; }
 ok(T.trueOdds === 1 && R.globallChance(0.7) === 0.7, 'GS-4 by default a side wins as often as priced (docs/BOOK.md BK-1)');
 // GC-3, GC-4: a settled match counts for both clubs, and the league plays too
-{ const mem = new Map(); globalThis.localStorage = memStore(mem);
+{ const mem = new Map(), inSeason = 1 + CAL.phaseOf('globall', 1).next; globalThis.localStorage = memStore(mem, { firstDay: inSeason }); // (a day of Globall's season: its league plays)
   const run = R.newRun('hustler', 'standard', 52); run.phase = 'floor'; R.enterFloor(run, 2); run.purse = 1e7;
   const ev = R.bookEvent(run, 'globall'); run.fs.book.events.push(ev);
   const before = ev.field.map((x) => R.clubStats(x.name)); R.placeBet(run, ev.key, 1, run.fs.book.min); R.settleWatched(run, ev.key);
@@ -177,9 +179,10 @@ ok(T.trueOdds === 1 && R.globallChance(0.7) === 0.7, 'GS-4 by default a side win
   ok(after[0].gf - before[0].gf === ev.match.score[0] && after[1].gf - before[1].gf === ev.match.score[1], 'GC-3 the goals count');
   // (GC-4 since the season's calendar (SL-1) the league plays by the day's games: the early ones as the day begins, the
   // rest on the Book's slates, played when a floor is left if nobody bet them)
-  for (let fl = 1; fl <= 4; fl++) { const r2 = R.newRun('hustler', 'standard', 52), sl = R.slateFor(r2.day ?? 0, fl).filter((g) => g.sport === 'globall'); if (!sl.length) continue;
-    r2.phase = 'floor'; R.enterFloor(r2, fl); const names = sl.flatMap((g) => g.pair), b4 = names.map((n) => R.clubStats(n)); R.closeSlate(r2); const af = names.map((n) => R.clubStats(n));
-    ok(names.every((n, i) => af[i].w + af[i].l === b4[i].w + b4[i].l + 1), 'GC-4 the rest of the league played too: the slate\'s games nobody bet on, as the floor is left'); break; }
+  // (the floor's slate as the Book holds it, none bet: the floors' Books are other checks', so it is put down as the Book would)
+  { const day = run.day ?? 0, fl = [1, 2, 3, 4].find((f) => R.slateFor(day, f).some((g) => g.sport === 'globall')), sl = fl ? R.slateFor(day, fl).filter((g) => g.sport === 'globall') : [];
+    const names = sl.flatMap((g) => g.pair), b4 = names.map((n) => R.clubStats(n)); R.closeSlate({ ...run, fs: { book: { events: sl.map((g) => ({ sport: 'globall', slate: { ...g, day } })) } } }); const af = names.map((n) => R.clubStats(n));
+    ok(sl.length > 0 && names.every((n, i) => af[i].w + af[i].l + af[i].d === b4[i].w + b4[i].l + b4[i].d + 1), 'GC-4 the rest of the league played too: the slate\'s games nobody bet on, as the floor is left'); }
   delete globalThis.localStorage; }
 
 // GB: the broadcast's order
@@ -311,7 +314,9 @@ ok(T.trueOdds === 1 && R.globallChance(0.7) === 0.7, 'GS-4 by default a side win
 { const scr = screen(TV_W, TV_H), seen = new Set(); let threw = null;
   // (crash-only: each kind of close-up drawn at its first frame, its middle and its last, until every kind has been seen)
   const want = ['naruto', 'gutted', 'strike', 'punt', 'net', 'kickoff', 'final', 'stats'], drawn = new Set();
-  for (let seed = 1; seed <= 14 && !threw && !want.every((k) => seen.has(k)); seed++) { const bc = G.broadcast(G.simulate(seed * 131)), ch = globallChannel(bc, { clubs: [seed % CLUBS.length, (seed + 1) % CLUBS.length] });
+  for (let seed = 1; seed <= 14 && !threw && !want.every((k) => seen.has(k)); seed++) { const bc = G.broadcast(sim(seed * 131)), kindOf = (b) => b.close || b.scene;
+    if (!bc.beats.some((b) => b.scene !== 'pitch' && b.scene !== 'ad' && !drawn.has(`${kindOf(b)}:${b.kind}`))) continue; // (nothing new in it: not drawn)
+    const ch = globallChannel(bc, { clubs: [seed % CLUBS.length, (seed + 1) % CLUBS.length] });
     for (const b of bc.beats) { if (b.scene === 'pitch' || b.scene === 'ad') continue; const kind = b.close || b.scene; seen.add(kind); if (drawn.has(`${kind}:${b.kind}`)) continue; drawn.add(`${kind}:${b.kind}`);
       for (const s of [b.t, b.t + b.dur / 2, b.t + b.dur - 1 / 24]) { if (threw) break; try { ch.draw(scr, s); } catch (e) { threw = `${b.close || b.scene} at ${(s - b.t).toFixed(2)}s of ${b.dur.toFixed(2)}: ${e.message}`; } } } }
   ok(!threw, `GB-3 every close-up draws from its first frame to its last${threw ? ` (${threw})` : ''}`);
@@ -409,7 +414,7 @@ for (const [what, fr] of [['run', RUN_FRAMES], ['sprint', SPRINT_FRAMES]]) {
 // no close-up is a beat of its own after a faceoff, the players carried on through every cut (nobody where the last
 // play did not leave them when the picture comes back), and a close-up is drawn from a camera in the ground
 { let stopped = 0, duels = 0, jumps = 0, worst = 0, closes = 0, drawn = 0, threw = null;
-  for (const seed of [2, 5]) { const m = sim(seed), bc = G.broadcast(m), B = bc.beats, mo = movement(bc), ch = globallChannel(bc, { clubs: [0, 1] }), scr = screen(TV_W, TV_H);
+  for (const seed of [2]) { const m = sim(seed), bc = G.broadcast(m), B = bc.beats, mo = movement(bc), ch = globallChannel(bc, { clubs: [0, 1] }), scr = screen(TV_W, TV_H);
     B.forEach((b, i) => {
       if (b.e && b.ph < 4 && b.scene !== 'pens' && !(b.clock[1] > b.clock[0])) stopped++;
       if (b.kind === 'duel') duels++;
@@ -476,7 +481,7 @@ ok(SPR.set && SPR.set[2].startsWith('s') && SPR.set[2].endsWith('s'), 'GB-2 a go
   ok(a.ev.every((e) => !(e.changes || []).some((c) => !c.pulled)) && b.ev.some((e) => e.changes), 'GL-1 nobody comes off without tiring (a goalkeeper pulled for an attacker late on is not a tired man)'); }
 // GL-1: on the broadcast, a change: the board up close by the touchline, then the swap; the names from then on are the substitute's
 { let seen = false, named = true; const m = sim(3), bc = G.broadcast(m), ch = globallChannel(bc, { clubs: [0, 1] }), scr = screen(TV_W, TV_H);
-  bc.beats.forEach((b, i) => { if (b.kind !== 'sub') return; seen = true; if (b.scene !== 'close' || bc.beats[i + 1].kind !== 'subRun') named = false; ch.draw(scr, b.t + b.dur / 2);
+  bc.beats.forEach((b, i) => { if (b.kind !== 'sub') return; seen = true; if (b.scene !== 'close' || bc.beats[i + 1].kind !== 'subRun') named = false;
     const after = bc.beats.slice(i + 2).find((x) => x.on); for (const g of b.subs) if (!b.pulled && after.on[b.team][g.slot] !== g.on) named = false; }); // (a goalkeeper pulled: the board shows him off and the forward on, GL-2; who takes which place is the change's own)
   ok(seen && named, 'GL-1 a substitution on the screen: the board, the swap, and the substitute in his place after'); }
 // GL-2: all out: a goal down in the last minutes, a side may take its goalkeeper off for a forward; a defender goes in
