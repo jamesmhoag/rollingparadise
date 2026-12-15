@@ -849,6 +849,23 @@ are not enough on their own. The balance of the tackle against the runner is the
 Yards before first contact 4.2, after 1.4. Pancakes 320 in 852 runs (1,108 in 1,218 before the wrestle). Dives: 479,
 133 of them coming down on nothing. Missed tackles 0.28 a run.
 
+## Stage 50 — Range, momentum and intent at the line; the dive he is sure of; backers off the snap (15 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-47 (revised) | **The wrestle at the line, by range, momentum and intent**: a block starts only where the blocker's arms, with his momentum, reach the man (his reach as a tackler going his way); a defender does not want to be blocked. Every roll is the shoot: a play that lands takes the upper hand (a grip, leverage); landing again with it staggers the other (driven back as far as the roll's ground takes him), and so on while it lasts. **An escape parts them** (MX-23): the defender is off the block with the momentum the escape gave him, the blocker left to get in his way again (only by reaching him again). **A counter** turns the upper hand to the man who made it; a defender with the upper hand and the ball in his reach (with his momentum) gets his arm on the runner from the block (a tackle off a block: never a sure one). No three equal steps to a finish: replaces the pancake and the stone as the third rung of Stage 49. | Report |
+| GM-47a | **The pancake is tiredness**: a man staggered keeps his feet against gravity as a shoot against the situation, the prop's number his tiredness (1 − his legs this snap): fresh, he always stays up; the more spent, the more often turned round, and turned round he is flattened (the pancake for a run blocker's man; for a rusher staggered by his blocker, stoned). | Report |
+| GM-48a | **The dive he is sure of**: a man leaves his feet only when he is sure of him: from the side (square to the runner's way or behind it; never in front of him, where a runner cuts away from a man in the air, and so never a defensive lineman being run at) with his hands on him before the runner can react, or from behind, where he does not see it coming; and only when it gets him sooner than his feet would. From little speed it is an outstretched fall, not a full reach (his takeoff, GM-45d). His hands on the runner in the air is the tackle: no matchup in it, the runner falling forward as his speed carries him. Replaces GM-46e's sure tackle on contact. | Report |
+| GM-10c (note) | **A sure tackle is not unbreakable**: it is the better outcomes for the tackler (the runner's momentum gone but what his power over the tackler's keeps, an escape stalling him), still the shoot. | — |
+| GM-15c | **The backer reads run off the snap**: a linebacker reads the play on his reaction from the snap (the line's run steps, the back's first steps), not after the handoff, and flows downhill to the back's gap (GM-15b); a safety waits to see it handed off, and a play-action fake still holds the backers. Before this the backers shuffled for about a second and a half (the handoff plus a reaction scaled by distance) and came downhill after the back was already at the line. | Report |
+| MX-30 (note) | **A prop may carry momentum and position**: a man looked at as a prop gives the check his motion and where he is (how soon he is on him, how hard he is coming), never his ratings. | — |
+
+**As built (Stage 50, 24 real games)**: 18.4 designed runs a side a game, 4.3 yards a carry (median 2), 11% for a loss,
+8% of 10 to 19 yards, 4% of 20 or more; yards before first contact 2.1, after 2.0; first contact at 2.0 s. The backers
+meet the runs at the line now (the outside backers' first contact 0.5 to 0.9 yards, the middle one's 1.8). Pancakes 83 in
+885 runs (540 with "tired" taken as any legs spent); dives 187, 17 coming down on nothing. Missed tackles 0.2 a run.
+Points 53.6 a game for both sides: the passing game is the next look.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

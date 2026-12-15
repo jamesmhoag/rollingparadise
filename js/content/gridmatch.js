@@ -53,6 +53,12 @@ export const GRID_MATCH = {
     [['Tuck it', 'out of the pocket a little way, still looking to throw'], ['Away from it', 'a step away from it for his next read'], ['Spooked', 'throws to the read he is on, whatever is there'], ['Stay in it', 'keeps reading (through his reads: throws it away)']],
     [['Bears down', 'it comes straight on'], ['Wraps round', 'it comes round the edge of the pocket'], ['Gets there', 'it is on him sooner than it looked'], ['Hangs', 'it sits there, in his eyes']], 1,
     { pow: 'LCLE', agi: 'CLEL', spd: 'LELC', tec: 'ELCL' }), // (with even men: a half done well, a quarter turned on him, a quarter nothing in it)
+  // GM-47 staggered in a block: his balance against gravity, the prop's number his tiredness (1 − his legs): fresh he
+  // always keeps his feet; the more spent, the more often he is flattened (won or nothing in it, he stays up; turned, down)
+  balance: mk('A man staggered in a block keeping his feet (against his own tiredness)', 'defending', 'defending',
+    [['Sit down in it', 'drops his weight'], ['Give ground', 'steps back under himself'], ['Turn it', 'spins off the push'], ['Hand down', 'a hand to the grass']],
+    [['Driven over', 'the push takes him back'], ['Legs go', 'his legs are not under him'], ['Off balance', 'his feet caught'], ['Twisted', 'turned as he goes']], 1,
+    { pow: 'LCLE', agi: 'CLEL', spd: 'LELC', tec: 'ELCL' }),
   sack: mk('The rush on the passer, once there', 'defending', 'passing',
     [['Bull', 'drives him down'], ['Swipe', 'an arm at the ball: it comes out'], ['Chase', 'runs him down'], ['Contain', 'wraps him up in the pocket']],
     [['Step up', 'steps into the pocket, out of the arms'], ['Spin out', 'spins out of it, on the move'], ['Escape', 'runs from it, out of the pocket'], ['Get it out', 'gets rid of the ball as he is hit']], 1,

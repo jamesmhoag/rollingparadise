@@ -380,7 +380,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     // defences the other way round)
     const clock = S?.chase ? 'out' : S?.protect ? 'in' : null, dclock = S?.protect ? 'stop' : S?.chase ? 'keep' : null;
     const r = playSnap({ rng, T, ...pctx, pre: S?.pre, play: name, def: dc, yl: yl0, w0: w, form, pers: cl?.pers ?? '11', clock, dclock, down, togo, need: down >= 3 && (hurry || tempo === 'hurry' || lead(k) < 0) /* (GM-13h on third or fourth down behind, or in the hurry-up: the drive has to go on) */, hail: !!S?.hail, off: Array.from({ length: 11 }, (_, i) => pl(k, i)), dfn: Array.from({ length: 11 }, (_, i) => pl(dk, D + i)),
-      num: (side, i) => num(side ? dk : k, i), disc: (side, i) => discOf(side ? dk : k, i), lite });
+      num: (side, i) => num(side ? dk : k, i), legs: (side, i) => legs(side ? dk : k, i), disc: (side, i) => discOf(side ? dk : k, i), lite });
     const sideOf = (i) => (i < D ? k : dk);
     tire(k, OFF_ALL, 0.008); tire(dk, DEF_ALL, 0.008);
     for (const m of r.moves) if (m.by >= 0 && m.of >= 0 && HITS.has(m.kind)) { tire(sideOf(m.by), [m.by], 0.012); tire(sideOf(m.of), [m.of], 0.012); hitBy(m, (i) => sideOf(i), (i) => i); }
@@ -457,7 +457,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const kickReturn = (e, rk, kk, kind, land, rw, los, at0, gap = null, how = {}) => {
     const who = retOf(rk), offIx = [who, ...RET_UNIT.filter((i) => i !== who)].slice(0, 11), dfnIx = [kind === 'punt' ? P_AT : K_AT, ...COVER_UNIT];
     const r = playSnap({ rng, T, play: 'return', def: 'zone', yl: land, w0: rw, form: 'gun', kick: { kind, land, w: rw, los, gap, ...how }, off: offIx.map((i) => pl(rk, i)), dfn: dfnIx.map((i) => pl(kk, i)),
-      num: (side, i) => (side ? num(kk, dfnIx[i - D]) : num(rk, offIx[i])), lite });
+      num: (side, i) => (side ? num(kk, dfnIx[i - D]) : num(rk, offIx[i])), legs: (side, i) => (side ? legs(kk, dfnIx[i - D]) : legs(rk, offIx[i])), lite });
     const place = (i) => (i < D ? offIx[i] : dfnIx[i - D]), sideOf = (i) => (i < D ? rk : kk);
     for (const m of r.moves) if (m.by >= 0 && m.of >= 0 && HITS.has(m.kind)) hitBy(m, sideOf, place);
     const lost = r.poss === 1, d = r.td === 0 ? 100 - land : r.d;
