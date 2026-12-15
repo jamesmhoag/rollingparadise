@@ -1,4 +1,4 @@
-// The Sports Book's math (docs/BOOK.md, Stage 1): prices that mean what they say, parity, a vig on every market, a
+// The Sports Book's math (docs/BOOK.md, Stage 1): prices at the fair odds with no House margin (BW-5), a
 // fine ladder rounded toward the House, no bet better than even, no hedging a game against itself, stacked bets.
 import * as PK from '../js/content/packers.js';
 import { TUNING } from '../js/content/tuning.js';
@@ -15,44 +15,26 @@ import * as STATS from '../js/sport/stats.js';
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); }, keep = JSON.stringify(TUNING);
 const fresh = (seed = 7, floor = 1) => { const run = R.newRun('hustler', 'standard', seed); run.phase = 'floor'; R.enterFloor(run, floor); run.purse = 1e9; return run; };
 
-// BK-4: a bookmaker's ladder, rising; a price is the step at or below the fair price after the margin (the House's way)
+// BK-4, BW-5: a bookmaker's ladder, rising; a price is the step of the ladder nearest the fair price, nothing added,
+// neither side's way (the step just under and just over it are each no nearer)
 ok(D.ODDS.every((o, i) => i === 0 || o[0] > D.ODDS[i - 1][0]), 'BK-4 the ladder rises');
 ok(D.ODDS.every((o) => /^(\d+:\d+|Evens)$/.test(o[1]) && o[1].length <= 7), 'BK-4 tidy prices');
-for (const p of [0.03, 0.1, 0.27, 0.4, 0.5, 0.62, 0.74]) for (const n of [2, 6, 12, 24]) {
-  const o = R.oddsFor(p, n), fair = 1 / (p * R.overround(n)) - 1, next = D.ODDS.find((x) => x[0] > o.pay + 1e-9);
-  if (fair < D.ODDS[0][0]) continue; // (too short for the ladder: not offered)
-  ok(o.pay <= fair + 1e-9 && (!next || next[0] > fair - 1e-9), `BK-4 ${p} of ${n}: ${o.label} is the step at or below fair after the margin (${fair.toFixed(3)})`);
+const near = (pay, fair) => { const d = (x) => Math.abs(Math.log((x + 1e-9) / (fair + 1e-9))), k = D.ODDS.findIndex((x) => x[0] === pay); return k >= 0 && [D.ODDS[k - 1], D.ODDS[k + 1]].every((x) => !x || d(x[0]) >= d(pay) - 1e-12); };
+for (const p of [0.03, 0.1, 0.27, 0.4, 0.5, 0.62, 0.74, 0.9]) for (const n of [2, 6, 12, 24]) {
+  const o = R.oddsFor(p, n), fair = 1 / p - 1;
+  ok(near(o.pay, fair), `BW-5 ${p} of ${n}: ${o.label} is the ladder's step nearest the fair price (${fair.toFixed(3)})`);
 }
+ok(R.marginOf({ known: 0 }) === 0 && R.marginOf({ n: 12, known: 0, swing: 1, thin: true }) === 0, 'BW-5 no House margin, whatever the game');
 
-// BK-2 / BK-3 / BK-5: on the Book's real boards (many runs, every floor): two-sided prices inside the band; each win
-// market keeps the House a margin (its prices' chances add to more than 1); on average a bet returns under its stake,
-// and no bet is a steal (rounding the player's way is generous, not a giveaway)
+// BW-5 on the Book's real boards (many runs, every floor): every bet priced at the ladder's step nearest its fair price,
+// so its return (chance × what it pays back) is 1 but for the ladder's rounding, either way; a two-sided win market's
+// chances add to 1 but for the same rounding
 const evs = []; for (let s = 1; s <= 24; s++) for (const f of [1, 2, 3]) evs.push(...fresh(s, f).fs.book.events.filter((e) => R.tvGame(e.sport)));
-const rets = [], packRets = [];
-for (const ev of evs) {
-  const n = ev.field.length, two = n === 2;
-  if (two) ok(ev.field.every((x) => x.p >= TUNING.book.bandLo - 1e-9 && x.p <= TUNING.book.bandHi + 1e-9), `BK-2 ${ev.sport}: prices inside the band (${ev.field.map((x) => x.p.toFixed(2))})`);
-  for (const m of R.marketsOf(ev.sport)) {
-    const pr = ev.field.map((x) => R.priceOf(x, m)), on = pr.filter((x) => !x.off);
-    if (m === 'win' && on.length === n && ev.sport !== 'packing') { const sum = on.reduce((a, x) => a + 1 / (1 + x.pay), 0); ok(sum > 1, `BK-3 ${ev.sport}: the win market keeps the House a margin (${sum.toFixed(3)})`); }
-    // (BW-3: Prize Packing is priced with no margin at all, loose odds in the player's favour either way: its bets are
-    // checked on their own below, and the House's margin, BK-3 and BK-5, is every other sport's)
-    for (const x of on) (ev.sport === 'packing' ? packRets : rets).push([`${ev.sport} ${m} ${x.label}`, x.real * (1 + x.pay), x.vig]);
-  }
+let priced = 0, offFair = [];
+for (const ev of evs) for (const m of R.marketsOf(ev.sport)) for (const x of ev.field.map((y) => R.priceOf(y, m)).filter((y) => !y.off)) {
+  priced++; const r = x.real ?? x.p; if ((x.vig ?? 0) !== 0 || !near(x.pay, 1 / Math.max(r, 1e-6) - 1)) offFair.push(`${ev.sport} ${m} ${x.label} at ${r.toFixed(3)}`);
 }
-const mean = rets.reduce((a, [, r]) => a + r, 0) / rets.length, worst = rets.reduce((a, b) => (b[1] > a[1] ? b : a));
-ok(mean < 0.97, `BK-5 a bet returns under its stake on average, under 0.97 (${mean.toFixed(3)})`);
-ok(worst[1] < 1, `BK-5 no bet pays over the odds (best: ${worst[0]} returns ${worst[1].toFixed(3)})`);
-ok(packRets.length > 0 && packRets.every(([, r, v]) => !v && r > 0.8 && r < 1.2), `BW-3 Prize Packing's prices carry no House margin (${packRets.length} bets, returns ${Math.min(...packRets.map((x) => x[1])).toFixed(3)} … ${Math.max(...packRets.map((x) => x[1])).toFixed(3)})`);
-
-// BK-3: the margin from what the House knows: thin history, a fat margin; a long one, thin; form pulling, a little more
-{ const B = TUNING.book, m0 = R.marginOf({ known: 0 }), m1 = R.marginOf({ known: 400 }), half = R.marginOf({ known: B.knowAt });
-  ok(Math.abs(m0 - B.vigHi) < 1e-9 && m1 < B.vigLo + 0.005 && Math.abs(half - (B.vigLo + B.vigHi) / 2) < 1e-9, `BK-3 the margin runs from ${B.vigHi} (nothing known) to ${B.vigLo} (much known), half way at ${B.knowAt} games`);
-  ok(R.marginOf({ known: 40, swing: 1 }) > R.marginOf({ known: 40 }) && R.marginOf({ known: 40, thin: true }) > R.marginOf({ known: 40 }), 'BK-3 form pulling hard, or a key player barely seen, adds to it');
-  ok(R.marginOf({ n: 12, known: 0 }) === B.vigFieldHi && R.marginOf({ n: 12, known: 1e6 }) < B.vigFieldLo + 0.001, 'BK-3 a race has its own range');
-  const vigs = evs.map((e) => e.field[0].mk?.win?.vig).filter((v) => v != null);
-  ok(vigs.length > 50 && Math.max(...vigs) > Math.min(...vigs), `BK-3 boards carry their own margins (${Math.min(...vigs).toFixed(3)} … ${Math.max(...vigs).toFixed(3)})`); }
-ok(evs.length > 100, `BK-5 checked on ${evs.length} boards`);
+ok(evs.length > 100 && priced > 1000 && !offFair.length, `BW-5 every price on ${evs.length} boards is the fair price's nearest step, nothing added (${priced} prices; ${offFair.slice(0, 3).join('; ') || 'none off'})`);
 
 // BK-1: withdrawn for every sport by BW-1 (10 December: no game is played from its odds, so a price is the House's
 // guess, not a promise): how often a price lands is calibration, printed by npm run report:book
@@ -60,7 +42,7 @@ ok(evs.length > 100, `BK-5 checked on ${evs.length} boards`);
 // (BK-6 and BK-7, the ticket rules, are the tickets and wallet work's: docs/BOOK.md)
 
 // BK-8: every number in the tuner, with a hover
-ok(['vigLo', 'vigHi', 'vigFieldLo', 'vigFieldHi', 'fieldAt', 'knowAt', 'swingVig', 'thinVig', 'shade', 'bandLo', 'bandHi'].every((k) => k in TUNING.book && t(`help.tuner.book.${k}`) !== `help.tuner.book.${k}` && t(`tuner.book.${k}`) !== `tuner.book.${k}`), 'BK-8 the Book\'s numbers in the tuner, each with a hover');
+ok(['priorGames', 'homeEdge'].every((k) => k in TUNING.book && t(`help.tuner.book.${k}`) !== `help.tuner.book.${k}` && t(`tuner.book.${k}`) !== `tuner.book.${k}`), 'BK-8 the Book\'s numbers in the tuner, each with a hover');
 
 // BK-10: the spread on every two-sided game: both sides, the lines opposite and half a point, the favourite giving it,
 // set about even, priced like any bet; a side covers when its margin plus its line is above 0; opposite sides' bets go
@@ -148,4 +130,4 @@ ok(['vigLo', 'vigHi', 'vigFieldLo', 'vigFieldHi', 'fieldAt', 'knowAt', 'swingVig
 
 ok(JSON.stringify(TUNING) === keep, 'the checks put the tuning back');
 if (fails.length) { for (const f of fails) console.log('FAIL', f); process.exit(1); }
-console.log('ok, the Book\'s math: prices that mean it, parity, a margin from what the House knows, a tidy ladder the House\'s way, no bet over the odds, spreads, made-up lines and props');
+console.log('ok, the Book\'s math: fair prices with no House margin at the ladder\'s nearest step, spreads, made-up lines and props');

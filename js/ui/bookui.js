@@ -209,7 +209,7 @@ export function parlayChain(run, legs) {
   games.forEach((gl, k) => {
     const ev = R.eventOf(run, gl[0].key);
     for (const l of gl) back *= 1 + R.priceOf(ev.field[l.pick], l.market).pay; n += gl.length; // (every pick multiplies, BK-21)
-    const so = k === games.length - 1 ? R.parlayPrice(run, legs) : { pay: back * Math.pow(1 - (D.TUNING.book.parlayVig ?? 0.05), Math.max(0, n - 1)) - 1 };
+    const so = k === games.length - 1 ? R.parlayPrice(run, legs) : { pay: back - 1 } /* (BW-5: the legs multiplied, nothing taken off) */;
     const x = `×${(1 + so.pay).toFixed(1)}`, lift = Math.min(1, Math.log(1 + so.pay) / Math.log(40));
     marks.set(gl[0].key, { n: k + 1, label: x });
     if (k) links.push(h('span', { class: 'pl-link', text: '⛓' }));

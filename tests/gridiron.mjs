@@ -248,11 +248,11 @@ ok(B.filter((b) => b.call).every((b) => named(b.call.key)), 'GB-8 every call has
 ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-two in the formation');
 { const play = B.find((b) => b.kind === 'snap' && b.e.kind === 'run' && b.e.res === 'tackle' && b.e.moves?.some((m) => m.kind === 'tackle' && m.tt > 1));
   ok(play, 'GB-3 a run brought down by a tackle'); }
-// every scene draws, in the six tones, without throwing
-{ const ch = gridironChannel(bc, { teams: [2, 7], records: [[9, 8], [8, 9]], forms: [0, 0] }); let threw = null, tones = true; const seen = new Set();
+// every scene draws without throwing (TV-6's six tones are a Lab check, docs/TESTING.md TS-11)
+{ const ch = gridironChannel(bc, { teams: [2, 7], records: [[9, 8], [8, 9]], forms: [0, 0] }); let threw = null; const seen = new Set();
   for (const b of B) { const key = `${b.scene}:${b.kind}:${b.cam}`; if (seen.has(key)) continue; seen.add(key);
-    for (const k of [0.1, 0.6]) { const s = screen(TV_W, TV_H); try { ch.draw(s, b.t + b.dur * k); } catch (e) { threw = `${key}: ${e.message}`; } if (s.px.some((c) => c >= TONES)) tones = false; } }
-  ok(!threw, `GB- every scene draws (${threw})`); ok(tones, 'GB- every picture is in the six tones'); }
+    for (const k of [0.1, 0.6]) { const s = screen(TV_W, TV_H); try { ch.draw(s, b.t + b.dur * k); } catch (e) { threw = `${key}: ${e.message}`; } } }
+  ok(!threw, `GB- every scene draws (${threw})`); }
 { const st = gridironStudio(5); const s = screen(TV_W, TV_H); let threw = null; try { for (const x of [1, 30, 90]) st.draw(s, x); } catch (e) { threw = e.message; } ok(!threw, `GB-13 the studio show draws (${threw})`); }
 
 // Stage 31: the flag (GR-10b, GB-23, GB-7d)

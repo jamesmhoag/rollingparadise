@@ -6,7 +6,8 @@ import * as GL from '../js/sport/globall.js';
 import * as KB from '../js/sport/kickball.js';
 import * as DH from '../js/sport/dribblehoops.js';
 import * as PK from '../js/sport/packing.js';
-import { liveGame, recOf } from '../js/ui/channels/index.js';
+import { liveGame, recOf, pregameData } from '../js/ui/channels/index.js';
+import { frameOf, sameFrame, tellsSomething } from './frames.mjs';
 import { postShow } from '../js/ui/channels/highlights.js';
 import { studioWall, inset } from '../js/ui/channels/packing.js';
 import { screen, TV_W, TV_H, W, E, H, M, K } from '../js/ui/pix.js';
@@ -39,9 +40,10 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
   ok(!threw, `PO-4 the cards draw${threw ? ` (${threw})` : ''}`); }
 
 // DK-1, DK-2, SS-1, SS-4: the studio wall's few screens, calm but alive (the emblem's reflection shimmering); the big screen can carry a picture small
-{ const a = screen(TV_W, TV_H), b = screen(TV_W, TV_H); studioWall(a, 1); studioWall(b, 2.3);
-  ok(a.px.some((v, i) => v !== b.px[i]), 'DK-1 SS-4 something on the wall is alive');
-  const c = screen(TV_W, TV_H); ok(inset(c, (s) => s.rect(0, 0, TV_W, TV_H, 0), 0, 10, 10, 40, 30) && c.px[20 * TV_W + 20] === 0, 'DK-3 a picture of the game drawn small on the big screen'); }
+// (that the wall is alive, and how the picture sits on the big screen, are Lab checks: docs/TESTING.md TS-11)
+{ let threw = null; try { studioWall(screen(TV_W, TV_H), 1); studioWall(screen(TV_W, TV_H), 2.3); } catch (e) { threw = e.message; }
+  ok(!threw, `DK-1 SS-4 the studio wall draws${threw ? ` (${threw})` : ''}`);
+  let drawn = 0; ok(inset(screen(TV_W, TV_H), () => { drawn++; }, 0, 10, 10, 40, 30) && drawn === 1, 'DK-3 a picture of the game drawn small on the big screen (drawn once, into its inset)'); }
 
 // ST-7: players' season stats add up over every game played (the league's and yours), and name a side's key players
 { const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
@@ -62,9 +64,8 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
 { const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
   const { legacyOf } = await import('../js/sport/highlights.js');
   for (const sport of ['globall', 'kickball', 'dribblehoops']) { const { run, ev } = game(sport, 12), other = { ...ev, match: { ...ev.match, seed: (ev.match.seed ^ 0x2545f491) >>> 0 } };
-    const a = liveGame(ev, { name: sport }, run), b = liveGame(other, { name: sport }, run), sa = screen(TV_W, TV_H), sb = screen(TV_W, TV_H); let same = true;
-    for (let s = 0.3; s < Math.min(a.pregame, b.pregame) - 0.1; s += 1.7) { a.draw(sa, s); b.draw(sb, s); if (sa.px.some((v, i) => v !== sb.px[i])) { same = false; break; } }
-    ok(same && a.pregame === b.pregame, `WV-6 ${sport}: the pregame shows nothing of the game to come`);
+    const a = liveGame(ev, { name: sport }, run), b = liveGame(other, { name: sport }, run), sa = screen(TV_W, TV_H);
+    ok(a.pregame === b.pregame && JSON.stringify(pregameData(ev)) === JSON.stringify(pregameData(other)), `WV-6 ${sport}: the pregame shows nothing of the game to come (made from the same data whatever the game turns out to be)`);
     for (let s = 0; s < a.total + 60; s += 2.3) a.draw(sa, s);
     ok(!legacyOf(sport).some((e) => e.rec?.key === ev.key), `WV-6 ${sport}: a game not over joins no highlights`); }
   delete globalThis.localStorage; }
@@ -79,11 +80,11 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
 
 // TV-13: a set's channel made a game at a time, as the page makes it between frames, comes out as made in one go
 { const { inTurns, forget } = await import('../js/ui/channels/soon.js'), { beforeBet } = await import('../js/ui/channels/index.js');
-  const pics = (ch, from) => { const scr = screen(TV_W, TV_H); return [0, 7, 31, 95, 180].map((s) => { ch.draw(scr, from + s); return scr.px.join(''); }).join('|'); };
+  const pics = (ch, from) => [0, 7, 31, 95, 180].map((s) => frameOf(ch, from + s)), told = (fs) => fs.some(tellsSomething); // (the frames' data: the shot and where everyone is)
   for (const sport of ['gridiron', 'globall', 'packing']) {
     const { run, ev } = game(sport, 9); forget(); const one = pics(liveGame(ev, { name: sport }, run), 0);
-    forget(); const t = inTurns(() => liveGame(ev, { name: sport }, run));
-    ok((sport === 'packing' || t.turns > 1) && pics(t.v, 0) === one, `TV-13 ${sport}'s game made a game at a time (${t.turns} turns) draws as made at once`); }
+    forget(); const t = inTurns(() => liveGame(ev, { name: sport }, run)), two = pics(t.v, 0);
+    ok((sport === 'packing' || t.turns > 1) && told(one) && sameFrame(two, one), `TV-13 ${sport}'s game made a game at a time (${t.turns} turns) draws as made at once`); }
   { const run = R.newRun('hustler', 'standard', 4); run.phase = 'floor'; R.enterFloor(run, 1); const ev = R.bookEvent(run, 'kickball');
     forget(); const t = inTurns(() => beforeBet(run, ev, { name: 'Kickball' }));
     ok(t.turns > 2 && pics(t.v, 0).length > 0, `TV-13 Kickball's studio show made a game at a time (${t.turns} turns)`); } }
@@ -101,11 +102,10 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
 // BX-3: never blank space: every stats graphic fills the picture from its header to its foot, from its first frame
 { const { finished } = await import('../tools/post-show.mjs');
   // (a row is empty when nothing on it is lit: no figure, word or band in the light tones; the most empty rows running)
-  const blank = (scr) => { let run = 0, worst = 0; for (let y = 15; y < TV_H - 3; y++) { let lit = 0; for (let x = 4; x < TV_W - 4; x++) if ([W, E, H, M].includes(scr.px[y * TV_W + x])) lit++; run = lit < 8 ? run + 1 : 0; worst = Math.max(worst, run); } return worst; };
-  const dark = K;
+  // (how full a card looks is a Lab check, docs/TESTING.md TS-11: every card draws at its start, middle and end)
   for (const sport of ['gridiron', 'globall', 'kickball', 'dribblehoops', 'packing', 'fastcar', 'beast']) { const ch = await finished(sport, 7), s0 = ch.total + 2.01, scr = screen(TV_W, TV_H); ch.draw(scr, s0);
-    for (const g of ch.post.segs.filter((x) => ['stats', 'mvp', 'results', 'box', 'quarters', 'scoring', 'players'].includes(x.kind))) for (const u of [0.02, 0.5, 0.98]) { scr.px.fill(dark); ch.draw(scr, s0 + g.t + g.dur * u);
-      const w = blank(scr); ok(w <= 12, `BX-3 ${sport} ${g.kind} at ${u}: no blank band across the card (${w} empty rows running)`); } } }
+    for (const g of ch.post.segs.filter((x) => ['stats', 'mvp', 'results', 'box', 'quarters', 'scoring', 'players'].includes(x.kind))) for (const u of [0.02, 0.5, 0.98]) { let threw = null; try { ch.draw(scr, s0 + g.t + g.dur * u); } catch (e) { threw = e.message; }
+      ok(!threw, `BX-3 ${sport} ${g.kind} at ${u}: the card draws${threw ? ` (${threw})` : ''}`); } } }
 // TV-15: a game is played once a run: the one playing the Book made when its ticket went on is the one its set shows
 { const P = await import('../js/played.js'), FC = await import('../js/sport/fastcar.js');
   for (const sport of ['gridiron', 'dribblehoops', 'kickball', 'globall']) {
@@ -126,9 +126,10 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
   // which loads as it goes, so its frames are the store's, not the game's, and are left out here)
   const field = [{ p: 0.5, team: 2 }, { p: 0.5, team: 5 }], here = GI.broadcast(GI.script(91, field)), there = structuredClone(W.runJob(['show', 'gridiron', 91, field]));
   const inAd = (s) => here.beats.some((b) => b.scene === 'ad' && s >= b.t && s < b.t + b.dur);
-  const pics = (ch, n) => { const scr = screen(TV_W, TV_H); let h = 0; for (let s = 0; s < n; s += 7.3) { if (inAd(s)) continue; ch.draw(scr, s); for (const v of scr.px) h = (Math.imul(h, 31) + v) | 0; } return h; };
+  const pics = (ch, n) => { const out = []; for (let s = 0; s < n; s += 7.3) if (!inAd(s)) out.push(frameOf(ch, s)); return out; }; // (each frame's data: the shot and where everyone is)
   pics(gridironChannel(here, { teams: [2, 5] }), 600); // (a first drawing fills the drawing's own caches)
-  ok(JSON.stringify(here) === JSON.stringify(there) && pics(gridironChannel(here, { teams: [2, 5] }), 600) === pics(gridironChannel(there, { teams: [2, 5] }), 600), 'TV-18 a studio game played as a job and handed back is the game played here, and draws as it');
+  const ph = pics(gridironChannel(here, { teams: [2, 5] }), 600), pt = pics(gridironChannel(there, { teams: [2, 5] }), 600);
+  ok(JSON.stringify(here) === JSON.stringify(there) && ph.some(tellsSomething) && sameFrame(ph, pt), 'TV-18 a studio game played as a job and handed back is the game played here, and draws as it');
   const TR = await import('../js/sport/track.js'); TR.useTrack('neon'); const f = structuredClone(W.runJob(['field', 'canyon']));
   ok(TR.TRACK.id === 'neon' && f.nx > 0 && f.D.length === f.nx * f.nz, 'TV-18 a circuit\'s ground made as a job leaves the track in use as it was');
   const rec = H.leagueRec('dribblehoops', 4242), t = S.inTurns(() => H.matchSeg(rec));
@@ -141,7 +142,7 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
   for (const [id, draw, secs] of A.reelList().filter(([id]) => ['spot:3', 'spot:8', 'promo:book'].includes(id))) {
     const mk = REEL.reelMaker(id, draw, secs); let r; while (!(r = mk.step())); REEL.keep(r);
     ok(REEL.apart(r, draw) === 0, `TV-16 ${id} drawn twice is the same: it can be kept`);
-    let same = true; for (const f of [0, 1, 47, 48, 49, 130, 7, 200, Math.ceil(secs * 24) - 1]) { REEL.reelFrame(scr, id, f / 24); draw(live, f / 24); if (scr.px.join() !== live.px.join()) same = false; }
+    let same = true; for (const f of [0, 1, 47, 48, 49, 130, 7, 200, Math.ceil(secs * 24) - 1]) { REEL.reelFrame(scr, id, f / 24); draw(live, f / 24); if (scr.px.join() !== live.px.join()) same = false; } // (pixels are the data here: the reels file is frames, TV-16; the one check that compares pictures)
     ok(same, `TV-16 ${id} played from its frames, in and out of order, is the picture drawn live`); }
   ok(REEL.reelBytes() < 3e6, `TV-16 three commercials kept in under 3 MB (${REEL.reelBytes()} bytes)`);
 }

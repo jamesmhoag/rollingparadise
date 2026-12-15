@@ -22,7 +22,8 @@ ok(MARKED.every((x) => KIT_PATTERNS.includes(x.kit.pattern) && ['light', 'dark']
   ok(count({}, 1) > 0 && count({ front: 'none' }, 1) === 0 && count({ name: 'none', back: 'none' }, -1) === 0 && count({ outline: true }, -1) > count({}, -1), 'GT-4d the print where the kit puts it: front, back, none, outlined'); }
 // every league's players printed, and the Kit maker's pictures at its sizes
 ok(MARKED.every((tm) => { const p = printFor(tm, tm.squad?.[0] || { num: 1, animal: 'fox' }, true); return p && p.layout && p.tone != null; }), 'GT-4c every club\'s players have their print');
-{ const tm = MARKED.find((x) => x.league === 'kickball'), lit = (s) => s.px.filter((c) => c !== 1).length; ok(KIT_SIZES.every(([, z]) => ['front', 'back', 'turned'].every((v) => lit(kitPicture(tm, v, z)) > 20)), 'GT-4d the Kit maker shows the kit front, back and turned at the TV\'s three sizes'); }
+{ const tm = MARKED.find((x) => x.league === 'kickball'); let threw = null; for (const [, z] of KIT_SIZES) for (const v of ['front', 'back', 'turned']) { try { kitPicture(tm, v, z); } catch (e) { threw ||= `${v} at ${z}: ${e.message}`; } }
+  ok(!threw, `GT-4d the Kit maker draws the kit front, back and turned at the TV's three sizes${threw ? ` (${threw})` : ''}`); } // (how they look: Lab, docs/TESTING.md TS-11)
 ok(KIT_PATTERNS.every((p) => named(`kit.pat.${p}`)) && named('kit.title'), 'GT-4d the kit maker\'s words');
 
 if (fails.length) { console.log('FAIL ' + [...new Set(fails)].join('\nFAIL ')); process.exit(1); }

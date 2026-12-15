@@ -749,26 +749,20 @@ export function refillDrink(run) {
 }
 
 // ---------- sports book ----------
-// The House's margin, from what it knows (docs/BOOK.md, BK-3). The more history the House has on a game (the sides'
-// lifetime records, its players' seasons) and the steadier the sides, the thinner its cut; thin records, sides on a run
-// or a slump, or key players with few games this season, and it takes more. ctx: { n: runners, known: games of history
-// on the thinner side, swing: 0 … 1 how hard form and streaks pull, thin: key players barely seen this season }
-export function marginOf(ctx = {}) {
-  const B = D.TUNING.book, race = (ctx.n ?? 2) >= (B.fieldAt ?? 8), lo = race ? B.vigFieldLo ?? 0.08 : B.vigLo ?? 0.05, hi = race ? B.vigFieldHi ?? 0.15 : B.vigHi ?? 0.12;
-  const known = Math.max(0, ctx.known ?? 0), k = known / (known + (B.knowAt ?? 20));
-  return Math.min(hi + 0.03, lo + (hi - lo) * (1 - k) + (B.swingVig ?? 0.02) * clamp(ctx.swing ?? 0, 0, 1) + (ctx.thin ? B.thinVig ?? 0.01 : 0));
-}
+// BW-5 (15 December): there is no House margin. The Book is not a bank to protect: a price is the fair price of the
+// chance the season's data gives, and nothing is taken off it (BK-3's margins withdrawn). Kept as a function so every
+// caller reads one place.
+export function marginOf() { return 0; }
 // a margin as the overround the board shows (its prices' chances add to about this)
 export const overround = (n = 2, ctx = {}) => 1 + marginOf({ n, ...ctx });
-// The price for a bet (BK-4): from its real chance (how often the game, played out, lands it), the House's margin on
-// top, and, when that chance was sampled from N games, `shade` standard errors more, so a lucky sample never pays
-// over the odds; then rounded down the ladder (D.ODDS: [profit per 1 staked, as shown], shortest first) to the step at
-// or below it, the House's way. A chance too short for the ladder's first step is not offered (null).
-export function quote(real, vig, N = Infinity, shade = D.TUNING.book.shade ?? 1) {
-  const r = clamp(real, 0, 1), se = Number.isFinite(N) && N > 0 ? Math.sqrt(Math.max(r * (1 - r), 1 / N) / N) : 0;
-  const q = Math.min(1, r * (1 + vig) + shade * se), fair = 1 / Math.max(q, 1e-6) - 1;
-  let o = null; for (const x of D.ODDS) if (x[0] <= fair + 1e-9) o = x;
-  return { q, pay: o ? o[0] : D.ODDS[0][0], label: o ? o[1] : D.ODDS[0][1], short: !o };
+// The price for a bet (BK-4, BW-5): the fair price of its chance, nothing added, shown as the step of the bookmaker's
+// ladder (D.ODDS: [profit per 1 staked, as shown], shortest first) nearest to it, neither side's way. A chance too short
+// for the ladder's first step is not offered. (vig, N and shade are no longer used: kept so callers need not change.)
+export function quote(real) {
+  const r = clamp(real, 0, 1), fair = 1 / Math.max(r, 1e-6) - 1;
+  let o = null, best = Infinity; for (const x of D.ODDS) { const d = Math.abs(Math.log((x[0] + 1e-9) / (fair + 1e-9))); if (d < best) { best = d; o = x; } }
+  const short = fair < D.ODDS[0][0] * 0.5; // (shorter than half the first step: not a bet worth offering)
+  return { q: r, pay: o[0], label: o[1], short };
 }
 // the plain price of a chance known exactly (a sport with no TV game yet: its winner is drawn from it)
 export function oddsFor(p, n = 2, ctx = {}) { const o = quote(p, marginOf({ n, ...ctx })); return { pay: o.pay, label: o.label }; }
@@ -851,7 +845,19 @@ function settleProps(run, ev) {
 // a line as the board writes it: −1.5, +1.5
 export const fmtLine = (x) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x)}`;
 // a two-sided game's price held inside the Book's band (BK-2: most games live, an upset common)
-const banded = (p) => clamp(p, D.TUNING.book.bandLo ?? 0.25, D.TUNING.book.bandHi ?? 0.75);
+// (BK-2's parity band is withdrawn, BW-5: the price is what the data says; only a certainty is kept off the board)
+const banded = (p) => clamp(p, 0.02, 0.98);
+// BW-6 a record as the price reads it: this season's, and while a season is young (under `book.priorGames` games played)
+// the rest made up from before it at the same rate: the side's past seasons (its career), or, before its first season
+// with the House, its record from before the House kept count (the content's). The board and the tables still show this
+// season's record alone (BW-2); only the price leans on the rest.
+function priced(now, past, base = {}) {
+  const P = Math.max(0, D.TUNING.book.priorGames ?? 6), gp = (now.w || 0) + (now.l || 0) + (now.d || 0), k = Math.max(0, P - gp);
+  if (!k) return now;
+  const src = (past.w || 0) + (past.l || 0) > 0 ? past : base, g = (src.w || 0) + (src.l || 0) + (src.d || 0);
+  if (!g) return now;
+  return { ...now, w: (now.w || 0) + (k * (src.w || 0)) / g, l: (now.l || 0) + (k * (src.l || 0)) / g, gf: (now.gf || 0) + (k * (src.gf || 0)) / g, ga: (now.ga || 0) + (k * (src.ga || 0)) / g, form: gp ? now.form ?? 0 : ((base.form ?? 0) * k) / P };
+}
 // the bets each sport takes: the winner, or a ladder (Packing) or places (Fastcar)
 export const MARKETS = { packing: [...PACK_MARKETS, 'spread'], fastcar: FC.MARKET_IDS, globall: [...GL.GL_MARKETS, 'draw', 'spread'], kickball: [...KB.KB_MARKETS, 'spread'], dribblehoops: [...DH.DH_MARKETS, 'spread'], gridiron: [...GI.GI_MARKETS, 'spread'], beast: BR.MARKET_IDS };
 // which of them the Book takes: each bet past the plain win has its switch in the sport's tuning (all priced either way)
@@ -942,7 +948,8 @@ export function packerStats(name) {
 export const packerRecord = (name) => { const st = packerStats(name); return [st.w, st.l]; };
 // BW-3 the House's price on packer a beating packer b: this season's records only (wins less losses), loosely, and
 // never anything more. A price only, never the match.
-export function packingPrice(a, b) { const A = packerStats(a), B = packerStats(b), T = PK(); return banded(0.5 + (T.seasonLean ?? 0.15) * Math.tanh((A.w - A.l - (B.w - B.l)) / (T.seasonScale ?? 6))); }
+const packerPast = (name) => { const c = PACK_REC.career(name), n = savedRecords()[name] || {}; return { w: (c.w || 0) - (n.w || 0), l: (c.l || 0) - (n.l || 0) }; };
+export function packingPrice(a, b) { const A = priced(packerStats(a), packerPast(a)), B = priced(packerStats(b), packerPast(b)), T = PK(); return banded(0.5 + (T.seasonLean ?? 0.15) * Math.tanh((A.w - A.l - (B.w - B.l)) / (T.seasonScale ?? 6))); }
 // how likely the packer priced at p really is to win, as the House reckons it: its price
 export const packingChance = (p) => p;
 // Prize Packing's two packers: two of the roster in the same weight class, never the same animal. p: the price (the odds); win: the real chance.
@@ -1077,7 +1084,9 @@ function league(key, list, tune, G, markets, [pf, pd]) {
   };
   // the House's price on side a beating side b, and how likely the side priced at p really is to win. The home side
   // (the first listed; Kickball's second: it kicks last, as its game plays it) gets the Book's homeEdge (HA-2).
-  const price = (a, b) => { const A = stats(a), B = stats(b), T = tune(); return banded(0.5 + (G.home === 1 ? -1 : 1) * (D.TUNING.book.homeEdge ?? 0.03) + T.formEdge * Math.tanh((A.form - B.form) / T.formScale) + T.recordEdge * Math.tanh((A.w - A.l - (B.w - B.l)) / T.recordScale)); };
+  const pastOf = (name) => { const c = REC.career(name), n = saved()[name] || {}, less = (f) => (c[f] || 0) - (n[f] || 0); return { w: less('w'), l: less('l'), d: less('d'), gf: less('gf'), ga: less('ga') }; };
+  const forPrice = (name) => priced(stats(name), pastOf(name), list.find((x) => x.name === name) || {});
+  const price = (a, b) => { const A = forPrice(a), B = forPrice(b), T = tune(); return banded(0.5 + (G.home === 1 ? -1 : 1) * (D.TUNING.book.homeEdge ?? 0.03) + T.formEdge * Math.tanh((A.form - B.form) / T.formScale) + T.recordEdge * Math.tanh((A.w - A.l - (B.w - B.l)) / T.recordScale)); };
   const chance = (p) => 0.5 + (p - 0.5) * (tune().trueOdds ?? 0);
   // two sides, never the same one. p: the price; win: the real chance. Each side's price on the ladder: the plain win
   // from the odds, the rest that far down by how often matches between them end that way. as: what a side's index is
@@ -1098,8 +1107,8 @@ function league(key, list, tune, G, markets, [pf, pd]) {
     out.forEach((x, i) => { x.mk = Object.fromEntries(mks.map((m) => [m, offer(ch[i][m], real[i][m], m !== 'win', 2, { vig })])); for (const m of markets) x.mk[m] ??= { p: 0, real: 0, pay: 0, label: '', off: true }; }); // (a bet this match does not take: off)
     if (opt.league) { out[1].mk.draw = { ...out[1].mk.draw, off: true }; out.league = true; } // (the draw is one bet: on the first row)
     spreadMarket(G.id, p, vig).forEach((sp, i) => { out[i].mk.spread = sp; }); // (BK-10)
-    if (G.id === 'gridiron') { const L = gridLine(A, B, vig); L.forEach((sp, i) => { out[i].mk.spread = sp; }); out.line = L.guess; } // (BK-25 Grid Iron: the House's own line, from what it knows, before a snap is played)
-    if (keeps(G.id) && LINE_SCALE[G.id]) { const T = seasonTable(G.id), at = (n) => { const x = T.find((y) => y.name === n) || {}; return { ...x, w: x.w || 0, l: x.l || 0, gf: x.gf || 0, ga: x.ga || 0, streak: x.streak || 0 }; };
+    if (G.id === 'gridiron') { const L = gridLine(forPrice(a.name), forPrice(b.name), vig); /* (BW-6: the line reads the records the price does) */ L.forEach((sp, i) => { out[i].mk.spread = sp; }); out.line = L.guess; } // (BK-25 Grid Iron: the House's own line, from what it knows, before a snap is played)
+    if (keeps(G.id) && LINE_SCALE[G.id]) { const T = seasonTable(G.id), at = (n) => { const x = T.find((y) => y.name === n) || {}, p = priced({ w: x.w || 0, l: x.l || 0, d: x.d || 0, gf: x.gf || 0, ga: x.ga || 0, form: x.form ?? 0 }, pastOf(n), list.find((y) => y.name === n) || {}); return { ...x, ...p, streak: x.streak || 0 }; }; // (BW-6: a young season filled in from before it, as the price is)
       // (H: which listed side is at home; gridLine gives the first listed the home runs, so for Kickball (the second at home) the sides go in turned round)
       const L = H === 1 ? gridLine(at(b.name), at(a.name), vig, G.id) : gridLine(at(a.name), at(b.name), vig, G.id), lines = H === 1 ? [L[1], L[0]] : L; lines.forEach((sp, i) => { out[i].mk.spread = sp; }); out.line = { ...L.guess, score: H === 1 ? [L.guess.score[1], L.guess.score[0]] : L.guess.score, margin: H === 1 ? -L.guess.margin : L.guess.margin }; } // (KS-2 a kept league's line: the House's guess from this season's table, both sides even)
     out.props = propMarkets(G.id, out, { [`${as}s`]: out.map((x) => x[as]) }, vig); // (BK-12)
@@ -1710,7 +1719,7 @@ export const priceOf = (x, market = 'win') => x.mk?.[market] || { p: x.p, pay: x
 //     open once a side is picked);
 //   a race: a winner, a podium (Beast Racing: place) and a top ten (show), a runner once (each race of a card its own).
 // One pick is a plain bet; more, on one game or across games (a parlay, as many games as the wallet holds tickets), one
-// stake paying only if every pick lands, at their prices multiplied (each after the first `parlayVig` less). A pick in
+// stake paying only if every pick lands, at their prices multiplied (BW-5: nothing taken off). A pick in
 // a tier taken swaps the one there (pickLeg), and what no longer stands goes with it.
 // One ticket a game (a game with a ticket on it takes no more), never more than the wallet holds; several games of one
 // sport can each have a ticket, on one floor or across floors. Placing a ticket starts its games (each played out from
@@ -1763,13 +1772,13 @@ export function pickLeg(run, legs, leg) {
   return out;
 }
 // the ladder's step at or below a payout (D.ODDS: [profit per 1 staked, as shown], shortest first)
-function stepBelow(pay) { let o = D.ODDS[0]; for (const x of D.ODDS) if (x[0] <= pay + 1e-9) o = x; return { pay: o[0], label: o[1] }; }
+// (the ladder's step nearest a price, neither side's way: BW-5)
+function stepBelow(pay) { let o = D.ODDS[0], best = Infinity; for (const x of D.ODDS) { const d = Math.abs(Math.log((x[0] + 1e-9) / (pay + 1e-9))); if (d < best) { best = d; o = x; } } return { pay: o[0], label: o[1] }; }
 // a parlay's price from its legs (BK-9, BK-21): every pick's price multiplied, on one game or across games, each after
-// the first `parlayVig` less; rounded down the ladder. → { pay, label, real }
+// nothing taken off (BW-5); the ladder's nearest step. → { pay, label, real }
 export function parlayPrice(run, legs) {
   let back = 1, real = 1, n = 0;
   for (const l of legs) { const ev = eventOf(run, l.key); if (!ev) continue; const pr = priceOf(ev.field[l.pick], l.market); back *= 1 + pr.pay; real *= pr.real ?? pr.p; n++; }
-  back *= Math.pow(1 - (D.TUNING.book.parlayVig ?? 0.05), Math.max(0, n - 1));
   return { ...stepBelow(Math.max(0, back - 1)), real };
 }
 // what a slip's picks pay: one, its own price; more, the parlay's

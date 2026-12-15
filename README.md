@@ -97,7 +97,7 @@ a helper, an input, a drawing or a rule, look for the one that exists (`ui/form.
 | `js/sport/packleague.js` | Prize Packing's league: seasons of tournaments, each a round robin then an eight-packer double-elimination ladder per weight class. Pure logic; `run.js` keeps the results and wrestles each stage |
 | `js/ui/tv.js`, `js/ui/pix.js`, `js/ui/channels/` | The Sports Book TV (glass, CRT shader, glow), its four-colour pixels and figures, and what each sport shows on it. `channels/soon.js` makes the costly part of a show (the games it plays out) a game at a time between frames; `js/played.js` keeps each game played once a run (play a new one through `once()`/`costly()` with its `simKey`); `js/sport/work.js` + `worker.js` play those games on other cores (tag a new one's `once()` with its job); `channels/adreel.js` keeps the commercials as frames, shipped in `assets/tv/reels.bin` (`npm run reels` after changing a commercial) |
 | `docs/DESIGN.md` | How the design workbook was turned into rules, and what is not built yet |
-| `docs/TESTING.md` | Every change comes with its tests: the rule (TS-1 … TS-10), where the checks and the reports live |
+| `docs/TESTING.md` | Every change comes with its tests: the rule (TS-1 … TS-11), where the checks and the reports live |
 | `docs/SPORTS-TV.md` | The Sports Book TVs and Prize Packing: the requirements by stage, and how each is checked |
 | `docs/COMMERCIALS.md` | The House's brands (the shops' neon signs) and the commercials on the Sports Book TVs |
 | `docs/HIGHLIGHTS.md` | Highlights for every sport: the key moments, the replays, the story, the legacy reel and the Paradise Sports post-game show |

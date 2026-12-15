@@ -22,6 +22,7 @@ reviewing the change checks it.
 | TS-8 | **Fast enough to run on every change.** `npm test` runs the files several at once, each with a time limit (`RP_TEST_LIMIT`, 1200 s): a file over it is stopped and failed, by name. A check that needs a game with something in it (a shootout, a break between periods) finds the first seed that has one, or plays a few fixed seeds; never hundreds of games. The slowest files are listed after every run, so a slow one is seen and cut down. | Auto · Review |
 | TS-9 | **Content kept with the checks.** New content that a check covers (a club, a tuner setting, a text key) comes with what the check asks of it in the same change: its mark and studio picks (`node tools/studios.mjs`), its hover (`help.tuner.*`), its text. | Auto (marks, fieldhelp, text) |
 | TS-10 | **Before publishing.** `npm run predeploy` runs `npm test` and checks the commercials' frames are current (`tests/reels.mjs`, TV-16); after changing anything a commercial shows, `npm run reels` and commit `assets/tv/reels.bin`. | Auto |
+| TS-11 | **No test looks at a picture.** A test reads what a frame is drawn from, as data: the beats, the shot the channel notes it is on, where it put the ball and every player (`tests/frames.mjs`), a camera's place, a dissolve's progress, the stinger's, the cloth of a flag. Two frames are the same when they are the same shot with everyone in the same place. A test may draw a frame to catch drawing code that throws (a smoke test: it never judges the picture). What can only be judged by looking (the six tones, a shadow's tone, where a graphic sits, a card with no blank band, the kit maker's pictures, a head's size on the picture, the graphics never over the action) is a **Lab** check, done by eye. `tests/determinism.mjs` fails on any test that reads a picture's pixels; the one exception is TV-16's, whose data is itself frames (the commercials' file), and says so on its line. | Auto · Review |
 
 ## Where things are
 
@@ -37,3 +38,13 @@ reviewing the change checks it.
 3. Run `npm test` (or `npm test -- <the files you touched>` while working, then all of it).
 4. If a check fails: fix the code, or, if the requirement changed, change the requirement and the check together and
    say so in the commit message. Never loosen a check to get it through.
+
+## Checks that are looked at (Lab), not tested (15 December)
+
+These requirements are about how the picture looks, so they are checked by eye in the TV lab (`npm start`, `tv.html`)
+and by the review tools, not by `npm test`; the test only draws them, to catch code that throws: TV-6 (the six tones,
+a shadow a tone down, a lit figure), GB-16 (the match display and LIVE in their corners), DK-1 (the studio wall alive),
+DK-3's placing, BX-3 (no blank band across a card), GT-4d's Kit maker pictures, BR-6's picture, AN-11 (a round head's
+size on the picture), A-6's closer single, A-4's clipping on the picture, ED-1's bank shots looking different, and A-13
+(graphics never over the action: `node tools/ui-cover.mjs all`). A-13 is the first to move back to a test once every
+overlay notes the box it draws in.

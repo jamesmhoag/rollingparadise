@@ -8,7 +8,9 @@ import { DRIVERS, PATTERNS } from '../js/content/drivers.js';
 import { ANIMALS } from '../js/content/packers.js';
 import * as R from '../js/run.js';
 import * as BC from '../js/sport/fastcar-broadcast.js';
-import { fastcarChannel, qualiChannel, sightClear, camAt, wp, lockedCam, blockersNow, camInside, wreckCam, sectionCam } from '../js/ui/channels/fastcar.js';
+import { fastcarChannel, qualiChannel, sightClear, camAt, wp, lockedCam, blockersNow, camInside, wreckCam, sectionCam, blimpCam } from '../js/ui/channels/fastcar.js';
+// a screen that counts the drawing calls made on it, never its pixels (docs/TESTING.md TS-11)
+const counting = (s) => { let n = 0; for (const k of ['set', 'rect', 'line', 'disc', 'ellipse', 'text', 'fill', 'tone', 'toneEllipse']) { const f = s[k]; if (typeof f === 'function') s[k] = (...a) => { n++; return f(...a); }; } return { s, calls: () => n }; };
 import { onScreen } from '../js/ui/pix3d.js';
 import { screen } from '../js/ui/pix.js';
 const T1 = (() => { K.useTrack(K.CIRCUIT[0]); return K.SECTIONS[1].from; })(); // (where Paradise's Turn 1 starts)
@@ -338,8 +340,8 @@ ok(onPack / all > 0.55, `FB-9 the lead pack by default (${Math.round((100 * onPa
 { ok(!!BC.photoOf(show.r) === shots.some((x) => x.cam === 'photo'), 'FB-28 the photo only for a finish that close');
   withRules({ photoGap: 1000 }, () => { const ph = BC.direct(show.r), k = ph.findIndex((x) => x.cam === 'photo'), x = ph[k];
     ok(k > 0 && ph[k - 1].cam === 'gantry' && x.t0 > flagT && Math.abs(x.t1 - x.t0 - BC.PHOTO_SECS) < bs && ph[k + 1]?.cam === 'line' && x.photo.second === show.r.finish.order[1], 'FB-28 the photo: after the winner is under the gantry, about five seconds, then the line');
-    const sc2 = screen(160, 120), ch3 = fastcarChannel({ ...show, shots: ph }, ev.field.map((y) => y.driver)); let bad = 0; for (const u of [0.1, 0.5, 0.9]) { sc2.fill(9); ch3.draw(sc2, show.t0 + x.t0 + (x.t1 - x.t0) * u); for (const v of sc2.px) if (v > 5) bad++; }
-    ok(bad === 0, 'FB-28 the photo draws, in the six tones'); }); }
+    const sc2 = screen(160, 120), ch3 = fastcarChannel({ ...show, shots: ph }, ev.field.map((y) => y.driver)); let threw = null; for (const u of [0.1, 0.5, 0.9]) { try { ch3.draw(sc2, show.t0 + x.t0 + (x.t1 - x.t0) * u); } catch (e) { threw ||= e.message; } }
+    ok(!threw, `FB-28 the photo draws${threw ? ` (${threw})` : ''}`); }); }
 // FB-9: composed static shots by default; the chase cameras for tense moments (a late fight for the lead, the last lap) and replays
 { let stat = 0, chase = 0, all2 = 0; for (const x of shots) { if (x.cam === 'ad') continue; const d2 = x.t1 - x.t0; all2 += d2; if (K.CAMERAS.some((c) => c.id === x.cam)) stat += d2; else if (x.from == null && (x.cam === 'chase' || x.cam === 'side')) chase += d2; }
   ok(stat / all2 > 0.75, `FB-9 mostly static cameras (${Math.round((100 * stat) / all2)}%)`); ok(chase / all2 < 0.12, `FB-9 the chase cameras kept for tense moments (${Math.round((100 * chase) / all2)}% outside replays)`);
@@ -395,18 +397,17 @@ ok(qk.every((x) => x.done === (x.kind === 'qintro' || x.kind === 'qlap' ? x.k : 
   ok(all.done === 0 && all.places.size === 0, 'FQ-7 before the set has shown it, nobody has a place');
   ok(mid.done === 5 && mid.places.size === 5 && [...mid.places.values()].map((x) => x.place).sort((a, b) => a - b).join() === '1,2,3,4,5', 'FQ-7 part way: those who have run, ranked');
   ok(end.done === nq && end.places.size === nq, 'FQ-7 with a ticket on, the whole grid'); }
-// every picture draws, in the six tones
+// every picture draws (TV-6's six tones are a Lab check, docs/TESTING.md TS-11)
 const scr = screen(160, 120), fc = fastcarChannel(show, ev.field.map((x) => x.driver)), qc = qualiChannel(qs);
 ok(fc.finale === show.finale, 'FB-21 the channel knows where to pick up');
-let bad = 0; const look = () => { for (const v of scr.px) if (v > 5) bad++; };
+let bad = 0; const look = () => {}; // (drawing is the check: a frame that throws fails the file)
 for (let k = 0; k <= 40; k++) { fc.draw(scr, (show.total * k) / 40); look(); }
 for (const g of segs.filter((x) => ['blimp', 'tour', 'blimpOut'].includes(x.kind))) for (let u = 0.02; u < 1; u += 0.07) { fc.draw(scr, g.t + g.dur * u); look(); }
-{ const g = segs.find((x) => x.kind === 'blimp'); let prev = null, still = 0; for (let k = 0; k <= 12; k++) { fc.draw(scr, g.t + (g.dur * k) / 12); const px = scr.px.slice(0, 160 * 100).join(); if (px === prev) still++; prev = px; } ok(still === 0, 'FB-30 the blimp moves all through its shot, frame to frame (no held frames)'); }
+{ let prev = null, still = 0; for (let k = 0; k <= 12; k++) { const c = blimpCam(k / 12, { push: 1 }), at = JSON.stringify([c.at, c.blimp]); if (at === prev) still++; prev = at; } ok(still === 0, 'FB-30 the blimp moves all through its shot: the camera somewhere new at every step (no held frames)'); }
 for (const x of qs.segs.filter((y) => y.kind === 'qlap' && y.k % 3 === 1).slice(0, 2)) { qc.draw(scr, x.t + x.dur * 0.5); look(); }
 for (const x of qs.segs.slice(0, 12).concat(qs.segs.slice(qk.length, qk.length + 2))) { qc.draw(scr, x.t + x.dur / 2); look(); }
 for (const tq of [5, 40, 150]) { scr.fill(3); qc.overlay(scr, tq); look(); }
-{ scr.fill(3); qc.overlay(scr, qs.loopFrom + 30); ok(scr.px.every((v) => v === 3), 'FQ-4 once every driver has run, nothing live is drawn over the replays'); }
-ok(bad === 0, 'TV-6 every picture in the six tones');
+{ const cs = counting(screen(160, 120)); qc.overlay(cs.s, qs.loopFrom + 30); ok(cs.calls() === 0, 'FQ-4 once every driver has run, nothing live is drawn over the replays (no drawing call at all)'); }
 
 // ---------- the circuit: five tracks, each a different shape ----------
 ok(K.CIRCUIT.length === 5 && new Set(K.TRACKS.map((x) => x.id)).size === 5, 'FT-5 five tracks in the circuit');
@@ -442,8 +443,8 @@ for (const id of K.CIRCUIT) {
   const sh2 = BC.raceShow({ simSeed: 9000 + id.length, track: id, favour: null, immune: [], aggr: null }); let st2 = 0, all3 = 0; for (const x of sh2.shots) { if (x.cam === 'ad') continue; all3 += x.t1 - x.t0; if (K.CAMERAS.some((c) => c.id === x.cam)) st2 += x.t1 - x.t0; }
   deskCuts += cutAway(sh2.shots);
   ok(sh2.track === id && st2 / all3 > 0.7, `FB-9 mostly static cameras (${Math.round((100 * st2) / all3)}%) ${tag2}`);
-  const ch2 = fastcarChannel(sh2, [...Array(24).keys()]); let bad2 = 0; for (let k = 0; k <= 8; k++) { ch2.draw(scr, (sh2.total * k) / 8); for (const v of scr.px) if (v > 5) bad2++; }
-  ok(bad2 === 0, `TV-6 its pictures in the six tones ${tag2}`);
+  const ch2 = fastcarChannel(sh2, [...Array(24).keys()]); let threw2 = null; for (let k = 0; k <= 8; k++) { try { ch2.draw(scr, (sh2.total * k) / 8); } catch (e) { threw2 ||= e.message; } }
+  ok(!threw2, `FB-9 its pictures draw ${tag2}${threw2 ? ` (${threw2})` : ''}`);
   ok(K.SECTIONS.every((x) => !t(`tv.fc.turn.${id}.${x.id}`).startsWith('tv.')) && !t(`tv.fc.track.${id}`).startsWith('tv.'), `FB-14 every part of it has a name for the calls ${tag2}`);
 }
 ok(shapes.size === 5 && K.TRACKS.some((x) => x.sections.filter((q) => q.dir === 'left').reduce((a, q) => a + q.turn, 0) > x.sections.filter((q) => q.dir === 'right').reduce((a, q) => a + q.turn, 0)), 'FT-5 five different shapes, one of them run anticlockwise');

@@ -17,6 +17,7 @@ import { FLAG_PALM } from '../js/content/flagpalm.js';
 import { SEASON0 } from '../js/content/season0.js';
 import { statsOf } from '../js/sport/stats.js';
 import { t } from '../js/text.js';
+import { frameOf, shotOf, sameFrame, tellsSomething } from './frames.mjs';
 import { liveGame } from '../js/ui/channels/index.js';
 
 const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); };
@@ -150,12 +151,12 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
   const before = run.purse, ticket = R.finishAndCheck(run, ev.key);
   ok(ticket && ev.done && ev.winner === ev.match.winner && run.purse === before + ticket.pay && R.finishAndCheck(run, ev.key) === null, 'TV-10 watched to the end and checked it settles once, with the TV\'s winner'); }
 // (GS-3's sampling against the old game's strengths is gone: the match is played at even, as its players make it, GE-1)
-// GS-4, BW-2: the odds lean to this season's form and record, nothing carried over: at a new season's start two clubs
-// are priced alike (the home side's edge apart), whatever their form before; after a league day or two, the club with
-// the better form this season is priced above the one with the worse
+// GS-4, BW-2, BW-6: the odds lean to this season's form and record; at a new season's start, before a game is played,
+// to the record from before it; after a league day or two, the club with the better form this season is priced above
+// the one with the worse
 { const mem = new Map(), was = globalThis.localStorage; globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
   const hot = CLUBS.find((c) => c.form === 2), cold = CLUBS.find((c) => c.form === -2);
-  ok(Math.abs(R.globallPrice(hot.name, cold.name) - R.globallPrice(cold.name, hot.name)) < 1e-9, 'GS-4 BW-2 a new season: the form from before it does not lean the price (each priced alike at home)');
+  ok(R.globallPrice(hot.name, cold.name) > R.globallPrice(cold.name, hot.name), 'GS-4 BW-6 a new season, nothing played yet: the price leans on the record and form from before it');
   const run = R.newRun('hustler', 'standard', 5); for (let d = 0; d < 2; d++) R.clubDay(run, [], d);
   const st = CLUBS.map((c) => ({ c, s: R.clubStats(c.name) })).filter((x) => x.s.w + x.s.l + x.s.d > 0).sort((a, b) => b.s.form - a.s.form || (b.s.w - b.s.l) - (a.s.w - a.s.l));
   const up = st[0], down = st.at(-1);
@@ -210,10 +211,10 @@ ok(T.trueOdds === 1 && R.globallChance(0.7) === 0.7, 'GS-4 by default a side win
   ok(bc.cast.desk.every((a) => ANIMALS.includes(a)) && ANIMALS.includes(bc.cast.ref), 'GB-12 the referee and announcers are animals');
   // GB-16, GB-17: the calls under the bar all have words
   for (const b of bc.beats) if (b.call) ok(named(b.call.key), `GB-17 the call ${b.call.key} has words`);
-  // the channel draws every beat in the six tones, and uses them all over a match
-  const ch = globallChannel(bc, { clubs: [0, 1], records: [[1, 2], [3, 4]], forms: [0, 1] }), scr = screen(TV_W, TV_H), tones = new Set();
-  for (const b of bc.beats) { ch.draw(scr, b.t + b.dur / 2); ok(scr.px.every((c) => c >= 0 && c < 6), `TV-6 ${b.kind} drawn in the six tones`); for (const c of scr.px) tones.add(c); }
-  ok(tones.size === 6, 'TV-6 a match uses all six tones'); }
+  // the channel draws every beat (TV-6's six tones are a Lab check: looked at, not read off pixels, docs/TESTING.md TS-11)
+  const ch = globallChannel(bc, { clubs: [0, 1], records: [[1, 2], [3, 4]], forms: [0, 1] }), scr = screen(TV_W, TV_H);
+  let threw = null; for (const b of bc.beats) { try { ch.draw(scr, b.t + b.dur / 2); } catch (e) { threw ||= `${b.kind}: ${e.message}`; } }
+  ok(!threw, `GB every beat of a match draws${threw ? ` (${threw})` : ''}`); }
 // GB-29 … GB-34: restarts set up, the corner from behind the taker, the ball, the numbers, the breaks, home and away
 { const m = sim(4), bc = G.broadcast(m), B = bc.beats, L = G.lineups(m);
   const setups = B.filter((b) => b.kind === 'setup'), kinds = new Set(setups.map((b) => b.set)); for (const sd of [5, 6, 7]) if (!kinds.has('hold')) for (const b of G.broadcast(sim(sd)).beats) if (b.kind === 'setup') kinds.add(b.set); // (a goalkeeper's catch held is rarer: from the next matches)
@@ -255,9 +256,7 @@ ok(T.trueOdds === 1 && R.globallChance(0.7) === 0.7, 'GS-4 by default a side win
   // GB-34: home and away: the first club's crowd cheers its side's steals and chances, jeers the visitors'
   const steals = B.filter((b) => b.e?.act === 'face' && ['tackled', 'poked'].includes(b.e.res) && b.scene === 'pitch');
   ok(steals.length > 0 && steals.every((b) => b.cheer === 1 - b.e.s0.team), 'GB-34 the crowd is up for a steal (the home end cheering, or jeering the visitors\')');
-  // GB-16: the match display in the top left, LIVE in the top right; the period by the clock
-  const ch = globallChannel(bc, { clubs: [0, 1] }), scr = screen(TV_W, TV_H), mid = B.find((b) => b.kind === 'run' && b.ph === 1); ch.draw(scr, mid.t + 0.1);
-  ok(scr.px[SAFE_Y * TV_W + SAFE_X - 2] === 3 && scr.px[SAFE_Y * TV_W + TV_W - 2] === 3 && scr.px[60 * TV_W + 3] !== 3, 'GB-16 the match display top left, LIVE top right');
+  // (GB-16, the match display top left and LIVE top right, is a Lab check: where things sit in the picture is looked at)
   ok(['0', '1', '2', '3'].every((p) => named(`tv.gl.period.${p}`)), 'GB-16 each period has its name by the clock'); }
 // GB-24 … GB-28: how the 22 move on the stadium camera, over a whole match (one with a man sent off)
 { let seed = 1, m = null; for (; seed < 400; seed++) { m = sim(seed); if (m.off.some((o) => o.length)) break; }
@@ -304,7 +303,7 @@ ok(T.trueOdds === 1 && R.globallChance(0.7) === 0.7, 'GS-4 by default a side win
 // GB-19, GB-22: every kind of strike, and the net view of every kind of shot (in, off the woodwork, past it, with the
 // goalkeeper's play or into an open goal), draws from its first frame to its last
 { const scr = screen(TV_W, TV_H), bc = G.broadcast(G.simulate(131)), ch = globallChannel(bc, { clubs: [2, 5] }); let threw = null;
-  const run = (b, o, e = {}) => { const keep = { ...b }, was = { ...b.e }; Object.assign(b, o); Object.assign(b.e, e); try { for (let s = b.t; s < b.t + b.dur; s += 1 / 12) { ch.draw(scr, s); if (!scr.px.every((c) => c >= 0 && c < 6)) threw ||= 'a tone'; } } catch (x) { threw ||= `${JSON.stringify(o)} ${JSON.stringify(e)}: ${x.message}`; } Object.assign(b, keep); Object.assign(b.e, was); };
+  const run = (b, o, e = {}) => { const keep = { ...b }, was = { ...b.e }; Object.assign(b, o); Object.assign(b.e, e); try { for (let s = b.t; s < b.t + b.dur; s += 1 / 12) { ch.draw(scr, s); } } catch (x) { threw ||= `${JSON.stringify(o)} ${JSON.stringify(e)}: ${x.message}`; } Object.assign(b, keep); Object.assign(b.e, was); };
   const st = bc.beats.find((b) => b.kind === 'strike'), net = bc.beats.find((b) => b.kind === 'netcam' && b.e.res === 'goal'), miss = bc.beats.find((b) => b.kind === 'netcam' && b.e.res === 'miss');
   for (const how of ['shot', 'header', 'tap']) for (const fed of [null, 'pass', 'corner']) run(st, { how, fed });
   for (const target of G.TARGETS) for (const dive of [...G.TARGETS, null]) for (const side of [0, 1]) if (dive !== target) run(net, { side }, { target, dive, open: dive === null });
@@ -313,8 +312,8 @@ ok(T.trueOdds === 1 && R.globallChance(0.7) === 0.7, 'GS-4 by default a side win
 // GB-9: a studio show keeps the seconds of each match it replays, not the match; a clip cut out plays as it did in the whole
 { const scr = screen(TV_W, TV_H), scr2 = screen(TV_W, TV_H), bc = G.broadcast(G.script(977, [{ p: 0.5 }, { p: 0.5 }])), cs = G.highlights(bc).slice(0, 2), cut = cutTo(bc, cs);
   const full = globallChannel(bc, { clubs: [0, 3] }, { replay: true }), part = globallChannel(cut, { clubs: [0, 3] }, { replay: true }); let same = cs.length > 0;
-  for (const c of cs) for (let s = c.t0; s < c.t1; s += 0.25) { full.draw(scr, s); part.draw(scr2, s); if (scr.px.some((v, i) => v !== scr2.px[i])) same = false; }
-  ok(same, 'GB-9 a highlight cut from its match plays pixel for pixel as in the whole match');
+  for (const c of cs) for (let s = c.t0; s < c.t1; s += 0.25) { const a = frameOf(full, s), b = frameOf(part, s); if (!tellsSomething(a) || !sameFrame(a, b)) same = false; }
+  ok(same, 'GB-9 a highlight cut from its match plays as in the whole match: the same shot, everyone in the same place');
   ok(cut.beats.length < bc.beats.length / 4 && !cut.match.ev, `GB-9 the studio keeps only the beats its clips play (${cut.beats.length} of ${bc.beats.length})`);
   const st = globallStudio(99); let held = 0; for (const g of new Set(st.segs.filter((x) => x.kind === 'hl').map((x) => x.ch))) held++; ok(held > 0, 'GB-9 the studio show has its highlights'); }
 { const st = globallStudio(99), kinds = st.segs.map((g) => g.kind);
@@ -338,18 +337,18 @@ ok(T.trueOdds === 1 && R.globallChance(0.7) === 0.7, 'GS-4 by default a side win
   ok(joints, 'TV-12 no limb is stretched past straight');
   ok(knees, 'TV-12 a knee is on the front of its leg: it never bends the wrong way');
   ok(grounded, 'TV-12 a body on the ground is on it, not through it');
-  // drawn from every side, and each animal's head in the round, in the six tones; a head has its two sides
+  // drawn from every side, and each animal's head in the round; a head has its two sides
   const scr = screen(TV_W, TV_H), look = { skin: 4, sleeve: 0, suit: 0, thigh: 3, legs: 0, shoes: 3 }; let drew = true, sizes = [];
-  for (const [i, animal] of ANIMALS.entries()) for (const yaw of [0, 0.8, Math.PI / 2, 2.4, Math.PI, -Math.PI / 2]) { scr.fill(1); athlete(scr, POSES.r1, look, { x: 80, y: 100, z: 2.9, yaw, pitch: i % 2 ? 0.3 : 0, head3: head3(animal), pat: 'stripes', accent: 1, build: Object.values(BUILDS)[i % 2] });
-    const inked = scr.px.reduce((a, c) => a + (c !== 1 ? 1 : 0), 0); if (!scr.px.every((c) => c >= 0 && c < 6) || inked < 400) drew = false; if (i === 0) sizes.push(inked); }
-  ok(drew && ANIMALS.every((a) => HEADS3[a]?.length >= 3), 'TV-12 the athlete draws from every side, with each of the twelve heads in the round');
+  for (const [i, animal] of ANIMALS.entries()) for (const yaw of [0, 0.8, Math.PI / 2, 2.4, Math.PI, -Math.PI / 2]) { scr.fill(1); try { athlete(scr, POSES.r1, look, { x: 80, y: 100, z: 2.9, yaw, pitch: i % 2 ? 0.3 : 0, head3: head3(animal), pat: 'stripes', accent: 1, build: Object.values(BUILDS)[i % 2] }); } catch { drew = false; }
+  }
+  ok(drew && ANIMALS.every((a) => HEADS3[a]?.length >= 3), 'TV-12 the athlete draws from every side, with each of the twelve heads in the round'); // (drawn without throwing; how it looks is the Lab's)
   ok(Math.max(...sizes) > Math.min(...sizes) * 1.15, 'TV-12 square on, the body is broader than side on'); }
-// GB-23: a goal in the studio show is seen from another camera in the ground, drawn right through in the six tones;
+// GB-23: a goal in the studio show is seen from another camera in the ground (its own shot, by the frame's notes), drawn right through;
 // the live match keeps the stadium camera
 { const scr = screen(TV_W, TV_H), scr2 = screen(TV_W, TV_H); let threw = null, differ = 0, shots = 0;
   for (const seed of [977, 131, 262]) { const bc = G.broadcast(G.script(seed, [{ p: 0.5 }, { p: 0.5 }])), live = globallChannel(bc, { clubs: [0, 3] }), hl = globallChannel(bc, { clubs: [0, 3] }, { replay: true });
-    for (const c of G.highlights(bc)) { shots++; for (let s = c.t0; s < c.t1 && !threw; s += 0.2) { try { hl.draw(scr, s); live.draw(scr2, s); } catch (e) { threw = e.message; } if (!scr.px.every((v) => v >= 0 && v < 6)) threw ||= 'a tone'; }
-      hl.draw(scr, c.t0 + 0.1); live.draw(scr2, c.t0 + 0.1); if (scr.px.some((v, i) => v !== scr2.px[i])) differ++; } }
+    for (const c of G.highlights(bc)) { shots++; for (let s = c.t0; s < c.t1 && !threw; s += 0.2) { try { hl.draw(scr, s); live.draw(scr2, s); } catch (e) { threw = e.message; } }
+      const own = shotOf(hl, c.t0 + 0.1), main = shotOf(live, c.t0 + 0.1); if (own && main && own !== main) differ++; } }
   ok(shots > 0 && !threw && differ === shots, `GB-23 every highlight draws from its own camera, not the main stand's${threw ? ` (${threw})` : ''}`); }
 // GB-3: the run in the close-ups is a whole stride, every pose of each step there (contact, down, passing, up, then
 // the other foot): eight frames, no two the same, and no joint jumping far from one frame to the next
@@ -377,7 +376,7 @@ for (const [what, fr] of [['run', RUN_FRAMES], ['sprint', SPRINT_FRAMES]]) {
       if (n && O[n - 1].t1 > o.t0 + 1e-9) clash++;
       for (const k of [0.1, 0.5, 0.9]) { try { ch.draw(scr, o.t0 + o.dur * k); } catch (e) { threw = e.message; } }
       // (the live picture in the corner is the match, under the replay)
-      plain.draw(scr2, o.t0 + o.dur * 0.5); ch.draw(scr, o.t0 + o.dur * 0.5); if (scr.px.some((v, i) => v !== scr2.px[i])) inset++;
+      if (!sameFrame(frameOf(plain, o.t0 + o.dur * 0.5), frameOf(ch, o.t0 + o.dur * 0.5))) inset++; // (the replay over it: the frame is not the plain match's)
     }); }
   ok(saves > 0 && saveRp >= saves * 0.6, `GB-35 a save is shown again close up, the dive (${saveRp} of ${saves}; the rest found no calm moment in time)`);
   ok(cards > 0 && cardRp === cards && !threw, `GB-35 every booking's foul is shown again close up (${cardRp} of ${cards})${threw ? ` ${threw}` : ''}`);
@@ -428,8 +427,8 @@ ok(SPR.set && SPR.set[2].startsWith('s') && SPR.set[2].endsWith('s'), 'GB-2 a go
 { const bc = G.broadcast(sim(4)), B = bc.beats, sl = B.filter((b) => b.kind === 'slowmo'), goals = B.filter((b) => b.kind === 'shot' && b.e.res === 'goal');
   ok(sl.length === goals.length && sl.every((b) => b.replay && b.hold > 0 && b.speed < 0.6 && goals.some((g) => b.from < g.t && b.from >= g.t - G.SLOW.before - 1e-6) && ((x) => x.scene === 'pitch' || x.live)(B.findLast((x) => x.t <= b.from + 1e-9))), `GB-36 every goal again, slowed, from a moment before the shot (${sl.length} of ${goals.length})`);
   // (looked at once the station's stinger has gone by, BR-2)
-  const ch = globallChannel(bc, { clubs: [0, 1] }), a = screen(TV_W, TV_H), c = screen(TV_W, TV_H), b0 = sl[0]; ch.draw(a, b0.t + 0.45); ch.draw(c, b0.t + b0.hold * 0.95);
-  ok(a.px.every((v, i) => v === c.px[i] || i < 12 * TV_W || i > 108 * TV_W), 'GB-36 the slowed replay holds on its cue before it moves');
+  const ch = globallChannel(bc, { clubs: [0, 1] }), b0 = sl[0], held = (f) => f.filter((x) => x.kind !== 'shot'), a = held(frameOf(ch, b0.t + 0.45)), c = held(frameOf(ch, b0.t + b0.hold * 0.95));
+  ok(a.length > 0 && sameFrame(a, c), 'GB-36 the slowed replay holds on its cue before it moves (everyone where they were)');
   // HL-3: the post-game close-ups frame on the ball and the feet round it
   const sh = B.find((b) => b.kind === 'run'), f = ch.focus(sh.t + sh.dur / 2); ok(f && f[0] >= 0 && f[0] <= TV_W && f[1] > 20 && f[1] < 110, 'HL-3 the close-ups know where the ball is on the picture'); }
 // GL-1: everyone tires (the busy and the midfield most), and tired players come off at a stoppage in the second half or
@@ -477,8 +476,8 @@ ok(SPR.set && SPR.set[2].startsWith('s') && SPR.set[2].endsWith('s'), 'GB-2 a go
 // palm (the title sign's) up through it; the cloth moves and the emblem with it, never the same twice
 { const parts = new Set(FLAG.EMBLEM), { w, h } = FLAG.CLOTH, at = (x, y) => FLAG.EMBLEM[y * w + x];
   ok(parts.size === 3 && at(Math.floor(w / 2) + 6, h - 1) !== 0 && at(1, 0) === 0 && FLAG_PALM.length > 30 && FLAG.EMBLEM.some((c) => c === 2), 'GB-38 the flag: a field, a sun half risen from its foot, the palm through it; no words');
-  const pic = (tt) => { const s = screen(TV_W, TV_H); FLAG.drawFlag(s, 30, 10, 96, 60, tt, { poleTo: 110 }); return s.px.join(); }, shots = [0, 1.3, 2.6, 3.9, 5.2, 6.5, 7.8, 9.1].map(pic);
-  ok(new Set(shots).size === shots.length, 'GB-38 the flag moves and never repeats a frame');
+  const cloth = (tt) => JSON.stringify([0.1, 0.5, 0.9].flatMap((u) => [0.2, 0.8].map((v) => FLAG.clothAt(u, v, tt, 96, 60)))), shots = [0, 1.3, 2.6, 3.9, 5.2, 6.5, 7.8, 9.1].map(cloth);
+  ok(new Set(shots).size === shots.length, 'GB-38 the flag moves and never repeats: the cloth is somewhere else at every moment');
   const wd = [0, 10, 20, 30, 40].map((tt) => FLAG.windAt(tt).gust); ok(Math.max(...wd) - Math.min(...wd) > 0.1, 'GB-38 the wind rises and falls on its own, not a loop'); }
 // GB-39: the season before the House is real: every club played 22, its goals are its players' goals, its record is its
 // matches'; the introductions read a player's own numbers

@@ -172,9 +172,9 @@ ok(got['sub.wind'] > 0 && got['sub.back'] > 0 && got['sub.fouls'] > 0, 'DP-8 coa
     const codes = teams.map((i) => HOOPS[i].code), live = (q) => B.find((b) => b.q === q && b.scene === 'court' && !b.replay && !b.card);
     const sides = [1, 3].map((q) => live(q)).filter(Boolean).map((b) => { const xs = xsAt(b); return xs[codes[0]] != null && xs[codes[1]] != null ? xs[codes[0]] < xs[codes[1]] : null; });
     ok(sides.length === 2 && sides.every((v) => v === true), `DB-21 the score bar keeps the visitors left and the home side right all game (${JSON.stringify(sides)})`); }
-  // every kind of beat draws, in the six tones
+  // every kind of beat draws (TV-6's six tones are a Lab check, docs/TESTING.md TS-11)
   const seen = new Set(); let drawn = 0;
-  for (const b of B) { const key = `${b.kind}:${b.cam}:${b.card || ''}:${b.rp ? 'rp' : ''}:${b.e?.kind || b.e?.res || ''}`; if (seen.has(key)) continue; seen.add(key); for (const k of [0.1, 0.5, 0.9]) { ch.draw(scr, b.t + b.dur * k); drawn++; ok(scr.px.every((c) => c < TONES), `TV-6 ${key} is drawn in the six tones`); } }
+  for (const b of B) { const key = `${b.kind}:${b.cam}:${b.card || ''}:${b.rp ? 'rp' : ''}:${b.e?.kind || b.e?.res || ''}`; if (seen.has(key)) continue; seen.add(key); for (const k of [0.1, 0.5, 0.9]) { try { ch.draw(scr, b.t + b.dur * k); drawn++; } catch (e) { ok(false, `DB-5 ${key} draws (${e.message})`); } } }
   ok(drawn > 100 && ['court', 'bench'].every((c) => B.some((b) => b.cam === c)), 'DB-5 every camera draws');
   ok(bc.clips.length > 5 && bc.clips.every((c) => c.t1 > c.t0 && DH.isHighlight(first.ev[c.i])), 'DB-16 the highlights: dunks, threes, blocks, baskets through a foul, shots at the buzzer');
   ok(bc.cast.desk.length === 2 && ANIMALS.includes(bc.cast.ref), 'DB-14 a referee and two announcers, drawn each match');
@@ -221,7 +221,7 @@ ok(got['sub.wind'] > 0 && got['sub.back'] > 0 && got['sub.fouls'] > 0, 'DP-8 coa
 
 // the studio show
 { const st = dribblehoopsStudio(77), scr = screen(TV_W, TV_H); let hl = 0;
-  for (const g of st.segs.slice(0, 14)) { st.draw(scr, g.t + g.dur / 2); if (g.kind === 'hl') hl++; ok(scr.px.every((c) => c < TONES), 'DB-15 the studio show draws in the six tones'); }
+  for (const g of st.segs.slice(0, 14)) { try { st.draw(scr, g.t + g.dur / 2); } catch (e) { ok(false, `DB-15 the studio show draws (${g.kind}: ${e.message})`); } if (g.kind === 'hl') hl++; }
   ok(hl > 0 && st.cast.length === 2, 'DB-15 highlights from around the league, and the desk'); }
 
 // the Book

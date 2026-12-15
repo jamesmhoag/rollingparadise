@@ -110,7 +110,9 @@ export function liveGame(ev, sp, run = null) {
 }
 // What the desk says before a game between two, read off the league as it stood when the ticket went on: the records,
 // home and road, form and streaks. (A race's field is set up by its own show.)
-function pregameOf(ev) {
+function pregameOf(ev) { const d = pregameData(ev); return d && pregameShow(d); }
+// what the pregame is made from, as data (WV-6: read off the league as it stood, never the game to come)
+export function pregameData(ev) {
   if (ev.sport === 'packing' && ev.card && ev.match?.bouts) { const k = packingBouts(ev)[0] ?? 0; ev = { ...ev, field: boutField(ev, k), match: ev.match.bouts[k], card: null }; } // (PP-14: the tale of the tape of the first bout bet on)
   if (!['globall', 'kickball', 'dribblehoops', 'gridiron', 'packing'].includes(ev.sport) || ev.field.length !== 2) return null;
   const names = ev.field.map((x) => x.name), rec = ev.match?.records || [], forms = ev.match?.forms || [], streaks = ev.match?.streaks || [];
@@ -143,7 +145,7 @@ function pregameOf(ev) {
   // (a bout's two fighters stand in for stars: their own animals, in light and dark)
   if (ev.sport === 'packing') ev.field.forEach((x, i) => { stars[i] = { side: i, name: x.name, animal: x.animal, kit: { shirt: i ? 'dark' : 'light' } }; });
   const anthem = ev.sport === 'gridiron' ? (scr, k, sec) => gridironAnthem(scr, k, sec, { teams: ix }) : null; // (each sport its own anthem: Grid Iron's both teams on their sidelines, helmets off, the flag over the stand)
-  return pregameShow({ sport: ev.sport, names, lines, rows, keys, stars, recent, preview, who, anthem, anthemSecs: anthem ? ANTHEM_SECS : undefined, codes: [0, 1].map((i) => team(i)?.code), seed: ev.key * 7919 + 1 });
+  return { sport: ev.sport, names, lines, rows, keys, stars, recent, preview, who, anthem, anthemSecs: anthem ? ANTHEM_SECS : undefined, codes: [0, 1].map((i) => team(i)?.code), seed: ev.key * 7919 + 1 };
 }
 function gameChannel(ev, sp) {
   if (!ev.match) return testCard(sp.name);

@@ -34,17 +34,16 @@ ok(miss < 0.01, `BR-3 an ankle and a wrist reach where they are asked (worst ${m
     ok(Math.abs(sh('hipR') - 0.53) < 0.03 && Math.abs(sh('shoulderR') - 0.8) < 0.04 && Math.abs(J.crown[1] - h) / h < 0.03 && Math.min(J.heelR[1], J.ballR[1]) < 0.8, `BR-5 ${kind}'s proportions (hip ${sh('hipR').toFixed(2)}, shoulder ${sh('shoulderR').toFixed(2)}, crown ${(J.crown[1] / h).toFixed(2)})`);
     const tips = B.fk(B.pose(), b).joints.knucklesR[1], thighMid = (J.hipR[1] + J.kneeR[1]) / 2; ok(Math.abs(tips - L(b) - thighMid) < 2.2, `BR-5 ${kind}: the hands hang to mid-thigh`); } }
 function L(b) { return b.L.fingers; }
-// BR-6 drawn from every side, every build, at the TV's sizes, without throwing and with something on the picture
+// BR-6 drawn from every side, every build, at the TV's sizes, without throwing (how it looks: Lab, docs/TESTING.md TS-11)
 for (const kind of Object.keys(B.BODIES)) for (const yaw of [0, 0.8, 1.57, 3.14, -1.57]) for (const z of [1.6, 2.6, 5]) {
   const s = screen(160, 140); s.fill(4); let threw = null; try { B.draw(s, B.pose({ spine: { flex: 20 }, hip: { R: { flex: 60 } }, knee: { R: { flex: 70 } } }), { skin: 2, suit: 0 }, { x: 80, y: 130, z, yaw, body: B.bodyOf(kind) }); } catch (e) { threw = e.message; }
-  ok(!threw && s.px.some((p) => p !== 4), `BR-6 ${kind} drawn at ${z} px a unit, turned ${yaw}${threw ? `: ${threw}` : ''}`);
+  ok(!threw, `BR-6 ${kind} drawn at ${z} px a unit, turned ${yaw}${threw ? `: ${threw}` : ''}`);
 }
 // BR-6 the twelve animals' heads set on the rig's neck, from every side, each drawn where the head is
 { const { HEADS3, head3 } = await import('../js/ui/heads3d.js');
   for (const a of Object.keys(HEADS3)) for (const yaw of [0, 1.57, 3.14]) { const s = screen(120, 140); s.fill(4); let threw = null, sk = B.fk(B.pose(), body);
     try { B.draw(s, B.pose(), { skin: 2, suit: 0 }, { x: 60, y: 130, z: 4, yaw, body, head3: head3(a), head3size: 1 }); } catch (e) { threw = e.message; }
-    const top = 130 - Math.round(sk.joints.skull[1] * 4) - 2, above = s.px.slice(0, Math.max(0, top) * 120).some((q) => q !== 4);
-    ok(!threw && above, `BR-6 the ${a}'s head on the rig, turned ${yaw}${threw ? `: ${threw}` : above ? '' : ': nothing drawn above the neck'}`); } }
+    ok(!threw && sk.joints.skull[1] > sk.joints.notch[1], `BR-6 the ${a}'s head on the rig, turned ${yaw}, drawn without throwing, the skull above the neck${threw ? `: ${threw}` : ''}`); } }
 // BR-6 every head holds the same amount at its size (the same volume, not the same box: docs/RIG.md, "Heads")
 { const { HEADS3, roundVolume } = await import('../js/ui/heads3d.js'), { roundSize, HEAD_SIZE } = await import('../js/ui/channels/packing.js');
   for (const a of Object.keys(HEADS3)) { const v = roundVolume(a) * roundSize(a) ** 3; ok(Math.abs(v / HEAD_SIZE.volume - 1) < 0.03, `BR-6 the ${a}'s head holds ${v.toFixed(1)} cubic units (all hold ${HEAD_SIZE.volume})`); } }

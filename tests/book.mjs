@@ -10,6 +10,8 @@ import * as KB from '../js/sport/kickball.js';
 import { t } from '../js/text.js';
 
 const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); };
+// the ladder's step nearest a price (BW-5: prices are the fair price's nearest step, neither side's way)
+const stepNear = (pay, fair) => { const d = (x) => Math.abs(Math.log((x + 1e-9) / (fair + 1e-9))), k = D.ODDS.findIndex((x) => x[0] === pay); return k >= 0 && [D.ODDS[k - 1], D.ODDS[k + 1]].every((x) => !x || d(x[0]) >= d(pay) - 1e-12); };
 const keep = JSON.parse(JSON.stringify(TUNING));
 const restore = () => { for (const k of Object.keys(keep)) TUNING[k] = JSON.parse(JSON.stringify(keep[k])); };
 const fresh = (seed = 7, floor = 1) => { const run = R.newRun('hustler', 'standard', seed); run.phase = 'floor'; R.enterFloor(run, floor); run.purse = 1e7; return run; };
@@ -46,8 +48,8 @@ const fresh = (seed = 7, floor = 1) => { const run = R.newRun('hustler', 'standa
   ok(R.pickLeg(run, legs, { key: ev.key, pick: 1, market: 'spread' }).length === 0, 'BK-21 the side taken off takes its stats with it');
   const slip = [{ pick: 0, stake: min, market: 'win' }, { pick: 0, market: m2 }, { pick: 1, market: m3 }];
   ok(R.placeBets(run, ev.key, slip) && R.ticketsHeld(run).length === 1 && R.ticketsOf(ev).length === 3 && run.purse === purse - min && ev.match?.kind === 'kickball', 'SB-4 TK-3 a ticket goes on together, one stake paid, into the wallet, and the game starts');
-  const tk = R.ticketsHeld(run)[0], each = tk.legs.map((l) => 1 + l.pay).reduce((x, y) => x * y, 1) * Math.pow(1 - TUNING.book.parlayVig, 2);
-  ok(tk.parlay && tk.pay <= each - 1 + 1e-9 && tk.pay > Math.max(...tk.legs.map((l) => l.pay)), `BK-21 three picks on a game: one parlay, every price multiplied (${tk.label})`);
+  const tk = R.ticketsHeld(run)[0], each = tk.legs.map((l) => 1 + l.pay).reduce((x, y) => x * y, 1); // (BW-5: nothing taken off)
+  ok(tk.parlay && stepNear(tk.pay, each - 1) && tk.pay > Math.max(...tk.legs.map((l) => l.pay)), `BK-21 three picks on a game: one parlay, every price multiplied (${tk.label})`);
   { const other = fresh(11), ev2 = R.bookEvent(other, 'kickball'); other.fs.book.events.push(ev2); R.placeBets(other, ev2.key, [{ pick: 1, stake: min, market: 'win' }]);
     ok(ev2.match.winner === ev.match.winner && ev2.match.score.join() === ev.match.score.join(), 'SB-5 the game is simulated from its seed: the same game whatever tickets are on it'); }
   ok(!R.placeBet(run, ev.key, 0, min, 'win'), 'SB-4 once a game has a ticket it takes no more');
@@ -81,7 +83,7 @@ const fresh = (seed = 7, floor = 1) => { const run = R.newRun('hustler', 'standa
 { const run = fresh(14); run.wallet = 'royal_luxury'; const evs = run.fs.book.events.filter((e) => e.field.some((x) => !R.priceOf(x, 'win').off)).slice(0, 3), min = run.fs.book.min;
   const legs = evs.map((ev) => ({ key: ev.key, pick: ev.field.findIndex((x) => !R.priceOf(x, 'win').off), market: 'win' }));
   const pr = R.parlayPrice(run, legs), single = legs.map((l) => R.priceOf(R.eventOf(run, l.key).field[l.pick], 'win'));
-  ok(pr.pay > Math.max(...single.map((x) => x.pay)) && (1 + pr.pay) <= single.reduce((n, x) => n * (1 + x.pay), 1) + 1e-6, 'BK-9 a parlay pays more than any of its legs, and no more than their prices multiplied');
+  ok(pr.pay > Math.max(...single.map((x) => x.pay)) && stepNear(pr.pay, single.reduce((n, x) => n * (1 + x.pay), 1) - 1), 'BK-9 BW-5 a parlay pays more than any of its legs: their prices multiplied, nothing taken off (the ladder\'s nearest step)');
   ok(R.parlayPrice(run, legs.slice(0, 2)).pay < pr.pay, 'BK-9 every leg added lengthens the price');
   { const ev = evs[0], two = ev.field.length === 2 ? R.marketsOf(ev.sport).filter((m) => !R.priceOf(ev.field[legs[0].pick], m).off).slice(0, 2).map((m) => ({ key: ev.key, pick: legs[0].pick, market: m })) : [];
     if (two.length === 2) ok(R.parlayPrice(run, two).real <= Math.min(...two.map((l) => R.priceOf(ev.field[l.pick], l.market).real)) + 1e-9, 'BK-9 legs on one game priced as the least likely of them'); }
@@ -141,7 +143,7 @@ const fresh = (seed = 7, floor = 1) => { const run = R.newRun('hustler', 'standa
   const ha1 = R.homeAway('globall', a), hb1 = R.homeAway('globall', b);
   ok(ha1[0] + ha1[1] === ha0[0] + ha0[1] + 1 && ha1[2] + ha1[3] === ha0[2] + ha0[3] && hb1[2] + hb1[3] === hb0[2] + hb0[3] + 1 && (w === 0 ? ha1[0] === ha0[0] + 1 : hb1[2] === hb0[2] + 1), 'HA-1 a settled game counts at home for one, on the road for the other');
   const p0 = R.globallPrice(a, b); TUNING.book.homeEdge = 0; const p1 = R.globallPrice(a, b);
-  ok(p0 > p1 - 1e-9 && (p0 - p1 < 0.031 || p0 >= TUNING.book.bandHi - 1e-9), 'HA-2 home field adds the Book\'s edge to the home side');
+  ok(p0 > p1 - 1e-9 && (p0 - p1 < 0.031 || p0 >= 0.98 - 1e-9), 'HA-2 home field adds the Book\'s edge to the home side');
   delete globalThis.localStorage; restore(); }
 // SB-7: new games hand back every open ticket's stake
 { const run = fresh(13), ev = run.fs.book.events[0], min = run.fs.book.min, i = ev.field.findIndex((x) => !R.priceOf(x, 'win').off);

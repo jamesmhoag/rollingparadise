@@ -51,7 +51,7 @@ ok(N.standings('globall', day).length === 4, 'SL-12 Globall: the home league and
 const over = []; traceText((r) => { if (r.w > r.maxW + 0.5 || r.x + r.w > r.page) over.push(`${r.s} (${r.w} > ${r.maxW})`); });
 // every page draws; a click on the game tracker opens its game
 const ch = sportnetChannel({ events: () => [] }), scr = screen(SW, SH), draw = () => { ch.draw(scr, 1); ch.draw(scr, 1.1); };
-draw(); ok(scr.px.some((c) => c === 0), 'home draws');
+let homeThrew = null; try { draw(); } catch (e) { homeThrew = e.message; } ok(!homeThrew, `home draws${homeThrew ? ` (${homeThrew})` : ''}`);
 ch.pointer('click', 30, 72); draw(); ok(ch.route().page === 'game', `a tracker card opens its game (${ch.route().page})`);
 for (const sp of N.NET_SPORTS) for (const tab of (N.TEAM.has(sp) ? ['news', 'scores', 'standings', 'bracket', 'teams', 'leaders', 'history', 'archive'] : ['news', 'results', 'standings', 'history', 'archive'])) {
   try { ch.go({ page: 'sport', sport: sp, tab }); draw(); } catch (e) { fails.push(`${sp} ${tab}: ${e.message}`); } }

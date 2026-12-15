@@ -92,23 +92,12 @@ export const TUNING = {
     perPack: 5, // cards in a pack
   },
   book: {
-    vigLo: 0.04, // the House's margin on a game between two it knows well (long records, a steady season): every bet priced as if its chance were this much more (docs/BOOK.md, BK-3)
-    vigHi: 0.1, // … on one it barely knows (new sides, thin records)
-    vigFieldLo: 0.08, // the margin on a race (a field of fieldAt or more) of runners it knows well
-    vigFieldHi: 0.14, // … of runners it barely knows
-    fieldAt: 8, // a field this big or bigger is priced as a race
-    knowAt: 10, // games of history (the thinner side's lifetime record, a race field's average starts) that take the margin halfway from Hi to Lo
-    swingVig: 0.02, // more margin when form and streaks pull hard (a side on a run, or in a slump)
-    thinVig: 0.01, // more margin when a side's key player has played fewer than 3 games this season
-    shade: 0.5, // a chance the House sampled (played out a few hundred times) is priced this many standard errors shorter again, so a lucky sample never pays more than fair
-    bandLo: 0.25, // the shortest chance a two-sided game prices a side at (BK-2, parity)
-    bandHi: 0.75, // the longest
     minStake: 10, // the least stake on a floor: this × the floor's number squared
     screens: [5, 5, 5, 5], // TVs on the Book's wall, floor by floor (each a game; as many as the sports on that floor allow)
     maxBets: 3, // most bets on one game on a ticket (a plain ticket's bets, or a parlay's legs on that game)
     homePts: 1.5, // BK-25 Grid Iron's line: the points the House gives the home side in its guess
+    priorGames: 6, // BW-6 a new season's price: until a side has played this many, the rest of its record is made up from its past seasons (or its record from before the House)
     homeEdge: 0.03, // HA-2: what home field adds to the home side's price in a team game (Kickball, Globall, DribbleHoops)
-    parlayVig: 0.05, // BK-9: each leg of a parlay after the first takes this much off its price before the prices are multiplied
     propTell: true, // BK-18: the props on a game's board are picked by how the game goes (it is played from its seed already): of each three, propTrue come true
     propTrue: 2, // BK-18: how many of each three props shown come true over their line (the rest do not): 2, two truths and a lie
     cutWait: 20, // WV-4: a set with a new ticket finishes the segment on screen before cutting to the match, waiting at most this many seconds
@@ -291,7 +280,6 @@ export const TUNING = {
     pace: 1, // playback speed of the broadcast
     formPace: 0.0008, // share of pace a beast gains for each point of form (and loses for each point against)
     priceRaces: 80, // how many times the House runs each heat on the card to price it (more: truer prices, a slower Book)
-    shade: 0.2, // how many of its sampling errors the House adds to a heat's price, against a lucky count (the Book's own is for every sport)
     cutLead: 1.5, // seconds before a move the director cuts away from the pan camera to it (0: as it happens)
     cutMax: 8, // the longest a cutaway from the pan camera is held, in seconds
     // the bets the Book takes on a race, besides the win

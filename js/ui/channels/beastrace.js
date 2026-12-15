@@ -188,14 +188,20 @@ const CONT = new Set(['load>race', 'race>gallop', 'walk>walk']), AGAIN = new Set
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 let XBUF = null;
 // draw(scr, sec) with a dissolve at each change of segment: segsAt(sec) → { segs, x (the show's clock), i (the segment) }
+// BP-2 how far into the dissolve into segment i the show's clock x is: 0 … 1 while it dissolves, null when it does not
+// (no dissolve on a cut to or from the race again: that has the stinger instead)
+export function dissolveAt(segs, i, x) {
+  const seg = segs[i], s = x - seg.t, prev = segs[i - 1];
+  if (!prev || s >= XFADE || CONT.has(`${prev.kind}>${seg.kind}`) || prev.dur < XFADE || AGAIN.has(prev.kind) !== AGAIN.has(seg.kind)) return null;
+  return s / XFADE;
+}
 function xfaded(segsAt, draw) {
   return (scr, sec) => {
     draw(scr, sec);
-    const { segs, x, i } = segsAt(sec), seg = segs[i], s = x - seg.t, prev = segs[i - 1];
-    // (no dissolve on a cut to or from the race again: that has the stinger instead)
-    if (!prev || s >= XFADE || CONT.has(`${prev.kind}>${seg.kind}`) || prev.dur < XFADE || AGAIN.has(prev.kind) !== AGAIN.has(seg.kind)) return;
+    const { segs, x, i } = segsAt(sec), seg = segs[i], s = x - seg.t, k = dissolveAt(segs, i, x);
+    if (k == null) return;
     const a = (XBUF ||= screen(SW, SH)); draw(a, sec - s - 1e-3);
-    const th = (s / XFADE) * 16;
+    const th = k * 16;
     for (let y = 0; y < SH; y++) for (let x2 = 0; x2 < SW; x2++) if (BAYER[(y & 3) * 4 + (x2 & 3)] >= th) scr.px[y * SW + x2] = a.px[y * SW + x2];
   };
 }

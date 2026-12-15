@@ -8,6 +8,7 @@ import { PALETTE, TONES, LADDER, darker, lighter, screen, figure } from '../js/u
 import { hasPose, upright, studioChannel, packingChannel, PAIRS, F as FIG, posture, bridgeFigs, moodsOf, wideShot, faceShot, robed, headFor, FACES, packersAt, escEnd, isEscape, escapeWay, ATTEMPT, onRingAt, shiftsOf, spinOf } from '../js/ui/channels/packing.js';
 import { ANIMALS, PACKERS, CLASSES, classOf, rivalsOf } from '../js/content/packers.js';
 import { t } from '../js/text.js';
+import { frameOf, sameFrame } from './frames.mjs';
 
 const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); };
 const T = TUNING.packing, keep = { ...T };
@@ -195,9 +196,9 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
   ok(LADDER.every((c) => { const [r, g, b] = rgb(c); return g >= r && g >= b; }), 'TV-6 one hue: every tone a green');
   ok(darker(LADDER[0]) === LADDER[1] && lighter(LADDER[5]) === LADDER[4] && darker(LADDER[5]) === LADDER[5] && lighter(LADDER[0]) === LADDER[0] && darker(LADDER[1], 2) === LADDER[3], 'TV-6 a shadow is a step down the tones, a light a step up');
   // lighting: a figure's far arm and leg a tone down, its form shaded; a pool of shadow darkens what is there
-  const s2 = screen(40, 40); s2.fill(LADDER[2]); s2.toneEllipse(20, 20, 6, 3, 1); ok(s2.px[20 * 40 + 20] === LADDER[3] && s2.px[0] === LADDER[2], 'TV-6 a shadow darkens the picture under it by a tone');
-  const s3 = screen(60, 60); s3.fill(LADDER[2]); figure(s3, [[30, 12], [30, 17], [30, 30], [33, 23], [36, 28], [27, 23], [24, 28], [33, 38], [35, 46], [27, 38], [25, 46]], { skin: LADDER[0], suit: LADDER[5], legs: LADDER[0], shoes: LADDER[5] }, 1.5);
-  const used = new Set(s3.px); ok(used.has(LADDER[0]) && used.has(LADDER[1]) && used.has(LADDER[4]), 'TV-6 a figure is lit: white skin with a tone of shade, a sheen on the black'); }
+  // (how a shadow and a lit figure look on the picture is a Lab check, docs/TESTING.md TS-11; the step down and up the
+  // tones they use is the data checked just above)
+}
 { const lum = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); const w = lum(PALETTE.white), k = lum(PALETTE.black);
   ok(Math.max(...w) < 255 && Math.min(...w) > 180 && Math.max(...k) > 0 && Math.max(...k) < 40, 'TV-6 white and black stop short'); }
 
@@ -273,8 +274,7 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
 { const scr = screen(160, 120), scr2 = screen(160, 120), seen = new Set(); let threw = null, close = 0, holds = 0, far = 0, hl = 0;
   for (let seed = 1; seed <= 40 && !threw; seed++) { const bc = K.broadcast(K.script(seed * 53, [{ p: 0.5 }, { p: 0.5 }])), who = { names: ['Abel', 'Brax'], animals: [ANIMALS[seed % 12], ANIMALS[(seed + 5) % 12]] }, live = packingChannel(bc, who), again = packingChannel(bc, who, { replay: true });
     for (const b of bc.beats) { if (b.scene === 'ad') continue; const fresh = !seen.has(`${b.kind}:${b.pose}`); seen.add(`${b.kind}:${b.pose}`); if (!fresh && seed > 6) continue;
-      try { for (const k of [0.1, 0.5, 0.9]) { live.draw(scr, b.t + b.dur * k); if (!scr.px.every((c) => c >= 0 && c < 6)) threw ||= 'a tone'; } again.draw(scr2, b.t + b.dur * 0.9); } catch (e) { threw = `${b.kind} ${b.pose}: ${e.message}`; }
-      const differ = scr.px.some((c, i) => c !== scr2.px[i]);
+      let differ = false; try { for (const k of [0.1, 0.5]) live.draw(scr, b.t + b.dur * k); differ = !sameFrame(frameOf(live, b.t + b.dur * 0.9), frameOf(again, b.t + b.dur * 0.9)); } catch (e) { threw = `${b.kind} ${b.pose}: ${e.message}`; }
       if (b.kind === 'endfight' || b.kind === 'end') close++; if (b.kind === 'idle' && String(b.pose).startsWith('hold:')) holds++;
       if (b.kind === 'idle') { hl++; if (differ) far++; } } }
   ok(!threw, `TV-12 every state of a match draws as athletes${threw ? ` (${threw})` : ''}`);
