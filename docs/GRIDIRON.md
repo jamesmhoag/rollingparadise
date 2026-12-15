@@ -866,6 +866,23 @@ meet the runs at the line now (the outside backers' first contact 0.5 to 0.9 yar
 885 runs (540 with "tired" taken as any legs spent); dives 187, 17 coming down on nothing. Missed tackles 0.2 a run.
 Points 53.6 a game for both sides: the passing game is the next look.
 
+## Stage 51 — The ball's side: open, the catch point, pursuit and run support (15 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-49a | **Where the ball is, for a defender**: the carrier; a throw in the air, where it comes down; else the passer. | — |
+| GM-49b | **No block in the back**: a blocker can start a block only from in the defender's way (on the ball's side of him and across his line to it, within the two bodies and the blocker's reach); run into from anywhere else, it is a collision (GM-34), not a block. A defender on a run block, a climb or a stalk whose blocker is no longer in his way to the ball (the ball gone the other way, the man behind him) is off it the way he wants to go: a blocker cannot hold him there. | Report |
+| GM-49c | **Everyone goes for the ball in the air**: every defender not in a block who sees it out (his reaction, or the break his eyes give him) goes for where it comes down: to the spot if he can get a hand there before it does (his ground from how he is moving, his reach and leap, in the time left after he sees it), else on to where the catch will be, to tackle him. Replaces the coverage-only break with its two spare yards. At the catch he is there or he is not (the flight was his time to get there): replaces GM-14's closing duel. **Open** (the passer's read of it, GM-31) is the same reckoning: nobody who could get a hand to the spot before the ball, with his reach and leap, once he sees it out. | Auto (GM-14), Report |
+| GM-49d | **Set under it, or arriving with it**: when each defender got within reach of where it comes down is kept. At the catch point a cover who wins the ball matchup having been set under it a reaction or more before it came has the ball in his hands (the pick); arriving with it, his win is a hand to it, and the receiver's stronger hands may still take it off him (GM-32), else it is knocked away. Replaces the second pick shoot on a win. | Report |
+| GM-49e | **A back in run support keeps his leverage**: a corner or safety coming to a runner (a run, or a catch) comes on the side he is on: outside him, he turns him in to the help; inside him, he comes inside out; never across his face. | Report |
+
+**As built (Stage 51, 24 real games)**: per team a game 41.5 dropbacks, 33.2 attempts, 8.2 sacks (19.8% of dropbacks,
+none of them scrambles), 271 pass yards, 1.8 TD passes, 2.0 interceptions (6.1% of attempts; 7.6% under pressure);
+completions 72.5% (75.3% clean, 59.7% under pressure); time to throw 1.9 s; air yards 6.4 an attempt, YAC 6.2 a catch
+(8.7 before). At the catch point the nearest defender is within a yard on 29% of throws (51% caught, 13% picked), past
+five yards on 17% (98% caught). Runs 3.8 yards a carry. Points 49.5 a game for both sides. (An earlier report of one
+interception in 24 games was a counting error in the report script: plays the defence intercepted were left out.)
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
