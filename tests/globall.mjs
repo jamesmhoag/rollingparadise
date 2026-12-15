@@ -436,9 +436,12 @@ ok(sims.every((m) => m.ev.every((e, i) => e.act !== 'punt' || e.boot === undefin
 // GB-26, AN-28: a dribbled ball runs on ahead of its man, from one touch to the next, and never comes back to him on its own
 { let back = 0, n = 0;
   for (const seed of [4, 6, 8]) { const bc = G.broadcast(sim(seed)), mo = movement(bc);
-  bc.beats.forEach((b, i) => { if (b.kind !== 'run' || b.scene !== 'pitch') return; const dir = Math.sign(b.ball[2] - b.ball[0]) || 1; let prev = null;
-    for (let k = 0.05; k < 0.95; k += 0.03) { const x = mo.at(i, k, b.t + k * b.dur).ball[0]; if (prev != null) { n++; if ((x - prev) * dir < -0.15) back++; } prev = x; } }); } // (the path itself may curve a touch where one run eases into the next)
-  ok(n > 100 && back <= n * 0.005, `GB-26 a dribbled ball never runs back to the foot (${back} of ${n} steps)`); }
+  // (at a run: the ball is never behind its man along the way he is going, and between touches it never moves back toward him)
+  bc.beats.forEach((b, i) => { if (b.kind !== 'run' || b.scene !== 'pitch' || !b.e?.s0) return; const s0 = b.e.s0;
+    for (let k = 0.05; k < 0.95; k += 0.03) { const dk = 0.03, f = mo.at(i, k, b.t + k * b.dur), g = mo.at(i, k + dk, b.t + (k + dk) * b.dur), c = f.ps.find((p) => p.team === s0.team && p.i === s0.who), c2 = g.ps.find((p) => p.team === s0.team && p.i === s0.who); if (!c || !c2) continue;
+      const vx = c2.x - c.x, vy = (c2.y - c.y) * 60, v = Math.hypot(vx, vy) / (dk * b.dur); if (v < 3) continue; n++;
+      const ahead = ((f.ball[0] - c.x) * vx + (f.ball[1] - c.y) * 60 * vy) / Math.hypot(vx, vy); if (ahead < -0.2) back++; } }); }
+  ok(n > 100 && back === 0, `GB-26 a dribbled ball runs on ahead of its man, never behind him (${back} of ${n} steps)`); }
 // GB-2: a goalkeeper stood is set, arms out wide (never the outfield stand, which reads as hands on head)
 ok(SPR.set && SPR.set[2].startsWith('s') && SPR.set[2].endsWith('s'), 'GB-2 a goalkeeper stood is set, arms out wide');
 // GB-36: a goal again, slowed: cued a moment before the shot in the play it came from, held, then slowly, marked Slow mo

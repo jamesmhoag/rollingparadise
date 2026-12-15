@@ -571,6 +571,7 @@ function reaction(e, team, i, x, y, k, sec, ph, ballNow, scorer) {
 // was: a tackle slides through that spot and on (with the ball if it won it, without if the ball had gone), a poke
 // lunges at it and, missed, leaves the poker off balance.
 // Worked out a frame at a time (MOVE_FPS a second of screen) from the first play after a cut, the same every time.
+const BALL_CARRY = 30; // (metres a second at the most for a ball kept at a man's feet, shielded or knocked on: a dribble's touch, not a pass)
 const SLIDE_SECS = 0.7; // (a slide lasts as long as the sim has him committed to it: glsim.js's lunge, down 0.7 s)
 const BALL_GLIDE = 20; // (metres a second a ball comes on to a new man at, from where it was)
 const MOVE_FPS = 15, V_JOG = 6, V_SPRINT = 10.5, ACC = 30, YU = 62, ZONE = 14, TETHER = 9, BOX = 0.35;
@@ -608,8 +609,9 @@ function beatFrames(b, ctx, st, ball0 = null) {
   // a goal's reaction keep their own shapes (the sim does not lay those out).
   const simE = e?.pos && b.clock && b.clock[1] > b.clock[0] && !card && !react && (b.scene === 'pitch' || b.scene === 'kickoff' || b.live) ? e : null;
   const simAtU = (u) => simAt(simE, b.clock[0] + clamp(u, 0, 1) * (b.clock[1] - b.clock[0]));
-  const frames = [], k0 = ballP(0), f0off = ball0 ? [ball0[0] - k0[0], ball0[1] - k0[1]] : null;
+  const frames = [], k0 = ballP(0), f0off = ball0 ? [ball0[0] - k0[0], ball0[1] - k0[1]] : null; let prevBall = ball0, boxBall = null;
   if (!st) st = Array.from({ length: 22 }, (_, n) => { const p = simE ? simAtU(0)[n] : baseAt(ctx, n, 0); return { x: p[0], y: p[1] * YU, vx: 0, vy: 0, ang: null, down: 0 }; });
+  for (const p of st) p.slid = false; // (one slide a play: a man who has slid is up and running again, not sliding again)
   // where the slide or the poke goes: from where the marker stands at the box-out's end, through where the ball was
   const scorer = react ? id(e.team, e.who) : -1;
   for (let f = 0; f <= N; f++) {
@@ -627,7 +629,8 @@ function beatFrames(b, ctx, st, ball0 = null) {
       ball = [A0[0] + (A1[0] - A0[0]) * q, A0[1] + (A1[1] - A0[1]) * q, 0];
     }
     const held = simE && c0 >= 0 && !passy && !loose && !(face && u < BOX) && b.kind !== 'shot';
-    if (!held && !(simE && face && u < BOX) && ball0 && f0off) ball = [ball[0] + f0off[0] * (1 - u), ball[1] + f0off[1] * (1 - u), ball[2]]; // (TV-24 the ball goes on from where the last beat left it: struck, knocked or deflected from there, never jumping)
+    if (simE && face && u >= BOX && boxBall) { const w = clamp((u - BOX) / (1 - BOX), 0, 1), K = ballP(BOX); ball = [ball[0] + (boxBall[0] - K[0]) * (1 - w), ball[1] + (boxBall[1] - K[1]) * (1 - w), ball[2]]; }
+    else if (!held && !(simE && face && u < BOX) && ball0 && f0off) ball = [ball[0] + f0off[0] * (1 - u), ball[1] + f0off[1] * (1 - u), ball[2]]; // (TV-24 the ball goes on from where the last beat left it: struck, knocked or deflected from there, never jumping)
     if (held) { // (running with it: at his feet, a touch ahead, as the sim carries it; a ball that came to him from elsewhere gets there at a ball's pace first, never jumping)
       // (GB-26 at a run he knocks it on ahead and runs onto it: at each touch it leaves his foot for where his foot will be
       // at the next, quick off the boot and slowing, so it runs on ahead of him and never back; the sim says where he will be)
@@ -636,6 +639,11 @@ function beatFrames(b, ctx, st, ball0 = null) {
       const feet = v > 3 ? ((A, Z) => [A[0] + (Z[0] - A[0]) * q, A[1] + (Z[1] - A[1]) * q, 0])(footAt(k0 / TOUCHES), footAt((k0 + 1) / TOUCHES)) : [c.x + (v > 0.5 ? (c.vx / v) * 0.6 : 0), (c.y + (v > 0.5 ? (c.vy / v) * 0.6 : 0)) / YU, 0];
       const gap = ball0 ? Math.hypot(ball0[0] - feet[0], (ball0[1] - feet[1]) * YU) : 0, ub = gap > 0.8 ? Math.min(1, gap / BALL_GLIDE / b.dur) : 0, w = ub > 0 ? clamp(u / ub, 0, 1) : 1;
       ball = w < 1 ? [ball0[0] + (feet[0] - ball0[0]) * w, ball0[1] + (feet[1] - ball0[1]) * w, 0] : feet; }
+    // (TV-24 a ball at a man's feet, shielded, knocked on or loose moves as a ball can: from where it was a frame ago at a
+    // ball's pace at the most, never snapped from one man's foot to the other side of him; a pass or a shot flies as struck)
+    if (simE && f === 0 && ball0) ball = [ball0[0], ball0[1], ball0[2] ?? 0]; // (the same moment as the last play's end: the ball where it was)
+    else if (simE && prevBall && (!passy || (face && u <= BOX)) && b.kind !== 'shot') { const dx = ball[0] - prevBall[0], dy = (ball[1] - prevBall[1]) * YU, l = Math.hypot(dx, dy), cap = BALL_CARRY * dt; if (l > cap) ball = [prevBall[0] + (dx * cap) / l, prevBall[1] + ((dy * cap) / l) / YU, ball[2]]; }
+    prevBall = ball; if (simE && face && u < BOX) boxBall = ball; // (where the ball was as the box-out ends: the pass or the knock goes from there)
     frames.push({ row, ball });
     if (f === N) break;
     // the step to the next frame
@@ -704,11 +712,12 @@ function beatFrames(b, ctx, st, ball0 = null) {
       if (n === m0 && face) { // the marker: in at his angle, low; then his move, where the ball was
         // (he keeps the angle he came in at, and works his way round goal side of his man as the mark goes on)
         if (p.ang != null) { const goal = fwd(1 - team) > 0 ? 0 : Math.PI; let d = goal - p.ang; d = Math.atan2(Math.sin(d), Math.cos(d)); p.ang += clamp(d, -GOAL_SIDE * dt, GOAL_SIDE * dt); }
-        if (u1 < BOX) { const w = Math.sin((b.t + u1 * b.dur) * 9) * 0.25, a = (p.ang ?? mAng) + w; pin(n, Q[0] + Math.cos(a) * MARK_GAP, Q[1] + (Math.sin(a) * MARK_GAP) / YU, 'low', -fwd(1 - team)); continue; }
-        if (e.m === 'tackle') { // the slide: through where the ball was and on (with the ball if it won it; down on the grass if it had gone)
+        if (u1 < BOX && !(simE && e.m === 'tackle')) { const w = Math.sin((b.t + u1 * b.dur) * 9) * 0.25, a = (p.ang ?? mAng) + w; pin(n, Q[0] + Math.cos(a) * MARK_GAP, Q[1] + (Math.sin(a) * MARK_GAP) / YU, 'low', -fwd(1 - team)); continue; }
+        if (e.m === 'tackle' && !p.slide && !p.slid) { p.slid = true; // the slide: through where the ball was and on (with the ball if it won it; down on the grass if it had gone); under the sim, from the play's first moment, as the sim lunges (glsim.js)
           const B0 = ballP(BOX), sx = p.x, sy = p.y, dx = B0[0] - sx, dy = B0[1] * YU - sy, l = Math.hypot(dx, dy) || 1, ex = B0[0] + (dx / l) * 3.2, ey = B0[1] * YU + (dy / l) * 3.2;
           p.slide = { sx, sy, ex, ey, t: 0, T: Math.min(SLIDE_SECS, Math.hypot(ex - sx, ey - sy) / Math.max(V_JOG, Math.min(V_SPRINT, Math.hypot(p.vx, p.vy)))), won: e.res === 'tackled' }; /* (a slide goes one way, at the pace he was running: never quicker than his legs had him, GB-24, GB-27) */ p.ang = null; p.key = 'slide'; continue;
         }
+        if (e.m === 'tackle') { run(n, tgt[n][0], tgt[n][1], V_SPRINT); continue; } // (slid already: up and after it, where the sim has him)
         if (e.m === 'poke') {
           const v = (u1 - BOX) / 0.2, B0 = ballP(BOX);
           if (v < 1) { pin(n, p.x / 1 + (B0[0] - p.x) * 0.35, (p.y + (B0[1] * YU - p.y) * 0.35) / YU, 'poke', Math.sign(B0[0] - p.x) || p.dir); continue; }
@@ -766,7 +775,9 @@ function motion(bc, keys) {
     if (done.get(i)?.frames) return done.get(i);
     const s = runStart(i); let st = null, j = s;
     let bl = null; for (let n = i - 1; n >= s; n--) if (done.has(n)) { st = done.get(n).end.map((p) => ({ ...p })); bl = done.get(n).ballEnd; j = n + 1; break; }
-    for (; j <= i; j++) { if (j < i && done.has(j)) { st = done.get(j).end.map((p) => ({ ...p })); bl = done.get(j).ballEnd; continue; } const r = beatFrames(B[j], ctxOf(B, keys, j), st, bl); keep(j, r); st = r.end.map((p) => ({ ...p })); bl = r.ballEnd; }
+    for (; j <= i; j++) { if (j < i && done.has(j)) { st = done.get(j).end.map((p) => ({ ...p })); bl = done.get(j).ballEnd; continue; }
+      if (j > 0 && B[j].scene === 'pitch' && B[j - 1].scene !== 'pitch' && B[j - 1].scene !== 'kickoff') { st = null; bl = null; } // (back on the stadium from a close-up is a cut: everyone where the sim has him by then, not run there in sight)
+      const r = beatFrames(B[j], ctxOf(B, keys, j), st, bl); keep(j, r); st = r.end.map((p) => ({ ...p })); bl = r.ballEnd; }
     return done.get(i);
   };
   return {
