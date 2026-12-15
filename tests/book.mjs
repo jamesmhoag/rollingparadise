@@ -23,9 +23,10 @@ const fresh = (seed = 7, floor = 1) => { const run = R.newRun('hustler', 'standa
   ok(seen2.has('fastcar') && !seen2.has('beast'), 'SB-1 and on the floors it puts it on');
   ok(R.bookSports(7).map((s) => s.id).join() === R.bookSports(4).map((s) => s.id).join(), 'SB-1 floors past the fourth take the fourth\'s TVs');
   TUNING.book.screens = [1, 2, 7, 0]; const nonSlate = (r) => r.fs.book.events.filter((e) => !e.slate).length, nonTeam = (f) => R.bookSports(f).filter((s) => !['globall', 'kickball', 'dribblehoops', 'gridiron'].includes(s.id)).length;
-  ok(nonSlate(fresh(3, 1)) === 1 && nonSlate(fresh(3, 2)) === 2, 'SB-2 a floor has as many cards and races as its TVs');
-  ok(nonSlate(fresh(3, 3)) === nonTeam(3), 'SB-2 never more than the sports on that floor');
-  ok(nonSlate(fresh(3, 4)) === 0, 'SB-2 a floor with no TVs has no cards or races');
+  const all = (r) => r.fs.book.events.length; // (SIM-G the floor's N is its TVs: the team games, the cards and the races together, rarest first)
+  ok(all(fresh(3, 1)) === 1 && all(fresh(3, 2)) === 2, 'SIM-G a floor\'s Book holds as many events as its TVs');
+  ok(nonSlate(fresh(3, 3)) <= nonTeam(3), 'SB-2 never more cards and races than the sports on that floor');
+  ok(all(fresh(3, 4)) === 0, 'SB-2 a floor with no TVs has nothing on its Book');
   ok(fresh(3, 1).fs.book.events.every((e) => !['globall', 'kickball', 'dribblehoops', 'gridiron'].includes(e.sport) || e.slate), 'SL-3 the team sports\' games on the Book are the day\'s slate');
   restore(); }
 

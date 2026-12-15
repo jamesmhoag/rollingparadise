@@ -11,6 +11,7 @@ import { frame, AD_SECS, ADS, script, broadcast, highlights, PARTS, OVER_SHOULDE
 import { ANIMALS, PACKERS, classOf, rivalsOf } from '../../content/packers.js';
 import { RNG } from '../../util.js';
 import { costly } from './soon.js';
+import { todayRecs } from '../../today.js';
 import { t } from '../../text.js';
 import { commercial } from './ads.js';
 import { mannerOf, assign, jitter, styled, lagOf } from '../variety.js';
@@ -1616,13 +1617,13 @@ export function studioShow(rng, build, mark, desk) {
 export function studioChannel(seed) {
   const rng = new RNG(seed >>> 0);
   const cast = [ANIMALS[rng.int(ANIMALS.length)], ANIMALS[rng.int(ANIMALS.length)]];
-  // the clips: a couple from each of a run of other matches
-  const reel = [];
+  // the clips: a couple from each of the league's bouts today, as they were wrestled (today.js); never a bout made up
+  // for the show
+  const reel = [], real = rng.shuffle(todayRecs('packing')); let at = 0;
   const fill = (n) => {
-    while (reel.length < n) {
-      const a = PACKERS[rng.int(PACKERS.length)], rv = rivalsOf(a), two = [a, rv[rng.int(rv.length)]]; // (a pair of one weight class)
-      const sd = rng.int(2 ** 31), field = [{ p: 0.5 }, { p: 0.5 }], bc = costly(`studio:packing:${sd}`, () => broadcast(script(sd, field)), ['show', 'packing', sd, field]);
-      const ch = packingChannel(bc, { names: two.map((x) => x.name), animals: two.map((x) => x.animal), records: two.map((x) => [x.w, x.l]), streaks: two.map((x) => x.s) }, { replay: true });
+    while (reel.length < n && at < real.length) {
+      const rec = real[at++], bc = costly(`studio:${rec.key}`, () => broadcast(rec.match));
+      const ch = packingChannel(bc, rec.who, { replay: true });
       const hl = highlights(bc); for (let i = 0; i < 2 && hl.length; i++) { const c = hl.splice(rng.int(hl.length), 1)[0]; reel.push({ kind: 'hl', dur: c.t1 - c.t0, from: c.t0, ch }); }
     }
   };

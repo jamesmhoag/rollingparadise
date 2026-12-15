@@ -6,7 +6,8 @@
 //   node tools/ui-cover.mjs [sport|all] [frames] [seeds] [out.png]   per sport and shot: key things, covered, where
 // sports: packing globall kickball dribblehoops gridiron fastcar beast
 import { screen, TV_W as SW, TV_H as SH } from '../js/ui/pix.js';
-import { leagueRec, showOf, channelOf } from '../js/ui/channels/highlights.js';
+import { showOf, channelOf } from '../js/ui/channels/highlights.js';
+import { leagueRec } from '../js/ui/channels/labgame.js';
 
 export const SPORTS = ['packing', 'globall', 'kickball', 'dribblehoops', 'gridiron', 'fastcar', 'beast'];
 export const KEYS = new Set(['actor', 'ball', 'part', 'goal']);

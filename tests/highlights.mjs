@@ -115,6 +115,7 @@ HL.clearLegacy();
 // replays, then round and round the day's results and highlights, the legacy reel and the montage; every part draws
 const { liveGame, recOf, POST_AFTER, beforeBet } = await import('../js/ui/channels/index.js');
 const { withHighlights, legacyMontage, matchSeg } = await import('../js/ui/channels/highlights.js');
+const LAB = await import('../js/ui/channels/labgame.js'); // (a game from a seed, for the checks: tools/, tests/) LAB.labDay();
 const { evOf } = await import('../tools/post-show.mjs');
 const day = [evOf('kickball', 8, 20), evOf('packing', 14, 21), evOf('beast', 5, 22)];
 for (const sp of HL.SPORTS) {
@@ -161,7 +162,7 @@ ok(HL.SPORTS.some((sp) => HL.legacyOf(sp).length), 'HL-6 the games shown went to
 // of its end; close up and slowed, the ball (where the picture has one) stays in the window, and the key actors with it
 { const HC = await import('../js/ui/channels/highlights.js');
   for (const sp of HL.SPORTS) {
-    const rec = HC.leagueRec(sp, 11), g = HC.readGame(rec, (ms) => ms), slowed = g.moments.filter((m) => HL.replayOf(m).slow && m.kind !== 'celebrate').slice(0, 4);
+    const rec = LAB.leagueRec(sp, 11), g = HC.readGame(rec, (ms) => ms), slowed = g.moments.filter((m) => HL.replayOf(m).slow && m.kind !== 'celebrate').slice(0, 4);
     let ends = 0, held = 0, frames = 0, inWin = 0;
     for (const m of slowed) {
       const r = HL.replayOf(m), ch = g.chan([{ t0: r.live[0] - 0.5, t1: r.live[1] + 0.5 }, { t0: r.slow[0] - 0.5, t1: r.slow[1] + 0.5 }], { replay: true, cams: false }), L = HC.trimLive(ch, [m], r.live);
@@ -178,7 +179,7 @@ ok(HL.SPORTS.some((sp) => HL.legacyOf(sp).length), 'HL-6 the games shown went to
 // sport's own replays or cards, back before play starts; an instant replay is of a big play just made; fans in and out of the breaks
 { const HC = await import('../js/ui/channels/highlights.js');
   for (const sp of ['packing', 'globall', 'kickball', 'dribblehoops']) {
-    const rec = HC.leagueRec(sp, 13), g = HC.readGame(rec, () => []), cs = HC.cutawaysOf(sp, g.show), B = g.show.beats;
+    const rec = LAB.leagueRec(sp, 13), g = HC.readGame(rec, () => []), cs = HC.cutawaysOf(sp, g.show), B = g.show.beats;
     const inStop = (w) => w.ads || B.filter((b) => b.t < w.b && b.t + b.dur > w.a).every((b) => HC.STOP_KINDS[sp].includes(b.kind));
     ok(cs.length > 0 && cs.every(inStop), `BC-22 ${sp}: cutaways only while play stops (${cs.filter((w) => !inStop(w)).map((w) => w.a.toFixed(1)).join(' ')})`);
     ok(cs.every((w) => w.kind !== 'replay' || (HL.isScoring(w.m) && w.m.tk <= w.a)), `BC-22 ${sp}: an instant replay is of a big play just made`);
@@ -191,7 +192,7 @@ ok(HL.SPORTS.some((sp) => HL.legacyOf(sp).length), 'HL-6 the games shown went to
 // AN (heads): a player is always their own animal: every player drawn on Kickball's field is drawn as who they are (a
 // runner on base, the kicker on deck, the sides changing over, the celebration), never as someone else of their side
 { const HC = await import('../js/ui/channels/highlights.js'), { kickballChannel } = await import('../js/ui/channels/kickball.js');
-  const rec = HC.leagueRec('kickball', 21), g = HC.readGame(rec, () => []), ch = kickballChannel(g.show, rec.who), s = screen(TV_W, TV_H); let anon = 0, n = 0;
+  const rec = LAB.leagueRec('kickball', 21), g = HC.readGame(rec, () => []), ch = kickballChannel(g.show, rec.who), s = screen(TV_W, TV_H); let anon = 0, n = 0;
   for (let x = 0; x < g.show.total; x += 1.3) { s.notes = []; ch.draw(s, x); for (const a of s.notes) if (a.kind === 'actor') { n++; if (!(a.id >= 0 || a.id === -2)) anon++; } }
   ok(n > 0 && anon === 0, `heads: every Kickball player drawn as themselves (${anon} of ${n} drawn as someone else)`); }
 
@@ -199,7 +200,7 @@ ok(HL.SPORTS.some((sp) => HL.legacyOf(sp).length), 'HL-6 the games shown went to
 // their own animal and number on the card
 { const HC = await import('../js/ui/channels/highlights.js'), FM = await import('../js/sport/form.js'); let cards = 0, halves = 0;
   for (const sp of ['globall', 'kickball', 'dribblehoops']) for (const seed of [9, 31]) {
-    const rec = HC.leagueRec(sp, seed), g = HC.readGame(rec, () => []), cs = HC.cutawaysOf(sp, g.show, undefined, rec).filter((w) => w.kind === 'player');
+    const rec = LAB.leagueRec(sp, seed), g = HC.readGame(rec, () => []), cs = HC.cutawaysOf(sp, g.show, undefined, rec).filter((w) => w.kind === 'player');
     cards += cs.length; halves += cs.filter((w) => w.card.head === t('tv.mv.half')).length;
     ok(cs.length <= HC.CARDS_MAX + 1 && cs.every((w) => w.b - w.a >= HC.CARD_MIN - 1e-9 && w.card.line.length), `MV-10 ${sp} ${seed}: cards in stops long enough to read (${cs.map((w) => w.card.head).join(', ')})`);
     for (const w of cs) { const pl = FM.squadOf(sp, sp === 'globall' ? rec.who.clubs[w.card.side] : rec.who.teams[w.card.side]).find((x) => x.name === w.card.name); ok(pl && pl.animal === w.card.animal && pl.num === w.card.num, `MV-8 ${sp}: ${w.card.name} on the card as themselves`); }
@@ -211,7 +212,7 @@ ok(HL.SPORTS.some((sp) => HL.legacyOf(sp).length), 'HL-6 the games shown went to
 // close-up marked REPLAY
 { const HC = await import('../js/ui/channels/highlights.js');
   for (const sp of HL.SPORTS) {
-    const rec = HC.leagueRec(sp, 17), g = HC.readGame(rec, (ms) => ms.filter((m) => m.kind !== 'celebrate').slice(0, 3)), clean = screen(TV_W, TV_H); clean.clean = true; let words = [];
+    const rec = LAB.leagueRec(sp, 17), g = HC.readGame(rec, (ms) => ms.filter((m) => m.kind !== 'celebrate').slice(0, 3)), clean = screen(TV_W, TV_H); clean.clean = true; let words = [];
     HL.offerLegacy(sp, rec, g.moments, g.recap.story); // (for the reel of them all, below)
     const text = clean.text; clean.text = (str, ...a) => { if (String(str).trim()) words.push(String(str)); return text(str, ...a); };
     for (const m of g.clips) for (const d of [-1, -0.3, 0, 0.3]) g.ch.draw(clean, m.tk + d);
@@ -228,7 +229,7 @@ ok(HL.SPORTS.some((sp) => HL.legacyOf(sp).length), 'HL-6 the games shown went to
 // this use of the play needs (the caption where the booth's words go, the tag, whose show), at speed and slowed
 { const HC = await import('../js/ui/channels/highlights.js'), { specOf, withChrome } = await import('../js/ui/channels/chrome.js');
   for (const sp of ['globall', 'kickball', 'dribblehoops', 'gridiron']) {
-    const rec = HC.leagueRec(sp, 17), g = HC.readGame(rec, (ms) => ms.filter((m) => m.kind !== 'celebrate').slice(0, 3)), m = g.clips[0], label = HC.labelOf(m, g.names);
+    const rec = LAB.leagueRec(sp, 17), g = HC.readGame(rec, (ms) => ms.filter((m) => m.kind !== 'celebrate').slice(0, 3)), m = g.clips[0], label = HC.labelOf(m, g.names);
     let inside = 0, outside = 0, words = []; const out = screen(TV_W, TV_H), r0 = out.rect, t0 = out.text;
     out.rect = (...a) => { if (inside) inside++; else outside++; return r0.apply(out, a); }; out.text = (str, ...a) => { if (inside) words.push(String(str)); else outside++; return t0.call(out, str, ...a); };
     const ch = { ...g.ch, draw: (...a) => { inside++; try { return g.ch.draw(...a); } finally { inside--; } }, chrome: (...a) => { inside++; try { return g.ch.chrome(...a); } finally { inside--; } } };
@@ -242,7 +243,7 @@ ok(HL.SPORTS.some((sp) => HL.legacyOf(sp).length), 'HL-6 the games shown went to
 // add up and its flow ends on the final margin; each side has players' lines
 { const { boxOf } = await import('../js/sport/boxscore.js'), HC = await import('../js/ui/channels/highlights.js');
   for (const sp of ['globall', 'kickball', 'dribblehoops', 'gridiron', 'packing']) {
-    const rec = HC.leagueRec(sp, 21), g = HC.readGame(rec, () => []), b = boxOf(sp, g.show, { ...(rec.who || {}), names: g.names });
+    const rec = LAB.leagueRec(sp, 21), g = HC.readGame(rec, () => []), b = boxOf(sp, g.show, { ...(rec.who || {}), names: g.names });
     ok(!!b, `PO-6 ${sp}: a box score`); if (!b) continue;
     const sums = b.line.map((r) => r.reduce((a, v) => a + (typeof v === 'number' ? v : 0), 0));
     ok(sums[0] === b.total[0] && sums[1] === b.total[1], `PO-6 ${sp}: the score by period adds up to the final (${sums} against ${b.total})`);
@@ -267,7 +268,7 @@ ok(HL.SPORTS.some((sp) => HL.legacyOf(sp).length), 'HL-6 the games shown went to
 // has some; until then the show's own matches
 { const HC = await import('../js/ui/channels/highlights.js'), { dribblehoopsStudio } = await import('../js/ui/channels/dribblehoops.js'); HL.clearLegacy();
   const before = dribblehoopsStudio(5).segs.filter((x) => x.kind === 'hl'); ok(before.length > 0 && before.every((x) => !x.label), 'HL-16 an empty library: the studio show makes up its matches');
-  const rec = HC.leagueRec('dribblehoops', 21), g = HC.readGame(rec, (ms) => ms); HL.offerLegacy('dribblehoops', rec, g.moments, g.recap.story, 1000, (m) => HC.playerOfPlay(rec, m));
+  const rec = LAB.leagueRec('dribblehoops', 21), g = HC.readGame(rec, (ms) => ms); HL.offerLegacy('dribblehoops', rec, g.moments, g.recap.story, 1000, (m) => HC.playerOfPlay(rec, m));
   const segs = dribblehoopsStudio(5).segs, lib = segs.filter((x) => x.kind === 'hl' && x.label);
   ok(lib.length >= 2 && lib.every((x) => /: /.test(x.label)), `HL-16 the studio show leads with the league's top plays, each named (${lib.length}: ${lib.slice(0, 2).map((x) => x.label).join(' | ')})`);
   const scr = screen(TV_W, TV_H); let threw = null; try { const st = dribblehoopsStudio(5), x = st.segs.find((y) => y.label); st.draw(scr, x.t + x.dur / 2); } catch (e) { threw = e.message; } ok(!threw, `HL-16 a library clip draws in the studio (${threw})`);
