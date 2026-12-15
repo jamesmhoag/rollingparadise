@@ -1184,7 +1184,7 @@ const SEASON_KEY = 'rollingparadise.season.v1';
 export const season = () => { try { return JSON.parse(store()?.getItem(SEASON_KEY) || '{}'); } catch { return {}; } };
 export function seasonGame(sport, names, match, idx = null) {
   if (!store() || !['globall', 'kickball', 'dribblehoops', 'gridiron'].includes(sport)) return;
-  const sheet = sheetOf(sport, match, { clubs: idx }); if (!sheet) return;
+  const sheet = match.__sheet || sheetOf(sport, match, { clubs: idx }); if (!sheet) return; // (a game played on another core: its numbers made there)
   try { store().setItem(SEASON_KEY, JSON.stringify(addSeason(season(), sport, names, sheet))); } catch { /* storage unavailable */ }
   netSeasonGame(sport, names, sheet);
 }
@@ -1474,8 +1474,8 @@ const gameSeed = (day, g) => seedOf(g.sport, day, g.j, ...g.pair);
 // DERIVE (ui/channels/derive.js, set as the page loads): everything a game leaves taken from its playing (its page, its
 // plays and their footage, the run's cut of it), → the game as the run keeps it; without it (the tests, the tools) the
 // highlights only (sport/derive.js) and the game kept whole
-let DERIVE = null;
-export const setDerive = (fn) => { DERIVE = fn; };
+let DERIVE = null, KEEP = null;
+export const setDerive = (fn, keep = null) => { DERIVE = fn; KEEP = keep; };
 export function played1(sport, key, m, field, day = null, who = null) {
   if (!m || (!field && !who)) return m; who ??= sport === 'globall' ? { clubs: field.map((x) => x.club) } : { teams: field.map((x) => x.team) }; const rec = { sport, key, match: m, who };
   let kept = rec; try { kept = DERIVE ? DERIVE(rec) || rec : (derive(rec), rec); } catch (e) { console.warn('derive: what a game leaves was not taken', key, e); }
@@ -1494,12 +1494,12 @@ function playKept(sport, day, j, pair, seed) {
 // played then (closeSlate). → [{ key, job, put(match) }]
 export function dayRest(run) {
   const day = run.fs?.day ?? run.day ?? 0, c = CAL.calendar(), on = new Set((run.fs?.book?.events || []).filter((e) => e.slate).map((e) => `${e.sport}:${e.slate.day}:${e.slate.j}`)), out = [];
-  for (const g of dayGames(day)) { const k = `${g.sport}:${day}:${g.j}`; if (g.early || on.has(k) || c.played?.[k] || played(g.sport, day, g.j)) continue;
+  for (const g of dayGames(day)) { const k = `${g.sport}:${day}:${g.j}`; if (on.has(k) || c.played?.[k] || played(g.sport, day, g.j)) continue; // (the early games too, when the page sent them here: ON_PAGE)
     // (Grid Iron's are played here: its playing keeps its save as it goes, gridLog; a job holds only its seed and sides)
     if (g.sport === 'gridiron') { out.push({ key: `rest:${k}`, here: () => { const c2 = CAL.calendar(); if (c2.played?.[k] || played(g.sport, day, g.j)) return; playKept(g.sport, day, g.j, g.pair, gameSeed(day, g)); (c2.played ||= {})[k] = true; CAL.saveCalendar(c2); } }); continue; }
     const o = { league: leagueGameOn(g.sport, day) }, pr = LEAGUES[g.sport]().prep(gameSeed(day, g), g.pair);
-    out.push({ key: `rest:${k}`, job: ['league', g.sport, pr.seed, pr.field, o], put: (m) => { const c2 = CAL.calendar(); if (!m || c2.played?.[k] || played(g.sport, day, g.j)) return; opened(g.sport, day); netAt = day; LEAGUES[g.sport]().apply(g.pair, m, pr.field); netAt = null;
-      noteResult(g.sport, day, g.j, g.pair, m.score, m.winner); netGame(g.sport, day, g.j, g.pair, m, { k: 'L', seed: pr.seed, f: pr.field, o }); played1(g.sport, k, m, pr.field, day); (c2.played ||= {})[k] = true; CAL.saveCalendar(c2); } }); }
+    out.push({ key: `rest:${k}`, job: ['played', g.sport, pr.seed, pr.field, o, k], put: (res) => { const m = res?.m; const c2 = CAL.calendar(); if (!m || c2.played?.[k] || played(g.sport, day, g.j)) return; opened(g.sport, day); netAt = day; LEAGUES[g.sport]().apply(g.pair, m, pr.field); netAt = null;
+      noteResult(g.sport, day, g.j, g.pair, m.score, m.winner); netGame(g.sport, day, g.j, g.pair, m, { k: 'L', seed: pr.seed, f: pr.field, o }); if (res.parts && KEEP) { const kept = KEEP(res.parts); if (kept && day === todayDay()) todayPut(kept); } else played1(g.sport, k, m, pr.field, day); /* (derived on the other core: what it left kept here) */ (c2.played ||= {})[k] = true; CAL.saveCalendar(c2); } }); }
   return out;
 }
 // ---------- SL-11 the season before a new game's first day ----------
@@ -1564,7 +1564,9 @@ export const leagueOf = (sport) => LEAGUES[sport]?.() || null;
 export const keptSeason = (sport) => (keeps(sport) ? readJSON(SEASON_STORE(sport), null) : null);
 export const gridRosters = (n) => GY.rostersFor(n);
 // the early games: played once (kept against the day in the calendar, so a reload or a second run that day does not play them again)
-export function startDay(run) { todayOpen(run.day ?? 0); for (const sp of CAL.TEAM_SPORTS) catchUp(sp, run.day ?? 0); const c = CAL.calendar(); c.played ??= {}; for (const g of dayGames(run.day ?? 0)) { const k = `${g.sport}:${run.day}:${g.j}`; if (!g.early || c.played[k] || played(g.sport, run.day ?? 0, g.j)) continue; playKept(g.sport, run.day ?? 0, g.j, g.pair, gameSeed(run.day, g)); c.played[k] = true; } CAL.saveCalendar(c); }
+// (on the page, the run's early games go to the other cores with the rest (ui/dayrest.js): ON_PAGE.away)
+export const ON_PAGE = { away: false };
+export function startDay(run) { todayOpen(run.day ?? 0); for (const sp of CAL.TEAM_SPORTS) catchUp(sp, run.day ?? 0); const c = CAL.calendar(); c.played ??= {}; for (const g of dayGames(run.day ?? 0)) { const k = `${g.sport}:${run.day}:${g.j}`; if (!g.early || (ON_PAGE.away && g.sport !== 'gridiron') || c.played[k] || played(g.sport, run.day ?? 0, g.j)) continue; playKept(g.sport, run.day ?? 0, g.j, g.pair, gameSeed(run.day, g)); c.played[k] = true; } CAL.saveCalendar(c); }
 // a floor left: its slate games nobody bet on are played (bet ones are played by their broadcast, finishGame)
 // (SIM-B, SIM-E) a Book game nobody bet on resolves by the Book's own playing of it: the one its odds and props were
 // read from and its set would have aired, never another; then the rest of the day's games, the ones no Book offered
@@ -1574,7 +1576,7 @@ export function closeSlate(run) {
     if (TV_GAMES[ev.sport] && ev.field) { ev.match = { ...TV_GAMES[ev.sport](matchSeed(run, ev.key), ev), on: Date.now() }; finishGame(run, ev, true); } else playKept(ev.sport, ev.slate.day, ev.slate.j, ev.slate.pair, gameSeed(ev.slate.day, ev.slate));
     c.played[k] = true; }
   const day = run.fs?.day; if (day == null) { CAL.saveCalendar(c); return; } // (no floor before this one: nothing of a day left behind)
-  for (const g of dayGames(day)) { const k = `${g.sport}:${day}:${g.j}`; if (g.early || on.has(k) || c.played[k] || played(g.sport, day, g.j)) continue; playKept(g.sport, day, g.j, g.pair, gameSeed(day, g)); c.played[k] = true; }
+  for (const g of dayGames(day)) { const k = `${g.sport}:${day}:${g.j}`; if (on.has(k) || c.played[k] || played(g.sport, day, g.j)) continue; playKept(g.sport, day, g.j, g.pair, gameSeed(day, g)); c.played[k] = true; }
   CAL.saveCalendar(c);
 }
 // ---------- FastCar's drivers, and its circuit ----------

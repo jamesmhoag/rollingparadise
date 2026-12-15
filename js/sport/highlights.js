@@ -518,7 +518,7 @@ export function offerLegacy(sport, rec, moments, story = null, now = Date.now(),
   if (!fresh.length) return 0;
   trimClassics(lib, sport);
   prune(lib); writeLib(lib);
-  if (footage) for (const id of fresh) { const e = lib.plays[id]; if (!e) continue; try { const f = footage(e.m); if (f) vaultPut(`clip:${id}`, f); } catch (err) { console.warn('a play\'s footage was not cut', id, err); } }
+  if (footage) for (const id of fresh) { const e = lib.plays[id]; if (!e) continue; try { const f = footage(e.m, id); if (f) vaultPut(`clip:${id}`, f); } catch (err) { console.warn('a play\'s footage was not cut', id, err); } }
   return fresh.filter((id) => lib.classics[sport].includes(id)).length;
 }
 // a sport's classics, best first (each { id, sport, kind, merit, score, at, aired, team, player, m, rec })

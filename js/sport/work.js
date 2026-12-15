@@ -12,7 +12,17 @@ import { fieldFor } from './trackfield.js';
 
 const SPORT = { packing: PK, gridiron: GI, dribblehoops: DH, kickball: KB, globall: GL };
 const LITE = new Set(['gridiron', 'dribblehoops']); // (the sports with a quick, results-only playing)
+// (the page's derivation, ui/channels/derive.js deriveParts, set where it is loaded: the worker loads it too)
+export const WORK = { parts: null, sheet: null };
+const leanOf = (m) => { const { ev, ...rest } = m; void ev; return rest; };
 export const JOBS = {
+  // SIM-C a run's game played and everything it leaves made from it here, on this core: → { m (its result and numbers,
+  // without its plays), parts (its page, its plays and their footage, the run's cut of it) }; its playing never leaves
+  played: (sport, seed, field, opt = {}, key = '') => {
+    const m = JOBS.league(sport, seed, field, opt), who = sport === 'globall' ? { clubs: field.map((x) => x.club) } : { teams: field.map((x) => x.team) };
+    const parts = WORK.parts ? WORK.parts({ sport, key, match: m, who }) : null;
+    return { m: { ...leanOf(m), __sheet: WORK.sheet ? WORK.sheet(sport, m, { clubs: field.map((x) => (sport === 'globall' ? x.club : x.team)) }) : undefined }, parts };
+  },
   // a game played and its broadcast cut (a studio show's game, a commercial's backdrop)
   show: (sport, seed, field) => SPORT[sport].broadcast(SPORT[sport].script(seed, field)),
   // a game played for its result and its plays (a league game for the highlights)

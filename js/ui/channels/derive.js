@@ -13,38 +13,53 @@ import * as KB from '../../sport/kickball.js';
 import * as DH from '../../sport/dribblehoops.js';
 import * as GI from '../../sport/gridiron.js';
 import { broadcast as pkBroadcast } from '../../sport/packing.js';
-import { momentsOf, recapOf, storyOf, matchReelOf, replayOf, offerLegacy } from '../../sport/highlights.js';
+import { momentsOf, recapOf, storyOf, matchReelOf, offerLegacy, legacyScore, LEGACY_MIN } from '../../sport/highlights.js';
 import { boxOf } from '../../sport/boxscore.js';
 import { statsOf } from '../../sport/stats.js';
 import { gridSheet } from './statnet.js';
 import { playerOfPlay, namesOf, cutShow, span } from './highlights.js';
 import { vaultPut } from '../../vault.js';
 import { setDerive } from '../../run.js';
+import { WORK } from '../../sport/work.js';
 
 const CAST = { globall: GL.broadcast, kickball: KB.broadcast, dribblehoops: DH.broadcast, gridiron: GI.broadcast };
 const HL = { globall: GL.highlights, kickball: KB.highlights, dribblehoops: DH.highlights, gridiron: GI.highlights };
 // the library's own copy of a game: without its plays
 const lean = (rec) => { const { ev, ...m } = rec.match || {}; void ev; return m; };
 
-export function deriveGame(rec) {
-  const sport = rec?.sport;
+// Everything a game leaves, made from its playing without keeping any of it (so it can be made on another core, the
+// playing never leaving it): → { kept (the run's cut of it), page, offer (its plays for the library: the moments, the
+// story, who made each, and the footage of each that could be kept) }
+const keepable = (m) => m.kind !== 'k' && m.kind !== 'celebrate' && legacyScore(m) >= LEGACY_MIN - 1;
+export function deriveParts(rec) {
+  const sport = rec?.sport, lib = { sport, key: rec.key, who: rec.who };
   if (sport === 'packing') { // (a bout: its broadcast is small, kept whole as the run's and as a kept play's footage)
-    const show = pkBroadcast(rec.match), moments = momentsOf(sport, show), story = storyOf(sport, show, moments);
-    offerLegacy(sport, { sport, key: rec.key, match: rec.match, who: rec.who }, moments, story, undefined, (m) => playerOfPlay(rec, m), () => ({ show }));
-    return { ...rec, cut: show, moments, recap: recapOf(sport, show, undefined, moments) };
+    const show = pkBroadcast(rec.match), moments = momentsOf(sport, show), story = storyOf(sport, show, moments), whos = {}, clips = {};
+    for (const m of moments) { whos[m.id] = playerOfPlay(rec, m); if (keepable(m)) clips[m.id] = { show }; }
+    return { kept: { ...rec, cut: show, moments, recap: recapOf(sport, show, undefined, moments) }, page: null, offer: { rec: { ...lib, match: rec.match }, moments, story, whos, clips } };
   }
   const cast = CAST[sport]; if (!cast || !rec.match?.ev) return null;
   const show = cast(rec.match), moments = momentsOf(sport, show), recap = recapOf(sport, show, undefined, moments), story = storyOf(sport, show, moments);
   const m = show.match || rec.match, who = { ...(rec.who || {}), names: namesOf(rec) };
   // the page (SN-6): kept, so SportNet shows the game without it
   let grid = null; if (sport === 'gridiron') { try { const g = gridSheet(m, rec.who.teams); grid = { pages: g.pages.filter((p) => p.title === 'PLAY BY PLAY') }; } catch { grid = null; } }
-  vaultPut(`page:${rec.key}`, { key: rec.key, sport, who: rec.who, score: m.score, winner: m.winner, box: boxOf(sport, show, who), sheet: statsOf(sport, m, who), story, grid, moments: moments.map(({ id, kind, side, pl, t0, ta, tk, t1, merit, tags, score }) => ({ id, kind, side, pl, t0, ta, tk, t1, merit, tags, score })) });
-  // the library: its plays, each kept one's footage
-  offerLegacy(sport, { sport, key: rec.key, match: lean(rec), who: rec.who }, moments, story, undefined, (x) => playerOfPlay(rec, x), (x) => ({ show: cutShow(show, [span(x)]) }));
+  const page = { key: rec.key, sport, who: rec.who, score: m.score, winner: m.winner, box: boxOf(sport, show, who), sheet: statsOf(sport, m, who), story, grid, moments: moments.map(({ id, kind, side, pl, t0, ta, tk, t1, merit, tags, score }) => ({ id, kind, side, pl, t0, ta, tk, t1, merit, tags, score })) };
+  // the library's: who made each play, and the footage of each that could be kept
+  const whos = {}, clips = {}; for (const x of moments) { whos[x.id] = playerOfPlay(rec, x); if (keepable(x)) clips[x.id] = { show: cutShow(show, [span(x)]) }; }
   // the run's: what the TV cuts from it
   const hl = HL[sport](show) || [], reel = matchReelOf(sport, show, moments);
   const wins = [...(reel.clips || []).flatMap((c) => [{ t0: c.live[0], t1: c.live[1] }, ...(c.slow ? [{ t0: c.slow.slow[0], t1: c.slow.slow[1] }] : [])]),
     ...(recap.clips || []).map(span), ...hl.map((c) => ({ t0: c.t0 - 1, t1: c.t1 + 1 })), ...moments.slice().sort((a, b) => (b.merit ?? 0) - (a.merit ?? 0)).slice(0, 6).map(span)];
-  return { sport, key: rec.key, who: rec.who, cut: { ...cutShow(show, wins), clips: show.clips }, moments, recap, hl, score: m.score };
+  return { kept: { sport, key: rec.key, who: rec.who, cut: { ...cutShow(show, wins), clips: show.clips }, moments, recap, hl, score: m.score }, page, offer: { rec: { ...lib, match: lean(rec) }, moments, story, whos, clips } };
 }
-setDerive(deriveGame);
+// What a game left, put where it is kept: its page into the vault, its plays into the library (each kept one's footage
+// into the vault); → the run's cut of it
+export function keepDerived(parts) {
+  if (!parts) return null; const { page, offer } = parts, key = offer.rec.key;
+  if (page) vaultPut(`page:${key}`, page);
+  offerLegacy(offer.rec.sport, offer.rec, offer.moments, offer.story, undefined, (m) => offer.whos[m.id] || {}, (m, id) => offer.clips[String(id).slice(key.length + 1)] || null);
+  return parts.kept;
+}
+export const deriveGame = (rec) => keepDerived(deriveParts(rec));
+setDerive(deriveGame, keepDerived);
+WORK.parts = deriveParts; WORK.sheet = statsOf;

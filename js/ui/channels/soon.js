@@ -37,15 +37,19 @@ function workers() {
   }
   return WORKERS;
 }
+// (the workers let go once nothing has been out with them for IDLE ms: each holds a whole copy of the sports engine, and
+// they are made again when a game is next sent out)
+const IDLE = 15000; let idleTimer = null;
+function idleCheck() { clearTimeout(idleTimer); idleTimer = null; if (away.size || !WORKERS.length) return; idleTimer = setTimeout(() => { if (away.size) return; for (const w of WORKERS) w.terminate(); WORKERS.length = 0; }, IDLE); }
 function send(key, job) {
-  away.set(key, job); const w = WORKERS.reduce((a, b) => (b.out < a.out ? b : a)); w.out++; w.postMessage({ key, job });
+  clearTimeout(idleTimer); away.set(key, job); const w = WORKERS.reduce((a, b) => (b.out < a.out ? b : a)); w.out++; w.postMessage({ key, job });
 }
 // a job for a worker that is not a game a build waits on (a circuit's ground): → a promise of its result, or null
 // where there are no workers
 const waiters = new Map();
-export function awayJob(key, job) { if (!workers()) return null; return new Promise((res, rej) => { waiters.set(key, { res, rej }); away.set(key, job); const w = WORKERS.reduce((a, b) => (b.out < a.out ? b : a)); w.out++; w.postMessage({ key, job }); }); }
+export function awayJob(key, job) { if (!workers()) return null; clearTimeout(idleTimer); return new Promise((res, rej) => { waiters.set(key, { res, rej }); away.set(key, job); const w = WORKERS.reduce((a, b) => (b.out < a.out ? b : a)); w.out++; w.postMessage({ key, job }); }); }
 function back({ key, v, error }) {
-  const job = away.get(key); away.delete(key);
+  const job = away.get(key); away.delete(key); if (!away.size) idleCheck();
   const wt = waiters.get(key); if (wt) { waiters.delete(key); if (error) wt.rej(new Error(error)); else wt.res(v); return; }
   if (error) { console.warn('TV: a game played on another core failed; playing it here', key, error); local.add(key); }
   else { putPlayed(key, v);

@@ -8,6 +8,7 @@ import { runJob } from '../sport/work.js';
 import { warmLibrary } from './channels/highlights.js';
 import { forgetStudios } from './channels/index.js';
 
+R.ON_PAGE.away = true; // (the run's early games played here too, on the other cores, not as the run opens on the page)
 let doing = null, seed = null, out = 0; const waiting = [];
 const tick = () => new Promise((ok) => setTimeout(ok, 0));
 const done = () => { if (--out <= 0) { out = 0; for (const f of waiting.splice(0)) f(); } };
