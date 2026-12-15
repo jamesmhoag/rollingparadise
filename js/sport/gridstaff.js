@@ -40,7 +40,9 @@ export function offFit(t, p) {
   const roles = FORMATIONS[p.formation]?.roles || {}, n = {}; let men = 0, c = 0;
   for (const r of Object.values(roles)) { men += nth(D[r], n[r] = (n[r] ?? -1) + 1); c++; }
   men /= Math.max(1, c);
-  const key = dz.kind === 'run' ? 0.6 * nth(D[roles[dz.run?.carrier ?? 1] || 'rb'], 0) + 0.4 * (D.ol.slice(0, 5).reduce((a, x) => a + x, 0) / 5) : 0.45 * nth(D.qb, 0) + 0.55 * men;
+  const ol = D.ol.slice(0, 5).reduce((a, x) => a + x, 0) / 5, qb = t.squad.find((x) => x.pos === 'QB'), legs = { runner: 0.9, mobile: 0.7, pocket: 0.35 }[qb?.legs] ?? 0.35;
+  // (GK-38 the passer's own runs: his legs (the sneak is every staff's: gridbook's every))
+  const key = dz.kind === 'run' ? dz.run?.carrier === 0 ? 0.6 * legs + 0.4 * ol : 0.6 * nth(D[roles[dz.run?.carrier ?? 1] || 'rb'], 0) + 0.4 * ol : 0.45 * nth(D.qb, 0) + 0.55 * men;
   const lean = dz.kind === 'run' ? t.run : 1 - t.run;
   return 0.45 * key + 0.35 * men + 0.2 * lean + 0.06 * (hash(`${t.code}:${p.id}`) - 0.5);
 }

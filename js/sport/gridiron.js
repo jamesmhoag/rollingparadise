@@ -207,7 +207,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const ABIL = new Map();
   const ability = (k, p) => { // (the men the play is for: the carrier carrying; the passer passing and his reads running and catching)
     const key = `${k}:${p.id}:${lu[k].join(',')}`; let v = ABIL.get(key); if (v != null) return v; const dz = p.design;
-    if (!dz) v = 0.5; else if (dz.kind === 'run') v = avg4(manAt(k, p, dz.run?.carrier ?? 1)?.sk?.carrying) * 0.7 + 0.3 * [6, 7, 8, 9, 10].reduce((a, i) => a + avg4(pl(k, i).sk?.blocking), 0) / 5;
+    if (!dz) v = 0.5; else if (dz.kind === 'run') { const wedge = dz.run?.type === 'sneak', w = wedge ? 0.3 : 0.7; v = avg4(manAt(k, p, dz.run?.carrier ?? 1)?.sk?.carrying) * w + (1 - w) * [6, 7, 8, 9, 10].reduce((a, i) => a + avg4(pl(k, i).sk?.blocking), 0) / 5; } /* (GK-38 the sneak is the line's push more than the carrier's legs: the weights the other way round) */
     else { const rd = (dz.pass?.reads || []).map((sl) => manAt(k, p, sl)); v = 0.45 * avg4(pl(k, QB).sk?.passing) + 0.55 * (rd.length ? rd.reduce((a, x) => a + (avg4(x?.sk?.running) + avg4(x?.sk?.catching)) / 2, 0) / rd.length : 0.5); }
     ABIL.set(key, v); if (ABIL.size > 6000) ABIL.clear(); return v; };
   const SHELL = (S) => (S.togo >= 8 || S.chase ? 'twoHigh' : S.togo <= 4 || S.protect ? 'singleHigh' : null);
@@ -233,7 +233,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const sheets = [null, null], reads = [null, null];
   const offCall = (S) => {
     const k = off, own = teamBook(teams[k]).off, R = offRead(S, k), L = learnOf(teams[k]), cls = R.cls;
-    let pool = playsFor(S).length ? playbook().filter((p) => (own.has(p.id) || !p.gen) && allowedOff(p, S) && (!S.pers || p.pers === S.pers) && persOk(k, p.pers, p)) : [];
+    let pool = playsFor(S).length ? playbook().filter((p) => (own.has(p.id) || !p.gen || p.every) && allowedOff(p, S) && (!p.qbRun || ['runner', 'mobile'].includes(pl(k, QB).legs)) && (!S.pers || p.pers === S.pers) && persOk(k, p.pers, p)) : []; /* (GK-38 the passer's own runs only for a passer who can run) */
     if (!pool.length) pool = callable(S, k, S.pers); if (!pool.length) pool = callable(S, k);
     { const ok = (p) => !L?.bad?.[p.id]?.includes(cls); if (L && pool.some(ok)) pool = pool.filter(ok); } // (GK-37 not a play the staff has seen lose ground here, if it has others)
     // (each personnel group's best four, the group with the best four on; all four from it: one personnel on for the snap)

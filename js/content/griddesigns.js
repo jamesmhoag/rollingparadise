@@ -27,6 +27,7 @@ export const RUN_TYPES = {
   dive: { hand: 0.55 }, iso: { hand: 0.65, fb: 'lead' }, zone: { hand: 0.6, reach: true }, stretch: { hand: 0.7, reach: true }, power: { hand: 0.7, down: true, fb: 'kick' },
   counter: { hand: 0.8, counter: true, down: true }, trap: { hand: 0.6, trap: true }, sweep: { hand: 0.75, toss: true, reach: true, fb: 'lead' }, toss: { hand: 0.45, toss: true, reach: true }, draw: { hand: 1.1, passLook: true },
   duo: { hand: 0.6, down: false }, jet: { hand: 0.3, toss: false, reach: true },
+  sneak: { hand: 0, wedge: true }, // (GK-38 the sneak: the passer keeps it off the snap behind a wedge, every lineman driving the man over him, the spare ones in on the nearest)
 };
 // GK-17c the route tree (yards up the field, yards out toward his sideline; negative: in), as receivers run them
 export const ROUTES = {
@@ -43,11 +44,11 @@ const READS_AT = { 1: [1.1, 1.6], 3: [1.4, 1.9], 5: [2.2, 2.8], 7: [2.8, 3.4] };
 
 // a design → the engine's play: the run's hole, flags and handoff, or the pass's drop, routes, reads and their timing
 export function engineOf(dz) {
-  if (dz.kind === 'run') { const R = dz.run || {}, ty = RUN_TYPES[R.type] || RUN_TYPES.dive, carrier = R.carrier === 4 ? 'fb' : R.carrier === 2 || R.carrier === 3 ? 'wr' : null;
-    return { run: true, P: { hole: GAPS[R.gap] ?? 0.8, counter: !!ty.counter, hand: ty.hand, toss: !!ty.toss, reach: !!ty.reach, down: !!ty.down, trap: !!ty.trap, pull: [], fb: ty.fb, carrier, needFb: carrier === 'fb', ...(R.fixed && R.carrier != null ? { carrierSlot: R.carrier } : {}) } }; } // (fixed: the carrier is that man wherever he lines up, GK-22)
+  if (dz.kind === 'run') { const R = dz.run || {}, ty = RUN_TYPES[R.type] || RUN_TYPES.dive, carrier = R.carrier === 0 ? 'qb' : R.carrier === 4 ? 'fb' : R.carrier === 2 || R.carrier === 3 ? 'wr' : null;
+    return { run: true, P: { hole: ty.wedge ? 0 : GAPS[R.gap] ?? 0.8, /* (the sneak: straight over the centre) */ counter: !!ty.counter, hand: ty.hand, toss: !!ty.toss, reach: !!ty.reach, down: !!ty.down, trap: !!ty.trap, wedge: !!ty.wedge, pull: [], fb: ty.fb, carrier, needFb: carrier === 'fb', ...(R.fixed && R.carrier != null ? { carrierSlot: R.carrier } : {}) } }; } // (fixed: the carrier is that man wherever he lines up, GK-22)
   const S = dz.pass || {}, routes = {}; for (const [slot, j] of Object.entries(dz.jobs || {})) if (+slot >= 1 && +slot <= 5) routes[slot] = j.job === 'route' || j.job === 'check' ? j.route || 'hitch' : 'block';
   const reads = (S.reads || []).filter((n) => routes[n] && routes[n] !== 'block').slice(0, 2); const first = Object.keys(routes).filter((n) => routes[n] !== 'block').map(Number); while (reads.length < 2 && first.length) { const n = first.shift(); if (!reads.includes(n)) reads.push(n); }
-  return { run: false, P: { drop: S.drop ?? 5, protect: 5 + Object.values(routes).filter((x) => x === 'block').length, routes, reads: reads.length ? reads : [2, 3], at: READS_AT[S.drop ?? 5] || READS_AT[5], fake: !!S.pa, screen: !!S.screen } };
+  return { run: false, P: { drop: S.drop ?? 5, protect: 5 + Object.values(routes).filter((x) => x === 'block').length, routes, reads: reads.length ? reads : [2, 3], at: READS_AT[S.drop ?? 5] || READS_AT[5], fake: !!S.pa, screen: !!S.screen, boot: S.boot ?? null } };
 }
 // a design's tags for the situation's filter: its family (o), short, room (how far down the field it goes), edge, a pass look
 export function tagsOf(dz) {

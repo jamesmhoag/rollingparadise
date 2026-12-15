@@ -915,6 +915,31 @@ a hitch up into the pocket as the first read comes, never drifting back (sacks w
 bends to the passer's depth and the line does not form a cup, so stepping up met it). Designed quarterback runs: none
 in the playbook (a run design's carrier is the back, a receiver or the fullback; no quarterback).
 
+## Stage 54 — The passer's whole game: drops to the first read, the boot and the sprint out, his own runs, the screen let go (15 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-33a (revised) | **The drop by its steps**: under centre a three-step drop sets him three to five yards back, a five-step five to seven, a seven-step seven to nine; from the gun one step to six, three to seven and a half, five to nine. | Report |
+| GM-33c | **The plant is the first read**: the drop's last step is the plant, and read one is made on the way back and ready by it (the steps are the first route's timing): his reads start from the moment he plants, not from a clock of their own. Not on a screen or a heave. | Report |
+| GK-39 | **The launch point moved**: a boot (the run faked one way, the passer out the other) or a sprint out (to the strong side) sets him out past the end, reading on the move as he goes: the pocket the offence designs to give him a free look away from the pressure it expects. New concept: the sprint out (corner, curl, flat). | Report |
+| GK-38 | **The passer's own runs**: the sneak (a yard or less, under centre, every staff has it, any passer: straight over the centre behind a wedge, each lineman driving the man nearest him and the spare ones doubling), the quarterback draw and the quarterback power (from the gun, only for a passer whose legs make him a runner or mobile; a passer's legs are a runner's, mobile or a pocket passer's, kept in the save). On his own run he runs for the yards he needs: no slide short of them. | Rule (book, legs) / Report |
+| GM-13l (revised) | **A lane is a race to the line**: on the move he turns runner only where there is a lane up to the line of scrimmage: no body of his own side in it, out of the reach of a man in a block (his arms are free), and no free man who can be at any yard of it by the time he is, each on his own sprinter's curve (GM-45a). Met past the line, he has his yards. | Report |
+| GK-45 | **The screen let go**: once the back is out at his spot, a rusher let through who is about to be on the passer (inside his reaction) gets the ball thrown over him at once; the screen's linemen stay within a yard of the line until the ball is out, then climb to block for the catch. | Report |
+
+**Already the NFL's rule**: a sack's yards count against the team's passing, not its rushing; a scramble (he has tucked
+it and gone) is a run.
+
+**As built (Stage 54, 24 real games)**: per team a game 44.5 dropbacks, 40.1 attempts, 4.3 sacks (9.7% of dropbacks,
+from 17.1%), 208 pass yards, 1.0 TD passes, 1.6 interceptions; completions 69.2% (70.7% clean, 54.2% under pressure);
+the screen 96% complete, 7.3 yards a target; scrambles 0.1 a game (a lane to the line is rare: most broken plays end
+in a throw). In a short check (6 games, the teams with running passers) the sprint out 42 calls at 4.8 yards a pass
+play, the boot 11 at about nothing, the draw and the power a handful. The sneak in a drill (60 snaps a front, third and
+one): 63% converted against the generic front, 98% against the bear, 52% against the 4-3 over; a lineman timing the
+count beats the wedge and stops it behind the line. **Open**: the staff hardly ever calls it in a game (once in 48
+team-games): its worth for a play nobody has run yet comes from the run family's record at the down, and the short
+inside runs' record there is poor; the boot still loses its yards (its two reads are the drag and the back's flat,
+short and behind the line).
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
