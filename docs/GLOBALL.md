@@ -204,7 +204,7 @@ Five angles across the pitch decide what a shot can aim at:
 | GB-8 | Transitions between poses animate in a few low-res frames; nobody is ever still. | Lab |
 | GB-20 | **The game flows**: on the stadium camera nobody stops dead between plays; each player's run carries its speed from one play into the next. A faceoff is decided the moment the mark is made: both low over the ball for a beat (the box-out, GB-26), then its move: the kick of a pass, the sidestep of a juke, the slide of a tackle, the poke. | Lab |
 | GB-24 | **Top speed** (15 December, as Grid Iron's GM-45): everyone on the screen is where the sim had him, moment by moment, along the track he ran (TV-24), so nobody moves faster than his own legs, nobody is put anywhere, and nobody, a slide tackle included, goes faster than a flat-out sprint. A side that has lost the ball gets back only as fast as legs allow; after a goal everyone walks back to his half over the restart, never put there. | Auto |
-| GB-25 | **Marks from any angle**: the marker comes in from wherever he is (curving his run goal side if he can) and the mark lands at that angle, ahead, beside or behind the carrier; through a long mark he works his way round goal side. Without the ball, each player holds a place in their side's shape and picks up the attacker nearest it, goal side of him (zone marking), wandering a little but never straying more than a tether from it. | Auto · Lab |
+| GB-25 | **Marks from any angle**: the marker comes in from wherever he is (curving his run goal side if he can) and the mark lands at that angle, ahead, beside or behind the carrier; through a long mark he works his way round goal side. Without the ball, each player holds a place in their side's shape and picks up the attacker nearest it, goal side of him (zone marking), wandering a little but never straying more than a tether from it. The angles are the sim's own: the check is that ahead, beside and behind each happen (a twentieth of the marks or more), not that they come in set shares; zone marking goal side makes most land ahead. | Auto · Lab |
 | GB-31 | **The ball**: along the grass it slows as it goes (it arrives with about a quarter of the pace it set off with) and never stops dead; in the air it keeps its pace across the ground and only rises and falls. A shadow on the grass under it always (smaller and fainter the higher it goes), to follow it in the air. A player between the camera and the ball hides it; a man stopped on the ball stands with a foot on it. | Auto · Lab |
 | GB-26 | **Dribbling**: at speed the man on the ball knocks it on ahead and runs onto it, in stride (from his foot at one touch to his foot at the next, quick off the boot and slowing, so it always runs on ahead and never comes back to him on its own); slowed by a mark he holds it close, his body between his marker and the ball, both of them low over it. | Auto · Lab |
 | GB-27 | **The tackle on the screen** goes one way: a slide carries on from the pace and the line he went into it on, through the spot the ball was played from and onto the grass, never quicker than he was running and never turning to follow the ball. Against a pass it goes on through after the ball has gone, and never travels with the pass. | Auto |
@@ -466,13 +466,14 @@ everything a football broadcast would show that is not named below too.
 43. **Like football** (GE-25): the targets are a real top league's averages; the old game's 29 shots a match with 16
     missed was a game of rates, and comes down.
 
-44. **The broadcast's clock and the sim's** (GE-23, GV-4): the sim moves everyone at their true pace in match seconds,
-    and the broadcast shows seven match seconds a second. Until the animation pass, the stadium camera's men run toward
-    where the sim has them at each moment of a play (its track: GV-1's record) at a footballer's pace on the screen, so
-    on a long play they arrive late; GB-24 (over a sprint 4% of the time against 3%) and GB-27 (a lunge that missed is
-    sometimes still near the ball at the play's end) fail on it, and docs/BROADCAST's CC-3 (the stadium camera turns
-    about 12 times a minute against under 7, the ball outrunning it): a real match's 800 passes at seven times their pace
-    is more than a camera, or an eye, can follow. The animation pass settles how the broadcast shows real play.
+44. **The broadcast's clock and the sim's** (GE-23, GV-4, TV-24, settled 15 December): the broadcast now shows one match
+    second a second (tuning rate 1), and every beat on the pitch, set-ups, bookings, goal reactions and live close-ups
+    included, is drawn where the sim's track has everyone. A new period's kickoff is a cut (the teams changed ends in the
+    break). A slide tackle is the sim's lunge: it starts when the sim lunges, slows evenly along one line to a stop past
+    where the ball was, and he is down a moment (0.45 s) before he gets up (GB-27). Headers are won by a man who gets to
+    the ball, and a ball met, flicked, lost or miscontrolled goes on from where it was met, never from the man who struck
+    it. The checks: the drawn positions within 0.5 m of the sim at every sampled moment, no frame over a sprint, the ball
+    never jumping between plays (GB-24, GB-27, TV-24).
 45. **Throw-ins** come from the ball as it runs: a misplaced pass runs on the way it was struck, a deflection keeps
     half its pace off its line, a tackle near the line goes the safe way, out over it, and a long clearance misses by
     more the longer it is. About 16 a match (a real league has nearer 40).
