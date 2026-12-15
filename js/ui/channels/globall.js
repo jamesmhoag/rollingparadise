@@ -32,6 +32,7 @@ import { shotNote, seen } from '../intents.js';
 import { LIBRARY } from './libhook.js';
 export const wrapCall = (line, max = CALL_MAX) => wrapLine(line, max);
 import { costly } from './soon.js';
+import { todayRecs } from '../../today.js';
 import { drawFlag } from '../flag.js';
 import { SEASON0 } from '../../content/season0.js';
 import { t } from '../../text.js';
@@ -2316,13 +2317,14 @@ export const rundown = (clips, sport = null) => ({ add, adBreak, talk }) => { fo
 // commercials, round and round, as Prize Packing's (docs/GLOBALL.md, GB-9). seed: which matches and which announcers.
 export function globallStudio(seed) {
   const rng = new RNG(seed >>> 0), cast = [rng.pick(ANIMALS), rng.pick(ANIMALS)];
+  // (today's matches, at home and abroad, as they were played (today.js): never a match made up for the show)
+  const real = rng.shuffle(todayRecs('globall')); let at = 0;
   const goals = (n) => {
     const out = [];
-    for (let tries = 0; out.length < n && tries < 12; tries++) {
-      const a = rng.int(CLUBS.length), b = (a + 1 + rng.int(CLUBS.length - 1)) % CLUBS.length;
-      const sd = rng.int(2 ** 31), field = [{ p: 0.5, club: a }, { p: 0.5, club: b }], bc = costly(`studio:globall:${sd}:${a},${b}`, () => GL.broadcast(GL.script(sd, field)), ['show', 'globall', sd, field]);
+    while (out.length < n && at < real.length) {
+      const rec = real[at++], [a, b] = rec.who?.clubs || [0, 1], bc = rec.cut || costly(`studio:${rec.key}`, () => GL.broadcast(rec.match)); // (today's, cut when it was played: derive.js)
       // (a match's goals, two at most, and one of its bookings, free kicks or corners)
-      const all = GL.highlights(bc), set = all.filter((c) => c.kind !== 'goal'), cs = [...all.filter((c) => c.kind === 'goal').slice(0, 2), ...(set.length ? [set[rng.int(set.length)]] : [])].sort((x, y) => x.t0 - y.t0);
+      const all = rec.hl || GL.highlights(bc), set = all.filter((c) => c.kind !== 'goal'), cs = [...all.filter((c) => c.kind === 'goal').slice(0, 2), ...(set.length ? [set[rng.int(set.length)]] : [])].sort((x, y) => x.t0 - y.t0);
       out.push(...asClips(cs, bc, (cut) => globallChannel(cut, { clubs: [a, b] }, { replay: true })));
     }
     return out;

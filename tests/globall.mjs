@@ -161,7 +161,7 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
   ok(after[0].gf - before[0].gf === ev.match.score[0] && after[1].gf - before[1].gf === ev.match.score[1], 'GC-3 the goals count');
   // (GC-4 since the season's calendar (SL-1) the league plays by the day's games: the early ones as the day begins, the
   // rest on the Book's slates, played when a floor is left if nobody bet them)
-  for (let fl = 1; fl <= 4; fl++) { const r2 = R.newRun('hustler', 'standard', 52), sl = R.slateFor(r2.day ?? 0, fl).filter((g) => g.sport === 'globall'); if (!sl.length) continue;
+  for (let fl = 1; fl <= 4; fl++) { const r2 = R.newRun('hustler', 'standard', 52), sl = R.dayGames(r2.day ?? 0).filter((g) => !g.early).filter((g) => g.sport === 'globall'); if (!sl.length) continue;
     r2.phase = 'floor'; R.enterFloor(r2, fl); const names = sl.flatMap((g) => g.pair), b4 = names.map((n) => R.clubStats(n)); R.closeSlate(r2); const af = names.map((n) => R.clubStats(n));
     ok(names.every((n, i) => af[i].w + af[i].l === b4[i].w + b4[i].l + 1), 'GC-4 the rest of the league played too: the slate\'s games nobody bet on, as the floor is left'); break; }
   delete globalThis.localStorage; }
@@ -307,6 +307,7 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
   for (const c of cs) for (let s = c.t0; s < c.t1; s += 0.25) { full.draw(scr, s); part.draw(scr2, s); if (scr.px.some((v, i) => v !== scr2.px[i])) same = false; }
   ok(same, 'GB-9 a highlight cut from its match plays pixel for pixel as in the whole match');
   ok(cut.beats.length < bc.beats.length / 4 && !cut.match.ev, `GB-9 the studio keeps only the beats its clips play (${cut.beats.length} of ${bc.beats.length})`);
+(await import('../js/ui/channels/labgame.js')).labDay(); // (today's games for the studio shows to cut from: SIM, js/today.js)
   const st = globallStudio(99); let held = 0; for (const g of new Set(st.segs.filter((x) => x.kind === 'hl').map((x) => x.ch))) held++; ok(held > 0, 'GB-9 the studio show has its highlights'); }
 { const st = globallStudio(99), kinds = st.segs.map((g) => g.kind);
   ok(kinds.includes('hl') && kinds.includes('talk') && kinds.includes('ad') && st.total === Infinity && st.cast.every((a) => ANIMALS.includes(a)), 'GB-9 the studio show: highlights, the desk, a break');
