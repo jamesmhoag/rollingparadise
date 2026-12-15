@@ -128,7 +128,11 @@ export function simulate(seed, s = [0, 0], formations = null, o = {}) {
     for (let s = 0; s < n; s++) {
       for (const t of [0, 1]) for (let i = 0; i < 11; i++) {
         if (!on(t, i)) continue;
-        const p = P[t][i]; if (p.down > clock) { p.vx *= 0.5; p.vy *= 0.5; stepOn(p, dt); continue; } // (down or committed: his momentum carries him on, slowing)
+        const p = P[t][i];
+        if (p.dec && p.down > clock) { // (GB-27 a slide: on along the line he went in on, slowing evenly to a stop on the grass as it ends)
+          const v = Math.hypot(p.vx, p.vy), h = Math.max(0, Math.min(dt, p.decEnd - clock)), nv = Math.max(0, v - p.dec * h), go = ((v + nv) / 2) * h, ux = v ? p.vx / v : 0, uy = v ? p.vy / v : 0;
+          p.x = clamp(p.x + ux * go, 0.5, 99.5); p.y = clamp(p.y + (uy * go) / W, 0.01, 0.99); p.vx = ux * nv; p.vy = uy * nv; if (p.down <= clock + dt) p.dec = 0; continue; } // (then down on the grass a moment, still, and up)
+        if (p.down > clock) { p.vx *= 0.5; p.vy *= 0.5; stepOn(p, dt); continue; } // (down or committed: his momentum carries him on, slowing)
         const [tx, ty, k] = targetOf(t, i), dx = tx - p.x, dy = (ty - p.y) * W, D = Math.hypot(dx, dy), withBall = hold && hold.t === t && hold.i === i;
         const top = topOf(t, i, withBall) * k, a = accOf(t, i), v = Math.hypot(p.vx, p.vy);
         if (D < 0.25) { const nv = Math.max(0, v - 2 * a * dt); p.vx = v ? (p.vx / v) * nv : 0; p.vy = v ? (p.vy / v) * nv : 0; }
@@ -324,7 +328,7 @@ export function simulate(seed, s = [0, 0], formations = null, o = {}) {
     const { t, i } = hold, from = [P[t][i].x, P[t][i].y], [cx] = at(t, i), j = o.to, [rx, ry] = o.R, [ex, ey] = fr(t, rx, ry);
     const act = o.as ?? (mk >= 0 ? 'face' : o.back ? 'back' : 'pass'), base = mk >= 0 ? { c: 'pass', m: d2(P[t][i].x, P[t][i].y, P[1 - t][mk].x, P[1 - t][mk].y) < 2.2 ? 'tackle' : 'chase' } : {}, loft = o.loft; // (a man on top of him lunges at it as it goes)
     const extra = { ...(o.extra || {}), ...base, to: j, ...(loft ? { loft: true } : {}), ...(o.kind === 'through' ? { through: true } : {}), ...(L[t].roles[i] === 'df' && cx < 50 ? { quick: true } : {}), ...(o.back && mk >= 0 ? { back: true } : {}) };
-    if (base.m === 'tackle') { const q = P[1 - t][mk], dx = ball.x - q.x, dy = (ball.y - q.y) * W, d = Math.hypot(dx, dy) || 1, v = Math.min(topOf(1 - t, mk), (d + 2.5) / 0.6); q.vx = (dx / d) * v; q.vy = (dy / d) * v; q.down = clock + 0.7; } // (the lunge: committed, one way, on through where the ball was by a couple of metres, never quicker than his legs; a moment to get up: GB-27)
+    if (base.m === 'tackle') { const q = P[1 - t][mk], dx = ball.x - q.x, dy = (ball.y - q.y) * W, d = Math.hypot(dx, dy) || 1, v = Math.min(topOf(1 - t, mk), (2 * (d + 2.5)) / 0.7), T = (2 * (d + 2.5)) / v; q.vx = (dx / d) * v; q.vy = (dy / d) * v; q.decEnd = clock + T; q.down = q.decEnd + 0.45; q.dec = v / T; extra.lunge = [clock, T]; } // (the lunge: committed, one way, on through where the ball was by a couple of metres, never quicker than his legs; a moment to get up: GB-27)
     // offside (GE-8's line): a ball to a man past the line as it is played
     const line = lineOf(t), [jx] = at(t, j);
     if (ex > 50 && ex > cx) {
@@ -372,7 +376,7 @@ export function simulate(seed, s = [0, 0], formations = null, o = {}) {
     if (dist > 3.5) { push(act, c0, null, { ...extra, res: 'intercept', by: -1, tx: ex, ty: ey, short: true }); return looseAt(rx, ry, 'pass', t, [rx - from[0], (ry - from[1]) * W, Tn.passArrive]); } // (he never got there: it runs on loose)
     const thing = { pow: clamp(arrive + (loft ? 0.15 : 0), 0.05, 0.95), agi: (loft ? 0.55 : 0.2) + (ex1.rel === ESCAPE ? 0.3 : 0), spd: clamp(1 - near / 6, 0.05, 0.9), tec: o.kind === 'through' ? 0.45 : 0.25 };
     const r = roll(rng, PHASE.receive, { val: sk(t, j, 'receiving'), lead: sk(t, j, 'receiving') }, { val: thing, lead: thing });
-    if (r.rel === COUNTER) { push(act, c0, null, { ...extra, res: 'pass', miscontrol: true }); return looseAt(rx + (right(t) ? 2.5 : -2.5), ry + (rng.next() - 0.5) * 0.06, 'touch', t); }
+    if (r.rel === COUNTER) { push(act, c0, null, { ...extra, res: 'pass', miscontrol: true, tx: ex, ty: ey }); return looseAt(rx + (right(t) ? 2.5 : -2.5), ry + (rng.next() - 0.5) * 0.06, 'touch', t); }
     if (ex > cx + 8) sideways = 0; else sideways++;
     if (r.rel === ESCAPE && (ry < 0.04 || ry > 0.96)) { push(act, c0, null, { ...extra, res: 'pass', heavy: true }); return looseAt(rx, ry, 'touch', t, [rx - from[0], (ry - from[1]) * W, 3]); }
     setHold(t, j); if (r.rel === ESCAPE) { P[t][j].down = clock + 0.35; } // (a heavy touch: a moment to get it back under him)
@@ -463,12 +467,12 @@ export function simulate(seed, s = [0, 0], formations = null, o = {}) {
     const time = (side) => firstTo(side, px, py, 8);
     const us = time(t), them = time(1 - t); ball.x = px; ball.y = py;
     const [ex, ey] = fr(t, px, py);
-    if (!them || (us && us.r < them.r - 0.6)) { focus.set(t * 11 + us.q, [px, py, 1]); moveAll(clamp(us.r, 0.3, 2)); focus.clear(); setHold(t, us.q); return push(act, c0, stOf(t, us.q, -1), { ...base, res: 'won', tx: ex, ty: ey }); }
-    if (!us || them.r < us.r - 0.6) { focus.set((1 - t) * 11 + them.q, [px, py, 1]); moveAll(clamp(them.r, 0.3, 2)); focus.clear(); setHold(1 - t, them.q); return push(act, c0, stOf(1 - t, them.q, -1), { ...base, res: 'lost', tx: ex, ty: ey }); }
+    if (!them || (us && us.r < them.r - 0.6)) { focus.set(t * 11 + us.q, [px, py, 1]); moveAll(clamp(us.r, 0.3, 4)); focus.clear(); setHold(t, us.q); return push(act, c0, stOf(t, us.q, -1), { ...base, res: 'won', tx: ex, ty: ey }); }
+    if (!us || them.r < us.r - 0.6) { focus.set((1 - t) * 11 + them.q, [px, py, 1]); moveAll(clamp(them.r, 0.3, 4)); focus.clear(); setHold(1 - t, them.q); return push(act, c0, stOf(1 - t, them.q, -1), { ...base, res: 'lost', tx: ex, ty: ey }); }
     const r = roll(rng, PHASE.aerial, { val: sk(t, us.q, 'heading'), lead: sk(t, us.q, 'heading') }, { val: sk(1 - t, them.q, 'heading'), lead: sk(1 - t, them.q, 'heading') });
     if (r.counter?.m === 'pow' && r.rel !== COUNTER && foulBy(t, us.q, 1 - t, them.q, 'heading', [ex, ey])) return foul(c0, t, us.q, 1 - t, them.q, { header: true }, 'back', false);
     const win = r.rel === LOSE ? [t, us.q] : r.rel === COUNTER ? [1 - t, them.q] : null;
-    if (win) { const [w, q] = win; focus.set(t * 11 + us.q, [px, py, 1]); focus.set((1 - t) * 11 + them.q, [px, py, 1]); moveAll(clamp(Math.min(us.r, them.r), 0.3, 2)); focus.clear(); P[1 - w][w === t ? them.q : us.q].down = clock + 0.4; setHold(w, q); return push(act, c0, stOf(w, q, -1), { ...base, res: w === t ? 'won' : 'lost', tx: ex, ty: ey, header: true }); }
+    if (win) { const [w, q] = win; focus.set(t * 11 + us.q, [px, py, 1]); focus.set((1 - t) * 11 + them.q, [px, py, 1]); moveAll(clamp(w === t ? us.r : them.r, 0.3, 4)); focus.clear(); P[1 - w][w === t ? them.q : us.q].down = clock + 0.4; setHold(w, q); return push(act, c0, stOf(w, q, -1), { ...base, res: w === t ? 'won' : 'lost', tx: ex, ty: ey, header: true }); }
     moveAll(clamp(Math.min(us.r, them.r), 0.3, 2)); push(act, c0, null, { ...base, res: 'lost', tx: ex, ty: ey, header: true, flick: true }); // (up together: it comes off a head)
     return looseAt(px + (rng.next() - 0.5) * 8, py + (rng.next() - 0.5) * 0.12, 'header', t);
   }
@@ -709,7 +713,7 @@ export function simulate(seed, s = [0, 0], formations = null, o = {}) {
     if (ph === 2) { reg = score.slice(); if (score[0] !== score[1] || league) break; }
     clock = 0; restart = { kind: 'kickoff', team: ph % 2 === 0 ? first : 1 - first }; stop[ph] = rng.range(Tn.stopMin, Tn.stopMax);
     if (ph > 0) for (const X of L) X.legs = X.legs.map((v) => Math.min(1, v + Tn.tireRest));
-    for (const S of P) for (const p of S) p.down = -1; trkBuf = []; // (the clock starts again: nobody is still down from the last half)
+    for (const S of P) for (const p of S) { p.down = -1; p.dec = 0; } trkBuf = []; // (the clock starts again: nobody is still down from the last half)
     let guard = 0;
     while (clock < GL.phaseLen(ph) + stop[ph] * 60 && guard++ < 20000) {
       const before = clock;
