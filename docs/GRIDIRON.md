@@ -823,6 +823,15 @@ moment the tackler left the ground (GM-31e, GM-45d as first built) was stopping 
 and was what held runs to 4 to 6 yards a carry; flown as a flight, the arms-length tackles and the blocks around them
 are not enough on their own. The balance of the tackle against the runner is the next thing to look at.
 
+## Stage 48 — Feeling the pressure is a check against the situation; missed tackles (14 December, night)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| MX-30 | **Two kinds of check**: a man against a man, and a man against a situation (a prop). A prop is the thing the check is about as it stands relative to him (the pocket with a man in it, a route against what is round it; a ball moves like a player, a goal does not); its number in all four traits is set by that relative position, and nothing the man decides changes the prop. | — |
+| GM-13j | **Feeling the pressure** (replaces GM-13i's matchup against the rusher): when the passer sees a rusher coming at him, or a block is pushed into him, it is a check of the passer against the situation. The situation's number is the share of his reaction time the pressure leaves him: how soon it is on him (its distance short of his reach and body, at its closing speed) against how quickly he reacts. His calls: **tuck it** (power): out of the pocket a little way, still a passer, his next look on the move a beat later (two beats if nothing in it); **away from it** (agility): a step (his own shoulders' width) away from the pressure, the read he is on coming after it; **spooked** (speed): the throw to the read he is on, whatever is there (won clean, nothing in it hurried, turned off); **stay in it** (technique): he keeps reading (won on time, nothing in it a beat later). Turned, any call but the throw was the wrong one: the read he was on is gone. Through his reads, the throw-away takes "stay in it"'s place only with the drive not on the line (GM-13h); with it on the line his last look is the man underneath. Nothing he decides does anything to the rusher. | Report |
+| GM-46d (revised) | **The dive in the air is still a body**: run into in the air (a blocker, anyone), the dive is over and he is in that; team-mates keep working round each other as everywhere (GM-30). Withdraws the "nobody runs into a man in the air" of Stage 47. | Report |
+| GS-12 | **Missed tackles**: a defender who had his go at the carrier (made to miss by a cut, spin, stiff arm, hurdle or sprint, or a dive that missed) who got away from him and was brought down by another man further on (yards gained after the miss). A man who missed him more than once on a play counts once. Counted on the play (`mt`) and in each defender's line (`mt`). | Report |
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

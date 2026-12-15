@@ -83,7 +83,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // the lineup: each squad place's player now (his index: the squad's, or 24 on for the bench), changed by injuries
   // (GR-20); every count is the player's, by his index
   const lu = [0, 1].map(() => Array.from({ length: 24 }, (_, i) => i)), hurt = [], outFor = [new Map(), new Map()];
-  const PL = TM.map((tm) => [...tm.squad, ...tm.bench].map(() => ({ att: 0, cmp: 0, pyd: 0, ptd: 0, int: 0, car: 0, ryd: 0, rtd: 0, rec: 0, tgt: 0, cyd: 0, ctd: 0, tkl: 0, tfl: 0, sk: 0, pick: 0, pd: 0, ff: 0, fgm: 0, fga: 0, xp: 0, prs: 0, qbh: 0, bt: 0, yco: 0 })));
+  const PL = TM.map((tm) => [...tm.squad, ...tm.bench].map(() => ({ att: 0, cmp: 0, pyd: 0, ptd: 0, int: 0, car: 0, ryd: 0, rtd: 0, rec: 0, tgt: 0, cyd: 0, ctd: 0, tkl: 0, tfl: 0, sk: 0, pick: 0, pd: 0, ff: 0, fgm: 0, fga: 0, xp: 0, prs: 0, qbh: 0, bt: 0, yco: 0, mt: 0 })));
   let q = 1, t = 0, off = 0, yl = 25, down = 1, togo = 10, w = MID, running = false, warned = false, hurry = false, otPoss = [0, 0], over = false, lastScore = -1, pc = 40, ran = false, tempo = 'huddle', setPc = 16, admin = false, pc0 = 40;
   const lateHalf = () => (q === 2 && left() <= 120) || (q >= 4 && left() <= 300);
   const flagOf = (x) => (x ? { ref: x.ref, ft: x.ft, fd: x.fd, fw: x.fw } : {});
@@ -369,7 +369,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // ---- the play (GR-6) ----
   const D = 11, OFF_ALL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], DEF_ALL = OFF_ALL.map((i) => i + D); // (the defence's first place in a squad)
   const RET_UNIT = [RB, WR1, WR2, TE, 15, 16, 17, 20, 21, 18], COVER_UNIT = [18, 19, 20, 21, 15, 16, 17, TE, WR1, WR2];
-  const HITS = new Set(['tackle', 'sack', 'pancake', 'strip', 'fumble', 'ram', 'rollup']), CALLED = new Set(['ram', 'sure', 'grab', 'helps', 'duress', 'reachqb', 'lunge', 'reach', 'pileup', 'bump', 'collide', 'rushbeat', 'readr', 'hot', 'greendog', 'tackle', 'sack', 'strip', 'fumble', 'int', 'recover', 'pancake', 'shed', 'beat', 'stoned', 'escape', 'stepup', 'hurry', 'tip', 'slide', 'check', 'adjust', 'close', 'slip', 'open', 'jumped', 'scramble', 'stumble', 'armhit', 'timing', 'hurried']);
+  const HITS = new Set(['tackle', 'sack', 'pancake', 'strip', 'fumble', 'ram', 'rollup']), CALLED = new Set(['divemiss', 'tuck', 'awaystep', 'ram', 'sure', 'grab', 'helps', 'duress', 'reachqb', 'lunge', 'reach', 'pileup', 'bump', 'collide', 'rushbeat', 'readr', 'hot', 'greendog', 'tackle', 'sack', 'strip', 'fumble', 'int', 'recover', 'pancake', 'shed', 'beat', 'stoned', 'escape', 'stepup', 'hurry', 'tip', 'slide', 'check', 'adjust', 'close', 'slip', 'open', 'jumped', 'scramble', 'stumble', 'armhit', 'timing', 'hurried']);
   const at = (d, ww) => [Math.round(d * 10) / 10, Math.round(clamp(ww, -1, WID + 1) * 10) / 10];
   // a snap played out (Stage 23): the call's play, the twenty-two at their numbers, each man's edge, legs and mood
   // folded into his (ctx.num); every man tires by his part in it, every hit can hurt either man (GR-20)
@@ -650,7 +650,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     // (GS-9 pressures and hits on the passer, each man's and the defence's; tackles broken and the yards after contact the
     // man with it made)
     if (!turned) { for (const i of r.pres || []) ps(dk, i).prs++; for (const i of r.qbh || []) ps(dk, i).qbh++; if (r.pres?.length) ST[dk].prs++; if (r.qbh?.length) ST[dk].qbh++; }
-    if (r.poss === 0 && r.car < D) { if (r.bt) ps(k, r.car).bt += r.bt; if (r.kind === 'run' && r.ctD != null) ps(k, r.car).yco += Math.round((r.d - r.ctD) * 10) / 10; }
+    for (const b of r.mt || []) ps(b >= D ? dk : k, b).mt++; /* (GS-12 missed tackles, the defender's) */ if (r.poss === 0 && r.car < D) { if (r.bt) ps(k, r.car).bt += r.bt; if (r.kind === 'run' && r.ctD != null) ps(k, r.car).yco += Math.round((r.d - r.ctD) * 10) / 10; }
     tick(Math.ceil(r.tt));
     if (turned) { // the ball is theirs: picked, or a fumble they came up with (GM-11); where their man was downed, or in for six
       const spot = clamp(yl + r.d, 1, 99);
@@ -693,7 +693,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     const fum = r.moves.find((m) => m.kind === 'fumble'), lostBy = r.poss === 1 ? (r.thr?.res === 'int' ? QB : fum ? fum.of : QB) : r.car;
     return { play: r.play, kind: r.kind, res: r.res, d: r.d, w: r.w, tt: r.tt, car: lostBy, carSide: r.carSide, runner: r.car, poss: r.poss, tk: fum && r.res === 'fum' ? fum.by : r.tk, thr: r.thr, moves: r.moves.filter((m) => CALLED.has(m.kind) || m.miss), picked: r.picked, caught: r.caught,
       tracks: r.tracks, states: r.states, links: r.links, ball: r.ball, aims: r.aims, reads: r.reads, rings: r.rings,
-      pres: r.pres?.length ? r.pres : undefined, qbh: r.qbh?.length ? r.qbh : undefined, bt: r.bt || undefined, yac: r.ctD != null && r.poss === 0 ? Math.round((r.d - r.ctD) * 10) / 10 : undefined, ctD: r.ctD ?? undefined, ctBy: r.ctBy >= 0 ? r.ctBy : undefined, ctT: r.ctT ?? undefined }; // (GS-9 who pressured the passer and who hit him; the man with it: tackles broken, yards after the first contact)
+      pres: r.pres?.length ? r.pres : undefined, qbh: r.qbh?.length ? r.qbh : undefined, bt: r.bt || undefined, mt: r.mt?.length ? r.mt : undefined, yac: r.ctD != null && r.poss === 0 ? Math.round((r.d - r.ctD) * 10) / 10 : undefined, ctD: r.ctD ?? undefined, ctBy: r.ctBy >= 0 ? r.ctBy : undefined, ctT: r.ctT ?? undefined }; // (GS-9 who pressured the passer and who hit him; the man with it: tackles broken, yards after the first contact)
   };
   const fieldGoal = (dist) => {
     const k = off, dk = 1 - k, iced = q === 4 && left() < 60 && Math.abs(lead(k)) <= 3 && tos[dk] > 0; // (a kick to win or tie late: the other side ices him, always)

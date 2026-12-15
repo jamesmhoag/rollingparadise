@@ -44,14 +44,14 @@ export const GRID_MATCH = {
   route: mk('A route against the man covering it, at the release and each break', 'running', 'defending',
     [['Release', 'through the jam'], ['Break', 'cuts away at the break'], ['Stem', 'runs past him'], ['Craft', 'sells one way, goes the other']],
     [['Jam', 'gets hands on and knocks him off his line'], ['Undercut', 'jumps the break and sits under the route'], ['Trail', 'runs with him step for step'], ['Read', 'reads the route and is there first']]),
-  // GM-13g GM-13i the passer under duress: a rusher he sees coming at him, or a block pushed into him, before he is hit.
-  // His plays are his ways out of it: tuck and run (get away, still looking to throw), move in the pocket (a step or two
-  // of room for the next look), the forced pass to the read he is on, the next read (the throw-away in its place only
-  // through his reads with the drive not on the line, GM-13h). Won, done well; turned round on him, a worse throw or
-  // the rusher has him; nothing in it, done less well
-  duress: mk('The passer under duress: a rusher on his way, or a block pushed into him', 'passing', 'defending',
-    [['Tuck and run', 'gets away from it, still looking to throw'], ['Move in the pocket', 'a step or two away from it for his next look'], ['Force it', 'throws to the read he is on, now'], ['Next read', 'moves on to his next man (through his reads: throws it away)']],
-    [['Bull through', 'drives through whatever is in front of him'], ['Breaks down', 'gathers to stay with him'], ['Closes', 'flat out at him'], ['Hands up', 'gets his arms up in the lane']], 1,
+  // GM-13g GM-13j the passer feeling the pressure: a check against the situation (the pocket with a man in it), not the
+  // rusher. His calls: tuck it (out of the pocket a little way, still a passer), away from it (a step away for his next
+  // read), spooked (the throw to the read he is on, whatever is there), stay in it and keep reading (the throw-away in
+  // its place only through his reads with the drive not on the line, GM-13h). The situation's ways are what the
+  // pressure turns out to be; nothing he decides changes it
+  duress: mk('The passer feeling the pressure: a rusher on his way, or a block pushed into him (against the situation)', 'passing', 'reading',
+    [['Tuck it', 'out of the pocket a little way, still looking to throw'], ['Away from it', 'a step away from it for his next read'], ['Spooked', 'throws to the read he is on, whatever is there'], ['Stay in it', 'keeps reading (through his reads: throws it away)']],
+    [['Bears down', 'it comes straight on'], ['Wraps round', 'it comes round the edge of the pocket'], ['Gets there', 'it is on him sooner than it looked'], ['Hangs', 'it sits there, in his eyes']], 1,
     { pow: 'LCLE', agi: 'CLEL', spd: 'LELC', tec: 'ELCL' }), // (with even men: a half done well, a quarter turned on him, a quarter nothing in it)
   sack: mk('The rush on the passer, once there', 'defending', 'passing',
     [['Bull', 'drives him down'], ['Swipe', 'an arm at the ball: it comes out'], ['Chase', 'runs him down'], ['Contain', 'wraps him up in the pocket']],
