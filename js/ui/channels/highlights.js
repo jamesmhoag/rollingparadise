@@ -103,7 +103,7 @@ export function namesOf(rec) {
 }
 // A game read for its highlights: its moments, its story and its recap, and a channel cut to the clips asked for
 // (want(moments, recap) → the moments whose replays it will play). Kept for the few games a show is made of.
-const READ = new Map(), KEEP = 24;
+const READ = new Map(), KEEP = 4;
 export function readGame(rec, want = (ms, rc) => rc.clips, had = null) {
   if (!READ.has(rec.key)) {
     const show = had || showOf(rec); if (!show) return null;
@@ -111,7 +111,7 @@ export function readGame(rec, want = (ms, rc) => rc.clips, had = null) {
     READ.set(rec.key, { rec, show, moments, recap, chans: new Map() }); while (READ.size > KEEP) READ.delete(READ.keys().next().value);
   }
   const g = READ.get(rec.key), clips = want(g.moments, g.recap);
-  const chan = (ranges, o) => { const ck = `${ranges.map((r) => `${r.t0.toFixed(1)}-${r.t1.toFixed(1)}`).join(',')}|${o.cams}`; if (!g.chans.has(ck)) g.chans.set(ck, channelOf(rec, g.show, ranges, o)); return g.chans.get(ck); };
+  const chan = (ranges, o) => { const ck = `${ranges.map((r) => `${r.t0.toFixed(1)}-${r.t1.toFixed(1)}`).join(',')}|${o.cams}`; if (!g.chans.has(ck)) { g.chans.set(ck, channelOf(rec, g.show, ranges, o)); while (g.chans.size > 3) g.chans.delete(g.chans.keys().next().value); } return g.chans.get(ck); }; // (a channel remembers every frame it has drawn: a few per game, no more)
   const around = (m) => { const r = replayOf(m); return { t0: Math.min(r.live[0], r.slow?.[0] ?? Infinity) - 0.5, t1: Math.max(r.live[1], r.slow?.[1] ?? 0) + 0.5 }; };
   return { ...g, clips, ch: chan(clips.map(around), { replay: true }), chan, names: namesOf(rec) };
 }

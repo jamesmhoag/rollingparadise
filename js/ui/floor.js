@@ -1,5 +1,6 @@
 // The floor: a map of places to visit between bouts, each opening as a panel.
-import { h, syncList, openPanel, closePanel, toast, btn, tween, pulse, swapText, guided, tip } from './core.js';
+import { h, syncList, openPanel, closePanel, toast, btn, tween, pulse, swapText, guided, tip, listenWhile } from './core.js';
+import { dropQueued } from './channels/soon.js';
 import { tv } from './tv.js';
 import { devShopRow, devOn } from './dev.js';
 import { sportnetChannel } from './channels/sportnet.js';
@@ -65,7 +66,9 @@ function furniture(kind) {
   }
 }
 
+let lastFloor = null;
 export function hubScene(root) {
+  { const at = `${app.run?.seed}:${app.run?.floor}`; if (at !== lastFloor) { lastFloor = at; dropQueued(); } } // (a new floor: the last floor's queued TV builds let go, soon.js)
   const run = app.run, fs = run.fs, F = D.FLOORS[run.floor], P = PLANS[run.floor] || BASEMENT;
   delete run.hold; // no bout is being set up here: the whole purse is yours to spend
   const H = hud(F.name, tx('floor.floor-of-4', { floor: run.floor }));
@@ -175,7 +178,7 @@ export function hubScene(root) {
   rerender = render; render(); onBook(book, () => render()); onPouch(pouch, () => render());
   // (the Book's shows are made while you are on the floor, a slice at a time, so its wall comes on as you walk in)
   if (!D.TUNING.rooms.book || D.TUNING.rooms.book.includes(run.floor)) setTimeout(() => { if (root.isConnected) warmBook(run); }, 1200);
-  const onDev = () => { if (!root.isConnected) return document.removeEventListener('rp:dev', onDev); render(); }; document.addEventListener('rp:dev', onDev); // developer mode changed the run
+  listenWhile(root, document, 'rp:dev', () => render()); // developer mode changed the run
   // no game left here that the purse covers: the House shows you the door (sell something first if you can)
   if (R.stranded(run)) setTimeout(() => { if (app.run === run && R.stranded(run)) doorPanel(); }, 900);
   if (run.pendingCard) setTimeout(() => { if (app.run === run && run.pendingCard) walletFullPanel(); }, 700);
@@ -501,7 +504,7 @@ function bookPanel() {
     viewBtn.classList.toggle('on', view === 'big'); root.closest('.panel')?.classList.toggle('book-big', view === 'big'); render(); requestAnimationFrame(fitStage); };
   // (BK-31 the set's height: what the panel has left under its head, so the picture runs top to bottom of it)
   const fitStage = () => { const st = big.querySelector('.bb-stage'), pn = root.closest('.panel'); if (!st || !pn || view !== 'big') return; const top = st.getBoundingClientRect().top - pn.getBoundingClientRect().top + pn.scrollTop, pad = parseFloat(getComputedStyle(pn).paddingBottom) || 0; st.style.setProperty('--tvh', `${Math.max(300, pn.clientHeight - top - pad - 24)}px`); };
-  if (typeof window !== 'undefined') window.addEventListener('resize', () => { if (root.isConnected) fitStage(); });
+  if (typeof window !== 'undefined') queueMicrotask(() => listenWhile(root, window, 'resize', () => fitStage())); // (taken off with the Book: core.js listenWhile; root is made below)
   const step = (d) => { const list = rows.filter(mine).map((r) => r.ev.key); if (!list.length) return; const at = list.indexOf(focus); tuneTo(list[(at + d + list.length) % list.length]); }; // (the rocker: through your games only)
   const viewBtn = btn(tx('book.big'), () => goView(view === 'big' ? 'wall' : 'big'), () => tx(view === 'big' ? 'book.wall.tip' : 'book.big.tip'), 'small book-view'); viewBtn.dataset.guide = 'btn:book-big';
   const wallRemote = remoteEl(() => null, (d) => step(d), false, { channels: () => chans(rows.filter((r) => !r.away), false), tune: tuneTo });
