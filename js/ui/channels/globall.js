@@ -607,7 +607,7 @@ function beatFrames(b, ctx, st, ball0 = null) {
   // match a second on the screen, everyone along the track he ran, so nobody is drawn anywhere he did not run to, nor
   // faster. The picture's own business (the sprite, the slide, the kick) is drawn on him there. A set-up, a booking and
   // a goal's reaction keep their own shapes (the sim does not lay those out).
-  const simE = e?.pos && b.clock && b.clock[1] > b.clock[0] && !card && !react && (b.scene === 'pitch' || b.scene === 'kickoff' || b.live) ? e : null;
+  const simE = e?.pos && b.clock && b.clock[1] > b.clock[0] && !card && (b.scene === 'pitch' || b.scene === 'kickoff' || b.live) ? e : null;
   const simAtU = (u) => simAt(simE, b.clock[0] + clamp(u, 0, 1) * (b.clock[1] - b.clock[0]));
   const frames = [], k0 = ballP(0), f0off = ball0 ? [ball0[0] - k0[0], ball0[1] - k0[1]] : null; let prevBall = ball0, boxBall = null;
   if (!st) st = Array.from({ length: 22 }, (_, n) => { const p = simE ? simAtU(0)[n] : baseAt(ctx, n, 0); return { x: p[0], y: p[1] * YU, vx: 0, vy: 0, ang: null, down: 0 }; });
@@ -776,7 +776,7 @@ function motion(bc, keys) {
     const s = runStart(i); let st = null, j = s;
     let bl = null; for (let n = i - 1; n >= s; n--) if (done.has(n)) { st = done.get(n).end.map((p) => ({ ...p })); bl = done.get(n).ballEnd; j = n + 1; break; }
     for (; j <= i; j++) { if (j < i && done.has(j)) { st = done.get(j).end.map((p) => ({ ...p })); bl = done.get(j).ballEnd; continue; }
-      if (j > 0 && B[j].scene === 'pitch' && B[j - 1].scene !== 'pitch' && B[j - 1].scene !== 'kickoff') { st = null; bl = null; } // (back on the stadium from a close-up is a cut: everyone where the sim has him by then, not run there in sight)
+      if (j > 0 && B[j].scene === 'pitch' && B[j - 1].scene !== 'pitch' && B[j - 1].scene !== 'kickoff' && !B[j - 1].live) { st = null; bl = null; } // (back on the stadium from a close-up is a cut: everyone where the sim has him by then, not run there in sight)
       const r = beatFrames(B[j], ctxOf(B, keys, j), st, bl); keep(j, r); st = r.end.map((p) => ({ ...p })); bl = r.ballEnd; }
     return done.get(i);
   };

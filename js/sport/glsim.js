@@ -324,7 +324,7 @@ export function simulate(seed, s = [0, 0], formations = null, o = {}) {
     const { t, i } = hold, from = [P[t][i].x, P[t][i].y], [cx] = at(t, i), j = o.to, [rx, ry] = o.R, [ex, ey] = fr(t, rx, ry);
     const act = o.as ?? (mk >= 0 ? 'face' : o.back ? 'back' : 'pass'), base = mk >= 0 ? { c: 'pass', m: d2(P[t][i].x, P[t][i].y, P[1 - t][mk].x, P[1 - t][mk].y) < 2.2 ? 'tackle' : 'chase' } : {}, loft = o.loft; // (a man on top of him lunges at it as it goes)
     const extra = { ...(o.extra || {}), ...base, to: j, ...(loft ? { loft: true } : {}), ...(o.kind === 'through' ? { through: true } : {}), ...(L[t].roles[i] === 'df' && cx < 50 ? { quick: true } : {}), ...(o.back && mk >= 0 ? { back: true } : {}) };
-    if (base.m === 'tackle') { const q = P[1 - t][mk]; q.vx = (P[t][i].x - q.x) * 2; q.vy = (P[t][i].y - q.y) * W * 2; q.down = clock + 0.7; } // (the lunge: committed, on through where the ball was, and a moment to get up)
+    if (base.m === 'tackle') { const q = P[1 - t][mk], dx = ball.x - q.x, dy = (ball.y - q.y) * W, d = Math.hypot(dx, dy) || 1, v = Math.min(topOf(1 - t, mk), (d + 2.5) / 0.6); q.vx = (dx / d) * v; q.vy = (dy / d) * v; q.down = clock + 0.7; } // (the lunge: committed, one way, on through where the ball was by a couple of metres, never quicker than his legs; a moment to get up: GB-27)
     // offside (GE-8's line): a ball to a man past the line as it is played
     const line = lineOf(t), [jx] = at(t, j);
     if (ex > 50 && ex > cx) {
@@ -581,7 +581,7 @@ export function simulate(seed, s = [0, 0], formations = null, o = {}) {
     else if (need < Tn.keepStand * 0.9 && vs < 26) res = 'caught';
     else { const kp = sk(def, 0, 'keeping'), r = roll(rng, PHASE.save, { val: sh, lead: sh }, { val: kp, lead: kp }); res = r.rel === LOSE ? (need > reachM * 0.55 ? 'goal' : 'parried') : r.rel === ESCAPE ? 'parried' : 'caught'; }
     e.res = res; e.pace = Math.round(vs * 3.28);
-    if (res === 'goal') { score[t]++; walkBack(def); rested(push('shot', c0, null, e), Tn.restGoal); focus.clear(); restart = { kind: 'kickoff', team: def }; return; }
+    if (res === 'goal') { score[t]++; celebrate(push('shot', c0, null, e), t, i, def, Tn.restGoal); restart = { kind: 'kickoff', team: def }; return; }
     if (res === 'parried' && aim[1] < 1.0 && rng.next() < 0.5) e.spill = true; // (a low one pushed back out in front of him, or round the post: where it came off his hands)
     rested(push('shot', c0, null, e), e.spill ? 0.6 : Tn.restShot * 0.6);
     if (res === 'caught') { setHold(def, 0); hold = null; keeperBall(def, fast); return; }
@@ -597,6 +597,16 @@ export function simulate(seed, s = [0, 0], formations = null, o = {}) {
     const fw = L[team].fw.filter((q) => on(team, q))[0] ?? outfield(team)[0], mf = L[team].mf.filter((q) => on(team, q))[0] ?? outfield(team)[1];
     for (const o of out) if (o[0] === team && o[1] === fw) { o[2] = 50; o[3] = 0.5; } else if (o[0] === team && o[1] === mf) { o[2] = 46; o[3] = 0.45; }
     return { out, fw, mf }; };
+  // TV-24 after a goal: the scorer away to the near touchline and his team-mates after him, the side scored on back to
+  // its half; then everyone back to his half for the kickoff. All of it run and walked over the restart's time, the
+  // cameras playing it (the celebration is the sim's, so the picture shows it where it happened)
+  function celebrate(p, t, i, def, secs) {
+    const cel = Math.min(Tn.celebSecs ?? 25, secs * 0.4), [sx, sy] = at(t, i), tx = Math.min(sx + 6, 88), ty = sy < 0.5 ? 0.05 : 0.95;
+    focus.set(t * 11 + i, [...fr(t, tx, ty), 0.9]);
+    for (const q of outfield(t)) if (q !== i && on(t, q)) focus.set(t * 11 + q, [...fr(t, tx - 1.5 + ((q * 7) % 5) * 0.6, ty + (ty < 0.5 ? 0.02 : -0.02) * ((q % 3) + 1)), 0.85]);
+    for (const [tt, q, x, y] of kickoffSpots(def).out) if (tt === def && on(tt, q)) focus.set(tt * 11 + q, [...fr(tt, x, y), 0.45]);
+    rested(p, cel); focus.clear(); walkBack(def); rested(p, secs - cel); focus.clear(); p.rest = secs; return p;
+  }
   // TV-24 after a goal everyone walks back to his half for the kickoff over the time the restart takes (never put there)
   const walkBack = (team) => { for (const [t, i, x, y] of kickoffSpots(team).out) if (on(t, i)) focus.set(t * 11 + i, [...fr(t, x, y), 0.55]); };
   function kickoffSet(team) {
@@ -665,7 +675,7 @@ export function simulate(seed, s = [0, 0], formations = null, o = {}) {
     hold = null; poss = t; [ball.x, ball.y] = fr(t, 89, 0.5); bring(t, k.who, 89, 0.5, set); st = stOf(t, k.who); moveAll(GL.PEN_KICK);
     if (k.res === 'goal') score[t]++;
     const rest = k.res === 'goal' ? Tn.restGoal : Tn.restShot, p0 = push('penalty', c0, null, { team: t, who: k.who, res: k.res, target: k.target, dive: k.dive, n: 1, set, caught, ...(cause != null ? { cause } : {}) });
-    if (k.res === 'goal') walkBack(1 - t); const e = rested(p0, rest); focus.clear(); // (TV-24 a penalty scored: back to their halves for the kickoff over the restart, as after any goal)
+    const e = k.res === 'goal' ? celebrate(p0, t, k.who, 1 - t, rest) : rested(p0, rest); // (TV-24 a penalty scored: celebrated, then back to their halves, as after any goal)
     if (k.res === 'goal') restart = { kind: 'kickoff', team: 1 - t }; else if (k.res === 'miss') restart = { kind: 'goalkick', team: 1 - t }; else if (caught) keeperBall(1 - t); else restart = { kind: 'corner', team: t, y: 0.5 };
   }
   // GL-1 substitutions (as before: the tired off for fresh legs of their place, at a stoppage) and GL-2 all out

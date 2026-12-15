@@ -292,6 +292,7 @@ export const TUNING = {
     // running speed, down a fifth as the legs go; seconds to reach it: accMax − accSpan × running power; a turn keeps 1 −
     // (the turn's share of a half turn) × (1 − agility) × turnCost of the pace, and costs turnSecs × that in a race;
     // reaction: react − reactSpan × reading speed; legs lost a second sprinting, over his engine)
+    celebSecs: 25, // TV-24 seconds of a goal's celebration (the scorer away, his team-mates after him) before everyone walks back for the kickoff
     outPace: 24, // TV-24 metres a second a ball runs out at, on average from where it was to the line (how long everyone watches it go)
     vMin: 6.0, vSpan: 3.2, accMax: 2.6, accSpan: 1.6, turnCost: 0.9, turnSecs: 0.6, react: 0.45, reactSpan: 0.3, sprintTire: 0.00012,
     // a man is on the ball carrier (marking him) when he is this near (metres) or can be on him this soon (seconds)
