@@ -12,7 +12,8 @@
 // A ball hidden behind a player is part of the game too (GB-31, DB-8): balls are counted apart. FastCar's cars all
 // round the lap from every camera: tools/fastcar-cams.mjs.
 import { screen, TV_W as SW, TV_H as SH } from '../js/ui/pix.js';
-import { leagueRec, showOf, channelOf } from '../js/ui/channels/highlights.js';
+import { showOf, channelOf } from '../js/ui/channels/highlights.js';
+import { leagueRec } from '../js/ui/channels/labgame.js';
 const SPORTS = ['packing', 'globall', 'kickball', 'dribblehoops', 'gridiron', 'fastcar', 'beast'];
 const PIC = { packing: [8, 100], globall: [18, 110], kickball: [10, 84], dribblehoops: [12, 110], gridiron: [18, 110], fastcar: [10, 92], beast: [10, 104] }; // (each picture's room between its bars: highlights.js)
 const [which = 'all', nS = '300', seedS = '1'] = process.argv.slice(2), N = +nS, SEEDS = Array.from({ length: +seedS }, (_, k) => 101 + k * 37);

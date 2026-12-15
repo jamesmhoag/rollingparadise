@@ -29,6 +29,7 @@ import { lazy } from './soon.js';
 import { keptRec, boutRec, showOf, channelOf, readGame, matchSegs, labelOf, classicSeg, namesOf } from './highlights.js';
 import { gridSheet } from './statnet.js';
 import { recOf } from './index.js';
+import { todayRec } from '../../today.js';
 import { boxOf } from '../../sport/boxscore.js';
 import { statsOf } from '../../sport/stats.js';
 import { storyOf, momentsOf, legacyOf, teamTop } from '../../sport/highlights.js';
@@ -305,13 +306,14 @@ export function sportnetChannel(ctx = {}, open = null) {
       if (kept) g = { sport, id, event: kept, ev, pair: [], result: { s: [], w: 0 } }; else if (ev) g = { sport, id, pair: ev.field.length === 2 ? ev.field.map((x) => x.name) : [], result: ev.done && ev.match?.score ? { s: ev.match.score, w: ev.winner } : null, ev, live: ev.bet && !ev.done ? ev : null, home: Math.max(0, ev.field.findIndex((x) => x.home)) }; }
     else if (a === 'e') { const e = N.eventsOf(sport).find((x) => String(x.at) === b); if (e) g = { sport, id, event: e, pair: [], result: { s: [], w: 0 } }; }
     else g = N.gameById(id, evs()) || N.recent(sport, 400).find((x) => x.id === id) || null;
-    if (g) { g.sport = sport; GAMES.set(id, { g, at: Date.now() }); }
+    if (g) { g.sport = sport; GAMES.set(id, { g, at: Date.now() }); if (GAMES.size > 60) GAMES.delete(GAMES.keys().next().value); }
     return g;
   }
   const gameTabs = (g) => (!g ? ['summary'] : g.event ? ['summary', 'highlights'] : g.result ? ['summary', 'pbp', 'players', 'highlights'] : ['preview']);
   // the game played again (its broadcast, its numbers), made a slice at a time: null till it is
-  const READS = new Map();
+  const READS = new Map(), READ_KEEP = 2;
   function readOf(g) {
+    if (!READS.has(g.id)) { while (READS.size >= READ_KEEP) READS.delete(READS.keys().next().value); } // (the last few pages read, no more: a page read again comes back from its game)
     if (!READS.has(g.id)) READS.set(g.id, lazy(`net:read:${g.id}`, () => {
       const rec = recFor(g); if (!rec) return { none: true };
       const show = showOf(rec); if (!show) return { none: true };
@@ -325,6 +327,7 @@ export function sportnetChannel(ctx = {}, open = null) {
   function recFor(g) {
     const key = `net:${g.id}`;
     if (g.ev?.match && g.ev.done) { const r = recOf(g.ev); if (r) return r; }
+    const td = g.day != null && g.j != null ? todayRec(`${g.sport}:${g.day}:${g.j}`) : null; if (td) return td; // (today's games: their own playing, held for the day; SIM-B)
     if (g.r) return keptRec(g.sport, g.r, key);
     if (g.event?.bouts?.length) return boutRec(g.event.bouts[0], key);
     if (g.ev?.match && g.ev.done) { const r = recOf(g.ev); if (r) return r; }

@@ -12,7 +12,7 @@ const TOL = 0.5; // (to the pixel on the picture: a joint a pixel elsewhere is a
 const vecOf = (e) => { const J = e.joints; if (!Array.isArray(J) || !J[2]) return null; const h = J[2]; return J.slice(0, 11).flatMap((q) => (q ? [Math.round(q[0]) - Math.round(h[0]), Math.round(q[1]) - Math.round(h[1])] : [0, 0])); };
 function dominance(vs) { const cl = []; for (const v of vs) { let c = cl.find((k) => k.v.every((x, i) => Math.abs(x - v[i]) <= TOL)); if (!c) cl.push((c = { v, n: 0 })); c.n++; } cl.sort((a, b) => b.n - a.n); return { shapes: cl.length, top2: ((cl[0]?.n ?? 0) + (cl[1]?.n ?? 0)) / vs.length }; }
 export async function animStates(sport, seed, t0, t1, win = 1.5, fps = 24) {
-  const { leagueRec, showOf, channelOf } = await import('../js/ui/channels/highlights.js');
+  const { showOf, channelOf } = await import('../js/ui/channels/highlights.js'), { leagueRec } = await import('../js/ui/channels/labgame.js');
   const rec = leagueRec(sport, seed), show = showOf(rec), ch = channelOf(rec, show, null, {}), seen = new Map();
   for (let t = t0; t < t1; t += 1 / fps) {
     const s = screen(TV_W, TV_H); s.poseLog = []; ch.draw(s, t);

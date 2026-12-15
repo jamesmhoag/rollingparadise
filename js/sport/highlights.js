@@ -423,20 +423,35 @@ export function matchReelOf(sport, show, moments = momentsOf(sport, show), budge
 // With each play is kept what it takes to play its game again (its seed and sides), not the pictures, and how many
 // times it has aired: picks go round the best (pickPlays), the less aired first, so the reel cycles.
 export const LEGACY_BEST = 6, LEGACY_NEW = 3, LEGACY_MAX = LEGACY_BEST + LEGACY_NEW, TEAM_TOP = 50, PLAYER_TOP = 10;
-export const LEGACY_MIN = 4, LEGACY_KEY = 'rp.library.v2', OLD_KEY = 'rp.legacy.v1';
+export const GAMES_MAX = 240, LEGACY_MIN = 4, LEGACY_KEY = 'rp.library.v2', OLD_KEY = 'rp.legacy.v1';
 export const legacyScore = (m) => m.merit ?? meritOf(m);
 const memory = new Map();
 const store = archive; // (history: IndexedDB in a page, js/archive.js)
-const empty = () => ({ plays: {}, classics: {}, teams: {}, players: {} });
+const empty = () => ({ plays: {}, classics: {}, teams: {}, players: {}, games: {}, real: 1 });
+// (every game's plays are offered now (SIM-B), so a game's rec is kept once, under its key, and its plays name it (g)
+// rather than each carrying a copy; read back, a play has its rec again)
+const recOfPlay = (lib, e) => (!e || e.rec || !e.g ? e : { ...e, rec: lib.games?.[e.g] || null });
+// (the library as last read: parsed once while what is stored is the same, not on every look)
+let cache = { raw: null, lib: null };
 function readLib() {
   const s = store(); let lib = null;
-  if (!s) lib = memory.get(LEGACY_KEY) || null; else try { lib = JSON.parse(s.getItem(LEGACY_KEY) || 'null'); } catch { lib = null; }
+  if (!s) lib = memory.get(LEGACY_KEY) || null; else { const raw = s.getItem(LEGACY_KEY) || 'null'; if (raw === cache.raw && cache.lib) lib = cache.lib; else try { lib = JSON.parse(raw); cache = { raw, lib }; } catch { lib = null; } }
+  if (lib && !lib.games) lib.games = {};
   if (!lib || !lib.plays) { lib = empty(); migrate(lib, s); }
+  if (!lib.real) { lib.real = 1; if (dropMadeUp(lib)) writeLib(lib); } // (once: the plays of games made up for a show let go)
   return lib;
+}
+// Every play in the library is from a game played on the calendar (SIM-A): the plays a show once kept from the
+// matches it made up for itself (their keys 'sport:league:seed') are let go, from every list.
+function dropMadeUp(lib) {
+  const bad = new Set(Object.keys(lib.plays).filter((id) => /^[a-z]+:league:/.test(lib.plays[id]?.rec?.key || lib.plays[id]?.g || id))); if (!bad.size) return false;
+  const keep = (ids) => ids.filter((id) => !bad.has(id));
+  for (const o of [lib.classics, lib.teams, lib.players]) for (const k of Object.keys(o)) o[k] = keep(o[k]);
+  prune(lib); return true;
 }
 // (a write that fails is not kept in memory instead: nothing reads it there while there is a store, so it was a copy of
 // the library held for nothing. The library stands as last written, and the console says so.)
-function writeLib(lib) { const s = store(); if (!s) { memory.set(LEGACY_KEY, lib); return; } try { s.setItem(LEGACY_KEY, JSON.stringify(lib)); } catch (e) { console.warn('highlights: the library could not be saved (storage full?)', e); } }
+function writeLib(lib) { const s = store(); if (!s) { memory.set(LEGACY_KEY, lib); return; } try { const raw = JSON.stringify(lib); s.setItem(LEGACY_KEY, raw); cache = { raw: s.getItem(LEGACY_KEY), lib }; } catch (e) { console.warn('highlights: the library could not be saved (storage full?)', e); } }
 // the first library's reel: re-scored from the moment kept with each, the ones that still reach the bar taken in
 function migrate(lib, s) {
   let old = null; try { old = s ? JSON.parse(s.getItem(OLD_KEY) || 'null') : memory.get(OLD_KEY) || null; } catch { old = null; }
@@ -455,6 +470,7 @@ export function keepBest(list, best = LEGACY_BEST, fresh = LEGACY_NEW) {
 const topOf = (ids, lib, n) => ids.map((id) => lib.plays[id]).filter(Boolean).sort((a, c) => c.merit - a.merit || c.at - a.at).slice(0, n).map((e) => e.id);
 function addPlay(lib, e) {
   if (e.merit < LEGACY_MIN || lib.plays[e.id]) return false;
+  if (e.rec?.key) { (lib.games ||= {})[e.rec.key] ??= e.rec; const { rec, ...rest } = e; void rec; e = { ...rest, g: e.rec.key }; }
   lib.plays[e.id] = e; (lib.classics[e.sport] ||= []).push(e.id);
   if (e.team) { const k = `${e.sport}:${e.team}`; lib.teams[k] = topOf([...(lib.teams[k] || []), e.id], lib, TEAM_TOP); }
   if (e.player) { const k = `${e.sport}:${e.team || ''}:${e.player}`; lib.players[k] = topOf([...(lib.players[k] || []), e.id], lib, PLAYER_TOP); }
@@ -466,6 +482,16 @@ const trimClassics = (lib, sport) => { lib.classics[sport] = keepBest(lib.classi
 function prune(lib) {
   const used = new Set([...Object.values(lib.classics), ...Object.values(lib.teams), ...Object.values(lib.players)].flat());
   for (const id of Object.keys(lib.plays)) if (!used.has(id)) delete lib.plays[id];
+  // (SIM-J the library has room for GAMES_MAX games: every sport's classics' games first, then the games with the best
+  // plays; the plays of the rest let go from the teams' and the players' lists, so it never grows past that)
+  const best = new Map(); for (const e of Object.values(lib.plays)) if (e.g) best.set(e.g, Math.max(best.get(e.g) ?? 0, e.merit || 0));
+  if (best.size > GAMES_MAX) { const keepG = new Set(Object.values(lib.classics).flat().map((id) => lib.plays[id]?.g).filter(Boolean));
+    for (const [g] of [...best].sort((x, y) => y[1] - x[1])) { if (keepG.size >= GAMES_MAX) break; keepG.add(g); }
+    const ok = (id) => { const e = lib.plays[id]; return !e?.g || keepG.has(e.g); };
+    for (const o of [lib.teams, lib.players]) for (const k of Object.keys(o)) { o[k] = o[k].filter(ok); if (!o[k].length) delete o[k]; }
+    const used2 = new Set([...Object.values(lib.classics), ...Object.values(lib.teams), ...Object.values(lib.players)].flat());
+    for (const id of Object.keys(lib.plays)) if (!used2.has(id)) delete lib.plays[id]; }
+  const named = new Set(Object.values(lib.plays).map((e) => e.g).filter(Boolean)); for (const k of Object.keys(lib.games || {})) if (!named.has(k)) delete lib.games[k];
 }
 // Offer a game's plays to the library. rec: how to play the game again ({ sport, key, match, who }); story: storyOf();
 // whoOf(m) → { player, team } (the names the play goes under: ui/channels/highlights.js playerOfPlay). → how many of
@@ -486,9 +512,9 @@ export function offerLegacy(sport, rec, moments, story = null, now = Date.now(),
   return fresh.filter((id) => lib.classics[sport].includes(id)).length;
 }
 // a sport's classics, best first (each { id, sport, kind, merit, score, at, aired, team, player, m, rec })
-export const legacyOf = (sport) => { const lib = readLib(); return (lib.classics[sport] || []).map((id) => lib.plays[id]).filter(Boolean).sort((a, c) => c.merit - a.merit || c.at - a.at); };
-export const teamTop = (sport, team) => { const lib = readLib(); return (lib.teams[`${sport}:${team}`] || []).map((id) => lib.plays[id]).filter(Boolean); };
-export const playerTop = (sport, team, player) => { const lib = readLib(); return (lib.players[`${sport}:${team || ''}:${player}`] || []).map((id) => lib.plays[id]).filter(Boolean); };
+export const legacyOf = (sport) => { const lib = readLib(); return (lib.classics[sport] || []).map((id) => recOfPlay(lib, lib.plays[id])).filter(Boolean).sort((a, c) => c.merit - a.merit || c.at - a.at); };
+export const teamTop = (sport, team) => { const lib = readLib(); return (lib.teams[`${sport}:${team}`] || []).map((id) => recOfPlay(lib, lib.plays[id])).filter(Boolean); };
+export const playerTop = (sport, team, player) => { const lib = readLib(); return (lib.players[`${sport}:${team || ''}:${player}`] || []).map((id) => recOfPlay(lib, lib.plays[id])).filter(Boolean); };
 export const clearLegacy = () => writeLib(empty());
 // Pick n plays to air: from a sport's classics (sport null: every sport's), or a team's or a player's best (from:
 // { teams: [names], players: [[team, name]] }). Round the best: the less aired first, then by merit, a game's plays
@@ -504,7 +530,7 @@ export function pickPlays(sport = null, n = 4, o = {}) {
   if (o.mode === 'random') { let x = (o.seed >>> 0) || 1; const r = () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296); order = pool.map((e) => [e, -Math.log(r() || 1e-9) / Math.max(0.1, e.merit) ** 2]).sort((a, c) => a[1] - c[1]).map((y) => y[0]); }
   else order = pool.slice().sort((a, c) => (a.aired || 0) - (c.aired || 0) || c.merit - a.merit || c.at - a.at);
   const keys = new Set(), out = [];
-  for (const e of order) { if (out.length >= n) break; if (!keys.has(e.rec?.key) && keys.size >= games) continue; keys.add(e.rec?.key); out.push(e); }
+  for (const e of order) { const gk = e.g ?? e.rec?.key; if (out.length >= n) break; if (!keys.has(gk) && keys.size >= games) continue; keys.add(gk); out.push(e); }
   if (o.mark !== false && out.length) { for (const e of out) { e.aired = (e.aired || 0) + 1; e.last = Date.now(); } writeLib(lib); }
-  return out;
+  return out.map((e) => recOfPlay(lib, e));
 }

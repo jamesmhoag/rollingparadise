@@ -1,4 +1,4 @@
-// SL-1 … SL-4 the leagues' calendar (docs/BOOKIE.md Stage 10). One run is one day; five days make a week. The day
+// SL-1 … SL-4 the leagues' calendar (docs/BOOKIE.md Stage 10). Each floor is a day (SIM: claude/sports-sim-memory-readout.md); five days make a loop, the calendar's week. The day
 // count is kept in this browser and moves on a day each time a run starts, so the leagues go on between runs. Each team
 // sport has its own season, at its own point in the year: some in their season, some before it, some done for the
 // year, and in a season only some of its games are played on any one day (Grid Iron's week: a Thursday game, most of
@@ -24,7 +24,7 @@ export const SEASONS = {
   // days; GC-9 then the cup's three weeks)
   globall: yearly({ weeks: 30, post: 3, start: 3, perDay: [1, 2, 2, 2, 1], pairs: 'weekround', cup: true }),
   kickball: yearly({ weeks: 20, post: 3, start: 0, perDay: [12, 12, 12, 12, 12], pairs: 'round', playoff: { teams: 8, bestOf: [3, 5, 7] } }),
-  dribblehoops: yearly({ weeks: 18, start: 23, perDay: [3, 2, 3, 2, 4], pairs: 'day' }),
+  dribblehoops: yearly({ weeks: 18, start: 23, perDay: [3, 3, 3, 3, 3], pairs: 'halfround' }), // (SIM-I half a round a day: each of the twelve plays 2 or 3 games a loop of five days, 45 over the season, all the same)
 };
 // how many leagues are off in a week of the year (SL-10)
 export const offIn = (week) => Object.values(SEASONS).filter((S) => { const w = (((week - S.start) % YEAR_WEEKS) + YEAR_WEEKS) % YEAR_WEEKS; return w >= S.weeks + (S.post || 0); }).length;

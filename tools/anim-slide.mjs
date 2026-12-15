@@ -5,7 +5,8 @@
 // have moved. A figure is followed from frame to frame by its side, its number and its size.
 //   node tools/anim-slide.mjs <sport> [seed] [max beats]    → per kind of close-up: frames, worst slide (pixels), where
 import { screen, TV_W as SW, TV_H as SH } from '../js/ui/pix.js';
-import { leagueRec, showOf, channelOf } from '../js/ui/channels/highlights.js';
+import { showOf, channelOf } from '../js/ui/channels/highlights.js';
+import { leagueRec } from '../js/ui/channels/labgame.js';
 import { BUILDS } from '../js/ui/athlete.js';
 import { holdX } from '../js/ui/animcheck.js';
 import { FB, FF } from '../js/ui/pix.js';

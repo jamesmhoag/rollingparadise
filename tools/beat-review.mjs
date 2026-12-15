@@ -5,7 +5,8 @@
 // frames a second (12); crop: the picture's part to show (all of it); zoom: how big (2); from,to: the share of the beat
 // (0,1); only: 'new' or 'old' for one row instead of both. CAMS=1: through the replays' cameras; COLS: frames a row.
 import { screen, TV_W, TV_H } from '../js/ui/pix.js';
-import { leagueRec, showOf, channelOf } from '../js/ui/channels/highlights.js';
+import { showOf, channelOf } from '../js/ui/channels/highlights.js';
+import { leagueRec } from '../js/ui/channels/labgame.js';
 import { RIG } from '../js/ui/sportbody.js';
 
 const [sport, kind, out, nS = '0', fpsS = '12', cropS = '', zoomS = '2', spanS = '0,1', seedS = '101', only = ''] = process.argv.slice(2);
