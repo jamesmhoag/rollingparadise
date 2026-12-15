@@ -492,7 +492,7 @@ function ringsAt(e, tt, i, k, q) {
   const vx = (p1[0] - p0[0]) / ((j1 - j0 || 1) * 0.1), vz = (p1[1] - p0[1]) / ((j1 - j0 || 1) * 0.1), v = Math.hypot(vx, vz);
   const am = e.aims?.[i], aim = am ? at(k, q, e.yl + am[j * 2], am[j * 2 + 1]) : null, ah = aim ? [aim[0] - p[0], aim[1] - p[1]] : [0, 0], al = Math.hypot(ah[0], ah[1]);
   const head = v > 0.4 ? [vx / v, vz / v] : al > 0.3 ? [ah[0] / al, ah[1] / al] : [k === 0 ? 1 : -1, 0];
-  return { at: p, body: R[0], reach: R[1] + (R[5] ?? 0.06) * v, dive: R[1] + (R[5] ?? 0.06) * v + (R[6] ?? 0) * v, look: R[2] * (1 - 0.6 * clamp(v / R[3], 0, 1)), aim, read: e.reads ? +e.reads[i][j] / 9 : null, head, turn: Math.min(Math.PI, (v > 0.5 ? R[4] / v : R[4] / 0.5) * 0.5) };
+  return { at: p, body: R[0], reach: R[1] + (R[5] ?? 0.06) * v, dive: R[7] != null ? Math.max(R[1] + (R[5] ?? 0.06) * v, R[7] + R[6] * v) : R[1] + (R[5] ?? 0.06) * v + (R[6] ?? 0) * v, /* (GM-45d the layout past his centre and his flight's ground) */ look: R[2] * (1 - 0.6 * clamp(v / R[3], 0, 1)), aim, read: e.reads ? +e.reads[i][j] / 9 : null, head, turn: Math.min(Math.PI, (v > 0.5 ? R[4] / v : R[4] / 0.5) * 0.5) };
 }
 function drawRings(scr, c, A, ball) {
   const Y = 0.04, ring = (o, r, col, a0 = 0, a1 = 2 * Math.PI, n = 28) => { let pv = null; for (let s2 = 0; s2 <= n; s2++) { const a = a0 + ((a1 - a0) * s2) / n, pt = [o[0] + Math.cos(a) * r, Y, o[1] + Math.sin(a) * r]; if (pv) line3(scr, c, pv, pt, col); pv = pt; } };

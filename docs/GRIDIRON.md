@@ -775,6 +775,24 @@ completions 52% under pressure and 65% clean (58% and 64% before); interceptions
 throws turned round under duress); time to throw 1.6 seconds, a play 3.1 seconds from the snap to the whistle;
 no-huddle snaps about 16 a game.
 
+## Stage 45 — Pace by the room, the beat played out, the dive by the body (11 and 14 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-45a | **Getting up to speed takes time**: a man's drive is all his power's from a standstill and falls away as he nears his top speed (the sprinter's curve: speed = top × (1 − e^(−t/τ)), τ = top speed ÷ acceleration), so the last yards a second come slowest; replaces the constant acceleration of GM-40. The calibration is re-solved against the same drills (the 40 at 4.2 s best and 6.0 s slowest, the three-cone at 6.28 s best and about 8.8 s slowest): acceleration 11.3 to 25.9 yards a second each second at a standstill (τ 0.66 s at the slowest, 0.40 s at the best), the turn and plant 8.6 to 15.0. The ground a man can make to a spot (who covers a throw, who is near at the catch) is reckoned on the same curve. | Auto (GM-40 drills); `node tools/grid-drills.mjs` |
+| GM-45b | **Pace is the room in front of him**: no man runs faster than he could still pull up (by his plant, agility's) short of the nearest man in his way, over and above that man's own pace going the same way (he can follow a man at the man's pace). In his way: a team-mate, a man of the other side he would go round (GM-30), and for the ball carrier a block in his way (the man coming to tackle him he runs at: that is a tackle, not room). A man he is already up against is the bodies' business (GM-30: they slide round each other), not his room. Full speed only in open field; in traffic the quick-footed (agility) are the quicker. | Report (speeds by position) |
+| GM-45c | **What a beat decided is played out before the next**: the ground a matchup's step gave or took is run, walked or driven by the men in it, each at his own pace in a contact (0.7 of his top) on his own acceleration, and the next beat comes no sooner than the last of them gets where it put him. The beat's own time is never shortened; anything from outside it (a man joining, the whistle) can still cut in. | Report |
+| GM-45d | **The dive, as the body does it**: on leaving the ground his centre of mass keeps the speed he took off with, and he is in the air as long as it takes it to fall from his hips (0.53 of his height) to the grass. Taking off at a sprint costs him 1.37 yards a second (1.25 m/s) at his top speed, less the slower he goes; from a jog or a standstill the push-off is a burst (his first step's gain). Past his centre his hands reach his layout (arm snap and torso turn): 0.57 of his height at the least agile to 0.76 at the most (3.5 to 4.7 ft for a six-footer). A dive lands where the man he dives at will be when it comes down (where that man is going over the flight): he dives only when it reaches him there. So in a chase at equal pace he can only lay out from about his arms' length (from further back he would land on nothing, so he keeps running); at an angle he dives to where the runner is going. Replaces GM-31e's dive (a tenth of a yard for each yard a second). | Report (lunges) |
+| GM-45e | **When he goes for him, by the angle**: a runner coming on at him (head-on or across him) he commits to as the two close inside the runner's time to react (their closing speed × the runner's reaction), never from further than his dive reaches; that is where the runner has his one chance to make him miss (his move against the man committing to him); the tackle itself is at their arms. A runner going away from him (the chase), he goes for with the dive when it reaches (GM-45d), at his arms otherwise. | Report |
+
+**As built (Stage 45, 12 games, no practice; Stage 44's code on the same games in brackets)**: speeds faster than any man
+can run (from a step applied at once): WR 0.26% of steps (2.3%), CB 0.30% (2.0%), LB 0.18% (1.25%). The top speed a
+play: WR 9.0 yards a second (9.6), RB 8.5 (8.9), LB 8.6 (8.9), OL 6.9 (6.9). A play lasts 3.5 seconds from the snap
+to the whistle (3.1); snaps 130 a game (127.6). Runs 5.7 yards a carry (4.5), 12% for a loss (11%); YAC 9 to 10 a
+catch (8.3); points 49 a game for both sides (32.3), touchdowns even between runs and passes. Dives go 1.6 yards past
+the arms on average (1.25), the longest 3.9 (2.8). From one 12-game sample to the next the points swing widely (45 to 54
+over the runs made in building this).
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
