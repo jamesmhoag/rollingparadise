@@ -2173,3 +2173,16 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .kt-size canvas { image-rendering: pixelated; margin-right: 6px; }
 /* GK-29a the book to browse: a group per concept, front or unit, opened to its plays */
 .pb-group { margin: 0 0 2px; } .pb-group > summary { cursor: var(--cur-pointer, pointer); padding: 3px 8px; font-size: 12.5px; border-radius: 6px; opacity: .85; } .pb-group > summary:hover { background: rgba(255, 255, 255, .06); } .pb-group[open] > summary { opacity: 1; color: var(--cyan, #7df3ff); } .pb-group > .b-item { padding-left: 18px; }
+/* Build mode → Animations (ui/animviewer.js) */
+.av h2 { margin-bottom: 2px; } .av-sports select { width: 100%; }
+.av-stage { display: grid; grid-template-columns: minmax(320px, 640px) minmax(260px, 1fr); gap: 14px; align-items: start; margin-top: 10px; }
+.av-screen { width: 100%; height: auto; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 6px; background: #000; }
+.av-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; } .av-side .row { flex-wrap: wrap; gap: 6px; align-items: center; }
+.av-readout { font-size: 15px; white-space: pre; } .av-id { font-size: 13px; color: var(--gold); word-break: break-word; } .av-scrub { width: 100%; }
+.av-check, .av-num { font-size: 12.5px; white-space: nowrap; } .av-game p { margin: 4px 0; }
+.av-film { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 12px; }
+.av-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .av-cell small { font-size: 10px; opacity: .7; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.av-thumb { width: 100%; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 4px; cursor: var(--cur-pointer, pointer); } .av-thumb.on { outline: 2px solid rgba(125, 243, 255, .8); }
+.av-tr { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; } .av-tr .row { flex-wrap: wrap; gap: 8px; align-items: center; } .av-tr select { max-width: 100%; }
+.av-segs { font-size: 11.5px; white-space: pre; opacity: .85; }
+@media (max-width: 1100px) { .av-stage { grid-template-columns: 1fr; } .av-film { grid-template-columns: repeat(4, 1fr); } }

@@ -311,3 +311,5 @@ export function catchAt(fwd, h) {
   for (const s2 of ['L', 'R']) Q = armTo(Q, BODY, s2, [tgt[0] - 0.04 * M, tgt[1], tgt[2] + sg(s2) * 0.07 * M], hiBall ? [0, -1, sg(s2) * 0.3] : [0, -0.3, sg(s2)]);
   o = toOld(held(Q), BODY, B); CATCHES.set(key, o); if (CATCHES.size > 300) CATCHES.delete(CATCHES.keys().next().value); return o;
 }
+// (for the build menu's animation viewer: every pose written here, by name)
+export const GRID_POSE_NAMES = Object.keys(STAND);

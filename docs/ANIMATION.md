@@ -1880,3 +1880,34 @@ Checked with `tools/anim-states.mjs` (AN-0): no figure at the plate holds one or
   out, the out a fist up, a foul both arms up, ball four an arm to first, a kicker called up with an arm out.
 - **Open**: the kicker is next (his own routine between rolls, out of the box and back, no stance swapped in at a cut);
   then the rest of the broadcast's figures, sport by sport, through the same check.
+
+## The animation viewer (Build → Animations, 15 December 2026)
+
+Every animation the game draws people and beasts with is in one list in the build menu (`js/ui/animlib.js`, shown by
+`js/ui/animviewer.js`; loaded the first time the tool is opened). About 800 entries, each calling the sports' own code,
+so what plays is what goes on air:
+
+- **Close-ups (Globall, Kickball)**: the eight-drawing strides, the rig's runs by speed (walk, jog, run, sprint, arms back),
+  starts and stops, the two-pose swings, the dive out of a sprint on the state animator, every key pose of `F`.
+- **Kickball**: the roll (three deliveries, three paces), the kick (four kinds, either foot), the throw (flip to heave,
+  either hand), catches on the run, the trot's celebrations, the ready and split step, standing about, the ways up, and
+  every pose written on the rig.
+- **Grid Iron**: standing about by who he is, the sideline, the matchups' moves, runs with the ball, catches, tackles,
+  helped up and the line (two men drawn as one unit), and every pose on the rig.
+- **Prize Packing**: every pair pose (two packers drawn in one depth pass, the grips on the other), each hold's whole move
+  (grip, air, top, hold, end through the bout's in-betweens), every idle, every figure.
+- **DribbleHoops**: the clips (shots, dunks, layups, passes, rebound, juke), the runs and dribbles, the stills.
+- **Beast Racing**: every beast through each gait, the gate break and the winner's circle.
+- **Kickball high camera**: the small figures' doings and runs.
+
+Each can be played, paused, stepped a frame at a time (24 a second, the picture's), scrubbed and looped, at the game's
+speed (its base state) or slowed; it shows the frame number and count, the drawing or key shown, and how the game times
+it (frames a pass, drawings a second). A figure can be shown on any sport's body, or all five side by side, as any
+animal, from the side, three-quarter, front or back, larger, with the camera on the body or fixed over ground marks.
+
+**Transitions**: any animation can be run into any other of its family (the same number of bodies) and back, a set
+number of passes each, by the game's own blending: the close-ups' state animator (`animstate.js`, with its wind-ups and
+settle), Packing's in-betweens (`bridgedPair`), the hooper's eased keys, the high camera's eight-frame blend; the steeds
+change gait at a frame. The blend time defaults to the game's (AN-2, by how far the body goes) and can be changed. The
+starts, stops, get-ups and holds' chains are transitions the game plays as animations of their own, and are in the list
+as such. Checked by `tests/animlib.mjs` (every entry draws; every entry runs into another and back).

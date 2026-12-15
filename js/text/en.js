@@ -1699,6 +1699,10 @@ export default {
   "build.table.TUNING": "Gameplay tuning",
   // ---------- Test table ----------
   "test.title": "Test table",
+  // ---------- Animations (the viewer) ----------
+  "anim.title": "Animations",
+  "anim.loading": "Loading every sport's animations…",
+  "anim.failed": "The animations could not be loaded: {why}",
   "test.side": "Set up a bout on the right and sit down. Nothing you do there touches your run.",
   "test.about": "Try tricks and chips in a real bout: pick a hero and its kit, an opponent, and whether the match rules apply.",
   "test.part.hero": "Your hero",

@@ -57,7 +57,10 @@ function listRef(path, v) {
 }
 const label = (tb, k) => { const v = D.TABLES[tb][k]; return isObj(v) && typeof v.name === 'string' ? v.name : k; };
 
+// the animation viewer (animviewer.js) is loaded the first time it is opened: it brings every sport's drawing with it
+let AV = null, avLoading = null;
 export function buildScene(root, opts = {}) {
+  const loadAnims = () => { avLoading ??= import('./animviewer.js').then(async (m) => { const L = await import('./animlib.js'); AV = { ...m, entryById: L.entryById }; draw(); }).catch((e) => toast(t('anim.failed', { why: e.message }), 'warn')); };
   const ui = { tool: opts.tool || 'tricks', table: 'CLASSES', key: null, filter: '' }; // tool: 'tricks' (the trick maker) or 'tables'
   const status = h('span', { class: 'sub' }), tables = h('div', { class: 'b-tables' }), entries = h('div', { class: 'b-entries' }), editor = h('div', { class: 'b-editor' });
   const filter = h('input', { class: 'b-filter', placeholder: t('build.filter'), oninput: (e) => { ui.filter = e.target.value.toLowerCase(); drawEntries(); } });
@@ -71,12 +74,14 @@ export function buildScene(root, opts = {}) {
   function drawStatus() { const n = B.count(); status.textContent = n ? t('build.status', { n }) : t('build.status.none'); }
   function drawTables() {
     const tool = (k, label) => h('button', { class: `b-item tool ${ui.tool === k ? 'on' : ''}`, text: label, onclick: () => { ui.tool = k; ui.key = null; ui.filter = ''; filter.value = ''; draw(); } });
-    tables.replaceChildren(h('span', { class: 'cap', text: t('build.group.makers') }), tool('tricks', t('maker.title')), tool('chips', t('chipmaker.title')), tool('classes', t('roster.class.title')), tool('rollers', t('roster.roller.title')), tool('logos', t('logo.title')), tool('kits', t('kit.title')), tool('plays', t('pb.title')), tool('roster', t('roster.title')), tool('shops', t('shops.title')), tool('cards', t('cards.title')), tool('gear', t('gear.title')), tool('tuner', t('tuner.title')), tool('test', t('test.title')),
+    tables.replaceChildren(h('span', { class: 'cap', text: t('build.group.makers') }), tool('tricks', t('maker.title')), tool('chips', t('chipmaker.title')), tool('classes', t('roster.class.title')), tool('rollers', t('roster.roller.title')), tool('logos', t('logo.title')), tool('kits', t('kit.title')), tool('plays', t('pb.title')), tool('roster', t('roster.title')), tool('shops', t('shops.title')), tool('cards', t('cards.title')), tool('gear', t('gear.title')), tool('tuner', t('tuner.title')), tool('test', t('test.title')), tool('anims', t('anim.title')),
       ...GROUPS.flatMap(([g, list]) => [h('span', { class: 'cap', text: t(g) }),
       ...list.filter((tb) => D.TABLES[tb]).map((tb) => h('button', { class: `b-item ${ui.tool === 'tables' && ui.table === tb ? 'on' : ''} ${B.changed(tb) ? 'ch' : ''}`, text: t(`build.table.${tb}`), onclick: () => { ui.tool = 'tables'; ui.table = tb; ui.key = null; ui.filter = ''; filter.value = ''; draw(); } }))]));
   }
   function drawEntries() {
     if (ui.tool === 'test') { filter.style.display = 'none'; entries.replaceChildren(h('p', { class: 'sub', text: t('test.side') })); return; }
+    if (ui.tool === 'anims') { filter.style.display = ''; if (!AV) { entries.replaceChildren(h('p', { class: 'sub', text: t('anim.loading') })); loadAnims(); return; }
+      if (!ui.key || !AV.entryById(ui.key)) ui.key = AV.firstAnim(); entries.replaceChildren(...AV.animList(ui.key, (k) => { ui.key = k ?? AV.firstAnim(); draw(); }, ui.filter)); return; }
     if (ui.tool === 'cards') {
       filter.style.display = ''; if (!ui.key || !(D.CARDS[ui.key] || ui.key === CORNER || (ui.key.startsWith('biz:') && D.BOSS_TRAITS[ui.key.slice(4)]))) ui.key = Object.keys(D.CARDS)[0];
       entries.replaceChildren(...cardList(ui.key, (k) => { ui.key = k; draw(); }, ui.filter)); return;
@@ -139,6 +144,7 @@ export function buildScene(root, opts = {}) {
   }
   function drawEditor() {
     if (ui.tool === 'test') { editor.replaceChildren(h('h2', { text: t('test.title') }), testTable(draw, (o) => app.nav.test(o))); return; }
+    if (ui.tool === 'anims') { editor.replaceChildren(AV ? AV.animViewer(ui.key, drawEditor) : h('p', { class: 'sub', text: t('anim.loading') })); return; }
     if (ui.tool === 'cards') { const nm = ui.key === CORNER ? t('cards.corner') : ui.key.startsWith('biz:') ? D.BOSS_TRAITS[ui.key.slice(4)].name : ui.key.startsWith('pass:') ? D.PASSES[ui.key.slice(5)]?.name || '' : D.CARDS[ui.key]?.name || '';
       editor.replaceChildren(h('h2', { text: nm }), h('p', { class: 'sub mono', text: ui.key === CORNER ? 'SHADY · CARDS.*.corner' : ui.key.startsWith('biz:') ? D.subPath('BOSS_TRAITS', ui.key.slice(4)) : D.subPath('CARDS', ui.key) }),
         cardMaker(ui.key, draw, openTable)); return; }

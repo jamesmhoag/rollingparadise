@@ -1634,3 +1634,20 @@ export function studioChannel(seed) {
 export const packersAt = (b, k, sec = 0) => packers(b, k, sec); // (for the checks: the pair at a moment of a beat)
 // (for the checks: where the two are drawn at a moment of a beat, turned on the ring: their hips and how they face)
 export const onRingAt = (b, k, sec = 0) => { const P = packers(b, k, sec), W = worldOf(b, k), M = onMat(P.j, W); return { hips: M.J.map((J) => J[HIP]), th: W?.th ?? 0, spin: [0, 1].map((i) => M.spin[i] + spinOf(b, k, i)) }; };
+
+// ---------- for the build menu's animation viewer (ui/animlib.js) ----------
+// The pair as the broadcast draws it, one depth pass for the two (AN-31): P a pair state ({ j, dir, fig, wig, front,
+// wrap, turn }, as placePair or bridgedPair give it), its idles played at sec, the hands put on the other where they
+// grip (gripped), at a camera on the mat ({ zoom, cx, gy }, about the picture's middle). animals: the two heads.
+export const WIGS = Object.keys(WIG);
+export function drawPair(scr, P, sec, cam, animals = ['fox', 'owl'], hype = 0.3) {
+  if (P.single) { const j = snap(P.wig ? idle(P.j[0], P.wig[0], sec, 0.7, hype) : P.j[0]); return [person(scr, j, GROUND, P.dir[0], LOOKS[0], animals[0], P.fig[0], sec, cam, { turn: P.turn?.[0] || 0 })]; }
+  const J = gripped(P, [0, 1].map((i) => snap(P.wig ? idle(P.j[i], P.wig[i], sec, i * 2.3 + 0.7, hype) : P.j[i])));
+  const order = P.front === 1 ? [0, 1] : [1, 0];
+  order.forEach((i, n) => person(scr, J[i], GROUND, P.dir[i], LOOKS[i], animals[i], P.fig[i], sec, cam, { near: n ? 0.9 : -0.9, depth: n ? 0.9 : -0.9, hold: !n, join: !!n, turn: P.turn?.[i] || 0 }));
+  if (P.wrap != null) { const a = P.wrap; person(scr, J[a], GROUND, P.dir[a], LOOKS[a], animals[a], P.fig[a], sec, cam, { near: -0.9, only: [24, 25] }); }
+  return J;
+}
+// a single packer figure (a pose of F) placed on the mat at x, facing dir, playing an idle
+export const packerFig = (fig, x, dir, wig = null) => ({ single: true, j: [place(F[fig] || F.up, MID + x, GROUND, dir, Z)], dir: [dir], fig: [fig], wig: wig ? [wig] : null });
+export { bridgedPair, bridgesIn, stepped as packStepped, GROUND as PACK_GROUND, MID as PACK_MID, Z as PACK_Z };
