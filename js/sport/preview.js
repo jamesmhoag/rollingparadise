@@ -69,8 +69,8 @@ export function previewOf(sport, teams, season = null) {
   const sumOf = (rows) => { const o = {}; for (const x of rows) for (const [k, v] of Object.entries(x)) if (typeof v === 'number' && k !== 'gp' && k !== 'num') o[k] = (o[k] || 0) + v; return derive(sport, o); };
   const teamVal = (i, k) => { const L = lines[i % N], per = L[k] || 0; if (!tot || perGame(sport, k)) return Math.round(per * 10) / 10;
     const G = live ? seasonGP(sport, i, season) : gamesOf(sport, i); if (k === 'gf' || k === 'ga') return Math.round(per * G);
-    if (live && sport === 'gridiron') return Object.values(seasonOf(sport, i, season)).reduce((a, x) => a + (x[k] || 0), 0);
-    return (live ? sumOf(Object.values(seasonOf(sport, i, season))) : totalOf(L, G))[k] ?? 0; };
+    if (live && sport === 'gridiron') return Object.values(seasonOf(sport, i, season) || {}).reduce((a, x) => a + (x[k] || 0), 0);
+    return (live ? sumOf(Object.values(seasonOf(sport, i, season) || {})) : totalOf(L, G))[k] ?? 0; };
   const playerVal = (tm, name, k, per, L) => { if (!tot) return per; const own = live ? seasonOf(sport, tm, season)?.[name] : null;
     if (live && sport === 'gridiron') return own?.[k] ?? 0; if (own) return derive(sport, { ...own })[k] ?? 0;
     if (live) return 0; return totalOf(L, gamesOf(sport, tm))[k] ?? 0; };

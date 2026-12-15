@@ -25,7 +25,7 @@ import { raceShow as fcShow } from '../../sport/fastcar-broadcast.js';
 import { raceShow as brShow } from '../../sport/beastrace-broadcast.js';
 import { momentsOf, recapOf, replayOf, matchReelOf, offerLegacy, legacyScore, pickPlays, RACES, isScoring, legacyOf, teamTop } from '../../sport/highlights.js';
 import { vaultPeek, vaultGet, vaultWarm } from '../../vault.js';
-const SPORTS_AIRED = ['packing', 'globall', 'kickball', 'dribblehoops', 'gridiron', 'fastcar', 'beast'];
+const SPORTS_AIRED = ['packing', 'globall', 'kickball', 'dribblehoops', 'gridiron', 'fastcar', 'beast'], TEAMLIKE = new Set(['globall', 'kickball', 'dribblehoops', 'gridiron']);
 import { DRIVERS } from '../../content/drivers.js';
 import { CLUBS, HOME_CLUBS } from '../../content/clubs.js';
 import { TEAMS } from '../../content/teams.js';
@@ -122,6 +122,15 @@ export function readGame(rec, want = (ms, rc) => rc.clips, had = null) {
   return { ...g, clips, ch: chan(clips.map(around), { replay: true }), chan, names: namesOf(rec) };
 }
 
+// a broadcast cut to the stretches wanted ([{ t0, t1 }]): their beats and a few either side, the match without its
+// plays (the cut draws from its beats alone, as globall.js cutTo's do)
+export function cutShow(show, wins) {
+  const B = show?.beats; if (!B?.length) return show;
+  const at = (sec) => { let lo = 0, hi = B.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (B[mid].t <= sec) lo = mid; else hi = mid - 1; } return lo; };
+  const keep = new Set(); for (const w of wins) { if (!(w.t1 >= w.t0)) continue; for (let i = Math.max(0, at(w.t0) - 3); i <= Math.min(B.length - 1, at(w.t1) + 2); i++) keep.add(i); }
+  return { ...show, beats: [...keep].sort((a, b) => a - b).map((i) => B[i]), overlays: [], match: { ...show.match, ev: null } };
+}
+export const span = (m) => { const r = replayOf(m); return { t0: Math.min(r.live?.[0] ?? m.t0 ?? m.tk - 3, r.slow?.[0] ?? Infinity, m.t0 ?? Infinity) - 0.6, t1: Math.max(r.live?.[1] ?? m.t1 ?? m.tk + 1, r.slow?.[1] ?? 0, m.t1 ?? 0) + 0.6 }; };
 // ---------- a replay: the play at speed, then the moment close and slow ----------
 // what a moment is called: its biggest tag (a grand slam, a walk-off, a photo finish …) or its kind, and whose it was
 // The player who made a play: their name (and team) off the game's sides and the squad index the moment carries (a
@@ -772,7 +781,8 @@ export function postShow(rec, today = [], seed = 1, show = null) {
   const cast = g.show.cast?.desk || [rng.pick(ANIMALS), rng.pick(ANIMALS)], st = g.recap.story, names = g.names, sport = rec.sport;
   const sportName = t(`tuner.${sport}`), result = resultLine(rec, g), story = storyLine(st, names, sport);
   // (the game goes to the legacy reel, if it has a moment worth keeping, before the reel is shown)
-  offerLegacy(sport, { ...rec, match: lean(rec) }, g.moments, st, undefined, (m) => playerOfPlay(rec, m));
+  // (a team game's plays went in as it was played, with their footage: derive.js; a race's here, with its own)
+  if (!TEAMLIKE.has(sport)) offerLegacy(sport, { ...rec, match: lean(rec) }, g.moments, st, undefined, (m) => playerOfPlay(rec, m), (m) => (g.show.beats ? { show: cutShow(g.show, [span(m)]) } : null));
   // (the desk's big screen: the score, or a play of the game looping as they talk about it, DK-3)
   let shotClip = null; const shot = (o) => (o ? (scr2, sec) => { if (!shotClip?.draw) throw new Error('no clip'); shotClip.draw(scr2, sec % shotClip.dur, sec); } : null);
   // (SS-2, SS-3 the screens either side: the player of the game and the other side's best, close up; for a race,
@@ -809,7 +819,7 @@ export function postShow(rec, today = [], seed = 1, show = null) {
   const loopFrom = segs.length;
   // the day: the results card, then a moment or two from each game (its best by the legacy score)
   const days = today.filter((x) => x.key !== rec.key).slice(0, 4).map((r) => readGame(r, (ms) => ms.filter((m) => m.kind !== 'celebrate').sort((a, c) => legacyScore(c) - legacyScore(a)).slice(0, 2).sort((a, c) => a.tk - c.tk))).filter(Boolean);
-  for (const d of days) offerLegacy(d.rec.sport, { ...d.rec, match: lean(d.rec) }, d.moments, d.recap.story, undefined, (m) => playerOfPlay(d.rec, m));
+  for (const d of days) if (!TEAMLIKE.has(d.rec.sport)) offerLegacy(d.rec.sport, { ...d.rec, match: lean(d.rec) }, d.moments, d.recap.story, undefined, (m) => playerOfPlay(d.rec, m), (m) => (d.show?.beats ? { show: cutShow(d.show, [span(m)]) } : null));
   segs.push(ads()); const mont = legacyMontage(sport); if (mont) segs.push(mont);
   const rows = [{ sport: sportName, line: resultLine(rec, g, 35), flag: flagOf(g), ...scoreOf(rec, g) }, ...days.map((d) => ({ sport: t(`tuner.${d.rec.sport}`), line: resultLine(d.rec, d, 35), flag: flagOf(d), ...scoreOf(d.rec, d) }))];
   segs.push(talk(t('tv.hl.daily'), t('tv.hl.daily.2', { n: rows.length })), fixed('results', 6, (scr, into, sec) => resultsCard(scr, into / 6, sec, rows)));

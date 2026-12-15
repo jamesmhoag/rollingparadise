@@ -3,7 +3,7 @@
 // of the run is played before anything is bet on it or shown of it: the Book waits for this (restPending), and nothing
 // is played after a ticket is bought. Whatever has not come back when the floor is left is played then (closeSlate).
 import * as R from '../run.js';
-import { awayJob } from './channels/soon.js';
+import { awayJob, dropQueued } from './channels/soon.js';
 import { runJob } from '../sport/work.js';
 import { warmLibrary } from './channels/highlights.js';
 import { forgetStudios } from './channels/index.js';
@@ -13,6 +13,7 @@ const tick = () => new Promise((ok) => setTimeout(ok, 0));
 const done = () => { if (--out <= 0) { out = 0; for (const f of waiting.splice(0)) f(); } };
 export function playRest(run) {
   if (!run?.fs) return; const tag = `${run.seed}:${run.fs.day}`; if (doing === tag) return; doing = tag;
+  dropQueued(); // (the last floor's queued builds let go: soon.js)
   if (seed !== run.seed) { seed = run.seed; forgetStudios(); } // (a new run: the last run's studio shows let go, with everything they cut from)
   // (the library's plays the floor's shows may air, read ahead from the vault: every sport's classics, the Book's sides')
   warmLibrary((run.fs.book?.events || []).flatMap((e) => (e.field || []).filter((x) => x.name && (x.team != null || x.club != null)).map((x) => [e.sport, x.name]))).catch(() => {});

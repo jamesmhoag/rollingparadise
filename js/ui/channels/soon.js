@@ -78,8 +78,8 @@ export function ready(key, build, want = true) {
 }
 // A value made a slice at a time: get() → it, or null until it is made (asking for it the first time)
 export function lazy(key, build) {
-  let v = null, asked = false;
-  return () => { if (v != null) return v; if (!LIVE || until != null) return (v = build()); if (!asked) { asked = true; soon(key, build, (x) => { v = x; }); } return v; };
+  let v = null, asked = -1; // (asked: the generation it was queued in; queued builds let go (dropQueued), it asks again)
+  return () => { if (v != null) return v; if (!LIVE || until != null) return (v = build()); if (asked !== GEN) { asked = GEN; soon(key, build, (x) => { v = x; }); } return v; };
 }
 // Make build() a slice at a time; done(value) when it is made. The builds wait in line, one at a time, the latest asked
 // for first (what has just come on screen matters more than what was queued before it); steps() wait behind them all.
@@ -103,6 +103,11 @@ export function steps(key, step, done = null) {
   const j = { key, step, done: done ? [done] : [] }; jobs.set(key, j); line.push(j); pump();
 }
 export const pending = (key) => jobs.has(key);
+// A new floor: the builds still queued for the last one are let go (their sets are gone with it; a set on now asks for
+// its own afresh). Left queued, a build waiting on a game held its whole channel, and every floor's added to the pile.
+let GEN = 0;
+export function dropQueued() { line.length = 0; jobs.clear(); GEN++; }
+export const queued = () => jobs.size;
 // (between turns a frame is drawn, so the page keeps moving while the games are played; steps() wait for the page to
 // be idle, and take only what it has spare)
 const turn = (f) => (typeof document !== 'undefined' && document.hidden ? setTimeout(f, 0) : requestAnimationFrame(() => setTimeout(f, 0)));

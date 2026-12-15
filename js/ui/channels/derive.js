@@ -17,21 +17,12 @@ import { momentsOf, recapOf, storyOf, matchReelOf, replayOf, offerLegacy } from 
 import { boxOf } from '../../sport/boxscore.js';
 import { statsOf } from '../../sport/stats.js';
 import { gridSheet } from './statnet.js';
-import { playerOfPlay, namesOf } from './highlights.js';
+import { playerOfPlay, namesOf, cutShow, span } from './highlights.js';
 import { vaultPut } from '../../vault.js';
 import { setDerive } from '../../run.js';
 
 const CAST = { globall: GL.broadcast, kickball: KB.broadcast, dribblehoops: DH.broadcast, gridiron: GI.broadcast };
 const HL = { globall: GL.highlights, kickball: KB.highlights, dribblehoops: DH.highlights, gridiron: GI.highlights };
-// a broadcast cut to the stretches wanted ([{ t0, t1 }]): their beats and a few either side, the match without its
-// plays (the cut draws from its beats alone, as globall.js cutTo's do)
-export function cutShow(show, wins) {
-  const B = show?.beats; if (!B?.length) return show;
-  const at = (sec) => { let lo = 0, hi = B.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (B[mid].t <= sec) lo = mid; else hi = mid - 1; } return lo; };
-  const keep = new Set(); for (const w of wins) { if (!(w.t1 >= w.t0)) continue; for (let i = Math.max(0, at(w.t0) - 3); i <= Math.min(B.length - 1, at(w.t1) + 2); i++) keep.add(i); }
-  return { ...show, beats: [...keep].sort((a, b) => a - b).map((i) => B[i]), overlays: [], match: { ...show.match, ev: null } };
-}
-const span = (m) => { const r = replayOf(m); return { t0: Math.min(r.live?.[0] ?? m.t0 ?? m.tk - 3, r.slow?.[0] ?? Infinity, m.t0 ?? Infinity) - 0.6, t1: Math.max(r.live?.[1] ?? m.t1 ?? m.tk + 1, r.slow?.[1] ?? 0, m.t1 ?? 0) + 0.6 }; };
 // the library's own copy of a game: without its plays
 const lean = (rec) => { const { ev, ...m } = rec.match || {}; void ev; return m; };
 
