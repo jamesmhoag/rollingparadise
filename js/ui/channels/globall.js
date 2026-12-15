@@ -11,6 +11,7 @@ import { RIG, drawSport, gaitRun } from '../sportbody.js';
 import { stinger, stingerAt, replayEdges, logo, lockupSize } from '../station.js';
 import { stopPlan, shotIn } from '../cutaway.js';
 import { poseOf as trackPose, DIVE, variant } from '../animstate.js';
+import { minBlend } from '../animcheck.js';
 import { mannerOf, styled, tire, tiredAt, keep } from '../variety.js';
 import { runPose, runPoseM, runner, cycleLen, cycleM, FOOT, PX_M } from '../runcycle.js';
 import { strideTo, reach as reachTo, eyesOn } from '../fit.js';
@@ -188,6 +189,10 @@ const REF = { skin: H, sleeve: K, suit: K, thigh: K, legs: K, shoes: K };
 // look, with its animal's head. o: { plane: 'front' or 'back' for a pose drawn square to the camera; as: how the head
 // sits (packing.js headFor); big: the head's size; pat, accent: the kit's pattern; build; shadow; floor }. The kit's
 // pattern is on the shirt itself, so it turns and folds with the body. → where the joints came out (pix.js's eleven)
+// AN-42 nobody is ever still: the breath and the drift of weight.js's moving hold under every pose the close-ups draw,
+// the body above the hips only (the legs are the pose's: a planted foot stays where it is), each animal on its own phase
+const aliveOf = (animal, sec, as = '') => ({ breath: sec + ((ANIMALS.indexOf(animal) + 1) * 1.37 + String(as).length * 0.61), run: true, m: 0.45 });
+export { aliveOf };
 function actor(scr, pose, x, y, dir, z, look, animal, sec, o = {}) {
   const build = BUILDS[o.build] || BUILDS.globall, sk = rig(pose, o.plane || 'side', build);
   // (side on, the head is its drawing, in profile; square to the camera it is in the round, face or back of the head to
@@ -195,7 +200,7 @@ function actor(scr, pose, x, y, dir, z, look, animal, sec, o = {}) {
   const round = o.plane === 'front' || o.plane === 'back' || Math.abs(o.turn || 0) > 0.25, heads = round ? { head3: head3(animal, { turn: Math.sin(sec * 1.3 + x) * 0.5, size: roundSize(animal) }) } : { head: (J) => headFor(animal, J, dir, o.as || 'stand', sec, headScale(z, animal)) }; // (one size against the body at every zoom, either way it faces: AN-10, AN-11)
   // (the sport rig, sportbody.js: the same pose on the anatomical body, its animal's head in the round at every angle)
   const draw = RIG.on ? drawSport : athlete, hd = RIG.on ? { head3: head3(animal, { turn: round ? Math.sin(sec * 1.3 + x) * 0.5 : 0, size: roundSize(animal) }), head3size: roundSize(animal) } : heads;
-  const at = { x: Math.round(x), y: Math.round(y), z, dir, plane: o.plane, pitch: o.pitch, build, sk, pat: o.pat, accent: o.accent, print: o.print, prop: o.prop, ...hd }; // (prop: a ball held, drawn with the hands; pitch: the camera looking down on them, so what is further off stands higher)
+  const at = { x: Math.round(x), y: Math.round(y), z, dir, plane: o.plane, pitch: o.pitch, build, sk, pat: o.pat, accent: o.accent, print: o.print, prop: o.prop, ...hd, wt: RIG.on ? o.wt ?? aliveOf(animal, sec, o.as) : undefined }; // (AN-42 a moving hold under every pose: weight.js §9) // (prop: a ball held, drawn with the hands; pitch: the camera looking down on them, so what is further off stands higher)
   const j = draw(scr, pose, look, { ...at, dry: true });
   if (o.draw === false) return j; // (only where the pose puts its joints)
   if (o.shadow !== false) { const fx0 = Math.min(j[FB][0], j[FF][0], j[HIP][0]), fx1 = Math.max(j[FB][0], j[FF][0], j[HIP][0]); const lx = LIGHT.side * LIGHT.len * 9 * z * Math.abs(LIGHT.sx); scr.toneEllipse(Math.round((fx0 + fx1) / 2 + 2 + lx * 0.5), Math.min(SH - 2, (o.floor ?? Math.round(y)) + 1), Math.round((fx1 - fx0) / 2 + 2.2 * z + Math.abs(lx) * 0.5), Math.max(1, Math.round(z * 0.6)), 1); } // (their shadow on the grass: ST-3 drawn out the way the sun throws it)
@@ -206,7 +211,7 @@ function big(scr, key, x, y, dir, z, look, animal, sec, o = {}) {
   seen(scr, 'actor', x, y - z * 9); // (the review's target: a player close up, A-2)
   return actor(scr, o.pose || F[key], x, y, dir, z, look, animal, sec, { ...o, plane: o.view, as: HEAD_AS[key] || key, shadow: false });
 }
-const bob = (key, sec, ph, amp = 1) => { const j = F[key].map((p) => p.slice()); for (const i of [HB, HF]) j[i][1] += Math.round(wave(sec, 6, ph) * amp); return j; };
+const bob = (key, sec, ph, amp = 1) => { const j = F[key].map((p) => p.slice()); for (const i of [HB, HF]) j[i][1] += wave(sec, 6, ph) * amp; return j; }; // (not rounded: a joint moved by whole units jumps, AN-41)
 
 // ---------- the match's people: kits, names, heads ----------
 // who: { clubs: [two club indexes], records, forms }. The away club changes into the other tone if both play in the same.
@@ -943,7 +948,10 @@ F.throwOver = pose('5,-16 4,-13 0,-9 6,-12 9,-9 6,-11 9,-8 3,-5 4,0 -3,-5 -6,-1'
 F.thighTrap = pose('0,-19 0,-16 0,-9 -3,-13 -5,-11 3,-13 5,-12 4,-9 4,-5 -1,-5 -1,0');
 F.chestTrap = pose('-2,-19 -1,-16 0,-9 -4,-14 -7,-13 2,-14 5,-14 1,-5 1,0 -1,-5 -2,0');
 F.tackle = pose('-7,-6 -5,-5 0,-3 -5,-3 -6,0 -3,-7 -1,-9 3,-4 1,0 5,-1 10,-1');
-export const verbPose = (key, sec, n) => (key === 'run1' || key === 'run2' ? F[HL_RUN[Math.floor(sec * 15 + n * 3.4) % 8]] : key === 'stand' ? (Math.floor(sec * 2 + n * 0.6) % 2 ? F.ready2 : F.stand)
+// (one frame rate for everything, AN-40: the stride's drawings mixed one into the next every frame of 24, and the stand
+// swung through the poses between, never flipped)
+const HL_FLOW = (rate) => flow(HL_RUN, rate), STAND_SWING = (q) => swing('stand', 'ready2', 2)(q);
+export const verbPose = (key, sec, n) => (key === 'run1' || key === 'run2' ? HL_FLOW(15)(sec + (n * 3.4) / 15) : key === 'stand' ? STAND_SWING(sec + n * 0.3)
   : F[{ kick: 'strike', jump: 'leap', slide: 'tackle', stumble: 'land', lunge: 'tap', poke: 'tap', low: 'crouch', dive: 'dive', point: 'whistle', up: 'fists', set: 'ready', trap: 'step1' }[key]] || F.stand);
 // opt (BC-31, the cameras on the live game): cam, a camera of its own in place of the highlight's; poses, a Map of
 // player (team × 11 + i) to { pose, x, z, heading, up } where a close-up has him doing something of his own; ref, the
@@ -975,7 +983,7 @@ function fieldCam(scr, b, k, sec, sd, ctx, shot, opt = {}) {
   }
   if (opt.ref) { const r = opt.ref, s = onScreen(c, [r.x, 0, r.z]); if (s) list.add(s[2], () => stood(scr, c, r.x, r.z, r.heading, UNIT, r.pose, REF, { animal: sd.ref, lookAt: r.lookAt })); }
   else if (opt.ref !== false && !opt.cam) { const x = bw[0] + (b.ball && b.ball[2] > b.ball[0] ? -7 : 7), z = clamp(bp[1] + 0.18, 0.05, 0.95) * PW, s = onScreen(c, [x, 0, z]); // (the referee, as on the stadium camera)
-    if (s) list.add(s[2], () => stood(scr, c, x, z, [bw[0] - x, bw[1] - z], UNIT, b.ref === 'whistle' || b.ref === 'point' ? F.whistle : F[HL_RUN[Math.floor(sec * 13) % 8]], REF, { animal: sd.ref })); }
+    if (s) list.add(s[2], () => stood(scr, c, x, z, [bw[0] - x, bw[1] - z], UNIT, b.ref === 'whistle' || b.ref === 'point' ? F.whistle : HL_FLOW(13)(sec), REF, { animal: sd.ref })); }
   edges(scr, c, list, bw, sec, sd);
   officials(scr, c, list, b, k, sec, ctx, !!opt.ref || opt.ref === false, opt.liner);
   const bl = opt.ball || [bw[0], bp[2] * 0.44 + 0.12, bw[1]]; if (bl !== 'none') list.ball(bl, 0.17, (x, y, r) => ball(scr, x, y, r)); list.flush();
@@ -1266,11 +1274,12 @@ const asPose = (p) => (typeof p === 'string' ? F[p] || F.stand : p);
 // poses between, in place of flipping from one drawing to the other
 // (AN-0 never a flip between two drawings: each way across is eased, carries a touch past the pose it goes to and
 // settles back (AN-6), and each beat of it goes its own distance (AN-7: 85 … 100%), so it never holds at either end)
-export const swing = (b, a, rate) => (q) => {
+// (AN-43 never faster than a body can make it: the beat no quicker than every joint can get across, at its speed limit)
+export const swing = (b, a, rate0) => { const need = minBlend(asPose(b), asPose(a)) * 1.35, rate = need > 0 ? Math.min(rate0, 1 / need) : rate0; return (q) => {
   const c = q * rate, n = Math.floor(c / 2), x = ((c % 2) + 2) % 2, amp = 0.85 + 0.15 * hash(n * 7 + 3), lo = 0.08 * hash(n * 11 + 5);
   const go = (u) => { const v = Math.max(0, Math.min(1, u)); const e = v * v * (3 - 2 * v); return e + 0.14 * Math.sin(Math.PI * Math.min(1, v * 1.25)) * (v > 0.6 ? 1 : v / 0.6); };
-  const w = x < 1 ? lo + (amp - lo) * go(x / 0.85) : amp - (amp - lo) * go((x - 1) / 0.85), A = asPose(b), B = asPose(a), k = Math.max(-0.1, Math.min(1.1, w));
-  return stepped(A, B, mix(A, B, k), Math.max(0, Math.min(1, k))); }; // (a foot that is somewhere else in the other pose is stepped there)
+  const w = x < 1 ? lo + (amp - lo) * go(x) : amp - (amp - lo) * go(x - 1) /* (AN-41 the whole beat moving: it turns at an instant, never held a few frames at the end) */, A = asPose(b), B = asPose(a), k = Math.max(-0.1, Math.min(1.1, w));
+  return stepped(A, B, mix(A, B, k), Math.max(0, Math.min(1, k))); }; }; // (a foot that is somewhere else in the other pose is stepped there)
 // a run of frames at `rate` a second, each mixed into the next (in place of cycle(), which steps from one to the next)
 export const flow = (frames, rate) => (s) => { const f = s * rate, i = Math.floor(f), n = frames.length, at = (k) => asPose(frames[((k % n) + n) % n]); return mix(at(i), at(i + 1), f - i); };
 // the arms-back sprint (the celebration, a cartoon's run): the same stride under it, the trunk leant right over and both
@@ -1999,7 +2008,7 @@ function pensView(scr, b, k, sec, sd) {
   // the grass, or, his save, up with his fists
   const kl = keeperLook(sd.tone[gt]), ka = playerOf(sd, gt, 0).animal, dived = strike && fly > 0.2, d = dx < 80 ? -1 : 1, down = clamp((after - 0.15) / 0.25, 0, 1);
   if (!dived) big(scr, 'ready', 80, 92, 1, 1.9, kl, ka, sec, { view: 'front', pose: bob('ready', sec, 0, 1) });
-  else if (after > 0.9) big(scr, saved ? 'fists' : 'sat', saved ? 80 + d * 18 : 80 + d * 20, saved ? 92 : 93, saved ? 1 : d, 1.9, kl, ka, sec, saved ? { view: 'front' } : { pose: Math.floor(sec * 4) % 2 ? F.satSlap : F.sat });
+  else if (after > 0.9) big(scr, saved ? 'fists' : 'sat', saved ? 80 + d * 18 : 80 + d * 20, saved ? 92 : 93, saved ? 1 : d, 1.9, kl, ka, sec, saved ? { view: 'front' } : { pose: swing('sat', 'satSlap', 4)(sec) });
   else if (e.dive === 'high') big(scr, after > 0.25 ? 'land' : 'fists', 80, 88 + Math.round(down * 4), 1, 1.9, kl, ka, sec, { view: 'front' });
   else if (e.dive === 'legs') big(scr, 'crouch', 80, 92, 1, 1.9, kl, ka, sec, { view: 'front' });
   else { const y0 = Math.max(60, dy + 6); big(scr, after > 0.4 ? 'sprawl' : 'dive', Math.round(80 + d * 18), Math.round(y0 + (94 - y0) * down), d, 1.9, kl, ka, sec); }
@@ -2015,7 +2024,7 @@ function pensView(scr, b, k, sec, sd) {
   // his arms up and away, or his hands to his head
   const kp = playerOf(sd, kt, e.who), look = lookOf(sd, kt, e.who), kx = Math.round(strike ? 76 + Math.min(1, Math.max(0, tt - 1.7) / 0.3) * 3 : 54 + Math.min(1, s / 1.6) * 22), ky = 140;
   const knows = tt > 1.95 + (goal ? 0 : 0.2), opts = { pat: e.who ? sd.pat[kt] : null, accent: sd.accent[kt] };
-  if (knows && goal) big(scr, 'stand', kx - d * Math.round(Math.min(1, (tt - 1.95) / 0.9) * 62), ky - 4, 1, 3, look, kp.animal, sec, { ...opts, view: 'front', pose: Math.floor(sec * 4) % 2 ? F.roar1 : F.roar2 }); // (away from where the goalkeeper went, roaring)
+  if (knows && goal) big(scr, 'stand', kx - d * Math.round(Math.min(1, (tt - 1.95) / 0.9) * 62), ky - 4, 1, 3, look, kp.animal, sec, { ...opts, view: 'front', pose: swing('roar2', 'roar1', 4)(sec) }); // (away from where the goalkeeper went, roaring)
   else if (knows) big(scr, 'stand', kx, ky, 1, 3, look, kp.animal, sec, { ...opts, view: 'back', pose: F.head });
   else big(scr, 'stand', kx, ky, 1, 3, look, kp.animal, sec, { ...opts, view: 'back', pose: tt < 1.5 ? F[RUN(sec)] : tt < 1.7 ? mix(F.step2, F.backswing, clamp((tt - 1.5) / 0.12, 0, 1)) : tt < 1.78 ? F.contact : tt < 1.88 ? F.through : F.follow });
 }

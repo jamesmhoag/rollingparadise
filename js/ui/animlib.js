@@ -19,7 +19,7 @@ import { bodyOf as rigBody } from './body.js';
 import { head3, GEAR } from './heads3d.js';
 import { camera, outline } from './pix3d.js';
 import { ANIMALS } from '../content/packers.js';
-import { F as GF, cycle, swing, BACKPEDAL, gaitPose, runAlong, armsBack, upper, fromRest, runTo, HEADWALK } from './channels/globall.js';
+import { F as GF, flow, swing, BACKPEDAL, runAlong, fromRest, runTo, HEADWALK, aliveOf } from './channels/globall.js';
 import { poseOf as trackPose, DIVE, WINDUPS } from './animstate.js';
 import * as KB from './kbmoves.js';
 import * as GM from './gridmoves.js';
@@ -33,6 +33,8 @@ import { KIND_IDS } from '../content/beasts.js';
 import { SILKS } from '../content/jockeys.js';
 import { miniPose, drawMini } from './kbmini.js';
 import { stepRate, PX_M } from './runcycle.js';
+import { joints as qaJoints, minBlend, pathBlend, paceRatio } from './animqa.js';
+import { pairJoints } from './channels/packing.js';
 
 export const FPS = 24; // (the picture's frames a second, ui/tv.js: every animation is sampled at it)
 export const SCR_W = 160, SCR_H = 120, GROUND_Y = 104; // (the viewer's picture: the TV's own size)
@@ -68,20 +70,20 @@ function build() {
 function closeUps(add) {
   const sport = 'Close-ups (Globall, Kickball)', src = 'js/ui/channels/globall.js';
   const one = (pose, o = {}) => [figItem(pose, o)];
-  // the strides in eight drawings, stepped at their rate
-  const STRIDES = [['r', 'Run stride', 15, true, 'The highlights\' runners (verbPose), eight drawings at 15 a second.'], ['n', 'Arms-back sprint', 18, false, 'The cartoon sprint\'s drawings (SPRINT_FRAMES). On air the sprint is now the rig\'s gait with the arms swept back.'],
+  // the strides in eight drawings, each mixed into the next at every frame (AN-40)
+  const STRIDES = [['r', 'Run stride', 15, true, 'The highlights\' runners (verbPose), eight drawings, 15 a second, each mixed into the next every frame.'], ['n', 'Arms-back sprint', 18, false, 'The cartoon sprint\'s drawings (SPRINT_FRAMES). On air the sprint is now the rig\'s gait with the arms swept back.'],
     ['w', 'Walk stride', 10, false, 'Drawn, not on air: the walk is now the rig\'s gait.'], ['j', 'Jog stride', 12, false, 'Drawn, not on air: the jog is now the rig\'s gait.'], ['p', 'Sprint stride', 18, false, 'Drawn, not on air: the sprint is now the rig\'s gait.'],
     ['b', 'Backpedal', 10, true, 'BACKPEDAL: the eight drawings at 10 a second, each mixed into the next.']];
   for (const [k, name, rate, onAir, note] of STRIDES) {
-    const frames = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `${k}${n}`), f = k === 'b' ? BACKPEDAL : ((c) => (t) => GF[c(t)])(cycle(frames, rate));
-    add({ id: `cu/stride/${k}`, sport, group: 'Strides (8 drawings)', name, secs: 8 / rate, rate: k === 'b' ? null : rate, onAir, family: 'fig', note, src,
-      at: (t) => one(f(t)), idAt: (t) => (k === 'b' ? `${frames[Math.floor(t * 10) % 8]}→${frames[(Math.floor(t * 10) + 1) % 8]}` : frames[Math.floor(wrap(t * rate, 8))]) });
+    const frames = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `${k}${n}`), f = k === 'b' ? BACKPEDAL : flow(frames, rate); // (AN-40: the drawings mixed one into the next every frame of 24, as the game now plays them)
+    add({ id: `cu/stride/${k}`, sport, group: 'Strides (8 drawings)', name, secs: 8 / rate, seamless: true, onAir, family: 'fig', note, src,
+      at: (t) => one(f(t)), idAt: (t) => { const c = wrap(t * rate, 8), i = Math.floor(c); return `${frames[i]}→${frames[(i + 1) % 8]} ${Math.round((c - i) * 100)}%`; } });
   }
   // the runs by speed: the rig's gaits (walk, jog, run, sprint), each foot held on its spot of the ground
   const GAITS = [['walk', 1.3], ['jog', 3.5], ['run', 5], ['sprint', 9]];
   for (const [g, ms] of GAITS) {
     const v = ms * PX_M, stride = 2 / stepRate(ms), warm = stride * 4, run = runAlong((t) => v * t);
-    add({ id: `cu/gait/${g}`, sport, group: 'Runs on the rig (by speed)', name: `${g[0].toUpperCase()}${g.slice(1)} at ${ms} m/s`, secs: stride, family: 'fig', note: `One stride (${round2(stride)} s, ${Math.round(stepRate(ms) * 60)} steps a minute). Every run on air is these four mixed by the speed the play gives (runAlong → gaitRun).`, src: 'js/ui/sportbody.js gaitRun, js/ui/gaits.js',
+    add({ id: `cu/gait/${g}`, sport, group: 'Runs on the rig (by speed)', name: `${g[0].toUpperCase()}${g.slice(1)} at ${ms} m/s`, secs: stride, seamless: true, family: 'fig', note: `One stride (${round2(stride)} s, ${Math.round(stepRate(ms) * 60)} steps a minute). Every run on air is these four mixed by the speed the play gives (runAlong → gaitRun).`, src: 'js/ui/sportbody.js gaitRun, js/ui/gaits.js',
       at: (t) => one(run(warm + wrap(t, stride))), idAt: (t) => `stride ${Math.round((wrap(t, stride) / stride) * 100)}%` });
   }
   { const v = 9 * PX_M, stride = 2 / stepRate(9), run = runAlong((t) => v * t, { back: true });
@@ -206,7 +208,7 @@ function packing(add) {
     const secs = acc + 0.8;
     add({ id: `pk/chain/${h}`, sport, group: 'Holds: the whole move', name: `${h}: ${chain.join(' → ')}`, kind: 'move', secs, figures: 2, family: 'pair', note: `The hold going on as a bout plays it: each change ${chain.length - 1 > 1 ? 'in its own time' : ''} through the in-betweens (bridgedPair), stepped a 24th at a time along an eased curve (AN-2), then held ${DWELL} s.`, src: `${src} packers() chain`,
       at: (t) => { let i = 0; while (i < starts.length && t >= starts[i]) i++; if (i === 0) return [pairItem(states[0])]; const d = dur[i - 1] - DWELL, u = packStepped(clamp((t - starts[i - 1]) / d, 0, 1), d), A = states[i - 1], Bs = states[i];
-        if (u >= 1) return [pairItem(Bs)]; const T = bridgedPair(A, Bs, u, 3); return [pairItem({ ...T, wig: u < 0.5 ? A.wig : Bs.wig, front: Bs.front, wrap: Bs.wrap })]; },
+        if (u >= 1) return [pairItem(Bs)]; const T = bridgedPair(A, Bs, u, 3); return [pairItem({ ...T, wig: Bs.wig, wigFrom: [A.wig, u], front: Bs.front, wrap: Bs.wrap })]; },
       idAt: (t) => { let i = 0; while (i < starts.length && t >= starts[i]) i++; return i === 0 ? chain[0] : t < starts[i - 1] + dur[i - 1] - DWELL ? `${chain[i - 1]} → ${chain[i]}` : chain[i]; } });
   }
   // each idle (the packers' moving holds), on the figure it plays on
@@ -262,10 +264,20 @@ function minis(add) {
   const sport = 'Kickball high camera', src = 'js/ui/kbmini.js';
   const KEYS = ['stand', 'hips', 'fold', 'knees', 'ready', 'watch', 'low', 'up', 'chest', 'tuck', 'show', 'gather', 'cock', 'release', 'through', 'stretch', 'tag', 'dive', 'chestDown', 'hook', 'flat', 'getup', 'kickBack', 'kickHit', 'kickThru', 'arms', 'clap', 'pump', 'head', 'slump', 'lookUp', 'roll', 'jump', 'point', 'reach', 'lunge', 'slide', 'stab', 'grab'];
   for (const key of KEYS) add({ id: `mini/${key}`, sport, group: 'Doings', name: key, secs: 2, family: 'mini', note: 'miniPose: the doing at its moment, with the breath and weight under it (about ten pixels tall on air).', src: `${src} miniPose`, at: (t) => [{ m: { key, s: t, t, seed: 3 } }], idAt: () => key });
-  for (const ms of [1.3, 3.5, 6, 9]) { const stride = 2 / stepRate(ms); add({ id: `mini/run/${ms}`, sport, group: 'Runs', name: `Run at ${ms} m/s`, secs: stride, family: 'mini', note: 'The run from reference by the ground covered, the arms wider than life.', src: `${src} miniPose`, at: (t) => [{ m: { key: 'run', s: t, t, seed: 3, ms, ph: wrap(t / stride, 1) } }], idAt: (t) => `stride ${Math.round(wrap(t / stride, 1) * 100)}%` }); }
+  for (const ms of [1.3, 3.5, 6, 9]) { const stride = 2 / stepRate(ms); add({ id: `mini/run/${ms}`, sport, group: 'Runs', name: `Run at ${ms} m/s`, secs: stride, seamless: true, family: 'mini', note: 'The run from reference by the ground covered, the arms wider than life.', src: `${src} miniPose`, at: (t) => [{ m: { key: 'run', s: t, t, seed: 3, ms, ph: wrap(t / stride, 1) } }], idAt: (t) => `stride ${Math.round(wrap(t / stride, 1) * 100)}%` }); }
 }
 
 // ---------- drawing a cast ----------
+// the weight the game puts under a figure as it draws it (weight.js): Grid Iron's every man, his heft and his moving
+// hold; the close-ups' moving hold (AN-42, channels/globall.js aliveOf)
+const wtOf = (e, build, t, n) => (build === 'gridiron' ? { m: 0.5, breath: t + n * 1.37, run: e.id.includes('/run/') } : aliveOf(ANIMALS[2 + n], t, e.id));
+// the figures' joints as drawn, not rounded to the pixel, in pose units (y up negative, the ground at 0): what the
+// animation checks judge (animqa.js), the moving hold and the rig's own mixing in them
+const QA_Z = 8, QA_SCR = { w: 1, h: 1, note: () => false };
+export function castJoints(e, cast, t) {
+  return cast.map((it, n) => { const build = it.build || 'globall', P = drawSport(QA_SCR, it.pose, LOOKS[0], { x: 0, y: 0, z: QA_Z, dir: 1, build: BUILDS[build], dry: true, exact: true, wt: wtOf(e, build, t, n) });
+    return P.map(([x, y]) => [(x / QA_Z) * it.dir + it.dx, y / QA_Z - (it.lift || 0)]); });
+}
 // view: { builds: [key …] (the bodies to show a 'fig' animation on, side by side: null keeps each one's own),
 // animal, yaw (0 side on), zoom (× the game's size), follow (the camera on the body), ground, ghost }
 const GAME_Z = { fig: 3.1, pair: 1.8, hoop: 10.5, mini: 0.5 }; // (pixels a unit as the close-ups, the mat, the court, the high camera draw them)
@@ -284,7 +296,7 @@ export function drawCast(scr, e, cast, t, view = {}) {
     for (const [n, it] of cast.entries()) {
       const build = bk || it.build || 'globall', B = BUILDS[build], animal = view.animal || ANIMALS[2], gear = build === 'gridiron' ? GEAR.helmet(n ? K : S, W) : null;
       const x = Math.round(cx + shift + it.dx * z);
-      out.push(drawSport(scr, it.pose, LOOKS[it.look ?? n % LOOKS.length], { x, y: gy - Math.round((it.lift || 0) * z), z, dir: it.dir, yaw: view.yaw ? view.yaw * it.dir : undefined, build: B, head3: head3(n ? ANIMALS[(ANIMALS.indexOf(animal) + 5) % ANIMALS.length] : animal, { size: roundSize(animal), gear }), prop: it.prop }));
+      out.push(drawSport(scr, it.pose, LOOKS[it.look ?? n % LOOKS.length], { x, y: gy - Math.round((it.lift || 0) * z), z, dir: it.dir, yaw: view.yaw ? view.yaw * it.dir : undefined, build: B, head3: head3(n ? ANIMALS[(ANIMALS.indexOf(animal) + 5) % ANIMALS.length] : animal, { size: roundSize(animal), gear }), prop: it.prop, wt: wtOf(e, build, t, n) }));
     }
   });
   return { shift: follow ? -hip0 * z : 0, z };
@@ -321,26 +333,64 @@ export const BLENDS = {
   steed: { how: 'The race changes gait at a frame; the stride\'s phase carries on through it.', secs: 0 },
 };
 // a sensible blend time for A → B (AN-2: the further the body goes, the longer)
-export function blendSecs(a, b) {
+function gameBlend(a, b) {
   if (a.family === 'pair') { const A = a.at(0)[0].P, B = b.at(0)[0].P; try { return round2(0.45 + 0.32 * bridgesIn(A, B)); } catch { return 0.45; } }
   if (a.family !== 'fig') return BLENDS[a.family]?.secs ?? 0.2;
   const p = a.at(a.secs)[0].pose, q = b.at(0)[0].pose; let d = 0; for (let i = 0; i < 11; i++) d += Math.hypot(p[i][0] - q[i][0], p[i][1] - q[i][1]); d /= 11;
   return d < 1.5 ? 0.12 : d < 4 ? 0.25 : 0.4;
 }
+// AN-43 the shortest a blend from a's end into b's start (and back) can take with every joint within a body's speed:
+// on the joints as drawn, along the way the blend really goes (Packing's through its in-betweens)
+function needBlend(a, b) {
+  const endOf = (e) => (e.kind === 'still' ? 0 : e.secs - 1e-6);
+  const one = (x, y) => {
+    if (x.family === 'pair') { const A = x.at(endOf(x))[0].P, B = y.at(0)[0].P, path = [];
+      for (let i = 0; i <= 24; i++) { const u = i / 24, T = A.single ? null : bridgedPair(A, B, u, 7), P = A.single ? { ...B, j: [mix(A.j[0], B.j[0], u)] } : { ...T, wig: null }; path.push(pairJoints(P, 0).map((J) => J.map(([px, py]) => [px / PACK_Z, py / PACK_Z]))); }
+      return Math.max(...path[0].map((_, k) => pathBlend(path.map((f) => f[k])))); }
+    const ja = qaJoints(x, x.at(endOf(x)), endOf(x)), jb = qaJoints(y, y.at(0), 0); if (!ja || !jb) return 0;
+    return Math.max(0, ...ja.slice(0, jb.length).map((f, k) => minBlend(f.p, jb[k].p, f.m, -1.6)));
+  };
+  try { return round2(Math.max(one(a, b), one(b, a))); } catch { return 0; }
+}
+// the blend's time: the game's own (AN-2, by how far the body goes), never shorter than a body needs (AN-43)
+export function blendInfo(a, b) { const game = gameBlend(a, b), need = needBlend(a, b); return { game, need, secs: round2(Math.max(game, need)), fixed: a.family === 'mini' || a.family === 'steed' }; }
+export const blendSecs = (a, b) => blendInfo(a, b).secs;
 // the timeline of a transition: A for nA passes, into B, B for nB passes, (back: into A again). → { total, segs, at(t), idAt(t) }
+// AN-43 a blend timed so that nothing in it goes faster than a body can: tried at the time asked for, measured on the
+// joints as drawn through the frames it covers, and lengthened by as much as the fastest joint overshot its limit, until
+// none does (or no faster than the two animations themselves already go)
 export function transition(a, b, o = {}) {
-  const nA = o.nA ?? 2, nB = o.nB ?? 2, bl = o.blend ?? blendSecs(a, b), back = !!o.back, passA = a.kind === 'still' ? 0.75 : a.secs, passB = b.kind === 'still' ? 0.75 : b.secs;
+  const info = blendInfo(a, b), base = info.fixed ? info.game : Math.max(o.blend ?? info.secs, info.need);
+  let tr = makeTransition(a, b, o, base);
+  if (info.fixed || a.family === 'steed') return tr;
+  const own = Math.max(1, ownRatio(a, Math.max(0, a.secs - 0.3), a.secs), ownRatio(b, 0, Math.min(b.secs, base + 0.3)));
+  for (let k = 0; k < 4; k++) {
+    const f0 = Math.round(tr.segs[1].t * FPS), f1 = Math.min(tr.frames - 1, f0 + Math.ceil(tr.blend * FPS) + 1), r = paceRatio({ ...a, at: tr.at }, f0, f1);
+    if (r <= own * 1.02) break;
+    tr = makeTransition(a, b, o, round2(tr.blend * Math.min(3, (r / own) * 1.1)));
+  }
+  return tr;
+}
+const ownRatio = (e, t0, t1) => (e.kind === 'still' ? 0 : paceRatio(e, Math.floor(t0 * FPS), Math.max(Math.floor(t0 * FPS) + 1, Math.floor(t1 * FPS))));
+function makeTransition(a, b, o, bl0) {
+  const nA = o.nA ?? 2, nB = o.nB ?? 2, bl = bl0, back = !!o.back, passA = a.kind === 'still' ? 0.75 : a.secs, passB = b.kind === 'still' ? 0.75 : b.secs;
   const tB = passA * nA, tA2 = tB + passB * nB, total = back ? tA2 + passA * nA : tA2;
   const segs = [{ t: 0, label: `${a.name}` }, { t: tB, label: `into ${b.name} (${bl} s)` }, ...(back ? [{ t: tA2, label: `back into ${a.name}` }] : [])];
-  const castA = (t) => a.at(a.kind === 'still' ? 0 : wrap(t, a.secs)), castB = (t) => b.at(b.kind === 'still' ? 0 : wrap(t, b.secs));
+  // (AN-1 from where the body is: at the moment it hands over, A is at the end of its pass, not back at its start; and B
+  // set down where A has got to, not back where it began (a move that travels up the strip blends on from there))
+  const endA = a.kind === 'still' ? 0 : a.secs - 1e-6, endB = b.kind === 'still' ? 0 : b.secs - 1e-6;
+  const pass = (e, t, end, n) => (e.kind === 'still' ? 0 : t >= e.secs * n - 1e-9 ? end : wrap(t, e.secs));
+  const hipX = (c) => c[0].pose[HIP][0] * c[0].dir + c[0].dx, moved = (c, d) => (d ? c.map((it) => ({ ...it, pose: slid(it.pose, d * it.dir, it.build) })) : c);
+  const dB = a.family === 'fig' ? hipX(a.at(endA)) - hipX(b.at(0)) : 0, dA2 = a.family === 'fig' ? hipX(b.at(endB)) + dB - hipX(a.at(0)) : 0;
+  const castA = (t, d = 0) => moved(a.at(pass(a, t, endA, nA)), d), castB = (t) => moved(b.at(pass(b, t, endB, nB)), dB);
   let at;
   if (a.family === 'fig') {
     const n = Math.min(a.at(0).length, b.at(0).length);
-    const tracks = Array.from({ length: n }, (_, i) => [{ pose: (s) => castA(s)[i].pose, at: 0 }, { pose: (s) => castB(s - tB)[i].pose, at: tB, blend: bl, windup: o.windup ? { secs: 0.15, kind: o.windup } : undefined, settle: o.settle || undefined }, ...(back ? [{ pose: (s) => castA(s - tA2)[i].pose, at: tA2, blend: bl }] : [])]);
-    at = (t) => { const ca = castA(t), cb = castB(t - tB); return tracks.map((tr, i) => ({ ...(t < tB ? ca[i] : back && t >= tA2 ? ca[i] : cb[i]), pose: trackPose(tr, t, GF) })); };
+    const tracks = Array.from({ length: n }, (_, i) => [{ pose: (s) => castA(s)[i].pose, at: 0 }, { pose: (s) => castB(s - tB)[i].pose, at: tB, blend: bl, windup: o.windup ? { secs: 0.15, kind: o.windup } : undefined, settle: o.settle || undefined }, ...(back ? [{ pose: (s) => castA(s - tA2, dA2)[i].pose, at: tA2, blend: bl }] : [])]);
+    at = (t) => { const ca = t < tB ? castA(t) : castA(t - tA2, dA2), cb = castB(t - tB); return tracks.map((tr, i) => ({ ...(t < tB ? ca[i] : back && t >= tA2 ? ca[i] : cb[i]), pose: trackPose(tr, t, GF), build: a.at(0)[i].build ?? b.at(0)[i].build })); }; // (one body all through: A's)
   } else if (a.family === 'pair') {
-    const go = (A, B, t0, t) => { const u = packStepped(clamp((t - t0) / Math.max(0.01, bl), 0, 1), bl); if (u >= 1) return B; if (A.single) { const two = (X) => ({ ...X, j: [X.j[0], X.j[0]], dir: [X.dir[0], X.dir[0]], fig: [X.fig[0], X.fig[0]] }), T = bridgedPair(two(A), two(B), u, 7, [0]); return { single: true, j: [T.j[0]], dir: [T.dir[0]], fig: [T.fig[0]], turn: [T.turn[0]], wig: u < 0.5 ? A.wig : B.wig }; }
-      const T = bridgedPair(A, B, u, 7); return { ...T, wig: u < 0.5 ? A.wig : B.wig, front: B.front, wrap: B.wrap }; };
+    const go = (A, B, t0, t) => { const u = packStepped(clamp((t - t0) / Math.max(0.01, bl), 0, 1), bl); if (u >= 1) return B; if (A.single) { const two = (X) => ({ ...X, j: [X.j[0], X.j[0]], dir: [X.dir[0], X.dir[0]], fig: [X.fig[0], X.fig[0]] }), T = bridgedPair(two(A), two(B), u, 7, [0]); return { single: true, j: [T.j[0]], dir: [T.dir[0]], fig: [T.fig[0]], turn: [T.turn[0]], wig: B.wig, wigFrom: [A.wig || [null], u] }; }
+      const T = bridgedPair(A, B, u, 7); return { ...T, wig: B.wig, wigFrom: [A.wig || [null, null], u], front: B.front, wrap: B.wrap }; }; // (the idles eased one into the other with the bodies)
     const pa = (t) => castA(t)[0].P, pb = (t) => castB(t)[0].P;
     at = (t) => [pairItem(t < tB ? pa(t) : back && t >= tA2 ? go(pb(t - tB), pa(t - tA2), tA2, t) : go(pa(tB), pb(t - tB), tB, t))];
   } else if (a.family === 'hoop') {
@@ -351,6 +401,15 @@ export function transition(a, b, o = {}) {
   } else at = (t) => (t < tB || (back && t >= tA2) ? castA(t) : castB(t - tB)); // (steed: the gait changes at a frame; the phase carries on)
   const idAt = (t) => (t < tB ? `A ${a.idAt(wrap(t, a.secs))}` : t < tB + bl ? `blend ${Math.round(((t - tB) / Math.max(0.01, bl)) * 100)}% → B ${b.idAt(wrap(t - tB, b.secs))}` : back && t >= tA2 ? (t < tA2 + bl ? `blend back ${Math.round(((t - tA2) / bl) * 100)}% → A` : `A ${a.idAt(wrap(t - tA2, a.secs))}`) : `B ${b.idAt(wrap(t - tB, b.secs))}`);
   return { total, segs, at, idAt, blend: bl, frames: Math.round(total * FPS), family: a.family };
+}
+// a figure's pose slid along the ground by dx pose units, its own rig pose with it (and each side of a mix)
+function slid(p, dx, build = 'globall') {
+  if (!p || !dx) return p; const B = BUILDS[build] || BUILDS.globall, legS = B.legS ?? (B.thigh + B.shin + B.ankle) / 9.2;
+  const q = p.map(([x, y]) => [x + dx, y]); for (const k of ['free', 'pitch', 'touch']) if (p[k] !== undefined) q[k] = p[k];
+  if (p.hold) q.hold = p.hold.map((h) => (h == null ? h : h + dx));
+  if (p.rig) { const R = p.rig; q.rig = { ...R, root: { ...R.root, x: (R.root?.x ?? 0) + dx * legS }, downs: R.downs ? Object.fromEntries(Object.entries(R.downs).map(([k, h]) => [k, Array.isArray(h) ? [h[0] + dx * legS, ...h.slice(1)] : h])) : R.downs }; }
+  if (p.pair) q.pair = [slid(p.pair[0], dx, build), slid(p.pair[1], dx, build), p.pair[2]];
+  return q;
 }
 // what an animation can be run into: the same family, and for the figures the same number of people
 export function canBlend(a, b) {

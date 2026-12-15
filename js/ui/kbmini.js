@@ -15,6 +15,7 @@
 //   each their own way and pace;
 // - a throw as a throw: the gather, the arm back, let go, over and through; a catch reached for before it comes.
 import { runPoseM } from './runcycle.js';
+import { minBlend } from './animcheck.js';
 import { HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF, K } from './pix.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -213,7 +214,9 @@ export function miniPose(m) {
   // the doing, eased in from the one before over eight frames (the one before as it was at the change, carried on)
   const now = (k, s) => (loco(k) ? null : doing(k, s, m.t, o));
   let top = now(keyNow, m.s ?? 0);
-  if (m.prev && m.prev !== keyNow && (m.s ?? 0) < MINI_BLEND) { const was = now(m.prev, (m.ps ?? 0) + (m.s ?? 0)); if (was && top) top = mixP(was, top, ease((m.s ?? 0) / MINI_BLEND)); else if (was && !top) top = was; }
+  // (AN-43 over eight frames at least, longer when the body has further to go than it can go in eight: no joint faster
+  // than a body moves it, no elbow or knee folding faster than it can)
+  if (m.prev && m.prev !== keyNow) { const was = now(m.prev, (m.ps ?? 0) + (m.s ?? 0)), bl = was && top ? Math.max(MINI_BLEND, minBlend(was, top)) : MINI_BLEND; if ((m.s ?? 0) < bl) { if (was && top) top = mixP(was, top, ease((m.s ?? 0) / bl)); else if (was && !top) top = was; } }
   // the legs: the run by the ground covered (and the arms with it, wider than life), unless the doing holds them
   let Pz;
   if (moving) {
@@ -234,6 +237,10 @@ export function miniPose(m) {
   Pz = lean(crouch(Pz, dip), tip);
   let st = 1; if ((m.acc ?? 0) > 3 && (m.ms ?? 0) < 4) st = 1 + Math.min(0.12, (m.acc - 3) * 0.02); if (dip > 0.6) st = Math.min(st, 1 - dip * 0.03);
   Pz = squash(Pz, st);
+  // AN-42 never still: a breath and a hand's drift under every doing, each on its own rate (a held doing was the same
+  // frame over and over)
+  { const t = m.t ?? m.s ?? 0, sd = m.seed ?? 0, b = Math.sin(t * 1.9 + sd * 1.3), d = Math.sin(t * 2.3 + sd * 2.1), q = Pz.map((p) => p.slice());
+    for (const j of [HEAD, NECK]) q[j][1] += 0.22 * b; for (const j of [EB, EF]) q[j][1] += 0.12 * b; q[HB][0] += 0.2 * d; q[HF][0] -= 0.2 * Math.cos(t * 2.3 + sd * 2.1); /* (a quarter beat apart: one hand always moving) */ q[HB][1] += 0.1 * b; q[HF][1] += 0.1 * b; Pz = q; }
   // the leap's height
   const lift = m.key === 'grab' ? Math.sin(clamp(m.s / 0.45, 0, 1) * Math.PI) * 2.5 : m.key === 'jump' ? Math.sin(clamp((m.s - 0.08) / 0.45, 0, 1) * Math.PI) * (m.leap ?? 3.5) : 0;
   return { Pz, lift };

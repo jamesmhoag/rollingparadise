@@ -4,10 +4,12 @@
 // The list goes in the build screen's middle column (animList), the viewer in its editor (animViewer).
 import { h, btn } from './core.js';
 import { screen } from './pix.js';
-import { library, entryById, frameOf, transition, canBlend, blendSecs, BLENDS, FPS, SCR_W, SCR_H, BUILD_KEYS, ANIMALS } from './animlib.js';
+import { library, entryById, frameOf, transition, canBlend, blendInfo, BLENDS, FPS, SCR_W, SCR_H, BUILD_KEYS, ANIMALS, castJoints, GROUND_Y } from './animlib.js';
+import { judge, SPEED, TURN } from './animqa.js';
+import { HEAD, HIP, HB, HF, FB, FF } from './pix.js';
 
 // what the viewer is doing, kept across the build screen's redraws
-const V = { sport: null, id: null, t: 0, playing: true, speed: 1, loop: true, builds: [], animal: 'fox', yaw: 0, zoom: 1, follow: true, ground: true, film: true,
+const V = { sport: null, id: null, t: 0, playing: true, speed: 1, loop: true, builds: [], animal: 'fox', yaw: 0, zoom: 1, follow: true, ground: true, film: true, onion: false, arcs: false,
   tr: null, to: null, nA: 2, nB: 2, blend: null, windup: '', settle: 0, back: true };
 const SPEEDS = [[1, 'Game speed (1×)'], [0.5, '½×'], [0.25, '¼×'], [0.125, '⅛×'], [2, '2×']];
 const VIEWS = [[0, 'Side on'], [0.75, 'Three-quarter'], [Math.PI / 2, 'Front'], [-Math.PI / 2, 'Back']];
@@ -44,16 +46,45 @@ export function animViewer(id, redraw) {
   function paint() {
     const tr = T(), n = Math.max(1, tr.frames), i = frameNo(), t = i / FPS;
     drawAt(t, scr); scr.toImage(img); ctx.putImageData(img, 0, 0);
+    if (V.onion && n > 1) onion(i, n);
+    if (V.arcs) arcs(i, n);
+    const q = QA(); if (q) { flagLine.textContent = q.flagged.has(i) ? `⚑ frame ${i + 1}: ${flagsAt(q, i)}` : ''; }
     slider.max = n - 1; slider.value = i;
     const pass = e.kind === 'still' || V.tr ? null : Math.floor(V.t / e.secs) + 1;
     readout.textContent = `frame ${pad(i + 1, 3)} / ${n}   ${t.toFixed(3)} s${pass ? `   pass ${pass}` : ''}${e.rate ? `   drawing ${Math.floor(t * e.rate) % Math.max(1, Math.round(e.secs * e.rate)) + 1} of ${Math.round(e.secs * e.rate)}` : ''}`;
     idLine.textContent = `id: ${tr.idAt(t)}`;
     if (V.film) filmstrip(i, n);
   }
-  // a strip of the frames round the one shown, each a place to jump to
+  // ONION SKIN (spacing): the frames either side drawn faint over this one
+  function onion(i, n) { const g = document.createElement('canvas'); g.width = SW; g.height = SCR_H; const gx = g.getContext('2d'), im = gx.createImageData(SW, SCR_H);
+    ctx.save(); for (const [k, a] of [[i - 2, 0.15], [i - 1, 0.3], [i + 1, 0.3], [i + 2, 0.15]]) { if (k < 0 || k >= n) continue; drawAt(k / FPS, screen(SW, SCR_H)).toImage(im); gx.putImageData(im, 0, 0); ctx.globalAlpha = a; ctx.drawImage(g, 0, 0); } ctx.restore(); }
+  // ARCS: the head, the hands and the feet traced through the whole pass, the frame shown marked on each path
+  function arcs(i, n) {
+    if (e.family !== 'fig' || V.builds.length > 1) return; const tr = T(), z = 3.1 * V.zoom, at0 = tr.at(i / FPS), hip0 = at0[0].pose[HIP][0] * at0[0].dir + at0[0].dx, cx = SW / 2 - (V.follow !== false ? hip0 * z : 0);
+    const paths = [[HEAD, '#f6d36b'], [HB, '#7df3ff'], [HF, '#ff7ad9'], [FB, '#a6ff7d'], [FF, '#ffa65c']].map(([j, c]) => [j, c, []]);
+    for (let k = 0; k < n; k++) { const J = castJoints(e, tr.at(k / FPS), k / FPS)[0]; for (const pth of paths) pth[2].push([cx + J[pth[0]][0] * z, GROUND_Y + J[pth[0]][1] * z]); }
+    ctx.save(); ctx.lineWidth = 0.6; for (const [, c, pts] of paths) { ctx.strokeStyle = c; ctx.beginPath(); pts.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); ctx.fillStyle = c; for (const [x, y] of pts) ctx.fillRect(x - 0.3, y - 0.3, 0.6, 0.6); const [x, y] = pts[i]; ctx.fillRect(x - 1, y - 1, 2, 2); } ctx.restore();
+  }
+  // THE PRINCIPLES: the frames judged (animqa.js), worked out once for what is playing
+  let qa = null, qaKey = '';
+  const QA = () => { const key = `${e.id}|${V.tr ? `${V.to}|${V.tr.total}|${V.tr.blend}` : ''}`; if (key !== qaKey) { qaKey = key; qa = null; setTimeout(() => { if (qaKey !== key) return; const tr = V.tr; try { qa = tr ? judge(e, { at: tr.at, frames: tr.frames, loop: false, keys: tr.segs.slice(1).flatMap((g) => [Math.round(g.t * FPS), Math.round((g.t + tr.blend) * FPS)]) }) : judge(e); } catch (err) { qa = { error: err.message }; } principles(); paint(); }, 30); } return qa && !qa.error ? qa : null; };
+  const flagsAt = (q, i) => [...q.dups.filter((f) => f === i).map(() => 'held (the same as the frame before)'), ...q.fast.filter((x) => x.frame === i).map((x) => `${x.what} ${x.value} m/s (a body: ${x.limit})`), ...q.turns.filter((x) => x.frame === i).map((x) => `${x.what} folds ${x.value}°/s (a body: ${TURN})`), ...q.jitter.filter((x) => x.frame === i).map((x) => `${x.what} jitters`), ...q.corners.filter((x) => x.frame === i).map((x) => `${x.what} turns a corner`), ...(q.keyJumps || []).filter((x) => x.k === i).map(() => 'starts or stops dead')].join('; ');
+  const flagLine = h('div', { class: 'av-flag mono' }), prinEl = h('div', { class: 'av-prin' });
+  function principles() {
+    if (!qa) { prinEl.replaceChildren(h('p', { class: 'sub', text: 'Judging every frame…' })); return; }
+    if (qa.error) { prinEl.replaceChildren(h('p', { class: 'sub', text: `Could not judge it: ${qa.error}` })); return; }
+    const icon = { pass: '✓', seen: '✓', fail: '✗', none: '–', eye: '◉' }, nflag = qa.flagged.size;
+    prinEl.replaceChildren(h('span', { class: 'cap', text: 'The twelve principles' }),
+      h('p', { class: 'mono av-uniq', text: qa.unique == null ? 'Judged by eye.' : `${qa.unique} of ${qa.frames} frames their own${qa.dups.length ? ` · ${qa.dups.length} held` : ''} · ${nflag} frame${nflag === 1 ? '' : 's'} flagged` }),
+      ...qa.principles.map((p) => h('div', { class: `av-p ${p.status}` }, h('b', { text: `${icon[p.status]} ${p.n}. ${p.name}` }), h('span', { text: ` ${p.msg}` }))),
+      nflag ? h('div', { class: 'row' }, btn('Next flagged frame ▶', () => { const n = T().frames, i = frameNo(); for (let k = 1; k <= n; k++) { const f = (i + k) % n; if (qa.flagged.has(f)) { V.playing = false; play.textContent = '▶'; V.t = f / FPS; paint(); return; } } }, null, 'small')) : null,
+      h('p', { class: 'sub', text: `Limits: ${Object.entries(SPEED).map(([k, v]) => `${k} ${v}`).join(', ')} m/s (the hips against the ground, the rest against the hips); a knee or elbow ${TURN}°/s. ◉ by eye; – not in this one.` }));
+  }
+  principles();
+  // a strip of the frames round the one shown, each a place to jump to (a flagged frame outlined)
   function filmstrip(i, n) {
     const N = Math.min(n, 12), from = Math.max(0, Math.min(n - N, i - 5)), kids = [];
-    for (let k = from; k < from + N; k++) { const c = h('canvas', { class: `av-thumb ${k === i ? 'on' : ''}`, width: SW, height: SCR_H, onclick: () => { V.playing = false; V.t = k / FPS; paint(); } }), s = drawAt(k / FPS, screen(SW, SCR_H)), im = c.getContext('2d').createImageData(SW, SCR_H); s.toImage(im); c.getContext('2d').putImageData(im, 0, 0);
+    const q = QA(); for (let k = from; k < from + N; k++) { const c = h('canvas', { class: `av-thumb ${k === i ? 'on' : ''} ${q?.flagged.has(k) ? 'flag' : ''}`, title: q?.flagged.has(k) ? flagsAt(q, k) : null, width: SW, height: SCR_H, onclick: () => { V.playing = false; V.t = k / FPS; paint(); } }), s = drawAt(k / FPS, screen(SW, SCR_H)), im = c.getContext('2d').createImageData(SW, SCR_H); s.toImage(im); c.getContext('2d').putImageData(im, 0, 0);
       kids.push(h('div', { class: 'av-cell' }, c, h('small', { class: 'mono', text: `${k + 1} · ${String(T().idAt(k / FPS)).slice(0, 18)}` }))); }
     film.replaceChildren(...kids);
   }
@@ -70,11 +101,12 @@ export function animViewer(id, redraw) {
   const play = btn(V.playing ? '❚❚' : '▶', () => { V.playing = !V.playing; play.textContent = V.playing ? '❚❚' : '▶'; last = performance.now(); }, null, 'small go');
   const transport = h('div', { class: 'row av-transport' },
     btn('⏮', () => { V.playing = false; play.textContent = '▶'; V.t = 0; paint(); }, null, 'small'), btn('◀ frame', () => step(-1), null, 'small'), play, btn('frame ▶', () => step(1), null, 'small'), btn('⏭', () => { V.playing = false; play.textContent = '▶'; V.t = (T().frames - 1) / FPS; paint(); }, null, 'small'),
-    sel(V.speed, SPEEDS, (v) => { V.speed = Number(v); }), check('Loop', V.loop, (v) => { V.loop = v; }), check('Filmstrip', V.film, (v) => { V.film = v; if (!v) film.replaceChildren(); paint(); }));
+    sel(V.speed, SPEEDS, (v) => { V.speed = Number(v); }), check('Loop', V.loop, (v) => { V.loop = v; }), check('Filmstrip', V.film, (v) => { V.film = v; if (!v) film.replaceChildren(); paint(); }),
+    check('Onion skin', V.onion, (v) => { V.onion = v; paint(); }), e.family === 'fig' ? check('Arcs', V.arcs, (v) => { V.arcs = v; paint(); }) : null);
   // its speed in the game (its base state)
   const game = h('div', { class: 'av-game' },
     h('span', { class: 'cap', text: 'In the game' }),
-    h('p', { class: 'mono', text: e.kind === 'still' ? `A key pose: one frame. The moves blend between key poses at ${FPS} frames a second.` : `${FPS} frames a second (the TV's picture). One pass: ${e.secs.toFixed(3)} s = ${e.frames} frames${e.rate ? `; ${e.rate} drawings a second, ${Math.round(e.secs * e.rate)} drawings, each held ${(FPS / e.rate).toFixed(2)} frames` : ', every frame posed afresh'}. ${e.kind === 'loop' ? 'Loops while it lasts on air.' : 'Played once, timed by the play.'}` }),
+    h('p', { class: 'mono', text: e.kind === 'still' ? `A key pose: one frame. The moves blend between key poses at ${FPS} frames a second.` : `${FPS} frames a second, the one rate every animation plays at (the TV's picture), every frame posed afresh. One pass: ${e.secs.toFixed(3)} s = ${e.frames} frames. ${e.kind === 'loop' ? 'Loops while it lasts on air.' : 'Played once, timed by the play.'}` }),
     h('p', { class: 'sub', text: e.note || '' }), h('p', { class: 'sub mono', text: e.src || '' }), e.onAir ? null : h('p', { class: 'sub', text: 'Not on air now: kept in the code, drawn by nothing the broadcasts show.' }),
     btn('Back to the base state', () => { V.speed = 1; V.t = 0; V.tr = null; V.playing = e.kind !== 'still'; redraw(); }, null, 'small'));
   // what to show it on
@@ -87,7 +119,7 @@ export function animViewer(id, redraw) {
     check('Follow the body', V.follow, (v) => { V.follow = v; paint(); }), check('Ground marks', V.ground, (v) => { V.ground = v; paint(); }));
   return h('div', { class: 'av' },
     h('h2', { text: e.name }), h('p', { class: 'sub', text: `${e.sport} · ${e.group} · ${e.kind === 'still' ? 'key pose' : e.kind === 'move' ? 'move (played once)' : 'loop'}${e.figures > 1 || (e.family === 'pair' && !e.at(0)[0].P.single) ? ' · two bodies drawn as one' : ''}` }),
-    h('div', { class: 'av-stage' }, cvs, h('div', { class: 'av-side' }, readout, idLine, slider, transport, render, game)),
+    h('div', { class: 'av-stage' }, h('div', { class: 'av-left' }, cvs, prinEl), h('div', { class: 'av-side' }, readout, idLine, flagLine, slider, transport, render, game)),
     film, transitions(e, () => { V.t = 0; V.playing = true; play.textContent = '❚❚'; paint(); }, redraw));
 }
 
@@ -96,7 +128,7 @@ function transitions(e, restart, redraw) {
   const L = library(), targets = L.entries.filter((b) => canBlend(e, b)), how = BLENDS[e.family];
   if (!targets.length) return h('div', { class: 'av-tr' }, h('span', { class: 'cap', text: 'Transitions' }), h('p', { class: 'sub', text: 'Nothing this blends into.' }));
   if (!V.to || !targets.some((b) => b.id === V.to)) V.to = (targets.find((b) => b.sport === e.sport && b.kind !== 'still') || targets[0]).id;
-  const to = entryById(V.to), auto = blendSecs(e, to);
+  const to = entryById(V.to), bi = blendInfo(e, to), auto = bi.secs;
   const groups = []; for (const b of targets) { const g = `${b.sport}: ${b.group}`; let G = groups.find((x) => x[0] === g); if (!G) groups.push(G = [g, []]); G[1].push(b); }
   const pickTo = h('select', { onchange: (ev) => { V.to = ev.target.value; V.blend = null; V.tr = null; redraw(); } }, ...groups.map(([g, list]) => h('optgroup', { label: g }, ...list.map((b) => h('option', { value: b.id, text: b.name, selected: b.id === V.to })))));
   const num = (label, val, set, attrs) => h('label', { class: 'av-num' }, `${label} `, h('input', { type: 'number', value: val, style: { width: '64px' }, onchange: (ev) => set(Number(ev.target.value)), ...attrs }));
@@ -108,7 +140,7 @@ function transitions(e, restart, redraw) {
     h('p', { class: 'sub', text: `Plays this ${V.nA} times, then runs into the one picked, plays that, ${V.back ? 'and back again' : 'and stops'}. ${how.how}` }),
     h('div', { class: 'row' }, h('span', {}, 'Into '), pickTo),
     h('div', { class: 'row' }, num('Passes before', V.nA, (v) => { V.nA = Math.max(1, v); }, { min: 1, max: 8 }), num('Passes after', V.nB, (v) => { V.nB = Math.max(1, v); }, { min: 1, max: 8 }),
-      num(`Blend s (game: ${auto})`, V.blend ?? auto, (v) => { V.blend = Math.max(0, v); }, { min: 0, max: 3, step: 0.02 }),
+      bi.fixed ? h('span', { class: 'sub', text: `Blend ${bi.game} s (the game's own; a body needs ${bi.need} s)` }) : num(`Blend s (game ${bi.game}, a body needs ${bi.need})`, V.blend ?? auto, (v) => { V.blend = Math.max(bi.need, v); }, { min: bi.need, max: 3, step: 0.02 }),
       e.family === 'fig' ? sel(V.windup, [['', 'No wind-up'], ...how.windups.map((w) => [w, `Wind-up: ${w}`])], (v) => { V.windup = v; }) : null,
       e.family === 'fig' ? num('Settle', V.settle, (v) => { V.settle = Math.max(0, Math.min(0.3, v)); }, { min: 0, max: 0.3, step: 0.05 }) : null,
       check('And back', V.back, (v) => { V.back = v; })),

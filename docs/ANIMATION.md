@@ -1911,3 +1911,27 @@ settle), Packing's in-betweens (`bridgedPair`), the hooper's eased keys, the hig
 change gait at a frame. The blend time defaults to the game's (AN-2, by how far the body goes) and can be changed. The
 starts, stops, get-ups and holds' chains are transitions the game plays as animations of their own, and are in the list
 as such. Checked by `tests/animlib.mjs` (every entry draws; every entry runs into another and back).
+
+## The principles, frame by frame (15 December 2026)
+
+The owner's notes, reviewing in the viewer: an idle has as many frames of its own as it has frames, none a copy of the
+last; every animation plays at one frame rate; no transition rushes a limb or a joint faster than it can go, or jitters
+it; the twelve principles of animation (Thomas and Johnston, *The Illusion of Life*) are the measure for every frame,
+squash and stretch, follow-through, exaggeration and anticipation above all.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| AN-40 | **One frame rate.** Every animation is posed afresh at the picture's 24 frames a second. Nothing steps through drawings at a rate of its own: the highlights' runners and referee (eight drawings at 15 and 13 a second), the stand's two-drawing flip (2 a second), the keeper's sat slap and the scorer's roar (4), Kickball's flip books (8, 7, 4.5) and its coaches' arms (4) are now mixed one drawing into the next every frame, or swung (`swing()`). Left as they were: the far cameras' sprite sheets (a few pixels each) and the faces' mood drawings. | Auto (`tests/animqa.mjs`) |
+| AN-41 | **Nothing snapped or flicked.** No pose rounded to the whole pixel or unit before it is drawn (Packing's idles and pairs were snapped, so a slow idle held for frames then jumped a pixel; the keeper's bob moved by whole units); no swing held at its ends (the last 15% of each beat was a held frame); the held one's thrashing at a pin on smooth curves, not a pixel flicked back and forth; a grip's hand put on the other's near joints weighed by nearness, not flicked between the nearest two. | Auto · Lab |
+| AN-42 | **A moving hold under every pose.** Nobody is ever still: weight.js's breath and drift (§9) under every close-up figure (the body above the hips: a planted foot stays planted), now with the head looking about and the two elbows a quarter beat apart (so one is always moving); a breath and a hand's drift under every Packing idle and every high-camera doing; the hooper's free hands on a small circle. Every idle and loop has every frame its own. | Auto (`tests/animqa.mjs`: 183 loops, every frame its own) |
+| AN-43 | **No transition rushes a limb.** A blend takes no less than a body needs to get there (`animcheck.js minBlend`: every joint within its speed, every knee and elbow within its folding rate, a foot that steps at least eight frames in the air), in the close-ups' state animator, the high camera's blends and the speed-limited swings; the viewer's transitions are measured on the joints as drawn and lengthened until nothing in them goes faster than a body can. On the rig, a foot stepped through a blend is lifted and set down on a smooth arc (it sprang up and slammed down), the step spread over the blend's last 55%; Packing's idles and grips eased through a blend with the bodies, not switched with the figure. | Auto (`tests/animqa.mjs`) · Lab |
+| AN-44 | **The twelve principles, judged.** Every frame of every animation and transition is judged (`js/ui/animqa.js`) where a machine can judge it: squash and stretch (the trunk's give), anticipation (a move the other way before a burst), follow-through and overlap (the hands and head going on after the hips stop), slow in and out (no joint starting or stopping dead at a key), arcs (no sharp corner at speed), secondary action (something alive where the body is still), timing (24 a second, every frame its own, no joint over its speed, no fold over its rate, no jitter), solid drawing (the knees, hips and neck inside a body's range); staging, straight ahead and pose to pose, exaggeration and appeal by eye. The viewer shows the twelve for what is playing, outlines the frames that break one, steps to the next, and draws the arcs (the head, hands and feet through the pass) and an onion skin (spacing). | Lab (the viewer) · Report |
+
+The limits (m/s, the hips against the ground, the rest against the hips): head and neck 6, hips 11, elbows 12, knees 13,
+hands 20, feet 22; a knee or elbow folds at most 2,000°/s (a kick's knee straightens at 1,100–1,900).
+
+**What is left** is the fix list, `docs/ANIM-PRINCIPLES.md` (`node tools/anim-principles.mjs`): the moves that still
+break a principle (joints over their speed in the tackles and Packing's holds going on, knees jittering in the rig's
+moves and in poses converted from the eleven points, the converter's elbows flipping in a few swings), and the
+transitions with something left in the blend's own path. `tests/animqa.mjs` holds the transitions to no more than
+were left on this date (20 too fast, 136 jitter of 637 tried), to be lowered as they are fixed.

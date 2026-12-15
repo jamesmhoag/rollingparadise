@@ -767,8 +767,9 @@ const CATCH_IN = 0.14, ROOM_PX = 17; // (KB-59 a body's width between catcher an
 const STEPS = ['run1', 'runa', 'run2', 'runb'], step = (sec, n) => STEPS[Math.floor(sec * 12 + n * 2) % 4];
 // (the high camera's semantic doings as flip books, for field3's old poses: a celebration's jumps, the arm round, the
 // practice kick, the coach's both hands up, a hand out in the line)
-const FLIPS = { bounce: (sec, n) => ['knees', 'toes', 'jump', 'up', 'toes'][Math.floor(sec * 8 + n) % 5], wave: (sec, n) => ['up', 'point', 'look', 'point'][Math.floor(sec * 7 + n) % 4],
-  kickcycle: (sec) => ['stand', 'shift', 'lunge', 'kick', 'poke', 'shift', 'look', 'stand'][Math.floor(sec * 4.5) % 8], hold2: () => 'jump', shake: () => 'point', stab: () => 'lunge', grab: () => 'jump' };
+const FLIPS = { bounce: [['knees', 'toes', 'jump', 'up', 'toes'], 8], wave: [['up', 'point', 'look', 'point'], 7], kickcycle: [['stand', 'shift', 'lunge', 'kick', 'poke', 'shift', 'look', 'stand'], 4.5, 0], hold2: [['jump'], 1], shake: [['point'], 1], stab: [['lunge'], 1], grab: [['jump'], 1] };
+// (AN-40 one frame rate: a flip book's doings mixed one into the next every frame of 24, eased, never switched)
+const flipPose = ([list, rate, off = 1], sec, n, m) => { const c = sec * rate + n * off, i = Math.floor(c), w = c - i, L = list.length; return L < 2 ? verbPose(list[0], sec, m) : mix(verbPose(list[((i % L) + L) % L], sec, m), verbPose(list[(((i + 1) % L) + L) % L], sec, m), w * w * (3 - 2 * w)); };
 // Before the game (KB-18, KB-51): the side being introduced in the field at their places taking practice, the other
 // kicking to them from the plate off a coach's rolls, the rest of that side by its dugout waiting a turn. Each kicker
 // of the order in turn (b.n) gets the ball kicked to them: in to it at their own pace, it fielded (or caught, out
@@ -1226,7 +1227,7 @@ function field3(scr, b, sec, sd, cast, A, ball, p, ballBefore = null, close = nu
       : key === 'jump' && a.id >= 0 && team !== b.kt ? (a.up ? fieldOld('leapUp') : P.mitt)
       : key === 'ready' ? (a.pos === 'C' ? P.squat : readyAt(a.tau, a.infield)) : key === 'watch' ? fieldOld('readyOF') : key === 'idle' ? idleNow.pose
       : key === 'target' || key === 'swipe' || key === 'show' ? fieldOld(key) : key === 'stretch' ? P.stretch : key === 'gone' ? RX.watch : key === 'hips' || key === 'slump' ? RX.hips
-      : FLIPS[key] ? verbPose(FLIPS[key](sec, a.id + team * 9), sec, a.id + team * 9 + 20)
+      : FLIPS[key] ? flipPose(FLIPS[key], sec, a.id + team * 9, a.id + team * 9 + 20)
       : STEPS.includes(key) && a.ph != null ? runPoseM(a.pedal ? Math.min(a.ms, 4.5) : a.ms, a.pedal ? ((-a.ph % 1) + 1) % 1 : a.ph, { um: UM_KB }) : verbPose(key, sec, a.id + team * 9 + 20); // (a run: the stride from the ground they cover, kbStrides)
     const idleNow = idle(a.key) || idle(a.from?.key);
     let pose = a.mv ? (a.from && a.from.w < 1 ? mix(poseFor(a.from.key), a.mv, a.from.w) : a.mv) : poseFor(a.key);
@@ -1255,7 +1256,7 @@ function field3(scr, b, sec, sd, cast, A, ball, p, ballBefore = null, close = nu
   // (VK-5 the base coaches, in their boxes beyond first and third in foul ground: third's coach windmilling the runners
   // round while the ball is deep in the outfield, both arms up to hold them once it is back in the infield; first's
   // watching it, hands on knees; each turned to the play)
-  { const deep = ball[1] > 95, wind = (Math.floor(sec * 4) % 2 ? GF.wide : GF.wide2);
+  { const deep = ball[1] > 95, wind = swing('wide2', 'wide', 4)(sec); // (AN-40 swung through, never flipped)
     for (const [n, x, y] of [[0, -KB.BASES[1][0] - 12, KB.BASES[3][1] - 4], [1, KB.BASES[1][0] + 12, KB.BASES[1][1] - 4]]) { const s3 = onScreen(c, [x, 0, -y]); if (s3 && Math.hypot(x - c.at[0], -y - c.at[2]) >= CLEAR) list.add(s3[2], () => stood(scr, c, x, -y, n ? [bw[0] - x, bw[1] + y] : [1, 0.3], FT, n ? GF.ready2 : deep ? wind : ball[1] > 40 ? GF.fists : GF.stand, COACHED, { animal: n ? 'yak' : 'hog', lookAt: bw, build: BUILDS.kickball, rig: true })); } }
   // (EX-1 the base umpires: one in foul ground off first, one behind second, set with the hands on the knees, eyes on the
   // ball; up and turned to it once it is past them)

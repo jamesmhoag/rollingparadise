@@ -273,8 +273,11 @@ export function crewAt(sec, seed) { const low = hsh(seed * 3.7) < 0.4; return lo
 // cheering: claps on the beat, a fist pumped, both arms up, one after another by his seed
 export function cheerAt(sec, seed) {
   const k = 0.9 + 0.2 * hsh(seed * 1.3), t = sec * k + hsh(seed) * 9, slot = Math.floor(t / 2.4), tau = t - slot * 2.4, act = ['clap', 'pump', 'clap', 'arms'][Math.floor(hsh(seed * 7 + slot) * 4)];
-  const now = act === 'clap' ? mixOld(G('clapA'), G('clapB'), 0.5 - 0.5 * Math.cos(tau * Math.PI * 2 * 2.2)) : act === 'pump' ? mixOld(G('pumpDown'), G('pump'), smooth(0.5 - 0.5 * Math.cos(tau * Math.PI * 2 * 1.4))) : mixOld(G('armsUp'), G('square'), 0.1 + 0.1 * Math.sin(tau * 5));
-  return tau < 0.35 ? mixOld(G('square'), now, smooth(tau / 0.35)) : now;
+  const pose = (a, u) => (a === 'clap' ? mixOld(G('clapA'), G('clapB'), 0.5 - 0.5 * Math.cos(u * Math.PI * 2 * 2.2)) : a === 'pump' ? mixOld(G('pumpDown'), G('pump'), smooth(0.5 - 0.5 * Math.cos(u * Math.PI * 2 * 1.4))) : mixOld(G('armsUp'), G('square'), 0.1 + 0.1 * Math.sin(u * 5)));
+  // (AN-43 each act eased in from where the last one left the body over half a second, not from a stood pose it was
+  // never in: the hands jumped to the side at every change)
+  const was = slot > 0 ? ['clap', 'pump', 'clap', 'arms'][Math.floor(hsh(seed * 7 + slot - 1) * 4)] : null, now = pose(act, tau);
+  return tau < 0.5 && was ? mixOld(pose(was, 2.4 + tau), now, smooth(tau / 0.5)) : now;
 }
 
 // ---- 13. DOWN AND UP (the catalog, item 13) ----

@@ -251,7 +251,7 @@ const ALL = [HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF], TOP = [HEAD, NECK
 // a smooth pulse: 0 below `at`, rising quickly but smoothly to 1 (in place of an on/off switch)
 const pulse = (w, at) => { const u = Math.max(0, Math.min(1, (w - at) * 4)); return u * u * (3 - 2 * u); };
 const WIG = {
-  breathe: (j, t, ph, hype, m) => shift(j, [HEAD, NECK], 0, Math.round(wave(t, 2.2 + 1.6 * (m?.tired ?? 0), ph) * (0.6 + 1.4 * (m?.tired ?? 0)))),
+  breathe: (j, t, ph, hype, m) => { const k = m?.tired ?? 0, b = wave(t, 2.2 + 1.6 * k, ph); shift(j, [HEAD, NECK], 0, b * (0.6 + 1.4 * k)); shift(j, [EB, EF], 0, b * 0.35); j[HB][0] += wave(t, 2.9, ph + 1.1) * 0.4; j[HF][0] += wave(t, 2.9, ph + 1.1 + Math.PI / 2) * 0.4; shift(j, [HB, HF], 0, b * 0.2); }, // (AN-41 not stepped by whole pixels; the shoulders and hands carried with it, a hand drifting on its own: never a held frame)
   walk: (j, t, ph) => { const s = Math.max(-1, Math.min(1, wave(t, 9, ph) * 2.2)); j[FB][0] += s * 2; j[FF][0] -= s * 2; j[KB][0] += s; j[KF][0] -= s; shift(j, TOP, 0, -(1 - s) / 2); j[HB][0] -= s; j[HF][0] += s; }, // (each step swung through, not switched)
   // hand fighting (AP-4): the sway and the hands, and every second or so one of the fight's moves, eased in and out of
   // it, picked fresh each time: a swipe at the other's hands, a collar tie, wrist control, a level change, a snap down
@@ -288,7 +288,7 @@ const WIG = {
   kick: (j, t, ph) => { j[FB][1] += wave(t, 9, ph) * 2; j[FF][1] += wave(t, 9, ph + 2) * 2; j[KB][1] += wave(t, 9, ph) * 0.8; shift(j, HANDS, 0, wave(t, 6, ph) * 1.2); },
   bridge: (j, t, ph, hype) => { const lift = Math.abs(wave(t, 2.6 + hype * 2, ph)) * (1 + hype); shift(j, [HIP, KB, KF], 0, -lift); shift(j, [FB, FF], wave(t, 8, ph) * 1.5, 0); shift(j, HANDS, wave(t, 7, ph) * 1, wave(t, 5, ph + 1) * 1.5); },
   press: (j, t, ph) => { shift(j, ALL, wave(t, 3.3, ph) * 0.6, wave(t, 2.1, ph) * 0.6); shift(j, HANDS, 0, wave(t, 6, ph) * 0.7); },
-  shift: (j, t, ph) => { shift(j, ALL, Math.round(wave(t, 0.9, ph) * 1), 0); shift(j, [EB, HB], wave(t, 1.7, ph) * 1.5, wave(t, 1.7, ph + 1) * 1.5); j[HEAD][1] += wave(t, 2, ph) * 0.5; },
+  shift: (j, t, ph) => { shift(j, ALL, wave(t, 0.9, ph) * 1, 0); shift(j, [EB, HB], wave(t, 1.7, ph) * 1.5, wave(t, 1.7, ph + 1) * 1.5); j[HEAD][1] += wave(t, 2, ph) * 0.5; },
   drink: (j, t, ph) => { const up = pulse(wave(t, 0.6, ph), 0.4); j[HB][1] += 3 - 5 * up; j[HB][0] += 1 - 2 * up; j[HEAD][1] += 0.5 * (1 - up); shift(j, LEGS, wave(t, 3, ph) * 0.6, 0); },
   pump: (j, t) => { const up = pulse(wave(t, 5, 0), 0); for (const i of [HB, HF]) j[i][1] -= 2 * up; for (const i of [EB, EF]) j[i][1] -= up; shift(j, ALL, 0, -up); }, // (both fists together)
   sob: (j, t, ph) => shift(j, [HEAD, NECK, EB, HB, EF, HF], 0, pulse(wave(t, 7, ph), 0)),
@@ -299,7 +299,7 @@ const WIG = {
   // stare-down a bounce on the toes, the head cocked, the chin up and the chest out, a look away; in the corner leant back
   // with the arms out along the chair, elbows on the knees with the head down, breathing hard)
   point: (j, t, ph) => { const u = (wave(t, 1.1, ph) + 1) / 2; j[HF] = [j[NECK][0] + 6, j[NECK][1] - 5 - 2 * u]; j[EF] = [j[NECK][0] + 3, j[NECK][1] - 2]; shift(j, [HEAD], 0.5, -0.5); },
-  chest: (j, t, ph) => { const u = Math.max(-1, Math.min(1, wave(t, 7, ph) * 2.5)), wr = Math.max(0, u), wl = Math.max(0, -u); // (one hand then the other, each swung to the chest and back)
+  chest: (j, t, ph) => { const u = Math.max(-1, Math.min(1, wave(t, 6, ph) * 1.4)) /* (AN-43 the slaps no faster than an elbow folds) */, wr = Math.max(0, u), wl = Math.max(0, -u); // (one hand then the other, each swung to the chest and back)
     const to = (h, e, w, dx) => { j[h] = [j[h][0] + (j[NECK][0] + dx - j[h][0]) * w, j[h][1] + (j[NECK][1] + 2 - j[h][1]) * w]; j[e] = [j[e][0] + (j[NECK][0] + 3 - j[e][0]) * w, j[e][1] + (j[NECK][1] + 3 - j[e][1]) * w]; };
     to(HF, EF, wr, 1); to(HB, EB, wl, 0); shift(j, [HEAD, NECK], 0, -wr); },
   wide: (j, t, ph) => { const u = 0.6 + 0.4 * Math.abs(wave(t, 3, ph)); j[HB] = [j[NECK][0] - 7 * u, j[NECK][1] - 4]; j[HF] = [j[NECK][0] + 7 * u, j[NECK][1] - 4]; j[EB] = [j[NECK][0] - 4, j[NECK][1] - 1]; j[EF] = [j[NECK][0] + 4, j[NECK][1] - 1]; shift(j, [HEAD], -0.5, -1); },
@@ -314,7 +314,10 @@ const WIG = {
   puff: (j, t, ph) => { shift(j, [HEAD, NECK, EB, EF, HB, HF], 0, -Math.abs(wave(t, 4.5, ph)) * 0.9); },
 };
 const RESETS = ['shakeout', 'wipe', 'slapthigh', 'neckroll', 'circle', 'breathe'];
-const idle = (j, kind, t, ph, hype, m = null) => { const out = j.map((p) => p.slice()); (WIG[kind] || WIG.breathe)(out, t, ph, hype, m); return out; };
+// (AN-42 under every idle a moving hold: a gesture that holds (a fist up, a hand on the thigh, the head down) still
+// breathes and drifts, so no frame of it is the frame before)
+const alive = (j, t, ph) => { const b = wave(t, 2.4, ph + 0.4), d = wave(t, 1.1, ph + 2.2); shift(j, [HEAD, NECK], 0.3 * d, 0.5 * b); shift(j, [EB, EF], 0, 0.25 * b); j[HB][0] += 0.45 * wave(t, 2.9, ph + 0.9); j[HF][0] += 0.45 * wave(t, 2.9, ph + 0.9 + Math.PI / 2); /* (the hands a quarter beat apart: one always moving) */ j[HB][1] += 0.3 * wave(t, 2.1, ph); j[HF][1] += 0.3 * wave(t, 1.7, ph + 1); };
+const idle = (j, kind, t, ph, hype, m = null) => { const out = j.map((p) => p.slice()); (WIG[kind] || WIG.breathe)(out, t, ph, hype, m); if (kind !== 'breathe') alive(out, t, ph); return out; };
 
 // ---------- variety (docs/VARIETY.md: Stage V, and Prize Packing's VP lines) ----------
 // Each bout's picks are made once, in the order of its beats (variety.js assign()), and kept on the beats, so a replay
@@ -406,7 +409,7 @@ function bodies(b, P, sec, hype, fade = null) {
   const m = (V0?.bout.m || [null, null]).map((x, i) => { const f = V0?.tired ? V0.tired[0][i] + (V0.tired[1][i] - V0.tired[0][i]) * k : 0; return f > 0.02 ? { ...(x || {}), carriage: (x?.carriage ?? 0) - 1.1 * f, tired: f } : x; });
   return [0, 1].map((i) => { const tempo = 1 + 0.15 * (m[i]?.tempo ?? 0), at = (w) => idle(P.j[i], w, sec * tempo, i * 2.3 + 0.7, hype, m[i]);
     const j = fade && fade[0][i] !== P.wig[i] && fade[1][i] < 1 ? mix(at(fade[0][i]), at(P.wig[i]), ease(fade[1][i])) : at(P.wig[i]);
-    return snap(m[i] && STYLED.has(P.fig[i]) ? styled(j, m[i], null, Z, P.dir[i]) : j); });
+    return m[i] && STYLED.has(P.fig[i]) ? styled(j, m[i], null, Z, P.dir[i]) : j; }); // (AN-41 not snapped to the pixel: a slow idle snapped holds still for frames, then jumps a pixel)
 }
 
 // FT-3 the grips landing: a packer in a hold has each hand that is near the other's body (the neck, the head, an elbow,
@@ -416,13 +419,16 @@ const GRIPPING = new Set(Object.entries(PAIRS).filter(([k]) => /^(grip|hold|end|
 const ON = [NECK, HEAD, EB, EF, HIP, KB, KF];
 function gripped(P, J) {
   return J.map((mine, i) => {
-    if (!GRIPPING.has(P.fig?.[i])) return mine;
+    const gw = P.grip ? P.grip[i] : GRIPPING.has(P.fig?.[i]) ? 1 : 0; if (gw <= 0) return mine; // (P.grip: how far each has hold, eased through a blend: AN-43)
     const them = J[1 - i]; let out = mine;
     for (const [hand, side] of [[HB, 'B'], [HF, 'F']]) {
-      let best = null, bd = 3.2 * Z; for (const n of ON) { const d = Math.hypot(them[n][0] - out[hand][0], them[n][1] - out[hand][1]); if (d < bd) { bd = d; best = n; } }
-      if (best != null && bd > 0.6) out = reach(out, side, them[best], { lean: 0 });
+      // (AN-41 the spot taken is the near joints weighed by how near each is, not the nearest one alone: as the idles move
+      // them, the nearest flicked from one joint to the next and the arm jittered between them)
+      const R = 3.2 * Z; let wx = 0, wy = 0, ws = 0, bd = Infinity;
+      for (const n of ON) { const d = Math.hypot(them[n][0] - out[hand][0], them[n][1] - out[hand][1]); bd = Math.min(bd, d); if (d >= R) continue; const w = (1 - d / R) ** 4; wx += them[n][0] * w; wy += them[n][1] * w; ws += w; }
+      if (ws > 0 && bd > 0.6) { const k = gw * Math.min(1, (R - bd) / (0.25 * R)), at = [wx / ws, wy / ws]; out = reach(out, side, [out[hand][0] + (at[0] - out[hand][0]) * k, out[hand][1] + (at[1] - out[hand][1]) * k], { lean: 0 }); }
     }
-    return out === mine ? mine : snap(out);
+    return out;
   });
 }
 // ---------- placing the pair ----------
@@ -515,7 +521,7 @@ function bridgeKeys(j0, d0, f0, j1, d1, f1, seed) {
 // both packers from pair pose A to B, each through their own bridges → { j, dir, turn, fig }
 function bridgedPair(A, B, u, seed = 0, only = [0, 1]) {
   const T = [0, 1].map((i) => (only.includes(i) ? along(bridgeKeys(A.j[i], A.dir[i], A.fig[i], B.j[i], B.dir[i], B.fig[i], seed + i * 17), u) : { j: mix(A.j[i], B.j[i], u), dir: (u < 0.5 ? A : B).dir[i], turn: 0, fig: (u < 0.5 ? A : B).fig[i] }));
-  return { j: T.map((t) => t.j), dir: T.map((t) => t.dir), turn: T.map((t) => t.turn), fig: T.map((t) => t.fig) };
+  return { j: T.map((t) => t.j), dir: T.map((t) => t.dir), turn: T.map((t) => t.turn), fig: T.map((t) => t.fig), grip: [0, 1].map((i) => (GRIPPING.has(A.fig[i]) ? 1 - u : 0) + (GRIPPING.has(B.fig[i]) ? u : 0)) }; // (the grips let go and taken eased with it, never switched with the figure)
 }
 const seedOf = (b) => Math.round(b.t * 7.3) + (b.ex?.i ?? 0);
 // how far a beat's blend has got; a blend with in-betweens to go through takes longer (a third of a second each, as
@@ -996,7 +1002,7 @@ function referee(scr, b, k, sec, hype, animal, wrist, cam, J = null) {
   // the raise: the winner's wrist in the referee's hand, low and then up with it
   if (wrist && b.kind === 'result' && k * b.dur > 0.6) { j[HF] = [wrist[0], wrist[1] + 1]; j[EF] = [(j[NECK][0] + wrist[0]) / 2, Math.min(j[NECK][1] + 2, (j[NECK][1] + wrist[1]) / 2)]; }
   // three-quarters on to the camera, so both arms show in a call
-  const fj = person(scr, snap(j), Math.round(y), dir, REF_LOOK, animal, REF_POSE[sig], sec, cam, { turn: 0.6 + T.turn, build: BUILDS.kickball });
+  const fj = person(scr, j, Math.round(y), dir, REF_LOOK, animal, REF_POSE[sig], sec, cam, { turn: 0.6 + T.turn, build: BUILDS.kickball });
   // fingers up for the points
   if ((sig === 'takedown' || sig === 'danger' || sig === 'escape' || sig === 'points') && b.pts) for (let i = 0; i < Math.min(4, b.pts); i++) scr.set(fj[HF][0] - 1 + i, fj[HF][1] - 2 - (i % 2), W);
   scr.rect(fj[HF][0] - 1, fj[HF][1], 2, 1, E); // (the wristband)
@@ -1337,7 +1343,7 @@ export function packingChannel(bc, who, { replay = false, cams = replay } = {}) 
     const J = gripped(P, bodies(b, P, sec, hype, wigFade(sec, P.wig)));
     const mood = moodsOf(b, k), V = VARIED.get(b), tapping = b.kind === 'end' && b.ref === 'stop' && V?.tap != null;
     if (b.kind === 'endfight' || (b.kind === 'end' && k < 0.6 && !tapping)) { // (the held one struggling under it: hands and feet thrashing, a beat apart)
-      const d = 1 - b.att, f = Math.floor(sec * 9); J[d] = J[d].map((p, n) => ([HB, HF, FB, FF].includes(n) ? [p[0] + ((f + n) % 2 ? 1 : -1), p[1] - ((f + n) % 3 === 0 ? 1 : 0)] : p));
+      const d = 1 - b.att; J[d] = J[d].map((p, n) => ([HB, HF, FB, FF].includes(n) ? [p[0] + 1.1 * Math.sin(sec * 13 + n * 1.7), p[1] - 0.9 * Math.max(0, Math.sin(sec * 10.5 + n * 2.3))] : p)); // (AN-41 thrashing on smooth curves of its own, each limb out of step, not a pixel flicked back and forth)
     }
     if (tapping) { // VP-8 MMA's tap: the held one's free hand, quick on the mat, or on the holder, or frantic; then still
       const d = 1 - b.att, rate = [6, 7, 11][V.tap], taps = [3, 2, 6][V.tap], s = k * b.dur;
@@ -1640,9 +1646,12 @@ export const onRingAt = (b, k, sec = 0) => { const P = packers(b, k, sec), W = w
 // wrap, turn }, as placePair or bridgedPair give it), its idles played at sec, the hands put on the other where they
 // grip (gripped), at a camera on the mat ({ zoom, cx, gy }, about the picture's middle). animals: the two heads.
 export const WIGS = Object.keys(WIG);
+// (a figure's joints at sec under its idle; P.wigFrom: [the idles it is coming out of, how far into the new ones 0 … 1]: the
+// two mixed, as the bout eases one idle into the next (wigFade), never switched)
+const idled = (P, i, sec, ph, hype) => { const at = (w) => (w ? idle(P.j[i], w, sec, ph, hype) : P.j[i]); const k = P.wigFrom?.[1] ?? 1, was = P.wigFrom?.[0]?.[i] ?? null, now = P.wig?.[i] ?? null; return P.wigFrom && was !== now && k < 1 ? mix(at(was), at(now), ease(Math.max(0, k))) : at(now); };
 export function drawPair(scr, P, sec, cam, animals = ['fox', 'owl'], hype = 0.3) {
-  if (P.single) { const j = snap(P.wig ? idle(P.j[0], P.wig[0], sec, 0.7, hype) : P.j[0]); return [person(scr, j, GROUND, P.dir[0], LOOKS[0], animals[0], P.fig[0], sec, cam, { turn: P.turn?.[0] || 0 })]; }
-  const J = gripped(P, [0, 1].map((i) => snap(P.wig ? idle(P.j[i], P.wig[i], sec, i * 2.3 + 0.7, hype) : P.j[i])));
+  if (P.single) { const j = idled(P, 0, sec, 0.7, hype); return [person(scr, j, GROUND, P.dir[0], LOOKS[0], animals[0], P.fig[0], sec, cam, { turn: P.turn?.[0] || 0 })]; }
+  const J = gripped(P, [0, 1].map((i) => idled(P, i, sec, i * 2.3 + 0.7, hype)));
   const order = P.front === 1 ? [0, 1] : [1, 0];
   order.forEach((i, n) => person(scr, J[i], GROUND, P.dir[i], LOOKS[i], animals[i], P.fig[i], sec, cam, { near: n ? 0.9 : -0.9, depth: n ? 0.9 : -0.9, hold: !n, join: !!n, turn: P.turn?.[i] || 0 }));
   if (P.wrap != null) { const a = P.wrap; person(scr, J[a], GROUND, P.dir[a], LOOKS[a], animals[a], P.fig[a], sec, cam, { near: -0.9, only: [24, 25] }); }
@@ -1651,3 +1660,8 @@ export function drawPair(scr, P, sec, cam, animals = ['fox', 'owl'], hype = 0.3)
 // a single packer figure (a pose of F) placed on the mat at x, facing dir, playing an idle
 export const packerFig = (fig, x, dir, wig = null) => ({ single: true, j: [place(F[fig] || F.up, MID + x, GROUND, dir, Z)], dir: [dir], fig: [fig], wig: wig ? [wig] : null });
 export { bridgedPair, bridgesIn, stepped as packStepped, GROUND as PACK_GROUND, MID as PACK_MID, Z as PACK_Z };
+// (… and the two packers' joints at sec, as drawPair would place them: for the animation checks)
+export function pairJoints(P, sec, hype = 0.3) {
+  if (P.single) return [idled(P, 0, sec, 0.7, hype)];
+  return gripped(P, [0, 1].map((i) => idled(P, i, sec, i * 2.3 + 0.7, hype)));
+}

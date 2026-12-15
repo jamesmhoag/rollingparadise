@@ -139,7 +139,7 @@ export function weighted(P, w = {}, body = null) {
   // seconds, w.hard: 0 … 1, how hard he has been working)
   if (w.breath != null) {
     const b = w.breath, hard = clamp(w.hard ?? 0, 0, 1), rate = (0.26 + 0.18 * hard) * (1 - 0.2 * m), br = X * Math.sin(2 * Math.PI * rate * b), dr = X * Math.sin(2 * Math.PI * 0.11 * b + 1.3), dr2 = Math.sin(2 * Math.PI * 0.07 * b + 0.4);
-    add(Q, 'chest', 'flex', -(1.2 + 2.2 * hard) * br); both(Q, 'clav', 'elev', (1.5 + 3 * hard) * br); both(Q, 'shoulder', 'abd', 1.2 * br); add(Q, 'neck', 'flex', 1.2 * dr2);
+    add(Q, 'chest', 'flex', -(1.2 + 2.2 * hard) * br); both(Q, 'clav', 'elev', (1.5 + 3 * hard) * br); both(Q, 'shoulder', 'abd', 1.2 * br); add(Q, 'neck', 'flex', 1.2 * dr2); add(Q, 'neck', 'twist', 2.4 * Math.sin(2 * Math.PI * 0.19 * b + 2.6)); add(Q, 'elbowL', 'flex', 2.4 * Math.sin(2 * Math.PI * 0.43 * b + 0.9)); add(Q, 'elbowR', 'flex', 2.4 * Math.cos(2 * Math.PI * 0.43 * b + 0.9)); add(Q, 'head', 'flex', 1.5 * Math.sin(2 * Math.PI * 0.29 * b + 1.4)); // (AN-42 and looks about, the arms never dead: the two elbows a quarter of a beat apart, so one is always moving: no frame is the last held)
     if (legs && !w.land && w.lie == null) { add(Q, 'root', 'roll', 1.6 * dr); add(Q, 'kneeL', 'flex', 2.5 * dr); add(Q, 'kneeR', 'flex', -2.5 * dr); add(Q, 'lumbar', 'side', -1.2 * dr); }
   }
   // 5. HIS WEIGHT, ALWAYS: a big man's carriage heavier (the head forward of the chest, the arms held out off the belly)

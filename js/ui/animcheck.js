@@ -134,3 +134,34 @@ export function easing(frames, keys, o = {}) {
   }
   return out.sort((p, q) => q.value - p.value);
 }
+
+// ---------- a body's speed limits (AN-43: no transition rushes a limb) ----------
+// the fastest a body moves each joint, m/s, measured against the hips (the hips themselves against the ground): from the
+// references the moves were built on (the trunk and head 6 m/s, a throwing hand about 20, a kicking foot about 22, the
+// elbows and knees between); the hips no faster than a sprinter's top speed. And the fastest a knee or elbow folds.
+export const SPEED = { head: 6, neck: 6, hips: 11, 'far elbow': 12, 'far hand': 20, 'near elbow': 12, 'near hand': 20, 'far knee': 13, 'far foot': 22, 'near knee': 13, 'near foot': 22 };
+export const TURN = 2000; // (°/s: a kick's knee straightens at 1,100–1,900)
+export const M_UNIT = 1.8 / 19; // (metres a pose unit: an athlete of 1.8 m stands 19 units)
+export const relHip = (p, j) => (j === HIP ? p[j] : [p[j][0] - p[HIP][0], p[j][1] - p[HIP][1]]);
+export const bendAt = (p, a, b, c) => { const u = [p[a][0] - p[b][0], p[a][1] - p[b][1]], v = [p[c][0] - p[b][0], p[c][1] - p[b][1]], n = Math.hypot(...u) * Math.hypot(...v); return n < 1e-6 ? 0 : 180 - (Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / n))) * 180) / Math.PI; };
+export const BENDS = [['far knee', HIP, KB, FB], ['near knee', HIP, KF, FF], ['far elbow', NECK, EB, HB], ['near elbow', NECK, EF, HF]];
+// the shortest a blend from pose a to pose b may take, eased (its peak speed 1.5 times its average), so that no joint
+// goes faster than a body moves it and no knee or elbow folds faster than it can (seconds)
+export function minBlend(a, b, m = M_UNIT, ground = -0.8) {
+  if (!a || !b || a.length < 11 || b.length < 11) return 0;
+  let need = 0; const keys = Object.keys(SPEED);
+  for (let j = 0; j < 11; j++) { const ra = relHip(a, j), rb = relHip(b, j); need = Math.max(need, (1.5 * Math.hypot(rb[0] - ra[0], rb[1] - ra[1]) * m) / SPEED[keys[j]]); }
+  for (const [, x, y, z] of BENDS) need = Math.max(need, (1.5 * Math.abs(bendAt(b, x, y, z) - bendAt(a, x, y, z))) / TURN);
+  // (a foot down in both that has to go somewhere else is stepped there, lifted and set down over the blend's last 55%
+  // (sportbody.js rigOf), and a foot is in the air eight frames at least (AN-0): so such a blend takes 0.61 s at least)
+  for (const f of [FB, FF]) if (a[f][1] > ground && b[f][1] > ground && Math.hypot(b[f][0] - a[f][0], b[f][1] - a[f][1]) > 0.4) need = Math.max(need, STEP_MIN);
+  return need;
+}
+export const STEP_MIN = 8 / 24 / 0.55;
+// … along a path of poses (each a moment of a blend, evenly spaced through it): the length each joint travels
+export function pathBlend(path, m = M_UNIT) {
+  let need = 0; const keys = Object.keys(SPEED);
+  for (let j = 0; j < 11; j++) { let L = 0; for (let i = 1; i < path.length; i++) { const a = relHip(path[i - 1], j), b = relHip(path[i], j); L += Math.hypot(b[0] - a[0], b[1] - a[1]); } need = Math.max(need, (1.5 * L * m) / SPEED[keys[j]]); }
+  for (const [, x, y, z] of BENDS) { let L = 0; for (let i = 1; i < path.length; i++) L += Math.abs(bendAt(path[i], x, y, z) - bendAt(path[i - 1], x, y, z)); need = Math.max(need, (1.5 * L) / TURN); }
+  return need;
+}

@@ -95,8 +95,10 @@ function rigOf(pose, body, B, plane, hand) {
   if (STEP >= 0.5) return P; // (level of detail: a figure under about sixteen pixels tall, whose feet's steps through a blend are under half a pixel, mixed without them)
   for (const s of ['L', 'R']) {
     const down = (Q, J) => Q.downs ? !!Q.downs[s] : lowOf(Q, body, s, J()) < 0.3, inA = down(A, jA), inB = down(Bp, jB); if (!inA || !inB) continue;
-    const a0 = jA()[`ankle${s}`], b0 = jB()[`ankle${s}`], r = clamp((w - 0.6) / 0.4, 0, 1), e = r * r * (3 - 2 * r), d = vlen(sub(b0, a0));
-    const lift = d > 0.4 ? Math.min(1.5, 0.4 + d * 0.4) * Math.sqrt(Math.sin(Math.PI * e)) : 0;
+    const a0 = jA()[`ankle${s}`], b0 = jB()[`ankle${s}`], r = clamp((w - 0.45) / 0.55, 0, 1), e = r * r * (3 - 2 * r), d = vlen(sub(b0, a0));
+    // (AN-43 the foot lifted and set down on a smooth arc: the square root here sprang it up and slammed it down at once,
+    // a jump of the knee in a frame at the start of every step)
+    const lift = d > 0.4 ? Math.min(1.5, 0.4 + d * 0.4) * Math.sin(Math.PI * e) : 0;
     P = legTo(P, body, s, [a0[0] + (b0[0] - a0[0]) * e, a0[1] + (b0[1] - a0[1]) * e + lift, a0[2] + (b0[2] - a0[2]) * e]);
     const want = footPitch(JA, s) + (footPitch(JB, s) - footPitch(JA, s)) * e; for (let it = 0; it < 2; it++) pitchTo(P, body, s, want);
   }
@@ -136,7 +138,7 @@ export function drawSport(scr, pose, look, o = {}) {
   // (the sport's cut of kit, which the old figure took from its build: long shorts to the knee, socks from just under it)
   if ((B.shorts != null && look.shortsAt == null) || (B.sock != null && look.sockAt == null)) look = { ...look, shortsAt: look.shortsAt ?? B.shorts, sockAt: look.sockAt ?? B.sock, baggy: look.baggy ?? (B.shorts > 0.6) };
   const sk = fk(P, body), J = drawBody(scr, P, look, { ...at, sk, dry: true }), out = []; // (the skeleton worked out once, for both)
-  const put = (i, k) => { out[i] = [Math.round(J[k][0]), Math.round(J[k][1])]; };
+  const put = (i, k) => { out[i] = o.exact ? [J[k][0], J[k][1]] : [Math.round(J[k][0]), Math.round(J[k][1])]; }; // (o.exact: not rounded to the pixel, for the animation checks)
   put(HEAD, 'head'); put(NECK, 'notch'); put(HIP, 'pelvis'); put(EB, 'elbowL'); put(HB, 'knucklesL'); put(EF, 'elbowR'); put(HF, 'knucklesR'); put(KB, 'kneeL'); put(FB, 'ankleL'); put(KF, 'kneeR'); put(FF, 'ankleR');
   if (o.dry) return out;
   drawBody(scr, P, look, { ...at, sk });
