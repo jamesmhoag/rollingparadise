@@ -664,7 +664,8 @@ export function simulate(seed, s = [0, 0], formations = null, o = {}) {
     const set = Tn.setPen * (0.8 + rng.next() * 0.4), c0 = clock, k = penKick(t), caught = k.res === 'saved' && sk(1 - t, 0, 'keeping').tec > 0.55;
     hold = null; poss = t; [ball.x, ball.y] = fr(t, 89, 0.5); bring(t, k.who, 89, 0.5, set); st = stOf(t, k.who); moveAll(GL.PEN_KICK);
     if (k.res === 'goal') score[t]++;
-    const rest = k.res === 'goal' ? Tn.restGoal : Tn.restShot, e = rested(push('penalty', c0, null, { team: t, who: k.who, res: k.res, target: k.target, dive: k.dive, n: 1, set, caught, ...(cause != null ? { cause } : {}) }), rest);
+    const rest = k.res === 'goal' ? Tn.restGoal : Tn.restShot, p0 = push('penalty', c0, null, { team: t, who: k.who, res: k.res, target: k.target, dive: k.dive, n: 1, set, caught, ...(cause != null ? { cause } : {}) });
+    if (k.res === 'goal') walkBack(1 - t); const e = rested(p0, rest); focus.clear(); // (TV-24 a penalty scored: back to their halves for the kickoff over the restart, as after any goal)
     if (k.res === 'goal') restart = { kind: 'kickoff', team: 1 - t }; else if (k.res === 'miss') restart = { kind: 'goalkick', team: 1 - t }; else if (caught) keeperBall(1 - t); else restart = { kind: 'corner', team: t, y: 0.5 };
   }
   // GL-1 substitutions (as before: the tired off for fresh legs of their place, at a stoppage) and GL-2 all out

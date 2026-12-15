@@ -571,6 +571,7 @@ function reaction(e, team, i, x, y, k, sec, ph, ballNow, scorer) {
 // was: a tackle slides through that spot and on (with the ball if it won it, without if the ball had gone), a poke
 // lunges at it and, missed, leaves the poker off balance.
 // Worked out a frame at a time (MOVE_FPS a second of screen) from the first play after a cut, the same every time.
+const SLIDE_SECS = 0.7; // (a slide lasts as long as the sim has him committed to it: glsim.js's lunge, down 0.7 s)
 const BALL_GLIDE = 20; // (metres a second a ball comes on to a new man at, from where it was)
 const MOVE_FPS = 15, V_JOG = 6, V_SPRINT = 10.5, ACC = 30, YU = 62, ZONE = 14, TETHER = 9, BOX = 0.35;
 export const BOX_OUT = BOX;
@@ -628,7 +629,11 @@ function beatFrames(b, ctx, st, ball0 = null) {
     const held = simE && c0 >= 0 && !passy && !loose && !(face && u < BOX) && b.kind !== 'shot';
     if (!held && !(simE && face && u < BOX) && ball0 && f0off) ball = [ball[0] + f0off[0] * (1 - u), ball[1] + f0off[1] * (1 - u), ball[2]]; // (TV-24 the ball goes on from where the last beat left it: struck, knocked or deflected from there, never jumping)
     if (held) { // (running with it: at his feet, a touch ahead, as the sim carries it; a ball that came to him from elsewhere gets there at a ball's pace first, never jumping)
-      const c = st[c0], v = Math.hypot(c.vx, c.vy), feet = [c.x + (v > 0.5 ? (c.vx / v) * 0.6 : 0), (c.y + (v > 0.5 ? (c.vy / v) * 0.6 : 0)) / YU, 0];
+      // (GB-26 at a run he knocks it on ahead and runs onto it: at each touch it leaves his foot for where his foot will be
+      // at the next, quick off the boot and slowing, so it runs on ahead of him and never back; the sim says where he will be)
+      const span = b.clock[1] - b.clock[0], clk = b.clock[0] + u * span, footAt = (c) => { const uu = (c - b.clock[0]) / span, a = simAtU(uu)[c0], z = simAtU(uu + 0.12 / span)[c0], dx = z[0] - a[0], dy = (z[1] - a[1]) * YU, l = Math.hypot(dx, dy); return l > 0.05 ? [a[0] + (dx / l) * 0.6, a[1] + (dy / l) * 0.6 / YU] : [a[0], a[1]]; };
+      const c = st[c0], v = Math.hypot(c.vx, c.vy), tt = clk * TOUCHES, k0 = Math.floor(tt), q = 1 - Math.pow(1 - (tt - k0), 2.5);
+      const feet = v > 3 ? ((A, Z) => [A[0] + (Z[0] - A[0]) * q, A[1] + (Z[1] - A[1]) * q, 0])(footAt(k0 / TOUCHES), footAt((k0 + 1) / TOUCHES)) : [c.x + (v > 0.5 ? (c.vx / v) * 0.6 : 0), (c.y + (v > 0.5 ? (c.vy / v) * 0.6 : 0)) / YU, 0];
       const gap = ball0 ? Math.hypot(ball0[0] - feet[0], (ball0[1] - feet[1]) * YU) : 0, ub = gap > 0.8 ? Math.min(1, gap / BALL_GLIDE / b.dur) : 0, w = ub > 0 ? clamp(u / ub, 0, 1) : 1;
       ball = w < 1 ? [ball0[0] + (feet[0] - ball0[0]) * w, ball0[1] + (feet[1] - ball0[1]) * w, 0] : feet; }
     frames.push({ row, ball });
@@ -702,7 +707,7 @@ function beatFrames(b, ctx, st, ball0 = null) {
         if (u1 < BOX) { const w = Math.sin((b.t + u1 * b.dur) * 9) * 0.25, a = (p.ang ?? mAng) + w; pin(n, Q[0] + Math.cos(a) * MARK_GAP, Q[1] + (Math.sin(a) * MARK_GAP) / YU, 'low', -fwd(1 - team)); continue; }
         if (e.m === 'tackle') { // the slide: through where the ball was and on (with the ball if it won it; down on the grass if it had gone)
           const B0 = ballP(BOX), sx = p.x, sy = p.y, dx = B0[0] - sx, dy = B0[1] * YU - sy, l = Math.hypot(dx, dy) || 1, ex = B0[0] + (dx / l) * 3.2, ey = B0[1] * YU + (dy / l) * 3.2;
-          p.slide = { sx, sy, ex, ey, t: 0, T: Math.hypot(ex - sx, ey - sy) / Math.max(V_JOG, Math.min(V_SPRINT, Math.hypot(p.vx, p.vy))), won: e.res === 'tackled' }; /* (a slide goes one way, at the pace he was running: never quicker than his legs had him, GB-24, GB-27) */ p.ang = null; p.key = 'slide'; continue;
+          p.slide = { sx, sy, ex, ey, t: 0, T: Math.min(SLIDE_SECS, Math.hypot(ex - sx, ey - sy) / Math.max(V_JOG, Math.min(V_SPRINT, Math.hypot(p.vx, p.vy)))), won: e.res === 'tackled' }; /* (a slide goes one way, at the pace he was running: never quicker than his legs had him, GB-24, GB-27) */ p.ang = null; p.key = 'slide'; continue;
         }
         if (e.m === 'poke') {
           const v = (u1 - BOX) / 0.2, B0 = ballP(BOX);
@@ -2199,7 +2204,7 @@ export const INSET = { w: 53, h: 40, y: 66 };
 const onPitch = (b) => b.scene === 'pitch' && !!b.ball;
 export function cutTo(bc, cs) {
   const B = bc.beats, keep = new Set(), at = (sec) => { let i = 0; while (i < B.length - 1 && B[i + 1].t <= sec) i++; return i; };
-  const K = keysOf(bc), from = (i) => { let s = Math.max(0, i - RUN_IN); while (s > 0 && ((onPitch(B[s]) && onPitch(B[s - 1])) || (K[s] && K[s - 1] && joined(B, s - 1, s)))) s--; return s; }; // (back to where its run of play began: everyone moves on from there as they did)
+  const from = (i) => Math.max(0, i - RUN_IN); // (a few plays before it: everyone is where the sim had him anyway (TV-24), so a clip needs only enough before it for the ball and a slide under way) // (back to where its run of play began: everyone moves on from there as they did)
   for (const c of cs) for (let i = from(at(c.t0)); i <= Math.min(B.length - 1, at(c.t1) + 1); i++) keep.add(i);
   return { ...bc, beats: [...keep].sort((a, b) => a - b).map((i) => B[i]), match: { ...bc.match, ev: null } };
 }
