@@ -779,7 +779,7 @@ function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
   if (key === 'pile') return lieOld('chest'); // (13 of the catalog: on the man he brought down, on the chest)
   // GM-33 the passer in the pocket: the ball up in both hands at his chest, ready to throw, his feet shuffling under him
   // as he drops and slides (the legs of a walk at his pace, the body set)
-  if (key === 'pocket') { if (v < 0.15) return gridOld('qbSet'); /* (any step in the pocket is a step: never the set slid along) */ const g = runPoseM(Math.min(2.2, v * 0.9144), (dist * 0.9144) / cycleM(Math.max(0.05, Math.min(2.2, v * 0.9144))) + n * 0.37, { um: UM }); return gridOld('qbSet').map((p, i) => (i >= 7 ? [g[i][0] - g[2][0] + GP.passSet[2][0], g[i][1] - g[2][1] + GP.passSet[2][1]] : p)); }
+  if (key === 'pocket') { const up = gridOld('load'); if (v < 0.15) return up; /* (set: side on, the ball up by the ear in both hands, the elbows up, ready to throw) */ const ms = Math.min(o.qbBack ? 6 : 2.2, v * 0.9144), g = runPoseM(ms, (dist * 0.9144) / cycleM(Math.max(0.05, ms)) + n * 0.37, { um: UM }); return up.map((p, i) => (i >= 7 ? [g[i][0] - g[2][0] + up[2][0], g[i][1] - g[2][1] + up[2][1]] : p)); } // (any step in the pocket is a step: the legs stepping under the ball held up; the drop a run back, side on)
   if (key === 'tumble') return o.ball ? (o.reach ? lieOld('fly') : gridOld('tuckDown')) : lieOld('fly'); // (going over: with the ball tucked, curled on it; reaching, laid out with it) // (going over, laid out on his way to the grass)
   // (7 of the catalog: the line's fight, each man shoving through it with his whole body in his own rhythm, never held:
   // a pass rusher by his own move (the bull rush, the dip and rip, the swim, the hand fight), the blocker set in his
@@ -797,7 +797,7 @@ function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
   if (key === 'set' && o.live && o.idx != null) return o.idx === 0 ? gridOld('qbSet') : o.role === 'line' && o.off && o.pass ? gridOld('olSet') : gridOld(o.idx >= 18 ? 'stDB' : 'st2LB');
   if (key === 'set') return o.pre && o.idx != null ? stanceOf(o, false) : o.pre && o.role !== 'qb' ? GP.stance2 : o.tired && hash(n * 31 + 7) < o.tired * 0.6 ? gridOld('hips') : verbPose('stand', sec, n);
   if (key === 'throw' && o.hurried && !o.fading) { const t2 = poseOf('throw', sec, n, v, dist, { ...o, fading: true }), u = o.u ?? 0.5; return mix(t2, gridOld('fade'), 0.55 * clamp((u - 0.3) / 0.25, 0, 1)); } // (a man on him: let go falling away, the weight back)
-  if (key === 'throw') { const u = o.u ?? 0.5, cock = mix(gridOld('qbSet'), gridOld('cock'), 0.45 + 0.55 * (o.far ?? 0.6)); return u < 0.45 ? (u < 0.22 ? mix(gridOld('qbSet'), gridOld('load'), u / 0.22) : mix(gridOld('load'), cock, Math.min(1, (u - 0.22) / 0.2))) : u < 0.7 ? mix(cock, gridOld('release'), (u - 0.45) / 0.25) : mix(gridOld('release'), gridOld('follow'), Math.min(1, (u - 0.7) / 0.2)); }
+  if (key === 'throw') { const u = o.u ?? 0.5, cock = mix(gridOld('qbSet'), gridOld('cock'), 0.45 + 0.55 * (o.far ?? 0.6)); return u < 0.45 ? mix(gridOld('load'), cock, Math.min(1, u / 0.4)) /* (from the pocket's ball up by the ear: the stride and the arm back, no drop to the chest first) */ : u < 0.7 ? mix(cock, gridOld('release'), (u - 0.45) / 0.25) : mix(gridOld('release'), gridOld('follow'), Math.min(1, (u - 0.7) / 0.2)); }
   // a place kick by its time from contact (o.u): the last strides in, the plant and the leg drawn back, the knee
   // driving through, the foot into the ball at 0, the follow-through high, and down out of it
   if (key === 'kick') { if (o.punt) return gridOld('punt'); const k = o.u ?? 0;
@@ -1289,7 +1289,11 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
       } else if (A[n].key === 'run') A[n].key = 'set'; });
     s.list.forEach((a, n) => { if (a.lie && n < A.length) A[n].head = a.lie; }); // (down: lying the way the tackle put him)
     // GM-33 the passer in the pocket faces down the field whichever way his feet are going (the drop, a slide, a step up)
-    s.list.forEach((a, n) => { if (a.key === 'pocket' && n < A.length) A[n].head = [a.at[0] + sgn * 10, a.at[1]]; });
+    // (the drop: a right-handed passer opens to his right and gets back, side on, the front (left) shoulder at the line,
+    // the ball up by his ear, his eyes down the field over that shoulder: going back quickly, turned to run back at a
+    // slant; set, or stepping up, side on to the target, never square to it with his feet at the line)
+    s.list.forEach((a, n) => { if (a.key !== 'pocket' || n >= A.length) return; const p2 = s2.list[n].at, back = -(p2[0] - a.at[0]) * sgn / 0.15;
+      A[n].head = back > 1.5 ? [a.at[0] - sgn * 7, a.at[1] + sgn * 7] : [a.at[0] + sgn * 2, a.at[1] + sgn * 10]; A[n].qbBack = back > 1.5; });
     // (GM-12c a back or an end kept in to block on a pass, stood by the passer: facing up the field for a rusher, never
     // turned round to the ball in the passer's hands)
     if (e.act === 'snap' && !!e.states?.[0]?.includes('t') && tt > 0.3) s.list.forEach((a, n) => { if (n < A.length && a.team === e.off && a.i !== 0 && (a.key === 'set' || a.key === 'push') && !A[n].v) { const qb = s.list.find((x) => x.team === e.off && x.i === 0); if (qb && Math.hypot(qb.at[0] - a.at[0], qb.at[1] - a.at[1]) < 5) A[n].head = [a.at[0] + sgn * 10, a.at[1]]; } });
@@ -1318,7 +1322,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
         if (m.kind === 'hurried' && m.of === n && a.team === e.off) po.hurried = true;
         if (m.kind === 'adjust' && m.of === n && a.team === e.off && tt > m.tt - 0.45 && tt < m.tt + 0.3) po.adj = { m: m.m, u: (tt - m.tt + 0.45) / 0.75 }; }
       if (a.key === 'up' && e.td && a.i === runner && off) po.way = Math.floor(hash(Math.round(e.t * 10) + e.q * 97) * 4);
-      if (A[n].pedal) po.pedal = true;
+      if (A[n].pedal) po.pedal = true; if (A[n].qbBack) po.qbBack = true;
       if (a.tkl) po.tkl = a.tkl;
       if (a.ek) po.ek = a.ek; if (a.gu != null) po.gu = a.gu; // (AN-12 how far through getting up, or helping him up)
       // (the spin: his heading turned all the way round through it, back to where he was going; the hurdle and the

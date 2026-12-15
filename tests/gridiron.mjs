@@ -349,7 +349,7 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
   ok(C.length > 100 && snaps.every((c) => c.formation && c.pers && c.dpkg && c.down >= 1 && c.togo >= 0) && C.some((c) => c.act === 'punt' && c.call) && C.some((c) => c.act === 'kick' && c.dcall), 'GL-8 the calls kept: situation, play, formation, personnel, package, special teams');
   const tape = SV.tapeOf(9); ok(tape.games === 1 && Object.keys(tape.off).length > 20, 'GL-9 the tape from the calls kept');
   const seen = PR.scoutTeam(2, 9, 'off'), filmIds = new Set(Object.keys(tape.off)), fromFilm = seen.list.filter((p) => filmIds.has(p.id)).length / seen.list.length;
-  ok(seen.share > 0.2 && seen.share < 1 && Math.abs(fromFilm - seen.share) < 0.25, `GL-9 one game of film: the scout team runs their film in its share (${seen.share.toFixed(2)}), the rest self-scouting`);
+  ok(seen.share > 0.2 && seen.share < 1 && fromFilm > seen.share - 0.25, `GL-9 one game of film: the scout team runs their film in its share (${seen.share.toFixed(2)}, ${fromFilm.toFixed(2)} of the list on their film: their share, and any of the team's own plays that are on it too), the rest self-scouting`);
   const plan = PR.runWhole(PR.weekPractice(2, 9, 1, 1)); ok(Object.keys(plan.def).length > 5 && plan.scout?.length === 2, 'GL-9 practice against what the scout team knows');
   SV.resetSave(); Y.forgetRosters(); GS.setBook(2, b2, false); }
 // GA-8 weight in every pose (js/ui/weight.js): athletic is the whole body loaded; in contact the weight is never one

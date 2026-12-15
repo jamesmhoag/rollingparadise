@@ -899,6 +899,22 @@ interceptions (3.8% of attempts, from 6.1%); completions 73% (76.5% clean, 61% u
 24 games (34 before), the passer tucking it most (58 won); at the catch point with a defender within a yard, 51% caught,
 25% knocked away, 6% picked. Runs 4.4 yards a carry. Points 52.2 a game for both sides.
 
+## Stage 53 — The deep middle stays deepest, zones on their own side, the passer's drop and set drawn (15 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-51a | **The deepest of the deep**: a deep zone defender (a half, a third, the middle) stays over the deepest man in his area by as far as that man runs while a ball thrown over him now is in the air and the defender sees it out (the man's speed going away, times his own reaction plus the throw's flight to that man), plus his reach: nothing goes over his head. Replaces a set cushion over the receiver plus 0.8 s of his speed. | Report |
+| GM-51b | **Each man covers his own side**: two defenders of the same position whose zones (or men) are across the field from where they lined up trade them (a call's left and right are the field's). Before, a corner lined up wide on one side could be given the deep third or the flat on the other, running across the field to it at the snap: the deep ball down his side went uncovered. | Report |
+| GM-13l (revised) | **A lane is a gap he fits through**: the passer on the move turns runner only with nobody in his way (a body of his own side or a block in it within the two of them's width, a free defender within three yards), and his lanes are scored against every body there, his own and the blocks included. | Report |
+| AN-QB1 | **The passer drawn as a passer**: set in the pocket, side on to the target with the feet staggered (the front foot at the target), the ball up by the ear in both hands, the elbows up, ready to throw; the drop a run back turned side on, the front (left, for a right-hander) shoulder at the line, the ball still up by the ear; the throw from there, with no drop of the ball to the chest first: the stride and the arm back, the release, the follow through with the back foot coming through light (not kicked up behind him). | Visual (tools/grid-seq.mjs) |
+
+**As built (Stage 53, 24 real games)**: per team a game 41.3 dropbacks, 32.8 attempts, 7.0 sacks (17.1%), 1.5 scrambles,
+209 pass yards, 1.1 TD passes, 1.2 interceptions (3.7%); completions 67.9% (71.8% clean, 55.4% under pressure); the go
+route 46% complete for 14.7 yards a target (61% and 20.4 before); 35.8 points a game for both sides. Tried and left out:
+a hitch up into the pocket as the first read comes, never drifting back (sacks went to 27% of dropbacks: the edge rush
+bends to the passer's depth and the line does not form a cup, so stepping up met it). Designed quarterback runs: none
+in the playbook (a run design's carrier is the back, a receiver or the fullback; no quarterback).
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

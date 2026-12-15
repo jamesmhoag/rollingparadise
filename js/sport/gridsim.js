@@ -392,7 +392,11 @@ export function playSnap(ctx) {
       else if (j.job === 'man' && O[j.on]) { a.job = 'man'; a.mark = O[j.on]; a.trail = 0.6; }
       else if (j.job === 'zone') { const z = AREAS[j.area] || AREAS.hook; a.job = 'zone'; a.zone = [z[0] + deep, clamp(w0 + sg(j.at) * z[1], 2, WID - 2)]; }
       else if (j.job === 'spy') a.job = 'spy'; });
-    rushers = D.filter((x) => x.job === 'rush'); blitzers = rushers.filter((x) => !dl.includes(x)); }
+    rushers = D.filter((x) => x.job === 'rush'); blitzers = rushers.filter((x) => !dl.includes(x));
+    // GM-51b each man takes the zone on his own side of the field: two of the same position whose areas are across the
+    // field from where they lined up trade them (the call's left and right are the field's, not the man's)
+    for (let k = 0; k < 2; k++) for (const x of D) for (const y of D) if (x !== y && x.pos === y.pos && x.job === 'zone' && y.job === 'zone' && Math.abs(x.home[1] - x.zone[1]) + Math.abs(y.home[1] - y.zone[1]) > Math.abs(x.home[1] - y.zone[1]) + Math.abs(y.home[1] - x.zone[1]) + 1e-6) { const z = x.zone; x.zone = y.zone; y.zone = z; }
+    for (let k = 0; k < 2; k++) for (const x of D) for (const y of D) if (x !== y && x.pos === y.pos && x.job === 'man' && y.job === 'man' && x.mark && y.mark && Math.abs(x.home[1] - x.mark.home[1]) + Math.abs(y.home[1] - y.mark.home[1]) > Math.abs(x.home[1] - y.mark.home[1]) + Math.abs(y.home[1] - x.mark.home[1]) + 1e-6) { const m = x.mark; x.mark = y.mark; y.mark = m; } /* (and a man to cover: the one on his side) */ }
   // the offence's jobs: the line blocks the front (a double on the nose when there are more blockers than rushers), the
   // backs and ends by the play
   const plan = (a, job, extra = {}) => Object.assign(a, { job, ...extra });
@@ -1117,13 +1121,13 @@ export function playSnap(ctx) {
       // his lanes, GM-9b), or none of those open, back and out the side of the pocket to find one; his eyes still down the
       // field (his looks slower the faster he goes)
       { let best = null, bs = -1e9; for (const [dd, dw] of [[5, -6], [5, -3], [5, 0], [5, 3], [5, 6], [-3, -6], [-3, 6], [-2, -4], [-2, 4]]) { const pt = { d: a.d + dd, w: clamp(a.w + dw, 1, WID - 1) }; let sc = -(Math.abs(dw) + Math.max(0, -dd)) * 0.15 * (2 - (a.p.el ?? 0.5));
-          for (const x of D) if (!x.eng && t >= x.downTo) { const l = hyp(x.d - pt.d, x.w - pt.w); sc -= (6 * (0.6 + 0.8 * (a.p.el ?? 0.5))) / (1 + l * l * 0.25); } if (sc > bs) { bs = sc; best = pt; } }
+          for (const x of A) if (x !== a && t >= x.downTo) { const l = hyp(x.d - pt.d, x.w - pt.w); sc -= (6 * (0.6 + 0.8 * (a.p.el ?? 0.5))) / (1 + l * l * 0.25); } if (sc > bs) { bs = sc; best = pt; } } /* (every body there fills a lane: the blocks and the men in them, his own men too) */
         a.state = 'r'; go(a, best.d, best.w); } // (GM-13f still looking to throw: not flat out, eyes down the field) // (escaped: he runs for it; a broken play in the pocket: he slides and resets)
       for (const x of recv) if (x.job === 'route' && x.rt >= (x.pts?.length ?? 1) - 1) x.job = 'scramble';
       a.lookAt ??= t + rec(a) * (1 + Math.min(1, spdOf(a) / vmax(a))); /* (on the move, his first look down the field a beat after he gets going) */ const looks = t >= a.lookAt; if (looks) a.rStep = (a.rStep ?? 0) + 1; if (looks) a.lookAt = t + rec(a) * (1 + Math.min(1, spdOf(a) / vmax(a))); // (GM-13f on the move he looks down the field a beat at a time, the beat longer the faster he goes)
       const open = looks && recv.filter((x) => (x.job === 'route' || x.job === 'scramble') && openOf(x, true)).sort((x, y) => dist(x, QB) - dist(y, QB) - (ctx.down >= 3 ? ((x.d >= ctx.togo) - (y.d >= ctx.togo)) * 6 : 0))[0]; // (on the move: the nearest man open, the safe throw; on third down one past the sticks)
       if (open && a.d < 0) { throwTo(open, chaser && dist(chaser, a) < 3 ? 0.6 : a.escaped ? 0.35 : 0.1); return; } // (on the run with a man on him, the throw suffers; set in the pocket with time, it does not)
-      const room = !D.some((x) => !x.eng && t >= x.downTo && ahead(a, x) > -1 && ahead(a, x) < 5 && Math.abs(x.w - a.w) < 3);
+      const room = !A.some((x) => x !== a && t >= x.downTo && ahead(a, x) > -1 && ahead(a, x) < 5 && Math.abs(x.w - a.w) < (x.side === a.side || x.eng ? body(a) + body(x) : 3)); /* (GM-13l a lane is a gap he fits through: no body in it, a block's two included, and no free man near it) */
       if (a.d >= -0.2 || room) { becomeCarrier(a); moves.push({ tt: t, kind: 'scramble', of: a.i }); return; }
       if (t > (a.at?.[1] ?? 2) + rec(a) * 4 && awayOk(a)) throwAway(); /* (GM-13h with the drive on the line he keeps looking: no throw-away) */ // (GM-31 nothing there, and no room: out of bounds with it, as long after his reads as his own clock runs: a few of his reactions and turns) // (nothing there, and no room: out of bounds with it)
       return;
@@ -1225,7 +1229,7 @@ export function playSnap(ctx) {
         if (a.zoneOn && !carry && !inZ(a.zoneOn) && hyp(a.zoneOn.d - a.zone[0], a.zoneOn.w - a.zone[1]) > rad + 3) a.zoneOn = null;
         // a deep area keeps everything in front of him (over the top of the deepest in it); an underneath one sits under his man
         if ((a.bite ?? 0) > t && a.zone[0] >= 12) { const r = a.zoneOn || recv[0]; go(a, Math.max(4, r.d - 1), r.w, 0.8); return; } // (bitten on the stem: he comes down on it, and the route goes over him)
-        if (a.zoneOn) { const r = a.zoneOn; if (a.zone[0] >= 12) go(a, Math.max(a.zone[0] - 2 + Math.min(6, t * 3), r.d + T.cushion + Math.max(0, r.vd) * 0.8), (r.w + a.zone[1]) / 2 * 0.3 + r.w * 0.7); else go(a, r.d + 0.6 - a.trail * 0.3, r.w); } else go(a, a.zone[0] + (a.zone[0] >= 12 ? Math.min(6, t * 3) : 0), a.zone[1]); return; } // (GM-24 deep: he bails as the play goes, and stays a cushion over the deepest, by how fast he is coming)
+        if (a.zoneOn) { const r = a.zoneOn; if (a.zone[0] >= 12) go(a, Math.min(goal + 9, Math.max(a.zone[0] - 2 + Math.min(6, t * 3), r.d + Math.max(0, r.vd) * (react(a) + (QB ? 0.3 + dist(QB, r) / (T.zip + T.zipArm * QB.p.arm) : 1)) + reachOf(a))), (r.w + a.zone[1]) / 2 * 0.3 + r.w * 0.7); /* (GM-51a the deepest of the deep: over the deepest in his area by as far as that man runs while a ball thrown over him now is in the air and he sees it out, so nothing goes over his head) */ else go(a, r.d + 0.6 - a.trail * 0.3, r.w); } else go(a, a.zone[0] + (a.zone[0] >= 12 ? Math.min(6, t * 3) : 0), a.zone[1]); return; } // (GM-24 deep: he bails as the play goes, and stays a cushion over the deepest, by how fast he is coming)
       default: go(a, a.d, a.w); a.state = 's';
     }
   }
