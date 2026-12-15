@@ -12,7 +12,7 @@ const games = new Map(); let day = null;
 export function todayOpen(d) { if (day !== d) { games.clear(); day = d; } }
 export const todayDay = () => day;
 // a game played today, with its playing
-export function todayPut(rec) { if (rec?.key && rec.match) games.set(rec.key, rec); return rec; }
+export function todayPut(rec) { if (rec?.key) games.set(rec.key, rec); return rec; }
 // today's games of a sport (every sport's: null), in the order they were played
 export const todayRecs = (sport = null) => [...games.values()].filter((r) => !sport || r.sport === sport);
 export const todayRec = (key) => games.get(key) || null;

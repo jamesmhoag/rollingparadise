@@ -1,5 +1,5 @@
 // Shared state for the screens: the current run, the saved profile, and navigation.
-import { h, tween, syncList, btn, tip } from './core.js';
+import { h, tween, syncList, btn, tip, listenWhile } from './core.js';
 import { openLibrary } from './library.js';
 import { statTip, dieTip, trickTip, cardTip, jacketTip, drinkTip, trickWords, trickWord, trickLook } from './parts.js';
 import { trickItem } from './trickcard.js';
@@ -60,7 +60,6 @@ export function hud(place, sub) {
   let shown = null; update();
   // developer mode: its button sits by the purse on every screen with this bar (dev.js is loaded only when it is on)
   import('./dev.js').then((M) => { const b = M.devButton(() => { update(); document.dispatchEvent(new Event('rp:dev')); }); if (b) el.append(b); }).catch(() => {});
-  const paid = () => { if (!el.isConnected) return document.removeEventListener('rp:purse', paid); update(); }; // a tip to the band
-  document.addEventListener('rp:purse', paid);
+  listenWhile(el, document, 'rp:purse', () => update()); // a tip to the band
   return { el, update };
 }

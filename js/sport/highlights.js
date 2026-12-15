@@ -16,6 +16,7 @@ import { inBox, phaseLen } from './globall.js';
 import { periodSecs } from './dribblehoops.js';
 import { K_AT } from '../content/gridteams.js';
 import { archive } from '../archive.js';
+import { vaultPut, vaultDel } from '../vault.js';
 
 export const SPORTS = ['packing', 'fastcar', 'globall', 'kickball', 'beast', 'dribblehoops', 'gridiron'];
 export const RACES = new Set(['fastcar', 'beast']);
@@ -480,6 +481,11 @@ function addPlay(lib, e) {
 const trimClassics = (lib, sport) => { lib.classics[sport] = keepBest(lib.classics[sport].map((id) => lib.plays[id]).filter(Boolean)).map((e) => e.id); };
 // let go of every play no list keeps any more
 function prune(lib) {
+  const before = new Set(Object.keys(lib.plays));
+  pruneTo(lib);
+  const gone = [...before].filter((id) => !lib.plays[id]); if (gone.length) vaultDel(gone.map((id) => `clip:${id}`)); // (a play let go: its footage too)
+}
+function pruneTo(lib) {
   const used = new Set([...Object.values(lib.classics), ...Object.values(lib.teams), ...Object.values(lib.players)].flat());
   for (const id of Object.keys(lib.plays)) if (!used.has(id)) delete lib.plays[id];
   // (SIM-J the library has room for GAMES_MAX games: every sport's classics' games first, then the games with the best
@@ -496,7 +502,10 @@ function prune(lib) {
 // Offer a game's plays to the library. rec: how to play the game again ({ sport, key, match, who }); story: storyOf();
 // whoOf(m) → { player, team } (the names the play goes under: ui/channels/highlights.js playerOfPlay). → how many of
 // its plays the classics kept
-export function offerLegacy(sport, rec, moments, story = null, now = Date.now(), whoOf = null) {
+// footage(m): the play's footage, cut from the game's broadcast as it is played (kept in the vault under clip:<id>, so
+// the play airs from it and its game is never played again: SIM-J); without it the play airs only while its game is
+// held (today's)
+export function offerLegacy(sport, rec, moments, story = null, now = Date.now(), whoOf = null, footage = null) {
   const lib = readLib(), key = rec.key, fresh = [];
   for (const m of moments) {
     if (m.kind === 'k' || m.kind === 'celebrate') continue;
@@ -509,6 +518,7 @@ export function offerLegacy(sport, rec, moments, story = null, now = Date.now(),
   if (!fresh.length) return 0;
   trimClassics(lib, sport);
   prune(lib); writeLib(lib);
+  if (footage) for (const id of fresh) { const e = lib.plays[id]; if (!e) continue; try { const f = footage(e.m); if (f) vaultPut(`clip:${id}`, f); } catch (err) { console.warn('a play\'s footage was not cut', id, err); } }
   return fresh.filter((id) => lib.classics[sport].includes(id)).length;
 }
 // a sport's classics, best first (each { id, sport, kind, merit, score, at, aired, team, player, m, rec })
@@ -516,6 +526,8 @@ export const legacyOf = (sport) => { const lib = readLib(); return (lib.classics
 export const teamTop = (sport, team) => { const lib = readLib(); return (lib.teams[`${sport}:${team}`] || []).map((id) => recOfPlay(lib, lib.plays[id])).filter(Boolean); };
 export const playerTop = (sport, team, player) => { const lib = readLib(); return (lib.players[`${sport}:${team || ''}:${player}`] || []).map((id) => recOfPlay(lib, lib.plays[id])).filter(Boolean); };
 export const clearLegacy = () => writeLib(empty());
+// a game's plays the library keeps (key: the game's), best first
+export const gamePlays = (key) => { const lib = readLib(); return Object.values(lib.plays).filter((e) => (e.g ?? e.rec?.key) === key).map((e) => recOfPlay(lib, e)).sort((a, c) => c.merit - a.merit); };
 // Pick n plays to air: from a sport's classics (sport null: every sport's), or a team's or a player's best (from:
 // { teams: [names], players: [[team, name]] }). Round the best: the less aired first, then by merit, a game's plays
 // no more than `games` games (so one great game does not fill it); mode 'random' weights by merit instead (seed: the

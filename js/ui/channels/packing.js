@@ -1622,7 +1622,7 @@ export function studioChannel(seed) {
   const reel = [], real = rng.shuffle(todayRecs('packing')); let at = 0;
   const fill = (n) => {
     while (reel.length < n && at < real.length) {
-      const rec = real[at++], bc = costly(`studio:${rec.key}`, () => broadcast(rec.match));
+      const rec = real[at++], bc = rec.cut || costly(`studio:${rec.key}`, () => broadcast(rec.match));
       const ch = packingChannel(bc, rec.who, { replay: true });
       const hl = highlights(bc); for (let i = 0; i < 2 && hl.length; i++) { const c = hl.splice(rng.int(hl.length), 1)[0]; reel.push({ kind: 'hl', dur: c.t1 - c.t0, from: c.t0, ch }); }
     }

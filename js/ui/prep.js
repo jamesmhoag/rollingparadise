@@ -1,5 +1,5 @@
 // Commitment before a bout (wager, tilts, position) and the settlement after it.
-import { h, syncList, toast, btn, tween, wait, pulse, swapText, openPanel, closePanel, guided } from './core.js';
+import { h, syncList, toast, btn, tween, wait, pulse, swapText, openPanel, closePanel, guided, listenWhile } from './core.js';
 import { chipPainter } from './chippaint.js';
 import { stackEdit, ADDS } from '../stackedit.js';
 import { sfx } from './sfx.js';
@@ -234,7 +234,7 @@ export function prepScene(root, kind, idx) {
         h('span', { class: 'line' }, h('span', { text: t('prep.wager.pos') }), posEl), h('span', { class: 'line' }, h('span', { text: t(R.allIn(kind) ? 'prep.wager.amt.allIn' : 'prep.wager.amt') }), wagerEl), R.allIn(kind) ? null : h('span', { class: 'line' }, h('span', { text: t('prep.wager.kept') }), keptEl), h('span', { class: 'line' }, h('span', { text: t('prep.wager.pays') }), winEl)),
       h('div', { class: 'row' }, h('span', { class: 'sub', text: t(R.allIn(kind) ? 'prep.lose.allIn' : 'prep.lose') }), up, go))));
   const dv = devPrepRow(prep); if (dv) H.el.append(dv); // developer mode: settle this table now, from the top bar
-  const onDev = () => { if (!root.isConnected) return document.removeEventListener('rp:dev', onDev); P.update(); }; document.addEventListener('rp:dev', onDev); // the purse was set: refit the position
+  listenWhile(root, document, 'rp:dev', () => P.update()); // the purse was set: refit the position
   P.update();
 }
 

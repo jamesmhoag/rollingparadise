@@ -2313,9 +2313,9 @@ export function globallStudio(seed) {
   const goals = (n) => {
     const out = [];
     while (out.length < n && at < real.length) {
-      const rec = real[at++], [a, b] = rec.who?.clubs || [0, 1], bc = costly(`studio:${rec.key}`, () => GL.broadcast(rec.match));
+      const rec = real[at++], [a, b] = rec.who?.clubs || [0, 1], bc = rec.cut || costly(`studio:${rec.key}`, () => GL.broadcast(rec.match)); // (today's, cut when it was played: derive.js)
       // (a match's goals, two at most, and one of its bookings, free kicks or corners)
-      const all = GL.highlights(bc), set = all.filter((c) => c.kind !== 'goal'), cs = [...all.filter((c) => c.kind === 'goal').slice(0, 2), ...(set.length ? [set[rng.int(set.length)]] : [])].sort((x, y) => x.t0 - y.t0);
+      const all = rec.hl || GL.highlights(bc), set = all.filter((c) => c.kind !== 'goal'), cs = [...all.filter((c) => c.kind === 'goal').slice(0, 2), ...(set.length ? [set[rng.int(set.length)]] : [])].sort((x, y) => x.t0 - y.t0);
       out.push(...asClips(cs, bc, (cut) => globallChannel(cut, { clubs: [a, b] }, { replay: true })));
     }
     return out;
