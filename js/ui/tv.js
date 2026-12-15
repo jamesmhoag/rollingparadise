@@ -75,6 +75,12 @@ function loop(now) {
   { const left = BUDGET - (ms() - t0); if (left > 1) runIdle(left); } // (the frame's spare time to the work done ahead: spare.js)
   looping = live.size > 0; if (looping) requestAnimationFrame(loop);
 }
+// (every set made, until its picture's context is given back: a set switched off before it was taken off the page left
+// the loop while still on the page, and its context was never given back, so the GPU's memory grew with every Book; a
+// sweep gives back the context of any set no longer on the page)
+const MADE = new Set(); let sweep = null;
+const sweepSets = () => { for (const r of MADE) { const s = r.deref(); if (!s) { MADE.delete(r); continue; } if (s.el.isConnected) { s.seen = true; continue; } if (s.seen) { s.seen = false; s.gone(); } } }; // (held weakly: a set nothing else holds is let go whole)
+const made = (set) => { MADE.add(new WeakRef(set)); if (!sweep && typeof setInterval === 'function') sweep = setInterval(sweepSets, 3000); };
 const wake = (set) => { live.add(set); if (!looping && typeof requestAnimationFrame === 'function') { looping = true; requestAnimationFrame(loop); } };
 
 // gl: false shows the picture without the CRT pass (also when WebGL is not there)
@@ -168,5 +174,6 @@ export function tv({ gl: useGl = true, label = '' } = {}) {
       crt.render(now % 100, power, 0.96 + Math.sin(now * 60) * 0.015 + (Math.random() < 0.02 ? -0.05 : 0));
     },
   };
+  made(set);
   return set;
 }
