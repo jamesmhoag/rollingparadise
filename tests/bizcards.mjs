@@ -5,7 +5,7 @@ import { TRIGGERS, CONDITIONS, EFFECTS } from '../js/content/bosstraits.js';
 
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); };
 const drain = (g) => { for (const x of g) void x; };
-const std = (v) => ({ id: 9e6 + Math.floor(Math.random() * 1e6), kind: 'std', value: v });
+let nextStd = 9e6; const std = (v) => ({ id: nextStd++, kind: 'std', value: v }); // (ids counted, never random: a run is the same every time)
 // a table with bare positions; `effects` is the card the player (side 0) holds
 function table(effects) {
   const run = R.newRun('technician', 'standard', 5); R.enterFloor(run, 2); run.purse = 3000; const { bout } = R.startTable(run, R.newPrep(run, 'table', 0));

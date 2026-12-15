@@ -924,7 +924,7 @@ Rascal, whose Stake is the smallest. The numbers that drive this are in `FLOORS`
 `genOpponent` in `js/run.js`.
 
 ### Tuning pass 1 (from the balance audit)
-The audit (`tests/audit/`, report in the project doc "Rolling Paradise balance audit") found floor 2 a wall for
+The audit (`tools/audit/`, report in the project doc "Rolling Paradise balance audit") found floor 2 a wall for
 every class and most purchases a net loss, because the purse is both health and wager. Changes:
 
 - **Floor 2 opponents** 80 / 95 / 110, High Roller 160 (were 110 / 135 / 160, 240). This is a stopgap: see

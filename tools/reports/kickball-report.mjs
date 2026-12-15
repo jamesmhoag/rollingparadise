@@ -1,6 +1,6 @@
 // Kickball's balance report (docs/KICKBALL.md, KS-7): how matches play with the tuner's settings, to tune against
 // rather than pass or fail. npm run report:kickball [matches]
-import * as KB from '../js/sport/kickball.js';
+import * as KB from '../../js/sport/kickball.js';
 
 const N = Number(process.argv[2] || 400), sum = {}, mins = [];
 const add = (k, v = 1) => { sum[k] = (sum[k] || 0) + v; };

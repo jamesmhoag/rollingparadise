@@ -226,7 +226,7 @@ ok(got['sub.wind'] > 0 && got['sub.back'] > 0 && got['sub.fouls'] > 0, 'DP-8 coa
 
 // the Book
 { const store = new Map(); globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
-  const st = R.hoopStats(HOOPS[0].name); ok(st.w === HOOPS[0].w && st.l === HOOPS[0].l && R.hoopRecord(HOOPS[0].name).join() === `${HOOPS[0].w},${HOOPS[0].l}`, 'DC-4 a team\'s record starts from before the House kept count');
+  const st = R.hoopStats(HOOPS[0].name); ok(st.w === 0 && st.l === 0 && st.d === 0 && R.hoopRecord(HOOPS[0].name).join() === '0,0', 'DC-4 BW-2 a team\'s record is this season\'s only: a new season starts it at 0-0 (nothing carried over)');
   ok(R.hoopsPrice(HOOPS[1].name, HOOPS[10].name) > 0.5 && R.hoopsChance(0.8) === 0.5 + 0.3 * (T.trueOdds ?? 0), 'DS-4 the odds lean to form and the records'); }
 
 // DS-6: every number is in the tuner, with a hover

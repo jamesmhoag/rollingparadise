@@ -341,7 +341,7 @@ export function varietyOf(bc, who) {
   const bout = { m: [], lb: [] };
   for (const i of [0, 1]) {
     const p = PACKERS.find((x) => x.name === who.names[i]), heavy = p ? cl((p.lb - 130) / 160, 0, 1) : 0.5; bout.lb[i] = p?.lb ?? 180;
-    bout.m[i] = mannerOf(`packer:${who.names[i]}`, { bulk: heavy, power: heavy, speed: 1 - heavy, confidence: p ? p.w / Math.max(1, p.w + p.l) : 0.5, form: cl(0.5 + (who.streaks?.[i] || 0) / 10, 0, 1) });
+    bout.m[i] = mannerOf(`packer:${who.names[i]}`, { bulk: heavy, power: heavy, speed: 1 - heavy, confidence: p && (p.w || p.l) ? (p.w || 0) / Math.max(1, (p.w || 0) + (p.l || 0)) : 0.5, /* (no record kept on the packer since BW-2: neutral, never NaN, or every pick weighted by it falls to the first) */ form: cl(0.5 + (who.streaks?.[i] || 0) / 10, 0, 1) });
   }
   const fl = (i) => bout.m[i].flair, showy = (i, plainAt) => (n) => (plainAt.includes(n) ? 1.2 - 0.8 * fl(i) : 1 + 0.8 * fl(i));
   let corner = null;

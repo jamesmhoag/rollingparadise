@@ -2,7 +2,7 @@
 // sideStats(m, k): one side's game; printSheet(sides, label): each stat's mean, lowest and highest game, 10th / median /
 // 90th and the best and worst team's average, then the rates, the timings, the runs by front, the passing, who makes the
 // run tackles, and how varied the calls were. Used by tools/grid-plays.mjs (a practised season) and the balance report
-// (tests/gridiron-report.mjs).
+// (tools/reports/gridiron-report.mjs).
 import * as SR from '../js/sport/gridread.js';
 import { GRID } from '../js/content/gridteams.js';
 import * as GI from '../js/sport/gridiron.js';

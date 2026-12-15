@@ -1,5 +1,5 @@
 // Combination search: stack the levers that helped on their own, per class, to look for the best way to play.
-// node tests/audit/combos.mjs <singles.json> <runsPerCombo> <out-prefix>
+// node tools/audit/combos.mjs <singles.json> <runsPerCombo> <out-prefix>
 //   singles.json: aggregate.mjs output of the strategies + priority suites (A patterns, B and C levers).
 // Writes <out-prefix>.jsonl (every run) and <out-prefix>.json (the ranked view).
 //

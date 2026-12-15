@@ -21,12 +21,20 @@ const ok = (c, m) => { if (!c) { failed++; console.log(`FAIL ${m}`); } };
   ok(steps.every((d) => d >= -1e-9) && Math.max(...steps) <= 2.0 + 1e-6, 'CC-2 a run one way: the camera moves one way only, never faster than it may');
   ok(Math.abs(aim(9.6) - 10) < 1e-6, 'CC-2 back after a cut: on the play at once, not swept across to it'); }
 
-// CC-3 the main cameras are calm: few direction changes a minute, and the ball kept in the shot
-{ const bc = G.broadcast(G.simulate(3)), ch = globallChannel(bc, { clubs: [0, 1] }), l = liveliness(ch.aimAt, ch.playAt, 0, bc.total);
-  let far = 0, n = 0; for (let t = 0; t < bc.total; t += 0.2) { const p = ch.playAt(t); if (p == null) continue; n++; if (Math.abs(Math.max(24, Math.min(76, p)) - ch.aimAt(t)) > 22) far++; }
-  ok(l.reversals < 7 && far === 0, `CC-3 Globall's stadium camera: ${l.reversals.toFixed(1)} direction changes a minute (under 7), the ball never out of the shot (${far})`); }
-{ const bc = D.broadcast(D.simulate(5)), ch = dribblehoopsChannel(bc, { teams: [0, 1] }), l = liveliness(ch.courtAim, ch.playX, 0, bc.total);
-  ok(l.reversals < 8, `CC-3 DribbleHoops' court camera: ${l.reversals.toFixed(1)} direction changes a minute (under 8)`); }
+// CC-3 the main cameras are calm (docs/BROADCAST-POLISH.md): a main camera never changes direction twice within two
+// seconds unless play itself has gone past the dead zone that way. Checked as the requirement says, at every quick
+// reversal (how many a minute there are is the sport's play, printed, not held to a number: a busier game is not a fault)
+function quickTurns(aimAt, playAt, t1, dead, step = 0.1, still = 0.6) {
+  let dir = 0, lastTurn = -Infinity, pa = null, bad = 0, turns = 0;
+  for (let t = 0; t <= t1; t += step) { const a = aimAt(t); if (pa != null) { const d = a - pa; if (Math.abs(d) / step > still) { const sg = Math.sign(d);
+    if (dir && sg !== dir) { turns++; const p = playAt(t); if (t - lastTurn < 2 && !(p != null && Math.sign(p - pa) === sg && Math.abs(p - pa) > dead * 0.9)) bad++; lastTurn = t; } dir = sg; } } pa = a; }
+  return { bad, turns };
+}
+{ const bc = G.broadcast(G.simulate(3)), ch = globallChannel(bc, { clubs: [0, 1] }), l = liveliness(ch.aimAt, ch.playAt, 0, bc.total), q = quickTurns(ch.aimAt, ch.playAt, bc.total, 9);
+  let far = 0; for (let t = 0; t < bc.total; t += 0.2) { const p = ch.playAt(t); if (p == null) continue; if (Math.abs(Math.max(24, Math.min(76, p)) - ch.aimAt(t)) > 22) far++; }
+  ok(q.bad === 0 && far === 0, `CC-3 Globall's stadium camera turns back quickly only after the play (${q.bad} of ${q.turns} turns without it; ${l.reversals.toFixed(1)} a minute), the ball never out of the shot (${far})`); }
+{ const bc = D.broadcast(D.simulate(5)), ch = dribblehoopsChannel(bc, { teams: [0, 1] }), l = liveliness(ch.courtAim, ch.playX, 0, bc.total), q = quickTurns(ch.courtAim, ch.playX, bc.total, 11);
+  ok(q.bad === 0, `CC-3 DribbleHoops' court camera turns back quickly only after the play (${q.bad} of ${q.turns} turns without it; ${l.reversals.toFixed(1)} a minute)`); }
 { const bc = GI.broadcast(GI.simulate(7)), ch = gridironChannel(bc, { teams: [0, 1] }), px = (t) => ch.ballNow(t)?.[0] ?? null, l = liveliness(ch.aimX, px, 0, bc.total);
   ok(l.reversals < 14, `CC-3 Grid Iron's main camera: ${l.reversals.toFixed(1)} direction changes a minute (under 14)`); }
 
@@ -49,7 +57,11 @@ function cutsAway(label, bc, ch, bankOf) {
 { const bc = KB.broadcast(KB.simulate(4)); cutsAway('Kickball\'s changes of sides', bc, kickballChannel(bc, { teams: [0, 1] }), (b) => (b.kind === 'swap' ? KB_SWAP : null)); }
 { const bc = G.broadcast(G.simulate(8)); cutsAway('Globall\'s half time', bc, globallChannel(bc, { clubs: [0, 1] }), (b) => (b.kind === 'whistle' && b.ph % 2 === 0 ? HT_BANK : null)); }
 { const bc = GI.broadcast(GI.simulate(7)); cutsAway('Grid Iron\'s timeouts and the two-minute warning', bc, gridironChannel(bc, { teams: [0, 1] }), (b) => (b.scene !== 'desk' ? GI_STOPS[b.kind] : null)); }
-{ const PK = await import('../js/sport/packing.js'), PC = await import('../js/ui/channels/packing.js'), bc = PK.broadcast(PK.script(53 * 7, [{ p: 0.5 }, { p: 0.5 }]));
+// (a bout that goes past its first period: since folkstyle, most end on a pin or a submission before any break, so the
+// first such seed is found rather than one named that may stop reaching a break whenever the rules are tuned)
+{ const PK = await import('../js/sport/packing.js'), PC = await import('../js/ui/channels/packing.js');
+  let bc = null; for (let s = 1; s <= 200 && !bc; s++) { const b = PK.broadcast(PK.script(53 * s, [{ p: 0.5 }, { p: 0.5 }])); if (b.beats.some((x) => x.kind === 'corner')) bc = b; }
+  ok(!!bc, 'ED-1 a Prize Packing bout that reaches a break between periods (none in 200 seeds)'); if (bc)
   cutsAway('Prize Packing\'s breaks between rounds', bc, PC.packingChannel(bc, { names: ['A', 'B'], animals: ['fox', 'yak'] }), (b) => (b.kind === 'corner' ? PC.CORNER_BANK : null)); }
 { const B = await import('../js/sport/beastrace.js'), S = await import('../js/sport/beastrace-broadcast.js'), BC = await import('../js/ui/channels/beastrace.js');
   const seed = 7, M = B.meet(seed), m = B.script((seed ^ Math.imul(1, 0x632be5ab)) >>> 0, B.runnersOf(M.races[0]), M.races[0]), sh = S.raceShow(m, seed, { race: 0, of: M.races.length });

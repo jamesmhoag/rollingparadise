@@ -2,11 +2,11 @@
 // prints what the rules are tuned from: who wins by kind, style, post, going and nerve; how the early pace sets up the
 // finish; the moves, the trouble and the stewards; the times.
 //   npm run report:beastrace [races]
-import { TUNING } from '../js/content/tuning.js';
-import * as BR from '../js/sport/beastrace.js';
-import { BEASTS, KIND_IDS, STYLES, styleOf } from '../js/content/beasts.js';
-import { JOCKEYS } from '../js/content/jockeys.js';
-import { GOAL } from '../js/sport/course.js';
+import { TUNING } from '../../js/content/tuning.js';
+import * as BR from '../../js/sport/beastrace.js';
+import { BEASTS, KIND_IDS, STYLES, styleOf } from '../../js/content/beasts.js';
+import { JOCKEYS } from '../../js/content/jockeys.js';
+import { GOAL } from '../../js/sport/course.js';
 
 const N = Number(process.argv[2] || 600), T = TUNING.beast, pct = (x, d = 1) => `${(x * 100).toFixed(d)}%`, f1 = (x) => x.toFixed(1);
 const tally = () => ({ runs: 0, win: 0, place: 0, show: 0, fin: 0 });

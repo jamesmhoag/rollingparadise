@@ -1,5 +1,5 @@
 // Runs an audit suite across worker threads and writes one JSON line per run.
-// node tests/audit/run.mjs <boards|strategies|priority|all> <runsPerClass> <out.jsonl>
+// node tools/audit/run.mjs <boards|strategies|priority|all> <runsPerClass> <out.jsonl>
 // Combinations are searched by combos.mjs, which uses runSuite below.
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { writeFileSync, appendFileSync } from 'node:fs';

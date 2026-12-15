@@ -110,7 +110,7 @@ console.log('ok, round 18: dice materials, d12, Dice Shop, Bone dice');
   ok(R.forgeCost(run2, 'd6', ['red', 'yellow']) === R.forgeCost(run2, 'd6', ['red']) + R.forgeCost(run2, 'd6', ['yellow']) - R.forgeCost(run2, 'd6'), 'a mix costs its two primaries');
   ok(R.dieUpgradeBlock(run2, run2.dice[0], 'boost') === R.RETIRED, 'old upgrades are retired');
   // ---------- mixing: floors, even volumes, matching rolls, doubles, the complex casts and Diamond ----------
-  const die = (mat, type = 'd6') => ({ type, mat, id: Math.random() });
+  let nextDie = 1; const die = (mat, type = 'd6') => ({ type, mat, id: 0.5 + nextDie++ / 1e6 }); // (ids counted, never random)
   eq2(F.mixDyes(['red', 'red', 'yellow', 'yellow', 'blue', 'blue']).sort(), ['green', 'orange', 'purple'], 'two of each primary mix into Orange, Purple and Green');
   eq2(F.mixDyes(['red', 'yellow'], false), ['red', 'yellow'], 'before dye mixing opens, primaries play alone');
   ok(/opens on floor/.test(F.forgeBlock({ type: 'd6', melt: [die('glass'), die('metal')], floor: 1 }) || ''), 'mixing materials opens on its floor');

@@ -122,8 +122,11 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
 // game played here; a highlight cut a clip a turn is the one cut at once
 { const W = await import('../js/sport/work.js'), H = await import('../js/ui/channels/highlights.js'), S = await import('../js/ui/channels/soon.js');
   const { gridironChannel } = await import('../js/ui/channels/gridiron.js'), GI = await import('../js/sport/gridiron.js');
-  const pics = (ch, n) => { const scr = screen(TV_W, TV_H); let h = 0; for (let s = 0; s < n; s += 7.3) { ch.draw(scr, s); for (const v of scr.px) h = (Math.imul(h, 31) + v) | 0; } return h; };
+  // (the game's pictures: a commercial break draws from the reels' store, which the TV-16 check above has filled and
+  // which loads as it goes, so its frames are the store's, not the game's, and are left out here)
   const field = [{ p: 0.5, team: 2 }, { p: 0.5, team: 5 }], here = GI.broadcast(GI.script(91, field)), there = structuredClone(W.runJob(['show', 'gridiron', 91, field]));
+  const inAd = (s) => here.beats.some((b) => b.scene === 'ad' && s >= b.t && s < b.t + b.dur);
+  const pics = (ch, n) => { const scr = screen(TV_W, TV_H); let h = 0; for (let s = 0; s < n; s += 7.3) { if (inAd(s)) continue; ch.draw(scr, s); for (const v of scr.px) h = (Math.imul(h, 31) + v) | 0; } return h; };
   pics(gridironChannel(here, { teams: [2, 5] }), 600); // (a first drawing fills the drawing's own caches)
   ok(JSON.stringify(here) === JSON.stringify(there) && pics(gridironChannel(here, { teams: [2, 5] }), 600) === pics(gridironChannel(there, { teams: [2, 5] }), 600), 'TV-18 a studio game played as a job and handed back is the game played here, and draws as it');
   const TR = await import('../js/sport/track.js'); TR.useTrack('neon'); const f = structuredClone(W.runJob(['field', 'canyon']));
@@ -134,7 +137,7 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
 // TV-16: a commercial kept as frames plays back as it draws
 { const A = await import('../js/ui/channels/ads.js'), REEL = await import('../js/ui/channels/adreel.js');
   const scr = screen(TV_W, TV_H), live = screen(TV_W, TV_H);
-  A.drawSpot(scr, 0, 1); await new Promise((r) => setTimeout(r, 50)); // (the sports the spots show, made)
+  A.drawSpot(scr, 0, 1); for (let i = 0; i < 200; i++) await new Promise((r) => setImmediate(r)); // (the sports the spots show, made: their promises settled, not a wait on the clock)
   for (const [id, draw, secs] of A.reelList().filter(([id]) => ['spot:3', 'spot:8', 'promo:book'].includes(id))) {
     const mk = REEL.reelMaker(id, draw, secs); let r; while (!(r = mk.step())); REEL.keep(r);
     ok(REEL.apart(r, draw) === 0, `TV-16 ${id} drawn twice is the same: it can be kept`);

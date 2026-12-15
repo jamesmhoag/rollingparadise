@@ -1,8 +1,8 @@
 // Grid Iron's balance report (docs/GRIDIRON.md, GS-6): how games play with the tuner's settings, to tune against rather
 // than pass or fail. npm run report:gridiron [games]
-import * as GI from '../js/sport/gridiron.js';
-import { sideStats, printSheet } from '../tools/grid-gamesheet.mjs';
-import { GRID } from '../js/content/gridteams.js';
+import * as GI from '../../js/sport/gridiron.js';
+import { sideStats, printSheet } from '../grid-gamesheet.mjs';
+import { GRID } from '../../js/content/gridteams.js';
 
 const N = Number(process.argv[2] || 300), sum = {}, add = (k, v = 1) => { sum[k] = (sum[k] || 0) + v; };
 const by = {}, sides = []; // (GS-7 GS-8 every side's game for the sheet)

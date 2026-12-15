@@ -29,6 +29,7 @@ Where it lives: the rules and the broadcast's beats in `js/sport/kickball.js`, t
 | KF-1 | The field: home plate, first, second and third base on a diamond (60 units a side), the roller's strip in the middle, foul lines out to the fence, the infield dirt and the outfield grass, an outfield fence with its foul poles, the on-deck circle, a coach's box at first and at third, a dugout on each side. Every player and the ball has a place on it. | Auto · Lab |
 | KF-2 | Fair ground is between the foul lines. The field is read as **left, centre, right**, and by depth: **infield, shallow outfield, deep outfield, over the fence**. | Auto |
 | KF-3 | The plate has **five lines** across it: off the plate inside, **inside, middle, outside**, off the plate outside. The middle three are **the zone**. | Auto |
+| KF-4 | **The roller's approach is the situation's** (docs/MATCHUPS.md, `approachOf`): ahead 0-2 they make the kicker chase; three balls behind they attack; a big kicker with first open and a runner in scoring position, late and close, is pitched around; a ground-ball approach with a runner on third. A fast bouncy comes in over the foot: a ball wherever it crosses. | Auto |
 
 ### The nine in the field
 

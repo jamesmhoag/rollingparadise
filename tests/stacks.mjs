@@ -73,7 +73,7 @@ console.log('ok, stacks: bid before dice, one size of dice per trick, Bonus dice
 {
   const { bout, me } = table(31), m = me.dims.meterRows, C = me.dims.cols;
   for (let r = 0; r < me.rows; r++) for (let c = 0; c < C; c++) me.grid[r][c].chips = [];
-  const last = me.rows - 1, mk = (v) => ({ id: 7e6 + Math.random() * 1e6 | 0, kind: 'std', value: v });
+  let nextMk = 7e6; const last = me.rows - 1, mk = (v) => ({ id: nextMk++, kind: 'std', value: v }); // (ids counted, never random)
   me.grid[m][1].chips = [mk(1)]; me.grid[last][1].chips = [mk(5), { id: 7.9e6, kind: 'debt', value: 2 }]; me.grid[m][2].chips = [mk(1)];
   const e = { uid: 'st', trick: { id: 'settle' }, dice: [die('s1', 'd6', 4)], bid: [], bidValue: 0, paid: [], state: 'play', stack: [], target: { side: 0, r: last, c: 1 } };
   drain(B._test.play(bout, me, e));

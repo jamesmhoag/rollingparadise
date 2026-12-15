@@ -1,4 +1,4 @@
-// Summarise audit JSONL into per (scenario, class) rows. node tests/audit/aggregate.mjs in.jsonl [more.jsonl ...] out.json
+// Summarise audit JSONL into per (scenario, class) rows. node tools/audit/aggregate.mjs in.jsonl [more.jsonl ...] out.json
 import { readFileSync, writeFileSync } from 'node:fs';
 export const readRows = (files) => files.flatMap((f) => readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)));
 const STAGES = ['none', 'intro', ...[1, 2, 3, 4].flatMap((f) => [`F${f} T1`, `F${f} T2/3`, `F${f} HR`])];

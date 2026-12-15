@@ -92,6 +92,7 @@ sprinters are public domain and cover most of these), and blended by speed.
 | AP-4 | **Hand fighting with variety** (S-01, S-02): swipes, a collar tie, wrist control, a snap down, level changes, feet circling; never a loop of the same two. | Lab |
 | AP-5 | **The referee moves with the match**: circles to keep a view of the pair, drops to a knee to watch a hold and down flat at the shoulders for a pin (B-17), signals points with the arm and fingers, starts them (B-06) and waves it off with clear, eased motions; at least three ways of watching between. | Lab |
 | AP-6 | **The announcers are animated at the desk** (B-14): they turn to each other and to camera, point to the screen behind, lean in on a point and back on a laugh, hands on the desk, a nod; the speaker's mouth moves; never frozen, every gesture blended. | Lab |
+| AP-7 | **In-betweens.** Every blend between postures more than a step apart goes through the ones between (PACKING-STATES S-53), so nobody is up off their back, or down onto it, in one blend; the way is picked from the poses and the seed, and varies (getting up off the back goes more than one way). | Auto |
 
 ## Stage C — Kickball
 

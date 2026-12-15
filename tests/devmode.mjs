@@ -22,7 +22,7 @@ const fresh = (seed = 41, floor = 2) => { const run = R.newRun('hustler', 'stand
 // The Book: new games with Prize Packing on, open tickets refunded; live games jump to their end
 { const run = fresh(); const ev = run.fs.book.events.find((e) => e.sport === 'packing') || Object.assign(run.fs.book.events[0], { sport: 'packing' });
   R.placeBet(run, ev.key, 0, run.fs.book.min); const purse = run.purse;
-  ok(R.devEndGames(run) === 1 && Date.now() - ev.match.on > 3600e3, 'end live games: the TV match jumps past its end');
+  ok(R.devEndGames(run) === 1 && Date.now() - ev.match.on > 3600e3, 'end live games: the TV match jumps past its end'); // (against the game's own clock: a match's start, an hour past)
   R.devRestock(run, 'book');
   ok(run.purse === purse + ev.bet.stake && run.fs.book.events.every((e) => !e.bet), 'new games: open tickets refunded, nothing riding');
   for (let s = 1; s < 25; s++) { const r2 = fresh(s); R.devRestock(r2, 'book'); ok(r2.fs.book.events.some((e) => e.sport === 'packing'), 'new games: Prize Packing is always on'); } }

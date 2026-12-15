@@ -7,7 +7,7 @@ const drain = (g) => { for (const _ of g); }; // eslint-disable-line no-unused-v
 const run = R.newRun('technician', 'standard', 21); R.enterFloor(run, 3); run.purse = 2000;
 const { bout } = R.startTable(run, R.newPrep(run, 'table', 0)), me = bout.sides[0];
 const cells = () => me.grid.flatMap((row, r) => row.map((cell, c) => ({ r, c, cell })));
-const chip = (id, over) => { D.MADE_CHIPS[id] = { ...JSON.parse(JSON.stringify(NEW_CHIP)), name: id, ...over }; return { id: Math.round(Math.random() * 1e9), kind: 'made', model: id, value: over.value ?? 0 }; };
+let nextMade = 8e8; const chip = (id, over) => { D.MADE_CHIPS[id] = { ...JSON.parse(JSON.stringify(NEW_CHIP)), name: id, ...over }; return { id: nextMade++, kind: 'made', model: id, value: over.value ?? 0 }; }; // (ids counted, never random)
 const max = me.dims.stackMax;
 const stackOf = (n) => { const x = cells().find((y) => !y.cell.hole && !y.cell.link && !y.cell.anchor); x.cell.chips = Array.from({ length: n }, (_, i) => ({ id: 5e6 + i + n * 100, kind: 'std', value: 1 })); return x; };
 

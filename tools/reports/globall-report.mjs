@@ -1,6 +1,6 @@
 // Globall's balance report (docs/GLOBALL.md, GS-7): how matches play with the tuner's settings, to tune against rather
 // than pass or fail. npm run report:globall [matches]
-import * as G from '../js/sport/globall.js';
+import * as G from '../../js/sport/globall.js';
 
 const N = Number(process.argv[2] || 400), sum = {};
 const add = (k, v = 1) => { sum[k] = (sum[k] || 0) + v; };

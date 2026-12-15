@@ -84,8 +84,8 @@ export function previewOf(sport, teams, season = null) {
   // (the matchups: each position's best player on each side, the positions where the two are best between them first)
   const matchups = (POSITIONS[sport] || []).map((pos) => {
     const board = boardOf(sport, pos, season), avg = leagueAvg(sport, pos), keys = SHOWN[sport]?.[pos] || [];
-    const sides = teams.map((tm) => { const mine = board.filter((x) => x.team === tm % N); const best = mine[0]; if (!best) return null;
-      const sq = squadOf(sport, tm), idx = sq.findIndex((p) => p.name === best.name), p = sq[idx] || {}, l = playerLine(sport, tm, best.name, season);
+    const sides = teams.map((tm) => { const sq = squadOf(sport, tm), on = new Set(sq.map((p) => p.name)), mine = board.filter((x) => x.team === tm % N && on.has(x.name)); const best = mine[0]; if (!best) return null; // (the best still on the squad today: a man gone since the season's numbers were kept is no matchup)
+      const idx = sq.findIndex((p) => p.name === best.name), p = sq[idx] || {}, l = playerLine(sport, tm, best.name, season);
       // (each of his numbers with his rank in it among the regulars at his position: a strikeout kicked, a pick thrown, the fewer the better)
       const rk = (k) => { const dir = weightOf(sport, k) < 0 ? -1 : 1, mine = l[k] || 0; return 1 + board.filter((x) => (playerLine(sport, x.team, x.name, season)[k] || 0) * dir > mine * dir).length; };
       return { name: best.name, idx, num: p.num, animal: p.animal, pos, worth: best.worth, rank: board.indexOf(best) + 1, of: board.length, stats: keys.map((k) => [k, playerVal(tm, best.name, k, l[k] || 0, l), lgVal(tm, k, avg), rk(k)]) }; });

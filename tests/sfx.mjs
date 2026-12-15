@@ -60,7 +60,7 @@ for (let key = 0; key < 12; key++) for (const mode of ['major', 'minor', 'blues'
 ok([0, 1, 2, 3, 4, 5, 9].map((n) => rungOf(n, 'major')).join() === '0,2,4,7,9,12,12' && rungOf(2, 'minor') === 5 && rungOf(1, 'minor') === 3, 'a repeated action climbs a pentatonic scale, and stops at the octave');
 
 // ---- every sound plays, at every size, without stretching a sample past an octave and a half
-sfx('chip'); await new Promise((r) => setTimeout(r, 20));
+sfx('chip'); for (let i = 0; i < 1000 && samplesLoaded() < SAMPLES.length; i++) await new Promise((r) => setImmediate(r)); // (the stand-in's loads settle as promises: wait on them, not on the clock)
 ok(samplesLoaded() === SAMPLES.length, 'every sample loads');
 for (const [name, fn] of Object.entries(SOUNDS)) for (const o of [{}, { n: 4, tier: 1, pan: 0.5 }, { n: 30, tier: 2, end: 'paradise', pan: -0.3 }]) {
   const before = played.length;

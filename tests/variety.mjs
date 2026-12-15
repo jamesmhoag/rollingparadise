@@ -35,10 +35,11 @@ const ok = (c, m) => { if (!c) { failed++; console.log(`FAIL ${m}`); } };
 
 // Stage P: a bout's picks. Takedowns, resets, the stare-down and the corner each drawn from their bank, never twice
 // running for one packer; the same bout picks the same; halls differ from bout to bout
-{ const seen = { shot: new Set(), reset: new Set(), stare: new Set(), corner: new Set(), cel: new Set(), tap: new Set() }; let repeats = 0, bouts = 0;
+{ const seen = { shot: new Set(), reset: new Set(), stare: new Set(), corner: new Set(), cel: new Set(), tap: new Set() }; let repeats = 0, bouts = 0, badManner = 0;
   for (let s = 1; s <= 40; s++) {
     const A = PACKERS[s % PACKERS.length], B = PACKERS[(s * 7 + 3) % PACKERS.length], who = { names: [A.name, B.name], animals: [A.animal, B.animal], streaks: [A.s, B.s] };
-    const bc = K.broadcast(K.script(s * 53, [{ p: 0.5 }, { p: 0.5 }])); varietyOf(bc, who); bouts++;
+    const bc = K.broadcast(K.script(s * 53, [{ p: 0.5 }, { p: 0.5 }])), vb = varietyOf(bc, who); bouts++;
+    if (!vb.m.every((m) => Object.values(m).every(Number.isFinite))) badManner++;
     const last = {};
     for (const b of bc.beats) {
       const e = b.ex;
@@ -48,6 +49,7 @@ const ok = (c, m) => { if (!c) { failed++; console.log(`FAIL ${m}`); } };
       const c = picksOf(b)?.cel; if (c != null) seen.cel.add(c);
     }
   }
+  ok(badManner === 0, `VA-3 every packer's manner is a number in every part (${badManner} bouts with one that is not)`);
   ok(repeats === 0, `VP-2 no packer goes in the same way twice running (${repeats} repeats in ${bouts} bouts)`);
   ok(seen.shot.size >= 4, `VP-2 the takedown bank is used (${seen.shot.size} of 5 ways seen)`);
   ok(seen.reset.size >= 5 && seen.stare.size >= 4 && seen.cel.size >= 4, `VP-5, VP-8 resets, stare-downs and celebrations each from their banks (${seen.reset.size}, ${seen.stare.size}, ${seen.cel.size} ways seen)`);

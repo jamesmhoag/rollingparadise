@@ -93,6 +93,7 @@ export const INTENTS = {
     final: A('the winners: the jump, then the handshake line'),
   },
   gridiron: { ...COMMON,
+    starter: G('the starters in the first drives (GB-9c): a full-screen card for each man, his picture, number, name and position, the side and the unit'),
     main: P('the main camera: high on the sideline, the snap and the play'),
     endzone: P('a replay from the end zone on a long lens'),
     low: P('the play\'s moment slowed, or an earlier one again, from the field\'s level on the sideline'),

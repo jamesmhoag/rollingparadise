@@ -24,13 +24,13 @@ Hover anything — every chip, die, trick, number and button explains itself.
 There is still no build step: deploying is publishing the folder as it is (GitHub Pages, or any static host). Before
 you publish:
 
-1. **`npm test` passes.** It runs every check, including the two below.
+1. **`npm run predeploy` passes.** It runs `npm test` (every check) and checks the commercials' frames below are current.
 2. **The commercials' video is current.** The Sports Book's commercials (every spot and the station's promos) are not
    drawn in play: they are played from frames drawn ahead, `assets/tv/reels.bin` (TV-16, `js/ui/channels/adreel.js`).
    **After changing anything a commercial shows** (its shots, words, timing or colours; a drink, die, coat or wallet
    it films; the sports behind it; the fonts), **run `npm run reels` and commit the new `assets/tv/reels.bin`**. It
    draws them in a headless browser (Playwright's Chromium: `npx playwright install chromium` once), takes about ten
-   minutes, and is about 4 MB. `npm test` fails until it is done (`tests/reels.mjs`), naming each commercial that has
+   minutes, and is about 4 MB. `npm run predeploy` fails until it is done (`tests/reels.mjs`), naming each commercial that has
    changed: a commercial changed without it would air as it was before. (The sports' trailers, and any spot that
    does not draw the same picture twice, are drawn live and need nothing.)
 3. **Served over http(s).** The game loads JavaScript modules, the commercials' file and its workers (the Sports
@@ -74,6 +74,10 @@ Dodgy Corner again, taking back what it gave.
 
 ## Code
 
+**Every change comes with its tests** (docs/TESTING.md): new checks for what is new, the obsolete ones deleted, the
+ones it touches brought up to date, and never a check loosened to get a change through. Tests check rules, not rates;
+they never depend on chance or the clock.
+
 **One of everything.** Nothing is coded twice: `npm test` fails on duplicated code (`tests/dupes.mjs`). Before writing
 a helper, an input, a drawing or a rule, look for the one that exists (`ui/form.js`, `ui/chippaint.js`, `ui/thing.js`,
 `ui/finish.js`, `ui/sign.js`, `ui/core.js`, `util.js`) and use or extend it; content shown in two places is drawn by the same function in both.
@@ -93,6 +97,7 @@ a helper, an input, a drawing or a rule, look for the one that exists (`ui/form.
 | `js/sport/packleague.js` | Prize Packing's league: seasons of tournaments, each a round robin then an eight-packer double-elimination ladder per weight class. Pure logic; `run.js` keeps the results and wrestles each stage |
 | `js/ui/tv.js`, `js/ui/pix.js`, `js/ui/channels/` | The Sports Book TV (glass, CRT shader, glow), its four-colour pixels and figures, and what each sport shows on it. `channels/soon.js` makes the costly part of a show (the games it plays out) a game at a time between frames; `js/played.js` keeps each game played once a run (play a new one through `once()`/`costly()` with its `simKey`); `js/sport/work.js` + `worker.js` play those games on other cores (tag a new one's `once()` with its job); `channels/adreel.js` keeps the commercials as frames, shipped in `assets/tv/reels.bin` (`npm run reels` after changing a commercial) |
 | `docs/DESIGN.md` | How the design workbook was turned into rules, and what is not built yet |
+| `docs/TESTING.md` | Every change comes with its tests: the rule (TS-1 … TS-10), where the checks and the reports live |
 | `docs/SPORTS-TV.md` | The Sports Book TVs and Prize Packing: the requirements by stage, and how each is checked |
 | `docs/COMMERCIALS.md` | The House's brands (the shops' neon signs) and the commercials on the Sports Book TVs |
 | `docs/HIGHLIGHTS.md` | Highlights for every sport: the key moments, the replays, the story, the legacy reel and the Paradise Sports post-game show |
@@ -103,6 +108,9 @@ a helper, an input, a drawing or a rule, look for the one that exists (`ui/form.
 
 ```sh
 npm start          # then open /tv.html: the TV lab, to step through a Prize Packing broadcast
-npm test           # every test: the rules on the tables as written, then whole runs on the shipped content
+npm test           # every test, several at once: the rules on the tables as written, then whole runs on the shipped content
+npm test -- chips  # only the files named
+npm run predeploy  # npm test, and the commercials' frames current: before publishing
+npm run report:globall   # a sport's balance report (tools/reports/): rates printed, not checked
 npm run balance    # win rates and bout length by floor
 ```

@@ -1,7 +1,7 @@
 // DribbleHoops' balance report (docs/DRIBBLEHOOPS.md, DS-7): how matches play with the tuner's settings, to tune
 // against rather than pass or fail. npm run report:dribblehoops [matches]
-import * as DH from '../js/sport/dribblehoops.js';
-import { HOOPS, POSITIONS } from '../js/content/hoopteams.js';
+import * as DH from '../../js/sport/dribblehoops.js';
+import { HOOPS, POSITIONS } from '../../js/content/hoopteams.js';
 
 const N = Number(process.argv[2] || 200), sum = {}, mins = [];
 const add = (k, v = 1) => { sum[k] = (sum[k] || 0) + v; };

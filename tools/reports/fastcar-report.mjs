@@ -1,11 +1,11 @@
 // npm run report:fastcar [races]: how FastCar's races come out, to tune the rules against (docs/FASTCAR.md, FR-10,
 // FC-4): packs lap by lap, crashes, cautions, passes and lead changes, pit stops and tyre wear, how long a race runs.
 // Nothing here passes or fails; it prints what the mechanics produce.
-import * as F from '../js/sport/fastcar.js';
-import { LAP, CIRCUIT } from '../js/sport/track.js';
-import { TUNING } from '../js/content/tuning.js';
-import { DRIVERS } from '../js/content/drivers.js';
-import { RNG } from '../js/util.js';
+import * as F from '../../js/sport/fastcar.js';
+import { LAP, CIRCUIT } from '../../js/sport/track.js';
+import { TUNING } from '../../js/content/tuning.js';
+import { DRIVERS } from '../../js/content/drivers.js';
+import { RNG } from '../../js/util.js';
 
 const races = +(process.argv[2] || 20), T = TUNING.fastcar, only = process.argv[3]; // (npm run report:fastcar 30 sunset: one track)
 // the packs at a beat: cars still running, front to back, a new pack wherever the gap to the car ahead is over reach

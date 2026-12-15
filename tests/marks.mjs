@@ -18,7 +18,12 @@ const named = (k) => !t(k).startsWith(k.split('.')[0] + '.');
 
 // the four leagues' teams, each by a key of its own (Globall's and DribbleHoops' codes are the others', so theirs are GL_, DH_)
 const keys = MARKED.map((x) => x.key);
-ok(MARKED.length === 72 && new Set(keys).size === 72 && ['gridiron', 'kickball', 'globall', 'dribblehoops'].every((l) => MARKED.filter((x) => x.league === l).length === (l === 'gridiron' || l === 'kickball' ? 24 : 12)) && keys.every((k) => LOGOS[k]), 'GT-6l every club of the four leagues has a key of its own and a mark');
+// (counted from the leagues' own lists, so a league that grows is checked as it is, not held to an old count)
+import { GRID as GRID_TEAMS } from '../js/content/gridteams.js';
+import { TEAMS as KB_LIST } from '../js/content/teams.js';
+import { HOME_CLUBS as GL_LIST } from '../js/content/clubs.js';
+const LEAGUE_SIZE = { gridiron: GRID_TEAMS.length, kickball: KB_LIST.length, globall: GL_LIST.length, dribblehoops: HOOPS.length };
+ok(MARKED.length === Object.values(LEAGUE_SIZE).reduce((a, n) => a + n, 0) && new Set(keys).size === MARKED.length && Object.entries(LEAGUE_SIZE).every(([l, n]) => n > 0 && MARKED.filter((x) => x.league === l).length === n) && keys.every((k) => LOGOS[k]), 'GT-6l every club of the four leagues has a key of its own and a mark');
 ok(CLUBS.every((c) => c.mascot?.startsWith('th.') && MASCOT_ART[c.mascot]) && HOOPS.every((c) => c.mascot?.startsWith('th.') && MASCOT_ART[c.mascot]), 'GT-6l Globall\'s and DribbleHoops\' clubs each have a symbol of the House\'s own (dice, chips, cards …)');
 ok(CLUBS.find((c) => c.code === 'LUN')?.nick === 'Snake Eyes' && HOOPS.find((c) => c.code === 'LAG')?.nick === 'Lucky Sevens', 'GT-6l a name of two words is the club\'s name, not its last word');
 // the club's letters (its code) changed in Build mode: shown everywhere, its key and its mark unchanged
