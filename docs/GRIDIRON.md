@@ -832,6 +832,23 @@ are not enough on their own. The balance of the tackle against the runner is the
 | GM-46d (revised) | **The dive in the air is still a body**: run into in the air (a blocker, anyone), the dive is over and he is in that; team-mates keep working round each other as everywhere (GM-30). Withdraws the "nobody runs into a man in the air" of Stage 47. | Report |
 | GS-12 | **Missed tackles**: a defender who had his go at the carrier (made to miss by a cut, spin, stiff arm, hurdle or sprint, or a dive that missed) who got away from him and was brought down by another man further on (yards gained after the miss). A man who missed him more than once on a play counts once. Counted on the play (`mt`) and in each defender's line (`mt`). | Report |
 
+## Stage 49 — The line as a wrestle, the pocket felt read by read, the dive that lands, the cut that costs (14–15 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GS-12 (revised) | **Every miss counts**: each go at the carrier he got away from counts, the same man twice on a play counts twice. A dive that came down on a runner already held by another is not a man got away from (a dive too late). | Report |
+| GM-13k | **The pocket felt, read by read** (when GM-13j's check comes): a rusher in the pocket is one inside his own arm's length of the passer as a tackler going the way he is going (his reach with his momentum), blocked or free. While one is there the passer has one check against it, then a read (or on the move, a look), then another check, and so on, till he throws, is down, or is over the line running. | Report |
+| GM-46e | **The dive that lands**: he aims at the soonest point of the flight where his hands meet the runner as he reads him (on the way he is going, on his sprinter's curve up to his top speed: a back just through the line is still getting going). His hands on him in the air, from the side or behind, it is a sure tackle (GM-10c): the runner's momentum gone but what his power over the diver's keeps. In the air he is no man to block: a blocker meeting him is a bump (the bodies, GM-30), not a block. | Report |
+| GM-46f | **The cut and the spin cost what they cost**: a cut (made to miss as the two close, or out of a tackle by technique) is his feet: planted and away to the spot beside the man, out of his reach, at what his plant (agility) leaves of his speed, his power getting it back (GM-46b), till he is level with the man he beat; no sidestep taken for free. A spin out of a tackle is a whole turn on his feet: it costs him all his way, and his power has to get it back. | Report |
+| GM-15b | **The backer reads the back's gap**: he fits the gap the back is going for (his eyes and feet: the lane he has picked, the hole he has committed to), not only where the back's line meets the line of scrimmage. | Report |
+| GM-47 | **A block is a wrestle, as packing is**: every roll of a run block or a pass rush is the shoot (four ways against four). From the hand fight (the base) a play that lands takes the upper hand (the first rung: a grip, leverage); the man with it landing again goes a rung higher (the second: driving him, walking him back; the higher stakes for the other); once more finishes it (the third: the pancake for a run blocker, the shed for the man he is on; for a pass rush, the rusher past him or the rusher stoned). The man under it has two ways out every roll: an escape, back to the hand fight, or a counter, turning it so the upper hand is his on the first rung. The pancake comes only at the top of it. The ground each roll gives (GM-45c) is as before. | Report |
+| GS-13 | **The run data is read off real games**: the league's own fields (the two teams, the price between them, the strengths the game is played at), as the games the player watches are played. | Report |
+
+**As built (Stage 49, 24 real games: the league's pairs at the league's prices)**: 17.8 designed runs a side a game,
+6.5 yards a carry (median 3), 18% for a loss, 18% of 10 yards or more; 68% of the run yards from runs of 10 or more.
+Yards before first contact 4.2, after 1.4. Pancakes 320 in 852 runs (1,108 in 1,218 before the wrestle). Dives: 479,
+133 of them coming down on nothing. Missed tackles 0.28 a run.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
