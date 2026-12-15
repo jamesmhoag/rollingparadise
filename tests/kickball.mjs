@@ -18,6 +18,7 @@ import { KIT_PATTERNS } from '../js/content/clubs.js';
 import { ANIMALS } from '../js/content/packers.js';
 import { t } from '../js/text.js';
 import { frameOf, sameFrame, tellsSomething } from './frames.mjs';
+import { memStore } from './fixtures.mjs';
 
 const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); };
 const T = TUNING.kickball;
@@ -209,7 +210,7 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   ok(a.score.join() === b.score.join() && b.score.join() === c.score.join() && a.s.join() === '0,0', 'KS-3 every game played at even, whatever the price'); }
 // KC-5 … KC-7, KS-2: a season played out (a hundred games each, every day), the table, the bracket and a champion, the
 // annals, the next season from nothing; the line from the table
-{ const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+{ const mem = new Map(); globalThis.localStorage = memStore(mem);
   const CAL = await import('../js/content/calendar.js'), S0 = CAL.seasonStart('kickball', 1), regular = CAL.SEASONS.kickball.weeks * 5, post = CAL.SEASONS.kickball.post * 5;
   ok(CAL.phaseOf('kickball', 1).phase === 'season' && CAL.phaseOf('kickball', 1).day === 0 && R.gamesToday('kickball', 1).length === 12 && new Set(R.gamesToday('kickball', 1).flat()).size === 24, 'KC-4 the first run is the season\'s first day: every team plays, twelve games');
   R.catchUp('kickball', S0 + 40); const run = R.newRun('hustler', 'standard', 7); run.day = S0 + 40; run.phase = 'floor'; R.enterFloor(run, 1);
@@ -232,7 +233,7 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   ok(tab[0].w < 92 && tab.at(-1).w > 8 && lead.homers.n < 100 && lead.hits.n < 250 /* (a hundred dingers in a hundred games is broken; about eighty today is found and left to the owner: docs/MATCHUPS.md) */, `KC-7 a season not broken: the best ${tab[0].w}-${tab[0].l}, the worst ${tab.at(-1).w}-${tab.at(-1).l}; the most dingers ${lead.homers.n}, hits ${lead.hits.n}`);
   delete globalThis.localStorage; }
 // KC-3, KC-4: a settled match counts for both teams, and the league plays too
-{ const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+{ const mem = new Map(); globalThis.localStorage = memStore(mem);
   const run = R.newRun('hustler', 'standard', 52); run.phase = 'floor'; R.enterFloor(run, 2); run.purse = 1e7;
   const ev = R.bookEvent(run, 'kickball'); run.fs.book.events.push(ev);
   const was = TEAMS.map((x) => R.teamStats(x.name)), names = ev.field.map((x) => x.name);

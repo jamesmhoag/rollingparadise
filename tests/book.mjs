@@ -8,6 +8,7 @@ import * as FC from '../js/sport/fastcar.js';
 import * as GL from '../js/sport/globall.js';
 import * as KB from '../js/sport/kickball.js';
 import { t } from '../js/text.js';
+import { memStore } from './fixtures.mjs';
 
 const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); };
 // the ladder's step nearest a price (BW-5: prices are the fair price's nearest step, neither side's way)
@@ -119,7 +120,7 @@ const fresh = (seed = 7, floor = 1) => { const run = R.newRun('hustler', 'standa
   ok(cutAt(show, 3) === 10 && cutAt(show, 12.5) === 16 && cutAt(show, 31) === 40, 'WV-4 the cut lands on the end of the segment on screen, round the loop');
   ok(cutAt({ total: Infinity }, 7) === 7, 'WV-4 a set with no segments cuts at once'); }
 // TK-8 … TK-10: tickets in the Dodgy Corner: strangers', mostly losers; and your own, given up, come back around
-{ const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+{ const mem = new Map(); globalThis.localStorage = memStore(mem);
   const meta = {}; let found = 0, wins = 0;
   for (let k = 0; k < 24; k++) { const run = fresh(200 + k), tk = R.findTicket(run, null); if (!tk) continue; found++;
     ok(tk.found && R.ticketsHeld(run).includes(tk) && !R.ownTickets(run).length && R.ticketReady(run, tk), 'TK-8 a found ticket goes in the fold, holds no sport\'s slot, and its game is played');
@@ -134,7 +135,7 @@ const fresh = (seed = 7, floor = 1) => { const run = R.newRun('hustler', 'standa
   ok(got === 'ticket' && R.ticketsHeld(run2).length === 1, 'TK-8 searching the corner can find a ticket');
   delete globalThis.localStorage; restore(); }
 // HA-1 … HA-3: home and away
-{ const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+{ const mem = new Map(); globalThis.localStorage = memStore(mem);
   const run = fresh(250), ev = R.bookEvent(run, 'globall'); run.fs.book.events.push(ev);
   const [a, b] = ev.field.map((x) => x.name), ha0 = R.homeAway('globall', a), hb0 = R.homeAway('globall', b), st = R.clubStats(a);
   ok(ha0[0] + ha0[2] === st.w && ha0[1] + ha0[3] === st.l, 'HA-1 home and road records add up to the record');

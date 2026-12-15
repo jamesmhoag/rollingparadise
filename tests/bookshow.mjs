@@ -11,6 +11,7 @@ import { frameOf, sameFrame, tellsSomething } from './frames.mjs';
 import { postShow } from '../js/ui/channels/highlights.js';
 import { studioWall, inset } from '../js/ui/channels/packing.js';
 import { screen, TV_W, TV_H, W, E, H, M, K } from '../js/ui/pix.js';
+import { memStore } from './fixtures.mjs';
 
 const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); };
 const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', seed); run.phase = 'floor'; R.enterFloor(run, 1); run.purse = 1e7;
@@ -46,7 +47,7 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
   let drawn = 0; ok(inset(screen(TV_W, TV_H), () => { drawn++; }, 0, 10, 10, 40, 30) && drawn === 1, 'DK-3 a picture of the game drawn small on the big screen (drawn once, into its inset)'); }
 
 // ST-7: players' season stats add up over every game played (the league's and yours), and name a side's key players
-{ const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+{ const mem = new Map(); globalThis.localStorage = memStore(mem);
   const run = R.newRun('hustler', 'standard', 41); run.phase = 'floor'; R.enterFloor(run, 1);
   const S = R.season(), teams = Object.keys(S.globall || {});
   ok(['globall', 'kickball', 'dribblehoops'].every((sp) => Object.keys(S[sp] || {}).length >= 2), 'ST-7 the day\'s league games count toward their sides\' seasons (SL-2)');
@@ -54,14 +55,14 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
   const g0 = Object.values(S.globall[teams[0]]).reduce((n, x) => n + x.goals, 0); R.enterFloor(run, 2); const g1 = Object.values(R.season().globall[teams[0]]).reduce((n, x) => n + x.goals, 0);
   ok(g1 >= g0, 'ST-7 the season only grows'); delete globalThis.localStorage; }
 // PG-3 … PG-5: key players warming up (close up), the last game each side played, the anthem
-{ const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+{ const mem = new Map(); globalThis.localStorage = memStore(mem);
   const { run, ev } = game('globall', 9), ch = liveGame(ev, { name: 'Globall' }, run);
   const scr = screen(TV_W, TV_H); let threw = null; try { for (let s = 0; s < ch.pregame; s += 1.3) ch.draw(scr, s); } catch (e) { threw = e.message; }
   ok(!threw && ch.pregame > 30, `PG-3 PG-4 PG-5 the pregame runs its key players, last games and anthem (${Math.round(ch.pregame)}s)${threw ? ` ${threw}` : ''}`);
   delete globalThis.localStorage; }
 // WV-6: nothing of a live game is seen before it is over: the pregame's warm-up is the sides' last games, not this one
 // (the pregame draws the same whatever this game turns out to be), and the game joins no highlights until it is done
-{ const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+{ const mem = new Map(); globalThis.localStorage = memStore(mem);
   const { legacyOf } = await import('../js/sport/highlights.js');
   for (const sport of ['globall', 'kickball', 'dribblehoops']) { const { run, ev } = game(sport, 12), other = { ...ev, match: { ...ev.match, seed: (ev.match.seed ^ 0x2545f491) >>> 0 } };
     const a = liveGame(ev, { name: sport }, run), b = liveGame(other, { name: sport }, run), sa = screen(TV_W, TV_H);

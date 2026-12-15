@@ -9,6 +9,7 @@ import { hasPose, upright, studioChannel, packingChannel, PAIRS, F as FIG, postu
 import { ANIMALS, PACKERS, CLASSES, classOf, rivalsOf } from '../js/content/packers.js';
 import { t } from '../js/text.js';
 import { frameOf, sameFrame } from './frames.mjs';
+import { memStore } from './fixtures.mjs';
 
 const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); };
 const T = TUNING.packing, keep = { ...T };
@@ -220,7 +221,7 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
 }
 
 // PK-4: a settled match counts in both packers' lifetime records (kept in the browser across runs)
-{ const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+{ const mem = new Map(); globalThis.localStorage = memStore(mem);
   const run = R.newRun('hustler', 'standard', 91); run.phase = 'floor'; R.enterFloor(run, 2); run.purse = 100000;
   const ev = run.fs.book.events.find((e) => e.sport === 'packing'); if (ev) {
     const before = ev.field.map((x) => R.packerRecord(x.name)); R.placeBet(run, ev.key, 0, run.fs.book.min); R.settleWatched(run, ev.key);
@@ -229,7 +230,7 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
   delete globalThis.localStorage; }
 
 // PK-5 the records and streaks move with every match (shown, never priced: PU-2)
-{ const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+{ const mem = new Map(); globalThis.localStorage = memStore(mem);
   const put = (o) => mem.set('rollingparadise.packers.v1', JSON.stringify(o));
   // BW-3 the price is this season's records only, loosely
   put({}); ok(R.packingPrice('Midnight', 'Big Eyes') === R.packingPrice('Big Eyes', 'Midnight'), 'BW-3 level records: an even price');
@@ -329,7 +330,7 @@ console.log('ok, Prize Packing: rules, broadcast, palette, TV bets and the ladde
 
 // BW-4 CA-1 careers: a season ends, its records go into the career (the new season starts at 0-0); a tournament ends,
 // its ladder appearances, ladder record, round wins and titles go into each packer's career
-{ const mem = new Map(); globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+{ const mem = new Map(); globalThis.localStorage = memStore(mem);
   const year = T.tournaments * PL.STAGES + T.offStages, run = { seed: 7, floor: 1, day: 0 };
   for (let st = 0; st <= year + 5; st += 5) { run.day = Math.floor(st / 5); mem.set('rollingparadise.calendar.v1', JSON.stringify({ day: run.day, played: {} })); R.leagueDay(run); }
   const all = PACKERS.map((p) => [R.packerStats(p.name), R.packerCareer(p.name)]);

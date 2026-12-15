@@ -16,6 +16,7 @@ import { screen } from '../js/ui/pix.js';
 const T1 = (() => { K.useTrack(K.CIRCUIT[0]); return K.SECTIONS[1].from; })(); // (where Paradise's Turn 1 starts)
 const HS = (() => { K.useTrack(K.CIRCUIT[0]); return K.SECTIONS.at(-1).from + 3 - 87; })(); // (the checks on a straight: Paradise's home straight, from 87 on as they were written)
 import { t } from '../js/text.js';
+import { memStore } from './fixtures.mjs';
 
 const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); };
 const T = TUNING.fastcar, keep = { ...T };
@@ -279,7 +280,7 @@ ok(pr[0].win > pr[23].win && pr.every((p) => p.win <= p.podium && p.podium <= p.
 ok(near(pr.reduce((s, p) => s + p.win, 0), 1, 1e-6) && near(pr.reduce((s, p) => s + p.top10, 0), 10, 1e-6), 'FD-2 the prices add up (one winner, ten in the top 10)');
 
 // ---------- the Book ----------
-const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+const mem = new Map(); globalThis.localStorage = memStore(mem);
 const run = R.newRun('hustler', 'standard', 55); run.phase = 'floor'; R.enterFloor(run, 2); run.purse = 1e7;
 const ev = R.bookEvent(run, 'fastcar'); run.fs.book.events.push(ev);
 ok(ev.field.length === 24 && new Set(ev.field.map((x) => x.driver)).size === 24 && R.marketsOf('fastcar').join() === 'win,podium,top10', 'FS-5 the Book offers all 24 drivers, three bets on each');

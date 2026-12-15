@@ -6,6 +6,7 @@
 //   one die in a mixed material (3).
 import * as R from '../js/run.js';
 import * as D from '../js/data.js';
+import { memStore } from './fixtures.mjs';
 
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); };
 // (entering a floor stages its Sports Book, which is slow: one run a floor, its shelf and corner rolled again as needed)
@@ -22,7 +23,7 @@ for (const shop of D.CARD_SHOPS) ok(Object.values(D.CARDS).some((c) => c?.kind =
   ok(R.chipCost(run, 'burn') === Math.max(1, Math.round(p0 * (1 - D.CARDS.membership_exchange.pct / 100))), 'a membership takes its discount off its shop');
   ok(R.offAt(run, 'lounge') === 0, 'and only off its own shop'); }
 { // an old save: its discount cards are gone, and it gets a ticket fold for coupons
-  const mem = {}; globalThis.localStorage = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; }, removeItem: (k) => { delete mem[k]; } };
+  globalThis.localStorage = memStore();
   const run = fresh(); run.cards = ['discount_trader', 'membership']; delete run.coupons; R.saveRun(run); const back = R.loadRun();
   ok(back && !back.cards.includes('discount_trader') && back.cards.includes('membership') && Array.isArray(back.coupons), 'an old save loses its discount cards and gets a fold for coupons');
   delete globalThis.localStorage; }

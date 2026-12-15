@@ -6,6 +6,7 @@ import { GL_SKILLS, glPlayer, effOf, anonSquad } from '../js/content/glskills.js
 import { GL_MATCH } from '../js/content/glmatch.js';
 import { TUNING } from '../js/content/tuning.js';
 import { readFileSync } from 'node:fs';
+import { memStore } from './fixtures.mjs';
 const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); else console.log('ok ' + msg); };
 
 // GE-1 PAST in every skill, no two alike
@@ -64,7 +65,7 @@ ok(JSON.stringify(simulate(4321)) === JSON.stringify(simulate(4321)), 'GS-1 the 
 { const CAL = await import('../js/content/calendar.js'); let worst = 0; for (let d = 0; d < CAL.YEAR_WEEKS * 5 * 3; d++) worst = Math.max(worst, CAL.TEAM_SPORTS.filter((sp) => CAL.phaseOf(sp, d).phase === 'off').length);
   ok(worst <= 2 && CAL.TEAM_SPORTS.every((sp) => CAL.yearOf(sp) === CAL.YEAR_WEEKS * 5) && CAL.SEASONS.globall.weeks === 30 && CAL.SEASONS.globall.post === 3 && CAL.SEASONS.globall.off > 0, `SL-10 the offseasons staggered: at most ${worst} leagues off in any week, one year for all`); }
 // GC-5 … GC-10 a season of the four leagues and the cup, played out (short halves, so it plays in a minute)
-{ const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+{ const mem = new Map(); globalThis.localStorage = memStore(mem);
   const keepHalf = TUNING.globall.half; TUNING.globall.half = 3;
   try {
     const R = await import('../js/run.js'), CAL = await import('../js/content/calendar.js'), { CLUBS, leagueClubs } = await import('../js/content/clubs.js'), S0 = CAL.seasonStart('globall', 1), reg = CAL.SEASONS.globall.weeks * 5;

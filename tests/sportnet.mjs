@@ -1,6 +1,6 @@
 // TV-23 SportNet (docs/SPORTNET.md): the font, the ledger every league game goes into, the pages read off it, and a
 // game played again from what the ledger keeps coming out as it was played.
-const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+const { memStore } = await import('./fixtures.mjs'), mem = new Map(); globalThis.localStorage = memStore(mem);
 const R = await import('../js/run.js'), CAL = await import('../js/content/calendar.js'), N = await import('../js/sportnet.js'), ST = await import('../js/netstories.js');
 const F = await import('../js/ui/netfont.js'), { sportnetChannel, SW, SH, traceText } = await import('../js/ui/channels/sportnet.js'), { screen } = await import('../js/ui/pix.js');
 const CONF = await import('../js/content/conferences.js'), { runJob } = await import('../js/sport/work.js');

@@ -14,6 +14,7 @@ import * as BB from '../js/sport/beastrace-broadcast.js';
 import { DRIVERS } from '../js/content/drivers.js';
 import { screen, TV_W, TV_H } from '../js/ui/pix.js';
 import { t } from '../js/text.js';
+import { memStore } from './fixtures.mjs';
 
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); };
 const two = (k) => [0, 1].map((i) => ({ name: `${k}${i}`, p: 0.5, team: i, club: i }));
@@ -105,7 +106,7 @@ HL.clearLegacy();
   ok(r1.join() === r2.join() && r1.length === 4, 'HL-6 a draw at random is the same draw for the same seed'); }
 HL.clearLegacy();
 { // the first library: re-scored, the ones under the bar let go
-  const mem = new Map(); const was = globalThis.localStorage; globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  const mem = new Map(); const was = globalThis.localStorage; globalThis.localStorage = memStore(mem);
   mem.set(HL.OLD_KEY, JSON.stringify({ globall: [{ id: 'o:1', rec: { key: 'o' }, at: 1, m: { kind: 'goal', w: 5, tags: [], tk: 3 } }, { id: 'o:2', rec: { key: 'o' }, at: 1, m: { kind: 'steal', w: 1, tags: [], tk: 5 } }, { id: 'o:3', rec: { key: 'o' }, at: 1 }] }));
   const l = HL.legacyOf('globall'); ok(l.length === 1 && l[0].id === 'o:1' && !mem.has(HL.OLD_KEY), `HL-6 the old reel cycled: ${l.length} kept of 3 (a goal; the steal and the unscored let go)`);
   globalThis.localStorage = was; }

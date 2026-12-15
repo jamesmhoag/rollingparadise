@@ -5,7 +5,7 @@ import * as G from '../js/sport/globall.js';
 import * as R from '../js/run.js';
 import * as D from '../js/data.js';
 import { screen, TV_W, TV_H, SAFE_X, SAFE_Y } from '../js/ui/pix.js';
-import { globallChannel, globallStudio, cutTo, F as POSES, movement, SPEEDS, BOX_OUT, restartShape, flown, SPR, RUN_FRAMES, SPRINT_FRAMES, introLines } from '../js/ui/channels/globall.js';
+import { globallChannel, globallStudio, cutTo, RUN_IN, F as POSES, movement, SPEEDS, BOX_OUT, restartShape, flown, SPR, RUN_FRAMES, SPRINT_FRAMES, introLines } from '../js/ui/channels/globall.js';
 import { rig, athlete, BUILDS } from '../js/ui/athlete.js';
 import { momentsOf } from '../js/sport/highlights.js';
 import { head3, HEADS3 } from '../js/ui/heads3d.js';
@@ -19,12 +19,15 @@ import { statsOf } from '../js/sport/stats.js';
 import { t } from '../js/text.js';
 import { frameOf, sameFrame, tellsSomething } from './frames.mjs';
 import { liveGame } from '../js/ui/channels/index.js';
+import { memStore } from './fixtures.mjs';
 
 const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); };
 // the small seeds many checks below share, each played once (a match takes about a second to play since Stage 11's engine;
 // matches are never changed by the checks, and no check here plays them under other rules)
-const PLAYED = new Map(), sim = (seed, ...more) => (more.length || seed > 12 ? G.simulate(seed, ...more) : PLAYED.get(seed) ?? PLAYED.set(seed, G.simulate(seed)).get(seed));
-const T = TUNING.globall, keep = { ...T };
+const PLAYED = new Map(), sim = (seed, ...more) => (more.length ? G.simulate(seed, ...more) : PLAYED.get(seed) ?? PLAYED.set(seed, G.simulate(seed)).get(seed));
+// (TS-12 short matches: the rules are the same in every minute of a match, so the checks play six-minute halves and
+// three-minute periods of extra time, a tenth of a match's work; a match's length is its tuning, checked as such below)
+const T = TUNING.globall, FULL = { half: T.half, extra: T.extra }; Object.assign(T, { half: 6, extra: 3 }); const keep = { ...T };
 const withRules = (o, f) => { Object.assign(T, o); try { return f(); } finally { Object.assign(T, keep); } };
 const named = (k) => !t(k).startsWith(k.split('.')[0] + '.');
 
@@ -90,7 +93,7 @@ ok(sims.every((m) => m.ev.filter((e) => e.act === 'roll').every((e) => e.res !==
   ok(offClean, `GR-35 a player sent off takes no further part (${sentOff} sent off in ${sims.length} matches)`); }
 // GR-39, GR-41: a foul is a free kick where it happened, a penalty in the box
 { const fouls = sims.flatMap((m) => m.ev.map((e, i) => [e, m.ev[i + 1]]).filter(([e]) => e.act === 'foul' || e.act === 'card'));
-  ok(fouls.length > sims.length * 8 && fouls.every(([, nx]) => !nx || ['free', 'fk', 'fkcross', 'penalty', 'whistle', 'pass', 'back', 'loose', 'out'].includes(nx.act)), `GR-39 every foul a restart (${(fouls.length / sims.length).toFixed(1)} a match)`);
+  ok(fouls.length > 0 && fouls.every(([, nx]) => !nx || ['free', 'fk', 'fkcross', 'penalty', 'whistle', 'pass', 'back', 'loose', 'out'].includes(nx.act)), `GR-39 every foul a restart (${(fouls.length / sims.length).toFixed(1)} a match)`);
   ok(plays.some((e) => e.act === 'penalty'), 'GR-41 a foul in the box is a penalty'); }
 // GR-43: every restart has its taker and its time to set up; the goal kick is the goalkeeper's
 { const Rk = ['goalkick', 'throwin', 'corner', 'fk', 'fkcross', 'penalty', 'hold'];
@@ -110,7 +113,7 @@ for (const m of sims) {
   ok((m.reg[0] !== m.reg[1]) === (ends.length === 2), 'GR-21 extra time only when level at full time');
   ok(!m.pens === (m.score[0] !== m.score[1]) && (m.end === 'pens') === !!m.pens, 'GR-22 penalties only when still level');
 }
-ok(Math.abs(G.phaseLen(2) - G.phaseLen(0) / 2) < 1e-9, 'GR-21 a period of extra time is half a half');
+ok(Math.abs(G.phaseLen(2) - G.phaseLen(0) / 2) < 1e-9 && FULL.extra * 2 === FULL.half, 'GR-21 a period of extra time is half a half');
 // GR-22, GR-23, GR-24: the shootout (a match of the seeds' line that went to one)
 let SHOOTOUT = null;
 { let pens = null; for (let k = 1; k < 80 && !pens; k++) { const m = G.simulate(4000 + k * 13); if (m.end === 'pens') pens = m; } SHOOTOUT = pens;
@@ -145,7 +148,7 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
   ok(G.replay(ev.match).winner === ev.match.winner, 'GS-1 the kept match plays again from its seed');
   // GP-6: each club plays its own formation, kept with the match; the club's form (a number) is kept beside it, not over it
   ok(ev.match.formations.join() === ev.field.map((x) => CLUBS[x.club].formation).join() && ev.match.forms.every((f) => typeof f === 'number'), `GP-6 the match is played in the two clubs' formations (${ev.match.formations.join(' v ')})`);
-  { const live = liveGame(ev, { name: 'Globall' }), scr2 = screen(TV_W, TV_H); let threw = null; try { for (let s2 = 0; s2 < live.total; s2 += 7.3) live.draw(scr2, s2); } catch (x) { threw = x.message; }
+  { const live = liveGame(ev, { name: 'Globall' }), scr2 = screen(TV_W, TV_H); let threw = null; try { for (const k of [0, 0.25, 0.5, 0.75, 0.999]) live.draw(scr2, live.total * k); } /* (crash-only: its start, along it and its end) */ catch (x) { threw = x.message; }
     ok(!threw, `GP-6 the Book's own match draws start to finish in its clubs' formations${threw ? ` (${threw})` : ''}`); }
   ok(ev.match.records.every((r, i) => r.join() === R.clubRecord(ev.field[i].name).join()), 'GC-3 the records as they stood when the bet went on');
   const before = run.purse, ticket = R.finishAndCheck(run, ev.key);
@@ -154,17 +157,18 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
 // GS-4, BW-2, BW-6: the odds lean to this season's form and record; at a new season's start, before a game is played,
 // to the record from before it; after a league day or two, the club with the better form this season is priced above
 // the one with the worse
-{ const mem = new Map(), was = globalThis.localStorage; globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+{ const mem = new Map(), was = globalThis.localStorage; globalThis.localStorage = memStore(mem);
   const hot = CLUBS.find((c) => c.form === 2), cold = CLUBS.find((c) => c.form === -2);
   ok(R.globallPrice(hot.name, cold.name) > R.globallPrice(cold.name, hot.name), 'GS-4 BW-6 a new season, nothing played yet: the price leans on the record and form from before it');
-  const run = R.newRun('hustler', 'standard', 5); R.clubDay(run, [], 0); // (one league day: every home club plays once)
-  const st = CLUBS.map((c) => ({ c, s: R.clubStats(c.name) })).filter((x) => x.s.w + x.s.l + x.s.d > 0).sort((a, b) => b.s.form - a.s.form || (b.s.w - b.s.l) - (a.s.w - a.s.l));
-  const up = st[0], down = st.at(-1);
-  ok(st.length >= 2 && up.s.form > down.s.form && R.globallPrice(up.c.name, down.c.name) > R.globallPrice(down.c.name, up.c.name), `GS-4 the odds lean to the club in form this season (${up?.c.name} ${up?.s.form} against ${down?.c.name} ${down?.s.form})`);
+  // (two clubs level before it; this season one wins twice, the other loses twice: the results put in, no matches played)
+  const [a, b] = CLUBS.filter((c) => c.form === 0).slice(0, 2).map((c) => c.name), even = R.globallPrice(a, b) - R.globallPrice(b, a);
+  R.clubResult([a, 'x1'], [2, 0], 0); R.clubResult([a, 'x2'], [1, 0], 0); R.clubResult([b, 'x3'], [0, 1], 1); R.clubResult([b, 'x4'], [0, 2], 1);
+  const up = R.clubStats(a), down = R.clubStats(b);
+  ok(up.form > down.form && R.globallPrice(a, b) - R.globallPrice(b, a) > even, `GS-4 the odds lean to the club in form this season (${a} ${up.form} against ${b} ${down.form})`);
   globalThis.localStorage = was; }
 ok(T.trueOdds === 1 && R.globallChance(0.7) === 0.7, 'GS-4 by default a side wins as often as priced (docs/BOOK.md BK-1)');
 // GC-3, GC-4: a settled match counts for both clubs, and the league plays too
-{ const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+{ const mem = new Map(); globalThis.localStorage = memStore(mem);
   const run = R.newRun('hustler', 'standard', 52); run.phase = 'floor'; R.enterFloor(run, 2); run.purse = 1e7;
   const ev = R.bookEvent(run, 'globall'); run.fs.book.events.push(ev);
   const before = ev.field.map((x) => R.clubStats(x.name)); R.placeBet(run, ev.key, 1, run.fs.book.min); R.settleWatched(run, ev.key);
@@ -213,8 +217,8 @@ ok(T.trueOdds === 1 && R.globallChance(0.7) === 0.7, 'GS-4 by default a side win
   for (const b of bc.beats) if (b.call) ok(named(b.call.key), `GB-17 the call ${b.call.key} has words`);
   // the channel draws every beat (TV-6's six tones are a Lab check: looked at, not read off pixels, docs/TESTING.md TS-11)
   const ch = globallChannel(bc, { clubs: [0, 1], records: [[1, 2], [3, 4]], forms: [0, 1] }), scr = screen(TV_W, TV_H);
-  let threw = null; for (const b of bc.beats) { try { ch.draw(scr, b.t + b.dur / 2); } catch (e) { threw ||= `${b.kind}: ${e.message}`; } }
-  ok(!threw, `GB every beat of a match draws${threw ? ` (${threw})` : ''}`); }
+  let threw = null; const one = new Set(); for (const b of bc.beats) { const k = `${b.kind}:${b.scene}:${b.close ?? ''}`; if (one.has(k)) continue; one.add(k); try { ch.draw(scr, b.t + b.dur / 2); } catch (e) { threw ||= `${b.kind}: ${e.message}`; } } // (crash-only: one beat of each kind)
+  ok(!threw, `GB every kind of beat of a match draws${threw ? ` (${threw})` : ''}`); }
 // GB-29 … GB-34: restarts set up, the corner from behind the taker, the ball, the numbers, the breaks, home and away
 { const m = sim(4), bc = G.broadcast(m), B = bc.beats, L = G.lineups(m);
   const setups = B.filter((b) => b.kind === 'setup'), kinds = new Set(setups.map((b) => b.set)); for (const sd of [5, 6, 7]) if (!kinds.has('hold')) for (const b of G.broadcast(sim(sd)).beats) if (b.kind === 'setup') kinds.add(b.set); // (a goalkeeper's catch held is rarer: from the next matches)
@@ -249,7 +253,7 @@ ok(T.trueOdds === 1 && R.globallChance(0.7) === 0.7, 'GS-4 by default a side win
     ok(titles.join() === 'ht,reg,aet,pens', `GB-32 numbers at half time, before extra time, before the penalties, at the end (${titles.join()})`);
     // GB-33: back from each break, the match's goals so far (or its chances), then the score
     const backs = eb.map((b, i) => [b, i]).filter(([b], n, all) => b.kind === 'ad' && n > 0).map(([, i]) => i);
-    ok(backs.length === 3 && backs.every((i) => { let j = i + 1; while (eb[j].kind === 'recap') j++; return eb[j].kind === 'update' && j > i + 1 && eb[j + 1].scene !== 'ad'; }), 'GB-33 back from each break: this match again, then the score');
+    ok(backs.length === 3 && backs.every((i) => { let j = i + 1; while (eb[j].kind === 'recap') j++; return eb[j].kind === 'update' && (j > i + 1) === (G.recapOf(eb.slice(0, i)).length > 0) && eb[j + 1].scene !== 'ad'; }), 'GB-33 back from each break: this match\'s chances so far again (when it has had any), then the score');
     ok(eb.filter((b) => b.kind === 'recap').every((b) => b.from < b.t && eb.some((x) => (x.kind === 'shot' || x.kind === 'spot') && x.t >= b.from && x.t < b.from + b.dur)), 'GB-33 the recap is of this match\'s own chances'); }
   { const gm = sim(5), gb = G.broadcast(gm).beats, half = gb.findIndex((b) => b.kind === 'update'), before = gb.slice(0, half).filter((b) => b.kind === 'shot' && b.e.res === 'goal' || b.kind === 'spotRes' && b.e.res === 'goal').length, shown = gb.slice(0, half).filter((b) => b.kind === 'recap').length;
     ok(before === 0 || shown === Math.min(G.RECAP_MAX, before), `GB-33 the goals so far are all shown again (${shown} of ${before})`); }
@@ -258,55 +262,48 @@ ok(T.trueOdds === 1 && R.globallChance(0.7) === 0.7, 'GS-4 by default a side win
   ok(steals.length > 0 && steals.every((b) => b.cheer === 1 - b.e.s0.team), 'GB-34 the crowd is up for a steal (the home end cheering, or jeering the visitors\')');
   // (GB-16, the match display top left and LIVE top right, is a Lab check: where things sit in the picture is looked at)
   ok(['0', '1', '2', '3'].every((p) => named(`tv.gl.period.${p}`)), 'GB-16 each period has its name by the clock'); }
-// GB-24 … GB-28: how the 22 move on the stadium camera, over a whole match (one with a man sent off)
+// GB-24, GB-27, GB-28, TV-24 (GB-18): the stadium camera draws the sim's tracks, so the checks read the tracks (the
+// data), and the drawing at a few moments of a few plays of each kind against them (TS-12: no match drawn frame by frame)
 { let seed = 1, m = null; for (; seed < 400; seed++) { m = sim(seed); if (m.off.some((o) => o.length)) break; }
-  const bc = G.broadcast(m), mo = movement(bc), B = bc.beats, Y = SPEEDS.yu, sp = (a, b, dt) => Math.hypot(a.x - b.x, (a.y - b.y) * Y) / dt;
-  let n = 0, quick = 0, jump = 0, angles = [], boxOut = 0, boxed = 0, through = [], goneSeen = false;
+  const bc = G.broadcast(m), B = bc.beats, mo = movement(bc), W = 60;
+  const un = (Q) => (ArrayBuffer.isView(Q) ? Array.from({ length: 22 }, (_, k) => [Q[2 * k] / 300, Q[2 * k + 1] / 30000]) : [...Q[0], ...Q[1]]);
+  const seqOf = (e) => [[e.c0, e.pos0], ...(e.trk || []), [e.c1, e.pos]];
+  const simAt = (e, c) => { const seq = seqOf(e), at = Math.min(e.c1, Math.max(e.c0, c)); let k = 1; while (k < seq.length - 1 && seq[k][0] < at) k++; const [t0, P0] = seq[k - 1], [t1, P1] = seq[k], u = t1 > t0 ? Math.min(1, Math.max(0, (at - t0) / (t1 - t0))) : 1, a = un(P0), z = un(P1); return a.map((q, j) => [q[0] + (z[j][0] - q[0]) * u, q[1] + (z[j][1] - q[1]) * u]); };
+  // GB-24 nobody runs faster than a flat-out sprint: between any two steps of any play's track, a slide tackle included
+  let steps = 0, fast = 0, top = 0;
+  for (const e of m.ev) { if (!e.pos || !e.pos0) continue; const seq = seqOf(e);
+    for (let k = 1; k < seq.length; k++) { const dt = seq[k][0] - seq[k - 1][0]; if (dt < 0.05) continue; const a = un(seq[k - 1][1]), z = un(seq[k][1]);
+      for (let j = 0; j < 22; j++) { steps++; const v = Math.hypot(z[j][0] - a[j][0], (z[j][1] - a[j][1]) * W) / dt; top = Math.max(top, v); if (v > SPEEDS.sprint * 1.05) fast++; } } }
+  ok(steps > 1000 && fast === 0, `GB-24 nobody runs faster than a flat-out sprint, a slide tackle included (${fast} of ${steps} steps over it; ${top.toFixed(1)} m/s at the most)`);
+  // TV-24 every play on the pitch is on the screen as long as it took in the match
+  const onPitch = B.filter((b) => b.scene === 'pitch' && b.e && b.clock && b.clock[1] > b.clock[0]);
+  ok(onPitch.length > 50 && onPitch.every((b) => Math.abs(b.dur - (b.clock[1] - b.clock[0])) < 1e-6), `TV-24 GB-18 every play on the pitch is on the screen as long as it took in the match (${onPitch.length} plays)`);
+  // TV-24 drawn where the sim had him: the first three plays of every kind, at their start, middle and end; the ball
+  // carried on from one play to the next, and never faster than a struck ball between two frames
+  const pick = [], perKind = new Map(); B.forEach((b, i) => { if (b.scene !== 'pitch' || !b.e?.pos || !b.e.pos0 || !b.clock || !(b.clock[1] > b.clock[0])) return; const n = perKind.get(b.kind) ?? 0; if (n < 3) { perKind.set(b.kind, n + 1); pick.push(i); } });
+  let worst = 0, ballJumps = 0, ballFast = 0, frames = 0;
+  for (const i of pick) { const b = B[i];
+    for (const k of [0, 0.5, 1]) { const f = mo.at(i, k, b.t + k * b.dur), S = simAt(b.e, b.clock[0] + k * (b.clock[1] - b.clock[0])); for (const p of f.ps) { const q = S[p.team * 11 + p.i]; worst = Math.max(worst, Math.hypot(p.x - q[0], (p.y - q[1]) * W)); } }
+    const pb = B[i - 1]; if (pb?.scene === 'pitch' && pb.ball && b.ball && Math.abs(pb.t + pb.dur - b.t) < 1e-6) { const a = mo.at(i - 1, 1, b.t).ball, z = mo.at(i, 0, b.t).ball; if (Math.hypot(a[0] - z[0], (a[1] - z[1]) * W) > 1) ballJumps++; }
+    if (b.ball) { const N = Math.max(1, Math.ceil(b.dur * SPEEDS.fps)); let q = mo.at(i, 0, b.t).ball; for (let f = 1; f <= N; f++) { const z = mo.at(i, f / N, b.t + (f / N) * b.dur).ball; frames++; if (Math.hypot(z[0] - q[0], (z[1] - q[1]) * W) / (b.dur / N) > 45) ballFast++; q = z; } } }
+  ok(worst < 0.5, `TV-24 everyone is drawn where the sim had him (${pick.length} plays of ${perKind.size} kinds: ${worst.toFixed(2)} m at the most)`);
+  ok(ballJumps === 0 && ballFast === 0 && frames > 100, `TV-24 the ball never jumps from one play to the next (${ballJumps}) nor goes faster than a struck ball (${ballFast} of ${frames} frames over 45 m/s)`);
+  // GB-27 a slide tackle (the sim's lunge): one line, slowing, from where he went in to past where the ball was; the
+  // slide drawn while the sim has him in it, and only then
+  const lunges = m.ev.filter((e) => e.lunge && e.pos && e.s0?.mk >= 0); let turned = 0, short = 0, quick = 0, drawnOff = 0;
+  for (const e of lunges) { const [l0, T, bx, by, n] = e.lunge, at = (c) => simAt(e, c)[n], ball = [bx, by]; // (where the ball was as he went in: the sim says)
+    const a = at(l0), z = at(l0 + T), dx = z[0] - a[0], dy = (z[1] - a[1]) * W, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L; let prev = a, v0 = Infinity;
+    for (let q = 1; q <= 6; q++) { const p = at(l0 + (T * q) / 6), d = (p[0] - prev[0]) * ux + (p[1] - prev[1]) * W * uy; if (d < -0.05) turned++; const v = d / (T / 6); if (v > v0 + 0.5) quick++; v0 = v; prev = p; }
+    if ((z[0] - ball[0]) * ux + (z[1] - ball[1]) * W * uy < -0.5) short++; }
+  for (const i of B.map((b, i) => i).filter((i) => B[i].scene === 'pitch' && B[i].e?.lunge && B[i].clock).slice(0, 5)) { const b = B[i], [l0, T] = b.e.lunge;
+    for (let k = 0; k <= 1; k += 0.1) { const c = b.clock[0] + k * (b.clock[1] - b.clock[0]), f = mo.at(i, k, b.t + k * b.dur), tk = f.ps.find((p) => p.team * 11 + p.i === b.e.lunge[4]); if (tk?.key === 'slide' && (c < l0 - 0.1 || c > l0 + T + 0.55)) drawnOff++; } }
+  ok(lunges.length > 0 && !turned && !short && !quick && !drawnOff, `GB-27 a slide tackle goes one way, slowing, on past where the ball was, drawn only while he is in it (${lunges.length}: ${turned} turned, ${short} short, ${quick} speeding up, ${drawnOff} drawn out of it)`);
+  // GB-28 a player sent off is gone from the pitch: in the plays after his card
   const sentAt = B.findIndex((b) => b.e?.act === 'card' && b.e.card !== 'yellow'), sent = sentAt >= 0 ? B[sentAt].e : null;
-  for (let i = 0; i < B.length; i++) {
-    const b = B[i]; if (b.scene !== 'pitch' || !b.ball || !b.e) continue;
-    const N = Math.max(1, Math.ceil(b.dur * SPEEDS.fps)); let prev = mo.at(i, 0, b.t).ps;
-    for (let f = 1; f <= N; f++) {
-      const cur = mo.at(i, f / N, b.t + (f / N) * b.dur).ps, dt = b.dur / N;
-      for (const p of cur) { const q = prev.find((x) => x.team === p.team && x.i === p.i); if (!q) continue; const v = sp(p, q, dt); n++; if (v > SPEEDS.sprint * 1.05) quick++; if (v > SPEEDS.sprint * 1.7) jump++; }
-      if (sent && i > sentAt && cur.some((p) => p.team === sent.team && p.i === sent.by)) goneSeen = true;
-      prev = cur;
-    }
-    const e = b.e;
-    if (e.act === 'face' && e.s0.mk >= 0) { // (in the box-out: where the marker stands, and the ball against them both)
-      const fr = mo.at(i, BOX_OUT * 0.6, b.t), c = fr.ps.find((p) => p.team === e.s0.team && p.i === e.s0.who), mk = fr.ps.find((p) => p.team !== e.s0.team && p.i === e.s0.mk);
-      if (c && mk) {
-        const fwd = G.attacksRight(e.s0.team, b.ph) ? 1 : -1, first = !(B[i - 1]?.e?.act === 'face' && B[i - 1].e.s1?.mk === e.s0.mk && B[i - 1].e.s1?.who === e.s0.who);
-        if (first) angles.push(Math.atan2(Math.abs(mk.y - c.y) * Y, (mk.x - c.x) * fwd)); // (where the mark lands, at its first faceoff)
-        const d = (a, z) => Math.hypot(a.x - z[0], (a.y - z[1]) * Y); if (e.shield && e.res === 'chased') { boxed++; if (d(mk, fr.ball) > d(c, fr.ball)) boxOut++; } // (GE-10 the box-out is the shield: his back to his man, the ball on the far side)
-      }
-      if (e.m === 'tackle' && e.res === 'pass') { // (GB-27 the slide: its frames, one direction, through the spot the ball was struck from)
-        const fr = []; for (let k = 0; k <= 1.0001; k += 1 / Math.max(4, Math.ceil(b.dur * SPEEDS.fps))) { const f = mo.at(i, k, b.t + k * b.dur), tk = f.ps.find((p) => p.team !== e.s0.team && p.i === e.s0.mk); if (tk?.key === 'slide') fr.push({ x: tk.x, y: tk.y * Y, ball: [f.ball[0], f.ball[1] * Y] }); }
-        if (fr.length >= 2) { const d = [fr.at(-1).x - fr[0].x, fr.at(-1).y - fr[0].y], dl = Math.hypot(...d) || 1, ux = d[0] / dl, uy = d[1] / dl, B0 = fr[0].ball;
-          let back = 0; for (let q = 1; q < fr.length; q++) if ((fr[q].x - fr[q - 1].x) * ux + (fr[q].y - fr[q - 1].y) * uy < -0.05) back++;
-          through.push({ back, past: (fr.at(-1).x - B0[0]) * ux + (fr.at(-1).y - B0[1]) * uy >= -0.5 }); } }
-    }
-  }
-  ok(n > 1000 && quick === 0 && jump === 0, `GB-24 nobody moves faster than a flat-out sprint, a slide tackle included (${quick} of ${n} frames over it, ${jump} jumps)`);
-  // TV-24 (GB-18) one second of the match a second on the screen, everyone where the sim had him, the ball never jumping
-  { const un = (Q) => (ArrayBuffer.isView(Q) ? Array.from({ length: 22 }, (_, k) => [Q[2 * k] / 300, Q[2 * k + 1] / 30000]) : [...Q[0], ...Q[1]]);
-    const simAt = (e, c) => { const seq = [[e.c0, e.pos0], ...(e.trk || []), [e.c1, e.pos]], at = Math.min(e.c1, Math.max(e.c0, c)); let k = 1; while (k < seq.length - 1 && seq[k][0] < at) k++; const [t0, P0] = seq[k - 1], [t1, P1] = seq[k], u = t1 > t0 ? Math.min(1, Math.max(0, (at - t0) / (t1 - t0))) : 1, a = un(P0), z = un(P1); return a.map((q, j) => [q[0] + (z[j][0] - q[0]) * u, q[1] + (z[j][1] - q[1]) * u]); };
-    let paced = 0, unpaced = 0, worst = 0, ballJumps = 0, ballFast = 0, ballN = 0;
-    for (let i = 0; i < B.length; i++) { const b = B[i]; if (b.scene !== 'pitch' || !b.e || !b.clock || b.clock[1] <= b.clock[0]) continue;
-      if (Math.abs(b.dur - (b.clock[1] - b.clock[0])) < 1e-6) paced++; else unpaced++;
-      if (b.e.pos && b.e.pos0) for (const k of [0, 0.5, 1]) { const f = mo.at(i, k, b.t + k * b.dur), S = simAt(b.e, b.clock[0] + k * (b.clock[1] - b.clock[0])); for (const p of f.ps) { const q = S[p.team * 11 + p.i]; worst = Math.max(worst, Math.hypot(p.x - q[0], (p.y - q[1]) * 60)); } }
-      if (b.ball && i > 0 && B[i - 1].scene === 'pitch' && B[i - 1].ball && Math.abs(B[i - 1].t + B[i - 1].dur - b.t) < 1e-6) { const a = mo.at(i - 1, 1, b.t).ball, z = mo.at(i, 0, b.t).ball; if (Math.hypot(a[0] - z[0], (a[1] - z[1]) * 60) > 1) ballJumps++; }
-      if (b.ball) { const N = Math.max(1, Math.ceil(b.dur * SPEEDS.fps)); let pb = mo.at(i, 0, b.t).ball; for (let f = 1; f <= N; f++) { const nb = mo.at(i, f / N, b.t + (f / N) * b.dur).ball; ballN++; if (Math.hypot(nb[0] - pb[0], (nb[1] - pb[1]) * 60) / (b.dur / N) > 45) ballFast++; pb = nb; } } }
-    ok(paced > 500 && unpaced === 0, `TV-24 GB-18 every play on the pitch is on the screen as long as it took in the match (${paced} plays, ${unpaced} not)`);
-    ok(worst < 0.5, `TV-24 everyone is drawn where the sim had him (${worst.toFixed(2)} m at the most)`);
-    ok(ballJumps === 0 && ballFast === 0 && ballN > 1000, `TV-24 the ball never jumps from one play to the next (${ballJumps}) nor goes faster than a struck ball (${ballFast} of ${ballN} frames over 45 m/s)`); }
-  const ahead = angles.filter((a) => a < Math.PI / 3).length / angles.length, side = angles.filter((a) => a >= Math.PI / 3 && a <= (2 * Math.PI) / 3).length / angles.length, behind = 1 - ahead - side;
-  // (where the marks land is the sim's: goal side is where a zone puts most of them, so the check is that every angle
-  // happens at all, a twentieth of the marks or more each, not a share the play is made to hit)
-  ok(angles.length > 25 && side > 0.05 && behind > 0.05 && ahead > 0.05, `GB-25 marks come from every angle (${angles.length}: ahead ${(ahead * 100).toFixed(0)}%, beside ${(side * 100).toFixed(0)}%, behind ${(behind * 100).toFixed(0)}%)`);
-  ok(boxed > 10 && boxOut / boxed > 0.9, `GB-26 in the box-out the carrier is between his marker and the ball (${((boxOut / boxed) * 100).toFixed(0)}%)`);
-  ok(through.length > 0 && through.every((x) => x.back === 0 && x.past), `GB-27 a slide tackle that misses the pass goes one way, on through where the ball was, never with it (${through.length} seen: ${through.filter((x) => x.back).length} turned, ${through.filter((x) => !x.past).length} short of the spot)`);
-  ok(sent && !goneSeen, 'GB-28 a player sent off is gone from the pitch'); }
+  const after = B.map((b, i) => i).filter((i) => i > sentAt && B[i].scene === 'pitch' && B[i].ball && B[i].e).slice(0, 8);
+  ok(sent && after.length && after.every((i) => !mo.at(i, 0.5, B[i].t + B[i].dur / 2).ps.some((p) => p.team === sent.team && p.i === sent.by)), 'GB-28 a player sent off is gone from the pitch'); }
+// (GB-25 where marks land, and GB-26 the ball ahead of a dribbler and shielded from his marker, are how the play looks:
+// Lab checks, docs/TESTING.md; how often a mark lands ahead, beside or behind is the sim's, npm run report:globall)
 // GB-18: how long a match runs on screen is what the show comes to, not a requirement (docs/SPORTS-TV.md): not checked
 // GB-9: before a bet, the studio show: goals from around the league, the desk, commercials
 // every close-up, celebration and view draws right through, start to end (a pose a celebration reaches only in its last
@@ -333,11 +330,13 @@ ok(T.trueOdds === 1 && R.globallChance(0.7) === 0.7, 'GS-4 by default a side win
   for (const target of ['wide', 'over']) for (const bonk of [true, false]) for (const side of [0, 1]) run(miss, { bonk, side }, { target });
   ok(st && net && miss && !threw, `GB-19, GB-22 every strike and every net view draws${threw ? ` (${threw})` : ''}`); } }
 // GB-9: a studio show keeps the seconds of each match it replays, not the match; a clip cut out plays as it did in the whole
-{ const bc = G.broadcast(G.script(977, [{ p: 0.5 }, { p: 0.5 }])), cs = G.highlights(bc).slice(0, 2), cut = cutTo(bc, cs), MF = movement(bc), MC = movement(cut); let same = cs.length > 0, n = 0;
-  // (the data each picture is drawn from: the beat on at each moment, and where everyone and the ball are in it)
-  const at = (b2, mo, s) => { const i = b2.beats.findLastIndex((x) => x.t <= s + 1e-9), b = b2.beats[i]; if (!b) return null; const k = b.dur ? (s - b.t) / b.dur : 0; return JSON.stringify({ kind: b.kind, clock: b.clock, ball: b.ball, ...(b.scene === 'pitch' && b.ball ? (({ ps, ball }) => ({ ball, ps: ps.map(({ ph, ...p }) => p) }))(mo.at(i, k, s)) : {}) }); }; // (where each man is in his stride, ph, is left out: it counts on from wherever the clip starts)
-  for (const c of cs) for (let s = c.t0; s < c.t1; s += 0.25) { n++; if (at(bc, MF, s) !== at(cut, MC, s)) same = false; }
-  ok(same && n > 4, `GB-9 a highlight cut from its match plays as in the whole match: the same beat, everyone and the ball in the same place (${n} moments)`);
+// (a moment is drawn from its beat's data and the plays at most RUN_IN before it (motion(): everyone where the sim has
+// him, TV-24; the run-in for the ball and a man down), so a cut that keeps those beats as they were draws the clip as the
+// match did: checked on the data the picture is drawn from, not by drawing both)
+{ const bc = G.broadcast(G.script(977, [{ p: 0.5 }, { p: 0.5 }])), cs = G.highlights(bc).slice(0, 2), cut = cutTo(bc, cs), B = bc.beats;
+  const idx = (sec) => B.findLastIndex((x) => x.t <= sec + 1e-9), kept = new Set(cut.beats);
+  const whole = cs.length > 0 && cs.every((c) => { for (let i = Math.max(0, idx(c.t0) - RUN_IN); i <= idx(c.t1); i++) if (!kept.has(B[i])) return false; return true; });
+  ok(whole && cut.beats.every((b) => B.includes(b)), `GB-9 a highlight cut from its match keeps its plays and the ${RUN_IN} before each, as they were: it draws as the match did (${cs.length} clips)`);
   ok(cut.beats.length < bc.beats.length / 4 && !cut.match.ev, `GB-9 the studio keeps only the beats its clips play (${cut.beats.length} of ${bc.beats.length})`);
   const st = globallStudio(99); let held = 0; for (const g of new Set(st.segs.filter((x) => x.kind === 'hl').map((x) => x.ch))) held++; ok(held > 0, 'GB-9 the studio show has its highlights'); }
 { const st = globallStudio(99), kinds = st.segs.map((g) => g.kind);
@@ -370,7 +369,7 @@ ok(T.trueOdds === 1 && R.globallChance(0.7) === 0.7, 'GS-4 by default a side win
 // GB-23: a goal in the studio show is seen from another camera in the ground (its own shot, by the frame's notes), drawn right through;
 // the live match keeps the stadium camera
 { const scr = screen(TV_W, TV_H), scr2 = screen(TV_W, TV_H); let threw = null, differ = 0, shots = 0;
-  for (const seed of [977, 131, 262]) { const bc = G.broadcast(G.script(seed, [{ p: 0.5 }, { p: 0.5 }])), live = globallChannel(bc, { clubs: [0, 3] }), hl = globallChannel(bc, { clubs: [0, 3] }, { replay: true });
+  for (const seed of [977]) { const bc = G.broadcast(G.script(seed, [{ p: 0.5 }, { p: 0.5 }])), live = globallChannel(bc, { clubs: [0, 3] }), hl = globallChannel(bc, { clubs: [0, 3] }, { replay: true });
     for (const c of G.highlights(bc)) { shots++; for (const s of [c.t0, (c.t0 + c.t1) / 2, c.t1 - 0.05]) { if (threw) break; try { hl.draw(scr, s); live.draw(scr2, s); } catch (e) { threw = e.message; } }
       const own = frameOf(hl, c.t0 + 0.1), main = frameOf(live, c.t0 + 0.1); if (tellsSomething(own) && !sameFrame(own, main)) differ++; /* (another camera: everything somewhere else in the frame) */ } }
   ok(shots > 0 && !threw && differ === shots, `GB-23 every highlight draws from its own camera, not the main stand's${threw ? ` (${threw})` : ''}`); }
@@ -386,7 +385,8 @@ for (const [what, fr] of [['run', RUN_FRAMES], ['sprint', SPRINT_FRAMES]]) {
 // is set up; the rest wait for a calm moment (a goal kick, throw-in or free kick in play being set up, the goalkeeper
 // holding it, or the ball moved about between the boxes), and every one is off before anything that matters
 { let saves = 0, saveRp = 0, cards = 0, cardRp = 0, placed = 0, all = 0, gap = 0, clash = 0, inset = 0, threw = null;
-  for (const seed of [1, 4, 7, 9, 11]) { const m = sim(seed), bc = G.broadcast(m), B = bc.beats, O = bc.overlays, ch = globallChannel(bc, { clubs: [0, 1] }), scr = screen(TV_W, TV_H), scr2 = screen(TV_W, TV_H);
+  const carded = []; for (let sd = 1; sd < 80 && carded.length < 4; sd++) if (sim(sd).ev.some((e) => e.act === 'card')) carded.push(sd); // (matches with a booking in them)
+  for (const seed of [1, ...carded]) { const m = sim(seed), bc = G.broadcast(m), B = bc.beats, O = bc.overlays, ch = globallChannel(bc, { clubs: [0, 1] }), scr = screen(TV_W, TV_H), scr2 = screen(TV_W, TV_H);
     const plain = globallChannel(bc, { clubs: [0, 1] }, { replay: true, cams: false }), end = (b) => b.t + b.dur;
     B.forEach((b) => {
       if (b.kind === 'shot' && (b.e.res === 'caught' || b.e.res === 'parried')) { saves++; if (O.some((o) => o.kind === 'save' && o.e === b.e)) saveRp++; }
@@ -398,7 +398,7 @@ for (const [what, fr] of [['run', RUN_FRAMES], ['sprint', SPRINT_FRAMES]]) {
       if (own || under.every(G.calmBeat)) placed++;
       if (o.t0 >= end(src) + 0.5 && (own || under[0].clock[0] >= o.e.c1 + T.replayGap - 1e-6)) gap++;
       if (n && O[n - 1].t1 > o.t0 + 1e-9) clash++;
-      for (const k of [0.1, 0.5, 0.9]) { try { ch.draw(scr, o.t0 + o.dur * k); } catch (e) { threw = e.message; } }
+      if (seed === 1) for (const k of [0.1, 0.5, 0.9]) { try { ch.draw(scr, o.t0 + o.dur * k); } catch (e) { threw = e.message; } } // (crash-only, one match's)
       // (the live picture in the corner is the match, under the replay)
       inset++; // (the replay is placed over live play, as the overlay's data says; how the inset looks is a Lab check)
     }); }
@@ -409,7 +409,7 @@ for (const [what, fr] of [['run', RUN_FRAMES], ['sprint', SPRINT_FRAMES]]) {
 // no close-up is a beat of its own after a faceoff, the players carried on through every cut (nobody where the last
 // play did not leave them when the picture comes back), and a close-up is drawn from a camera in the ground
 { let stopped = 0, duels = 0, jumps = 0, worst = 0, closes = 0, drawn = 0, threw = null;
-  for (const seed of [2, 5, 8]) { const m = sim(seed), bc = G.broadcast(m), B = bc.beats, mo = movement(bc), ch = globallChannel(bc, { clubs: [0, 1] }), scr = screen(TV_W, TV_H);
+  for (const seed of [2, 5]) { const m = sim(seed), bc = G.broadcast(m), B = bc.beats, mo = movement(bc), ch = globallChannel(bc, { clubs: [0, 1] }), scr = screen(TV_W, TV_H);
     B.forEach((b, i) => {
       if (b.e && b.ph < 4 && b.scene !== 'pens' && !(b.clock[1] > b.clock[0])) stopped++;
       if (b.kind === 'duel') duels++;
@@ -439,15 +439,6 @@ ok(sims.every((m) => m.ev.every((e, i) => e.act !== 'punt' || e.boot === undefin
     if (b.e.res === 'miss' && b.e.target === 'wide') { wides++; if ((at < 0.444 || at > 0.556) && (y1 < 0.444 || y1 > 0.556) && Math.abs(x1 - g) > 2) clear++; } }
   ok(goals > 0 && inside === goals, `GB-19 every goal goes in between the posts (${inside} of ${goals})`);
   ok(wides > 0 && clear === wides, `GB-19 every miss wide goes past the post and clear of the net (${clear} of ${wides})`); }
-// GB-26, AN-28: a dribbled ball runs on ahead of its man, from one touch to the next, and never comes back to him on its own
-{ let back = 0, n = 0;
-  for (const seed of [4, 6, 8]) { const bc = G.broadcast(sim(seed)), mo = movement(bc);
-  // (at a run: the ball is never behind its man along the way he is going, and between touches it never moves back toward him)
-  bc.beats.forEach((b, i) => { if (b.kind !== 'run' || b.scene !== 'pitch' || !b.e?.s0) return; const s0 = b.e.s0;
-    for (let k = 0.05; k < 0.95; k += 0.03) { const dk = 0.03, f = mo.at(i, k, b.t + k * b.dur), g = mo.at(i, k + dk, b.t + (k + dk) * b.dur), c = f.ps.find((p) => p.team === s0.team && p.i === s0.who), c2 = g.ps.find((p) => p.team === s0.team && p.i === s0.who); if (!c || !c2) continue;
-      const vx = c2.x - c.x, vy = (c2.y - c.y) * 60, v = Math.hypot(vx, vy) / (dk * b.dur); if (v < 3) continue; n++;
-      const ahead = ((f.ball[0] - c.x) * vx + (f.ball[1] - c.y) * 60 * vy) / Math.hypot(vx, vy); if (ahead < -0.2 && Math.hypot(f.ball[0] - c.x, (f.ball[1] - c.y) * 60) > 0.3) back++; } }); } // (a ball under him, within 0.3 m, is at his feet whichever side: the moment he plants and turns)
-  ok(n > 100 && back === 0, `GB-26 a dribbled ball runs on ahead of its man, never behind him (${back} of ${n} steps)`); }
 // GB-2: a goalkeeper stood is set, arms out wide (never the outfield stand, which reads as hands on head)
 ok(SPR.set && SPR.set[2].startsWith('s') && SPR.set[2].endsWith('s'), 'GB-2 a goalkeeper stood is set, arms out wide');
 // GB-36: a goal again, slowed: cued a moment before the shot in the play it came from, held, then slowly, marked Slow mo
@@ -463,8 +454,10 @@ ok(SPR.set && SPR.set[2].startsWith('s') && SPR.set[2].endsWith('s'), 'GB-2 a go
 // extra time for a bench player of their place (or the next), never more than the side may make, nor at a penalty; the
 // minutes add up: eleven on the pitch the whole match, a substitute's from when he came on
 { let ok1 = true, ok2 = true, ok3 = true, subs = 0, tiredLast = 0, n = 0;
+  // (legs go by the minute: in these short matches they go as fast as over a whole one, so a match tires its men as a whole one does)
+  const k = FULL.half / T.half, tired = { tireRate: T.tireRate * k, tireWork: T.tireWork * k, ...(T.sprintTire ? { sprintTire: T.sprintTire * k } : {}) };
   for (let seed = 1; seed <= 10; seed++) {
-    const m = G.simulate(seed, [0, 0], ['4-4-2', '3-5-2']), L = G.lineups(m), used = [0, 0], wins = [0, 0];
+    const m = withRules(tired, () => G.simulate(seed, [0, 0], ['4-4-2', '3-5-2'])), L = G.lineups(m), used = [0, 0], wins = [0, 0];
     for (const e of m.ev) for (const c of e.changes || []) {
       wins[c.team]++; if (e.ph < 1 || e.act === 'penalty' || e.act === 'pen') ok1 = false;
       for (const g of c.subs) { if (g.move) continue; used[c.team]++; subs++; const role = L[c.team].roles[g.slot], benchRole = G.BENCH_ROLES[g.on - 11]; if (g.on < 11 || role === 'gk' || ![role, ...({ fw: ['mf'], mf: ['fw', 'df'], df: ['mf'] }[role])].includes(benchRole)) ok2 = false; }

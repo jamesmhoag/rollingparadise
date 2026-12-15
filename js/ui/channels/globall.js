@@ -715,15 +715,15 @@ function beatFrames(b, ctx, st, ball0 = null) {
         if (passy) { if (u1 < kickEnd) { const K = ballP(BOX); pin(n, K[0], K[1], 'kick', fwd(team)); continue; } run(n, tgt[n][0], tgt[n][1], V_JOG); continue; } // (he strikes it where it was, and the ball goes)
         pin(n, Q[0] - bdir[0] * 0.5, Q[1] - (bdir[1] * 0.5) / YU, bsp > 3 ? 'run' : 'low', fwd(team)); continue;
       }
+      if (simE === e && e.lunge && n === e.lunge[4]) { // (GB-27 under the sim: the slide is his lunge, when the sim has it, along the line it has him on; then down a moment, then up)
+        const ck = b.clock[0] + u1 * (b.clock[1] - b.clock[0]), [l0, lT] = e.lunge;
+        if (ck >= l0 && ck <= l0 + lT + 0.45) { const a = simAt(e, l0)[n], z = simAt(e, l0 + lT)[n]; p.key = 'slide'; p.dir = Math.sign(z[0] - a[0]) || p.dir || 1; p.ang = null; p.slid = true; continue; }
+        run(n, tgt[n][0], tgt[n][1], V_SPRINT); continue; }
       if (n === m0 && face) { // the marker: in at his angle, low; then his move, where the ball was
         // (he keeps the angle he came in at, and works his way round goal side of his man as the mark goes on)
         if (p.ang != null) { const goal = fwd(1 - team) > 0 ? 0 : Math.PI; let d = goal - p.ang; d = Math.atan2(Math.sin(d), Math.cos(d)); p.ang += clamp(d, -GOAL_SIDE * dt, GOAL_SIDE * dt); }
         if (u1 < BOX && !(simE && e.m === 'tackle')) { const w = Math.sin((b.t + u1 * b.dur) * 9) * 0.25, a = (p.ang ?? mAng) + w; pin(n, Q[0] + Math.cos(a) * MARK_GAP, Q[1] + (Math.sin(a) * MARK_GAP) / YU, 'low', -fwd(1 - team)); continue; }
-        if (simE === e && e.m === 'tackle' && e.lunge) { // (under the sim: the slide is his lunge, when the sim has it, along the line it has him on; before it he closes in, after it he is down, then up)
-          const ck = b.clock[0] + u1 * (b.clock[1] - b.clock[0]), [l0, lT] = e.lunge;
-          if (ck >= l0 && ck <= l0 + lT) { const a = simAt(e, l0)[n], z = simAt(e, l0 + lT)[n]; p.key = 'slide'; p.dir = Math.sign(z[0] - a[0]) || p.dir; p.ang = null; p.slid = true; continue; }
-          if (ck > l0 + lT) { if (ck < l0 + lT + 0.45) { p.key = 'slide'; p.dir = p.dir || 1; continue; } run(n, tgt[n][0], tgt[n][1], V_SPRINT); continue; }
-          run(n, tgt[n][0], tgt[n][1], V_SPRINT); continue; }
+        if (simE === e && e.m === 'tackle' && e.lunge) { run(n, tgt[n][0], tgt[n][1], V_SPRINT); continue; } // (under the sim the slide is the one who lunged, below: the marker is where the sim has him)
         if (e.m === 'tackle' && !p.slide && !p.slid) { p.slid = true; // the slide: through where the ball was and on (with the ball if it won it; down on the grass if it had gone); under the sim, from the play's first moment, as the sim lunges (glsim.js)
           const B0 = ballP(BOX), sx = p.x, sy = p.y, dx = B0[0] - sx, dy = B0[1] * YU - sy, l = Math.hypot(dx, dy) || 1, ex = B0[0] + (dx / l) * 3.2, ey = B0[1] * YU + (dy / l) * 3.2;
           p.slide = { sx, sy, ex, ey, t: 0, T: Math.min(SLIDE_SECS, Math.hypot(ex - sx, ey - sy) / Math.max(V_JOG, Math.min(V_SPRINT, Math.hypot(p.vx, p.vy)))), won: e.res === 'tackled' }; /* (a slide goes one way, at the pace he was running: never quicker than his legs had him, GB-24, GB-27) */ p.ang = null; p.key = 'slide'; continue;
@@ -780,7 +780,7 @@ function motion(bc, keys) {
   // (every beat's end is kept, so the next carries on from it; its frames only for the last few beats drawn: a match in
   // real time is an hour and more of them, TV-24, and nobody needs the frames of a play long gone)
   const B = bc.beats, done = new Map(), framed = [], KEEP = 12;
-  const runStart = (i) => { let s = i; while (s > 0 && keys[s - 1] && joined(B, s - 1, s)) s--; return s; };
+  const runStart = (i) => { let s = i; while (s > i - RUN_IN && s > 0 && keys[s - 1] && joined(B, s - 1, s)) s--; return s; }; // (back to where the stretch of play began, or a highlight's run-in at the most: everyone is where the sim has him anyway, TV-24; the run-in is for the ball and a man down)
   const keep = (j, r) => { done.set(j, r); framed.push(j); while (framed.length > KEEP) { const o = framed.shift(); const d = done.get(o); if (d && o !== j) d.frames = null; } };
   const work = (i) => {
     if (done.get(i)?.frames) return done.get(i);
@@ -2220,7 +2220,7 @@ export const preCard = (scr, sd, title) => card(scr, [title.toUpperCase(), short
 // in it as in the whole. (A whole Globall match held for every clip was some 38 MB a studio show.)
 // (The run-in goes back at least to where that stretch of play began, after the last cut: everyone's movement is worked
 // out from there, motion() above.)
-const RUN_IN = 10;
+export const RUN_IN = 10;
 // the live picture in the corner under a replay: a third the size, above the calls
 export const INSET = { w: 53, h: 40, y: 66 };
 const onPitch = (b) => b.scene === 'pitch' && !!b.ball;

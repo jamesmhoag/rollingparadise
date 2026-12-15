@@ -1,5 +1,6 @@
 // Round 17: trick condition (wear, sale price), rarity (Foil tiers, Misprint, Reprint), quality dice, foil packs.
 import * as R from '../js/run.js'; import * as B from '../js/bout.js'; import * as D from '../js/data.js';
+import { memStore } from './fixtures.mjs';
 const assert = (ok, msg) => { if (!ok) { console.error('FAIL', msg); process.exit(1); } };
 const drain = (g) => { const out = []; for (const st of g) out.push(st); return out; };
 function table(seed = 3, cls = 'hustler', floor = 2) {
@@ -91,7 +92,7 @@ const entry = (trick, vals, extra = {}) => ({ uid: 'x' + trick.id, trick, dice: 
 // ---------- an old save: upgrades become the foil they played as ----------
 {
   const run = R.newRun('hustler', 'standard', 9); run.tricks = [{ uid: 1, id: 'charge', q: 2, up: 2 }];
-  globalThis.localStorage = { s: {}, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = v; }, removeItem(k) { delete this.s[k]; } };
+  globalThis.localStorage = memStore();
   R.saveRun(run); const back = R.loadRun();
   assert(back, 'the save loads'); { const t = back.tricks[0]; assert(t.foil === 1 && t.rar === 'foil' && t.up === undefined && t.wear === D.WEAR.good && !('q' in t) && B.trickMult(t) === 2, 'an upgraded trick loads as a Foil, a tier stronger (its old tier is gone: one quality per trick)'); }
 }
@@ -109,7 +110,7 @@ const entry = (trick, vals, extra = {}) => ({ uid: 'x' + trick.id, trick, dice: 
   R.enterFloor(run, 1); assert(run.floor === 1 && run.purse === 777 && run.tricks.length === tricks, 'back in at the Boogey Basement with all your things');
 }
 { // an old save: the Royal Card becomes the pass for the floor it was on; dropped, the Bouncer waits
-  globalThis.localStorage = { s: {}, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = v; }, removeItem(k) { delete this.s[k]; } };
+  globalThis.localStorage = memStore();
   const run = R.newRun('hustler', 'standard', 22); R.enterFloor(run, 3); delete run.pass; run.cards = ['royal']; R.saveRun(run);
   const a = R.loadRun(); assert(a.pass === 3 && !a.cards.includes('royal') && !R.needsBouncer(a), 'a Royal Card in an old save becomes the pass for its floor');
   delete run.pass; run.cards = []; R.saveRun(run); assert(R.needsBouncer(R.loadRun()), 'an old save that dropped the Royal Card meets the Bouncer');

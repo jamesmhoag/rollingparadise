@@ -1157,6 +1157,7 @@ function league(key, list, tune, G, markets, [pf, pd]) {
 const GLL = league('rollingparadise.clubs.v1', CLUBS, () => D.TUNING.globall, { id: 'globall', play: (sd, f, o) => GL.script(sd, f, false, !!o?.league, !!o?.quick), as: 'club', members: HOME_CLUBS }, [...GL.GL_MARKETS, 'draw'], [6271, 92821]); // (CLUBS: every club, at home and abroad, by its index; members: the home league's)
 export const clubCareer = GLL.career, clubStats = GLL.stats, globallPrice = GLL.price, globallChance = GLL.chance, clubDay = GLL.day;
 export const clubRecord = (name) => { const st = clubStats(name); return [st.w, st.l]; };
+export const clubResult = (names, score, winner) => GLL.record(names, score, winner); // (a match's result put in the clubs' records, as a settled bet does)
 // a side's home and road records (HA-1), by sport: [home won, home lost, road won, road lost]
 export const homeAway = (sport, name) => { const st = (sport === 'globall' ? clubStats : sport === 'kickball' ? teamStats : sport === 'gridiron' ? gridStats : hoopStats)(name); return [st.hw, st.hl, st.aw, st.al]; };
 // a finished game's stats sheet and player of the game (ST-, MV-; sport/stats.js), or null (not over, or a race: its
