@@ -793,6 +793,18 @@ catch (8.3); points 49 a game for both sides (32.3), touchdowns even between run
 the arms on average (1.25), the longest 3.9 (2.8). From one 12-game sample to the next the points swing widely (45 to 54
 over the runs made in building this).
 
+## Stage 46 — The throw-away earned, the pursuit angle (14 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-13h | **The throw-away is earned**: the passer throws it away only once he is through his reads (every one looked at, nothing there; that can come quickly), and never on the down that would end a drive his side has to keep going (third or fourth down while behind, or in the hurry-up). Short of that, the pressured-and-looking-to-throw outcome is his next read: under duress (GM-13g) a throw with nothing in it moves him on to his next read instead of away; held in the rush, he fights on in it rather than throwing it away; on the move out of the pocket with the drive on the line, he keeps looking. Replaces the throw-away as an outcome of any passing state. | Report (throw-aways) |
+| GM-45f | **The pursuit angle, as the bodies move**: the pursuer aims at the soonest point of the runner's way (the way he is going, at his speed of the moment: what the pursuer sees) he can be at by the time the runner is, his own ground reckoned on his sprinter's curve from how he is already moving (GM-45a) rather than a flat-out run from nothing at a fixed share of his top speed. None in time (behind him and no quicker), the angle that loses least. | Report |
+
+**As built (Stage 46, 12 games, no practice; Stage 45 on the same games in brackets)**: throw-aways 0.2% of dropbacks
+(12.5%); sacks 9.1% (6.8%); runs 6.2 yards a carry (5.7); YAC 9.4 (9.1); points 44 a game for both sides (49). Tried
+and left out (no better on the same games, 50 to 64 points): reckoning where the runner will be on his own curve up to
+his top speed, or along the way he is aiming rather than going, and aiming to get only within his reach or his dive.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

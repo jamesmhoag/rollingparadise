@@ -379,7 +379,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     // (the clock as each side wants it, GK-6: the side chasing gets out of bounds, the side protecting stays in; their
     // defences the other way round)
     const clock = S?.chase ? 'out' : S?.protect ? 'in' : null, dclock = S?.protect ? 'stop' : S?.chase ? 'keep' : null;
-    const r = playSnap({ rng, T, ...pctx, pre: S?.pre, play: name, def: dc, yl: yl0, w0: w, form, pers: cl?.pers ?? '11', clock, dclock, down, togo, hail: !!S?.hail, off: Array.from({ length: 11 }, (_, i) => pl(k, i)), dfn: Array.from({ length: 11 }, (_, i) => pl(dk, D + i)),
+    const r = playSnap({ rng, T, ...pctx, pre: S?.pre, play: name, def: dc, yl: yl0, w0: w, form, pers: cl?.pers ?? '11', clock, dclock, down, togo, need: down >= 3 && (hurry || tempo === 'hurry' || lead(k) < 0) /* (GM-13h on third or fourth down behind, or in the hurry-up: the drive has to go on) */, hail: !!S?.hail, off: Array.from({ length: 11 }, (_, i) => pl(k, i)), dfn: Array.from({ length: 11 }, (_, i) => pl(dk, D + i)),
       num: (side, i) => num(side ? dk : k, i), disc: (side, i) => discOf(side ? dk : k, i), lite });
     const sideOf = (i) => (i < D ? k : dk);
     tire(k, OFF_ALL, 0.008); tire(dk, DEF_ALL, 0.008);

@@ -656,19 +656,20 @@ export function playSnap(ctx) {
   };
   const ahead = (a, x) => (poss === 0 ? x.d - a.d : a.d - x.d); // (how far x is up the field of a, the way the ball is going)
   const sign = () => (poss === 0 ? 1 : -1);
-  // where to aim to cut a runner off: his place a little on, by how far off I am
-  // (the pursuit angle: the soonest point he can meet him at, run flat out; none, then on his line ahead of him)
   // GM-24 the edge keeps the edge: a corner or an outside backer on the side the runner is going stays outside him (an
   // angle from the outside in), turning him back inside to the others, until he is on him; everyone else takes his angle
   const contain = (a, r) => { const [cd, cw] = cut(a, r), out = Math.sign(a.home[1] - w0);
     if (!isRun || r.d > 4 || r.w < 5 || r.w > WID - 5 || !(cbs.includes(a) || a === lbs[0] || a === lbs[2]) || out === 0 || Math.sign(r.w - w0) !== out || dist(a, r) < 2.5) return [cd, cw]; // (a run, round the end, not yet past the line: the sideline keeps the edge after that)
     return [cd, clamp(out > 0 ? Math.max(cw, r.w + 1.5) : Math.min(cw, r.w - 1.5), 1, WID - 1)]; };
+  // GM-45f the pursuit angle, as the bodies move: the runner on as the pursuer sees him going (his way and his speed of the
+  // moment); the pursuer's own ground on his sprinter's curve from how he is already moving (GM-45a, not a flat-out run
+  // from nothing); he aims at the soonest point of the runner's way he can be at by the time the runner is. None in time
+  // (behind him and no quicker), the angle that loses least.
   const cut = (a, r) => {
-    const pd = r.d - a.d, pw = r.w - a.w, sp = vmax(a) * 0.95, qa = r.vd * r.vd + r.vw * r.vw - sp * sp, qb = 2 * (pd * r.vd + pw * r.vw), qc = pd * pd + pw * pw;
-    let tau = 2.5;
-    if (Math.abs(qa) < 1e-6) { if (qb < 0) tau = -qc / qb; } else { const disc = qb * qb - 4 * qa * qc; if (disc >= 0) { const r1 = (-qb - Math.sqrt(disc)) / (2 * qa), r2 = (-qb + Math.sqrt(disc)) / (2 * qa), pos = [r1, r2].filter((x) => x > 0); if (pos.length) tau = Math.min(...pos); } }
-    if (tau >= 2.5) { let best = 1e9; for (let u = 0.2; u <= 3; u += 0.2) { const g = hyp(pd + r.vd * u, pw + r.vw * u) / sp - u; if (g < best) { best = g; tau = u; } } } // (can't get there first: the angle that loses least)
-    return [r.d + r.vd * tau, r.w + r.vw * tau];
+    const sp = spdOf(r), ud = sp > 0.5 ? r.vd / sp : sign(), uw = sp > 0.5 ? r.vw / sp : 0, at = (u) => [r.d + ud * sp * u, clamp(r.w + uw * sp * u, 0, WID)];
+    let best = Infinity, bu = DT;
+    for (let u = DT; u <= 3 + 1e-9; u += DT) { const p = at(u), short = hyp(p[0] - a.d, p[1] - a.w) - groundTo(a, p, u); if (short <= 0) return p; if (short < best) { best = short; bu = u; } }
+    return at(bu);
   };
   // ---- the ball carrier (GM-9) ----
   const becomeCarrier = (a) => { car = a; a.job = 'carry'; a.state = 'r'; if (a.eng) release(a.eng); };
@@ -783,6 +784,10 @@ export function playSnap(ctx) {
     const tipper = D.find((x) => x.eng?.kind === 'passrush' && ahead(QB, x) > 0 && ahead(QB, x) < 4 && Math.abs(x.w - QB.w) < 2.5);
     if (tipper && trial([tipper], [QB], 'tip', 'defending', 'passing').res === 'win') { thr.res = 'tip'; thr.by = tipper.i; thr.on = false; ball.flight = { t0: t, from: [QB.d, QB.w], to: [tipper.d + 1.5 * sign(), tipper.w + (tipper.w > QB.w ? 1.2 : -1.2)], air: 0.7, r: null, tip: tipper }; moves.push({ tt: t, kind: 'tip', by: tipper.i }); }
   };
+  // GM-13h throwing it away is only for a passer through his reads (every one of them looked at and nothing there), and
+  // never on the down that would end a drive his side has to keep going (third or fourth down behind, or in the hurry-up);
+  // short of that, the throw he was going to get rid of is the next read
+  const awayOk = (a) => a.readN >= 2 && !ctx.need && !P.screen;
   const throwAway = () => { thr = { t: Math.round(t * 100) / 100, from: [QB.d, QB.w], to: [QB.d + 12, QB.w < MID ? -3 : WID + 3], air: 1, tgt: -1, res: 'away', on: false, by: -1 }; threw = true; ball.flight = { t0: t, from: [QB.d, QB.w], to: thr.to, air: 1, r: null }; };
   // ---- GK-10b before the snap: the shifts, the motion and the safety's creep run as pre-snap routes ----
   // Each man moving before the snap moves as he moves in the play, by his own numbers (his speed, getting up to it,
@@ -1019,7 +1024,7 @@ export function playSnap(ctx) {
       if (du) { a.duressOf.add(du); pressOn(du); const s4 = duel(a, du, 'duress'), m = s4.m, won = s4.res === 'win' || s4.res === 'through', turned = s4.res === 'rev';
         moves.push({ tt: t, kind: 'duress', by: du.i, of: a.i, res: s4.res, m });
         const readR = a.reads[Math.min(a.readN, 1)], down = recv.filter((x) => x.route && x !== readR).sort((p, q) => (p.pts?.at(-1)?.[0] ?? 0) - (q.pts?.at(-1)?.[0] ?? 0))[0] || readR;
-        if (m === 'spd' || m === 'tec') { const r2 = m === 'spd' ? readR : down; if (!won && !turned) { throwAway(); return; } if (r2?.route || r2?.job === 'scramble' || r2 === RB) { throwTo(r2, won ? 0 : 2); return; } throwAway(); return; }
+        if (m === 'spd' || m === 'tec') { const r2 = m === 'spd' ? readR : down; if ((won || turned) && (r2?.route || r2?.job === 'scramble' || r2 === RB)) { throwTo(r2, won ? 0 : 2); return; } if (awayOk(a)) { throwAway(); return; } if (a.readN < 2) { a.readN++; if (a.at[a.readN] != null) a.at[a.readN] = Math.max(a.at[a.readN], t + rec(a)); } return; } /* (GM-13h nothing in it: away only through his reads with the drive not on the line; else on to his next read) */
         if (m === 'pow') { if (won) { becomeCarrier(a); moves.push({ tt: t, kind: 'scramble', of: a.i }); return; } if (turned) { if (du.eng) release(du.eng); rushOn = engage('sack', du, [a]); return; } }
         if (m === 'agi') { if (won) { du.beatTo = t + rec(du) * 2; du.state = 'k'; a.escaped = true; a.loose = true; a.outSd = Math.sign(a.w - du.w) || 1; moves.push({ tt: t, kind: 'escape', by: a.i, of: a.i }); return; } if (turned) { if (du.eng) release(du.eng); rushOn = engage('sack', du, [a]); return; } } } }
     // MX-1 a read made, the throw goes when he is ready: his reading's power how soon (a man on him meanwhile, it is gone)
@@ -1037,7 +1042,7 @@ export function playSnap(ctx) {
       if (open && a.d < 0) { throwTo(open, chaser && dist(chaser, a) < 3 ? 0.6 : a.escaped ? 0.35 : 0.1); return; } // (on the run with a man on him, the throw suffers; set in the pocket with time, it does not)
       const room = !D.some((x) => !x.eng && t >= x.downTo && ahead(a, x) > -1 && ahead(a, x) < 5 && Math.abs(x.w - a.w) < 3);
       if (a.d >= -0.2 || room) { becomeCarrier(a); moves.push({ tt: t, kind: 'scramble', of: a.i }); return; }
-      if (t > (a.at?.[1] ?? 2) + rec(a) * 4 && !P.screen) throwAway(); // (GM-31 nothing there, and no room: out of bounds with it, as long after his reads as his own clock runs: a few of his reactions and turns) // (nothing there, and no room: out of bounds with it)
+      if (t > (a.at?.[1] ?? 2) + rec(a) * 4 && awayOk(a)) throwAway(); /* (GM-13h with the drive on the line he keeps looking: no throw-away) */ // (GM-31 nothing there, and no room: out of bounds with it, as long after his reads as his own clock runs: a few of his reactions and turns) // (nothing there, and no room: out of bounds with it)
       return;
     }
 
@@ -1178,7 +1183,7 @@ export function playSnap(ctx) {
         // a hand on him, one man: he gets rid of it to the open man if there is one; held long enough, anywhere. Two or
         // more on him: no throw, he is going down unless he wins it
         if (mu.as.length > 1) return;
-        const o = open(); mu.n = (mu.n || 0) + 1; if (o || mu.n >= 3) { release(mu); rushOn = null; if (o) throwTo(o, 1); else if (!P.screen) throwAway(); tag('hurry'); }
+        const o = open(); mu.n = (mu.n || 0) + 1; if (o || (mu.n >= 3 && awayOk(b))) { release(mu); rushOn = null; if (o) throwTo(o, 1); else throwAway(); tag('hurry'); } /* (GM-13h held: away only through his reads with the drive not on the line; else he fights on in it) */
         return;
       }
       case 'tackle': { // GM-10: the tacklers on the runner; he wants through, they want him down
