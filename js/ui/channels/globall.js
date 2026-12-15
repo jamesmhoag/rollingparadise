@@ -475,7 +475,7 @@ function curve(key, prev, next, n, u, dur) {
   return [hermite(a[0], b[0], m0[0], m1[0], u, dur), hermite(a[1], b[1], m0[1], m1[1], u, dur)];
 }
 // GV-1 where the sim had everyone at a moment of a play (its match clock): along its track, between the snapshots
-const flatOf = (P) => [...P[0], ...P[1]].map((q) => [q[0], q[1]]);
+const flatOf = (P) => (ArrayBuffer.isView(P) ? Array.from({ length: 22 }, (_, n) => [P[2 * n] / 300, P[2 * n + 1] / 30000]) : [...P[0], ...P[1]].map((q) => [q[0], q[1]])); // (a track's step comes packed: x, y for each of the twenty-two)
 function simAt(e, c) {
   if (!e.pos) return null; if (!e.pos0) return flatOf(e.pos);
   const seq = [[e.c0, e.pos0], ...(e.trk || []), [e.c1, e.pos]], at = clamp(c, e.c0, e.c1);
@@ -571,6 +571,7 @@ function reaction(e, team, i, x, y, k, sec, ph, ballNow, scorer) {
 // was: a tackle slides through that spot and on (with the ball if it won it, without if the ball had gone), a poke
 // lunges at it and, missed, leaves the poker off balance.
 // Worked out a frame at a time (MOVE_FPS a second of screen) from the first play after a cut, the same every time.
+const BALL_GLIDE = 20; // (metres a second a ball comes on to a new man at, from where it was)
 const MOVE_FPS = 15, V_JOG = 6, V_SPRINT = 10.5, ACC = 30, YU = 62, ZONE = 14, TETHER = 9, BOX = 0.35;
 export const BOX_OUT = BOX;
 const TOUCHES = 1.7; // (a dribbler's touches a second, at a run) // (how far into a faceoff the box-out lasts before its move: ballAt holds the ball till then)
@@ -584,11 +585,11 @@ function baseAt(ctx, n, u) {
   if (tt < 0 && prev && prev.A.length === key.A.length) return curve(prev, prev2, key, n, clamp(1 + tt / prev.dur, 0, 1), prev.dur);
   return curve(key, prev, next, n, clamp(tt / key.dur, 0, 1), key.dur);
 }
-const PASSY = new Set(['pass', 'back', 'goalkick', 'throwin', 'free', 'roll', 'corner', 'shot', 'out', 'flight', 'settle']);
+const PASSY = new Set(['pass', 'back', 'goalkick', 'throwin', 'free', 'roll', 'corner', 'shot', 'out', 'flight', 'settle', 'clear']); // (a clearance is a kick: struck, and in the air)
 // One beat's frames, run on from the state the last one left (st: { x, y, vx, vy, ang, down } per player, y in pitch
 // units ×YU), or from everyone at their places. → frames: per frame each player's x, y (pitch), sprite and facing, and
 // the ball as drawn (it differs from the camera's ball in a dribble and a box-out).
-function beatFrames(b, ctx, st) {
+function beatFrames(b, ctx, st, ball0 = null) {
   const N = Math.max(1, Math.ceil(b.dur * MOVE_FPS)), dt = b.dur / N, e = b.e, s0 = e?.s0, s1 = e?.s1 || s0, off = b.off || [[], []];
   const gone = (n) => off[n < 11 ? 0 : 1].includes(n % 11), id = (team, who) => (team == null || who == null || who < 0 ? -1 : team * 11 + who);
   const c0 = s0 ? id(s0.team, s0.who) : -1, m0 = s0 && s0.mk >= 0 ? id(1 - s0.team, s0.mk) : -1;
@@ -600,8 +601,14 @@ function beatFrames(b, ctx, st) {
   const taker = setup ? (b.set === 'hold' ? id(s1.team, s1.who) : c0) : -1, yeller = setup && b.set === 'wall' ? id(1 - s0.team, 0) : -1, wallMen = new Set(ctx.key?.wall || []);
   const kickAt = face ? BOX : 0, kickEnd = kickAt + 0.18;
   const ballP = (u) => ballAt(b, clamp(u, 0, 1), ctx);
-  const frames = [];
-  if (!st) st = Array.from({ length: 22 }, (_, n) => { const p = baseAt(ctx, n, 0); return { x: p[0], y: p[1] * YU, vx: 0, vy: 0, ang: null, down: 0 }; });
+  // TV-24 (GB-18, GB-24) a play on the pitch is drawn where the sim had everyone, moment by moment: one second of the
+  // match a second on the screen, everyone along the track he ran, so nobody is drawn anywhere he did not run to, nor
+  // faster. The picture's own business (the sprite, the slide, the kick) is drawn on him there. A set-up, a booking and
+  // a goal's reaction keep their own shapes (the sim does not lay those out).
+  const simE = e?.pos && b.clock && b.clock[1] > b.clock[0] && !card && !react && (b.scene === 'pitch' || b.scene === 'kickoff' || b.live) ? e : null;
+  const simAtU = (u) => simAt(simE, b.clock[0] + clamp(u, 0, 1) * (b.clock[1] - b.clock[0]));
+  const frames = [], k0 = ballP(0), f0off = ball0 ? [ball0[0] - k0[0], ball0[1] - k0[1]] : null;
+  if (!st) st = Array.from({ length: 22 }, (_, n) => { const p = simE ? simAtU(0)[n] : baseAt(ctx, n, 0); return { x: p[0], y: p[1] * YU, vx: 0, vy: 0, ang: null, down: 0 }; });
   // where the slide or the poke goes: from where the marker stands at the box-out's end, through where the ball was
   const scorer = react ? id(e.team, e.who) : -1;
   for (let f = 0; f <= N; f++) {
@@ -613,11 +620,17 @@ function beatFrames(b, ctx, st) {
     // the marker's angle in a faceoff (where he came in from), set as it starts
     if (face && m0 >= 0 && c0 >= 0 && st[m0].ang == null) st[m0].ang = Math.atan2(st[m0].y - P[1] * YU, st[m0].x - P[0]);
     const mAng = m0 >= 0 ? st[m0].ang ?? Math.atan2(0.3, GL.attacksRight(defTeam, b.ph) ? -1 : 1) : 0, md = [Math.cos(mAng), Math.sin(mAng)];
-    if (face && c0 >= 0 && m0 >= 0 && u < BOX) { const w = Math.min(1, (u / BOX) * 2), cx = P[0] + (st[c0].x - P[0]) * w, cy = P[1] + (st[c0].y / YU - P[1]) * w; ball = [cx - md[0] * 0.7, cy - (md[1] * 0.7) / YU, 0]; } // (drawn in to his feet, shielded: on the far side of the carrier from his marker)
+    if (face && c0 >= 0 && m0 >= 0 && u < BOX) { const w = simE ? 1 : Math.min(1, (u / BOX) * 2), cx = P[0] + (st[c0].x - P[0]) * w, cy = P[1] + (st[c0].y / YU - P[1]) * w; ball = [cx - md[0] * 0.7, cy - (md[1] * 0.7) / YU, 0]; } // (under the sim: at his feet from the first frame, where he has it) // (drawn in to his feet, shielded: on the far side of the carrier from his marker)
     else if (!passy && !loose && c0 >= 0 && bsp > 3) { // (knocked ahead, run onto: from his foot at one touch to his foot at the next, quick off the boot and slowing, so it always runs on ahead of him and never back)
       const tt = (b.t + u * b.dur) * TOUCHES, k0 = Math.floor(tt), q = 1 - Math.pow(1 - (tt - k0), 2.5), A0 = ballP((k0 / TOUCHES - b.t) / b.dur), A1 = ballP(((k0 + 1) / TOUCHES - b.t) / b.dur);
       ball = [A0[0] + (A1[0] - A0[0]) * q, A0[1] + (A1[1] - A0[1]) * q, 0];
     }
+    const held = simE && c0 >= 0 && !passy && !loose && !(face && u < BOX) && b.kind !== 'shot';
+    if (!held && !(simE && face && u < BOX) && ball0 && f0off) ball = [ball[0] + f0off[0] * (1 - u), ball[1] + f0off[1] * (1 - u), ball[2]]; // (TV-24 the ball goes on from where the last beat left it: struck, knocked or deflected from there, never jumping)
+    if (held) { // (running with it: at his feet, a touch ahead, as the sim carries it; a ball that came to him from elsewhere gets there at a ball's pace first, never jumping)
+      const c = st[c0], v = Math.hypot(c.vx, c.vy), feet = [c.x + (v > 0.5 ? (c.vx / v) * 0.6 : 0), (c.y + (v > 0.5 ? (c.vy / v) * 0.6 : 0)) / YU, 0];
+      const gap = ball0 ? Math.hypot(ball0[0] - feet[0], (ball0[1] - feet[1]) * YU) : 0, ub = gap > 0.8 ? Math.min(1, gap / BALL_GLIDE / b.dur) : 0, w = ub > 0 ? clamp(u / ub, 0, 1) : 1;
+      ball = w < 1 ? [ball0[0] + (feet[0] - ball0[0]) * w, ball0[1] + (feet[1] - ball0[1]) * w, 0] : feet; }
     frames.push({ row, ball });
     if (f === N) break;
     // the step to the next frame
@@ -634,10 +647,9 @@ function beatFrames(b, ctx, st) {
       let ox = (gx - tgt[n][0]) * 0.6, oy = (gy - tgt[n][1]) * 0.6; const ol = Math.hypot(ox, oy); if (ol > TETHER) { ox *= TETHER / ol; oy *= TETHER / ol; }
       tgt[n] = [tgt[n][0] + ox, tgt[n][1] + oy];
     }
-    // (put where the play puts him: there within a stride, but never faster than a flat-out sprint and a half, and he
-    // leaves it no faster than a sprint)
+    // (put where the play puts him: there within a stride, but never faster than a flat-out sprint, GB-24)
     const pin = (n, x, y, key, dir) => {
-      const p = st[n], k = Math.min(1, dt * PINNED_RATE); let dx = (x - p.x) * k, dy = (y * YU - p.y) * k; const l = Math.hypot(dx, dy), cap = V_SPRINT * 1.5 * dt;
+      const p = st[n], k = Math.min(1, dt * PINNED_RATE); let dx = (x - p.x) * k, dy = (y * YU - p.y) * k; const l = Math.hypot(dx, dy), cap = V_SPRINT * dt;
       if (l > cap) { dx *= cap / l; dy *= cap / l; }
       p.x += dx; p.y += dy; p.vx = dx / dt; p.vy = dy / dt; const sp = Math.hypot(p.vx, p.vy); if (sp > V_SPRINT) { p.vx *= V_SPRINT / sp; p.vy *= V_SPRINT / sp; }
       p.key = key; if (dir) p.dir = dir;
@@ -652,7 +664,7 @@ function beatFrames(b, ctx, st) {
     for (let n = 0; n < 22; n++) {
       if (gone(n)) continue;
       const p = st[n], team = n < 11 ? 0 : 1, i = n % 11;
-      if (p.slide) { // a slide tackle runs its course at its own pace (a sprint and a half along the grass), across plays if need be
+      if (p.slide) { // a slide tackle runs its course in one direction at the pace he went into it, across plays if need be
         const sl = p.slide; sl.t += dt; const v = clamp(sl.t / sl.T, 0, 1), nx = sl.sx + (sl.ex - sl.sx) * v, ny = sl.sy + (sl.ey - sl.sy) * v;
         p.vx = (nx - p.x) / dt; p.vy = (ny - p.y) / dt; p.x = nx; p.y = ny; p.key = 'slide'; p.dir = Math.sign(sl.ex - sl.sx) || p.dir;
         if (v >= 1) { p.slide = null; if (!sl.won) { p.down = 0.45; p.downKey = 'slide'; } p.vx = p.vy = 0; }
@@ -690,7 +702,7 @@ function beatFrames(b, ctx, st) {
         if (u1 < BOX) { const w = Math.sin((b.t + u1 * b.dur) * 9) * 0.25, a = (p.ang ?? mAng) + w; pin(n, Q[0] + Math.cos(a) * MARK_GAP, Q[1] + (Math.sin(a) * MARK_GAP) / YU, 'low', -fwd(1 - team)); continue; }
         if (e.m === 'tackle') { // the slide: through where the ball was and on (with the ball if it won it; down on the grass if it had gone)
           const B0 = ballP(BOX), sx = p.x, sy = p.y, dx = B0[0] - sx, dy = B0[1] * YU - sy, l = Math.hypot(dx, dy) || 1, ex = B0[0] + (dx / l) * 3.2, ey = B0[1] * YU + (dy / l) * 3.2;
-          p.slide = { sx, sy, ex, ey, t: 0, T: Math.hypot(ex - sx, ey - sy) / (V_SPRINT * 1.6), won: e.res === 'tackled' }; p.ang = null; p.key = 'slide'; continue;
+          p.slide = { sx, sy, ex, ey, t: 0, T: Math.hypot(ex - sx, ey - sy) / Math.max(V_JOG, Math.min(V_SPRINT, Math.hypot(p.vx, p.vy))), won: e.res === 'tackled' }; // (a slide goes one way, at the pace he was running: never quicker than his legs had him, GB-24, GB-27) p.ang = null; p.key = 'slide'; continue;
         }
         if (e.m === 'poke') {
           const v = (u1 - BOX) / 0.2, B0 = ballP(BOX);
@@ -722,13 +734,14 @@ function beatFrames(b, ctx, st) {
       }
       run(n, tgt[n][0], tgt[n][1], V_JOG);
     }
-    // (and whatever the play asks, nobody covers more ground in a step than a slide does: a sprint and six tenths)
-    st.forEach((p, n) => { const [x0, y0] = was[n], dx = p.x - x0, dy = p.y - y0, l = Math.hypot(dx, dy), cap = V_SPRINT * 1.6 * dt; if (l > cap) { p.x = x0 + (dx * cap) / l; p.y = y0 + (dy * cap) / l; p.vx = (p.x - x0) / dt; p.vy = (p.y - y0) / dt; }
+    if (simE) { const S = simAtU(u1); st.forEach((p, n) => { if (gone(n)) return; const [x0, y0] = was[n]; p.x = S[n][0]; p.y = S[n][1] * YU; p.vx = (p.x - x0) / dt; p.vy = (p.y - y0) / dt; if (p.slide) { p.slide.sx = p.slide.ex = p.x; p.slide.sy = p.slide.ey = p.y; } }); } // (the slide's sprite, on him where the sim has him)
+    // (and whatever the play asks, nobody covers more ground in a step than a flat-out sprint: GB-24, a slide tackle included)
+    st.forEach((p, n) => { const [x0, y0] = was[n], dx = p.x - x0, dy = p.y - y0, l = Math.hypot(dx, dy), cap = V_SPRINT * dt; if (l > cap) { p.x = x0 + (dx * cap) / l; p.y = y0 + (dy * cap) / l; p.vx = (p.x - x0) / dt; p.vy = (p.y - y0) / dt; }
       // (the stride's phase: the ground covered, metres, over the stride length at this pace, runcycle.js; so a man's legs
       // turn over with the ground he covers and a foot down stays down)
       const dm = Math.hypot((p.x - x0) * 1.05, ((p.y - y0) / YU) * PW), ms = dm / dt; p.ph = (p.ph ?? (n * 0.37) % 1) + (ms > 0.3 ? dm / cycleM(ms) : 0); });
   }
-  return { frames, end: st };
+  return { frames, end: st, ballEnd: frames.at(-1)?.ball ?? null };
 }
 // whether beat a runs straight on into beat b (no cut between them: a highlight keeps only some of a match's beats), and a
 // beat's keys with those either side it runs on from and into
@@ -744,8 +757,8 @@ function motion(bc, keys) {
   const work = (i) => {
     if (done.has(i)) return done.get(i);
     const s = runStart(i); let st = null, j = s;
-    for (let n = i - 1; n >= s; n--) if (done.has(n)) { st = done.get(n).end.map((p) => ({ ...p })); j = n + 1; break; }
-    for (; j <= i; j++) { const r = beatFrames(B[j], ctxOf(B, keys, j), st); done.set(j, r); st = r.end.map((p) => ({ ...p })); }
+    let bl = null; for (let n = i - 1; n >= s; n--) if (done.has(n)) { st = done.get(n).end.map((p) => ({ ...p })); bl = done.get(n).ballEnd; j = n + 1; break; }
+    for (; j <= i; j++) { const r = beatFrames(B[j], ctxOf(B, keys, j), st, bl); done.set(j, r); st = r.end.map((p) => ({ ...p })); bl = r.ballEnd; }
     return done.get(i);
   };
   return {
@@ -2289,8 +2302,15 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
   // CC-1, CC-2 the stadium camera holds: where it aims along the pitch, from where play has been, with a dead zone round
   // the ball and eased moves (ui/follow.js); worked out the first time it is wanted
   let track = null;
-  const playAt = (sec) => { const f = frame(bc, sec), { b, k } = f; if (b.scene !== 'pitch' || !b.ball) return null; const bp = ballAt(b, k, ctxAt(f.i)); return bp[0] + (b.e ? lookAhead(b, k) : 0); };
-  const aimAt = (sec) => (track || (track = followTrack(playAt, 0, bc.total, { dead: 9, vmax: 20, acc: 24, lo: 24, hi: 76 })))(sec);
+  // where the ball is drawn (the movement's: at the carrier's feet in a dribble, in flight on a pass)
+  const ballNowAt = (sec) => { const f = frame(bc, sec), { b, k } = f; if (b.scene !== 'pitch' || !b.ball) return null; const c = ctxAt(f.i), mv = c?.key && c.mo ? c.mo.at(f.i, k, sec) : null; return [(mv ? mv.ball : ballAt(b, k, c))[0], b]; };
+  const playAt = (sec) => { const now = ballNowAt(sec); if (!now) return null; const [x, b] = now, f = frame(bc, sec); return x + (b.e ? lookAhead(b, f.k) : 0); };
+  // CC-3 the camera knows where the ball is going (the match is played already): it aims a little ahead of it, at where
+  // it will be LEAD seconds on, and its dead zone shrinks as the ball speeds up (a long ball, a shot: with it at once;
+  // a dribble: the calm of the dead zone)
+  const LEAD = 0.5, ahead = (sec) => { const a = playAt(sec), z = playAt(sec + LEAD); return a == null ? null : z == null ? a : a + (z - a) * 0.6; };
+  const deadAt = (sec) => { const a = playAt(sec), z = playAt(sec + 0.2); if (a == null || z == null) return null; const v = Math.abs(z - a) / 0.2; return clamp(9 - (v - 6) * 0.5, 2.5, 9); };
+  const aimAt = (sec) => (track || (track = followTrack(ahead, 0, bc.total, { dead: 9, deadAt, vmax: 32, acc: 30, lo: 24, hi: 76 })))(sec); // (CC-2 eased: up to its pace and down again by acc)
   const house = houseOf(bc.match?.seed ?? 1, bc.finale ? 1 : 0); const light = lightOf(bc.match?.seed ?? 1, [0, -1]); // (ST-3 the sun behind the main stand: the shadows fall toward the far side)
   // (BR-2, ED-4 the station's stinger over every cut into and out of a replay: one over live play, or a goal again)
   const edges = replay || cams ? [] : [...overs.flatMap((o) => [o.t0, o.t1]), ...replayEdges(bc.beats, (b) => b.replay || b.scene === 'slowmo')].sort((a, b) => a - b);

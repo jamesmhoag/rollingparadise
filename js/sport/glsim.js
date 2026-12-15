@@ -142,8 +142,8 @@ export function simulate(seed, s = [0, 0], formations = null, o = {}) {
       }
       if (hold) { const c = P[hold.t][hold.i], v = Math.hypot(c.vx, c.vy); ball.x = c.x + (v > 0.5 ? (c.vx / v) * 0.6 : 0); ball.y = c.y + (v > 0.5 ? (c.vy / v) * 0.6 / W : 0); }
       clock += dt; tire(dt);
+      if (!quick) trkBuf.push([clock, packNow()]); // (GV-1, TV-24 where everyone was at every step (0.3 s at most): the cameras play the match from it, so nobody is drawn anywhere he did not run to)
     }
-    if (!quick) trkBuf.push([clock, posNow()]); // (GV-1 where everyone was, along the way: the cameras play the match from it)
   }
   const tire = (dt) => { if (ph > 3) return; for (const X of L) X.roles.forEach((r, i) => { if (!X.off.has(i)) X.legs[i] = Math.max(0.05, X.legs[i] - (dt * Tn.tireRate * TIRE_ROLE[r]) / X.engine[X.sq[i]]); }); };
   // GE-9 marks: the side without the ball, each outfield man on the attacker nearest his place (the most dangerous
@@ -167,6 +167,9 @@ export function simulate(seed, s = [0, 0], formations = null, o = {}) {
   let st = null, changes = null, subFrom = null, restart = null, reg = null, possAt = { team: -1, x: 50, at: 0 };
   let lastPos = null, trkBuf = [];
   const posNow = () => P.map((S) => S.map((p) => [Math.round(p.x * 10) / 10, Math.round(p.y * 1000) / 1000]));
+  // (a track's step, packed: x, y for each of the twenty-two, club 0's first; a step every 0.3 s of a match is a lot of them)
+  // (as whole numbers: x × 300 and y × 30000, to a third of a centimetre; GL.unpackStep reads one back)
+  const packNow = () => { const a = new Int16Array(44); let k = 0; for (const S of P) for (const p of S) { a[k++] = Math.round(p.x * 300); a[k++] = Math.round(p.y * 30000); } return a; };
   const push = (act, c0, s1, e = {}) => {
     if (changes) { e = { ...e, changes, subSecs: Tn.subSecs * changes.length }; changes = null; if (subFrom != null) c0 = Math.min(c0, subFrom); }
     subFrom = null; const trk = trkBuf.filter((k) => k[0] > c0 + 1e-6 && k[0] < clock - 1e-6); trkBuf = [];
@@ -328,7 +331,8 @@ export function simulate(seed, s = [0, 0], formations = null, o = {}) {
       if (o.kind === 'through' || jx > line + 0.3) {
         const best = [...Array(11).keys()].filter((q) => q > 0 && on(1 - t, q)).sort((a, b) => (100 - at(1 - t, b)[0]) - (100 - at(1 - t, a)[0]))[0];
         const r = jx > line + 2 && o.kind !== 'through' ? { rel: COUNTER } : roll(rng, PHASE.line, { val: sk(t, j, 'running'), lead: sk(t, j, 'running') }, { val: sk(1 - t, best, 'reading'), lead: sk(1 - t, best, 'reading') });
-        if (r.rel === COUNTER) { moveAll(0.6); hold = null; restart = { kind: 'free', team: 1 - t, ...xyFor(1 - t, rx, ry) }; return push(act, c0, null, { ...extra, res: 'offside', tx: ex, ty: ey }); }
+        if (r.rel === COUNTER) { const [qx, qy] = at(t, i), FD = Math.hypot(ex - qx, (ey - qy) * W); moveAll(Math.max(0.6, Math.min(3, loft ? loftT(FD) : FD / 14))); hold = null; // (TV-24 the flag is up as the ball arrives: as long as the pass takes to get there)
+          restart = { kind: 'free', team: 1 - t, ...xyFor(1 - t, rx, ry) }; return push(act, c0, null, { ...extra, res: 'offside', tx: ex, ty: ey }); }
       }
     }
     // the pass itself (GE-15): struck true, a little off (harder to take), or misplaced (GE-17: whoever gets to it)
@@ -474,9 +478,9 @@ export function simulate(seed, s = [0, 0], formations = null, o = {}) {
     // a ball going somewhere runs on to where the grass stops it (its pace² / twice the roll), unless someone gets there first
     if (way) { const [wx, wy, v] = way, n = Math.hypot(wx, wy) || 1, run = (v * v) / (2 * Tn.roll); px += (wx / n) * run; py += ((wy / n) * run) / W; }
     if (px > 0.2 && px < 99.8) px = clamp(px, 0.2, 99.8);
-    if (py < 0 || py > 1 || px < 0.5 || px > 99.5) { hold = null; ball.x = clamp(px, 0, 100); ball.y = clamp(py, -0.02, 1.02); moveAll(1.2); } // (it runs out: everyone sees it go)
-    if (py < 0 || py > 1) { const side = 1 - last, [tx] = fr(side, px, py); restart = { kind: 'throw', team: side, x: tx, y: fr(side, px, py)[1] < 0.5 ? 0 : 1 }; return push('out', c0, null, { why, tx: fr(last, px, py)[0], ty: fr(last, px, py)[1] < 0.5 ? 0 : 1 }); }
-    if (px < 0.5 || px > 99.5) { const goalOf = px < 50 ? (right(0) ? 0 : 1) : right(0) ? 1 : 0, att = 1 - goalOf; restart = last === goalOf ? { kind: 'corner', team: att, y: fr(att, px, py)[1] } : { kind: 'goalkick', team: goalOf }; return push('out', c0, null, { why, tx: fr(last, px, py)[0], ty: fr(last, px, py)[1] }); }
+    if (py < 0 || py > 1 || px < 0.5 || px > 99.5) { const ox = clamp(px, 0, 100), oy = clamp(py, -0.02, 1.02), d = Math.hypot(ox - ball.x, (oy - ball.y) * W); hold = null; ball.x = ox; ball.y = oy; moveAll(clamp(d / Tn.outPace, 1.2, 6)); } // (it runs out: everyone sees it go, for as long as a ball takes to go that far, TV-24)
+    if (py < 0 || py > 1) { const side = 1 - last, [tx] = fr(side, px, py); restart = { kind: 'throw', team: side, x: tx, y: fr(side, px, py)[1] < 0.5 ? 0 : 1 }; return push('out', c0, null, { why, tx: fr(st ? st.team : last, px, py)[0], ty: fr(st ? st.team : last, px, py)[1] < 0.5 ? 0 : 1 }); }
+    if (px < 0.5 || px > 99.5) { const goalOf = px < 50 ? (right(0) ? 0 : 1) : right(0) ? 1 : 0, att = 1 - goalOf; restart = last === goalOf ? { kind: 'corner', team: att, y: fr(att, px, py)[1] } : { kind: 'goalkick', team: goalOf }; return push('out', c0, null, { why, tx: fr(st ? st.team : last, px, py)[0], ty: fr(st ? st.team : last, px, py)[1] }); /* (in the frame of the side the play is told from, s0's: the broadcast places it from there) */ }
     hold = null; ball.x = px; ball.y = py;
     const best = (side) => firstTo(side, px, py, 14);
     const a = best(0), b = best(1), win = !b || (a && a.r <= b.r) ? [0, a] : [1, b];
@@ -577,7 +581,7 @@ export function simulate(seed, s = [0, 0], formations = null, o = {}) {
     else if (need < Tn.keepStand * 0.9 && vs < 26) res = 'caught';
     else { const kp = sk(def, 0, 'keeping'), r = roll(rng, PHASE.save, { val: sh, lead: sh }, { val: kp, lead: kp }); res = r.rel === LOSE ? (need > reachM * 0.55 ? 'goal' : 'parried') : r.rel === ESCAPE ? 'parried' : 'caught'; }
     e.res = res; e.pace = Math.round(vs * 3.28);
-    if (res === 'goal') { score[t]++; rested(push('shot', c0, null, e), Tn.restGoal); restart = { kind: 'kickoff', team: def }; return; }
+    if (res === 'goal') { score[t]++; walkBack(def); rested(push('shot', c0, null, e), Tn.restGoal); focus.clear(); restart = { kind: 'kickoff', team: def }; return; }
     if (res === 'parried' && aim[1] < 1.0 && rng.next() < 0.5) e.spill = true; // (a low one pushed back out in front of him, or round the post: where it came off his hands)
     rested(push('shot', c0, null, e), e.spill ? 0.6 : Tn.restShot * 0.6);
     if (res === 'caught') { setHold(def, 0); hold = null; keeperBall(def, fast); return; }
@@ -588,10 +592,17 @@ export function simulate(seed, s = [0, 0], formations = null, o = {}) {
   const keeperBall = (t, fast = false) => { const pl = planOf(t); restart = fast && pl.long > 1.1 ? { kind: 'punt', team: t, boot: true } : { kind: pl.long > 1.2 ? 'punt' : 'roll', team: t, hold: true }; };
   const bring = (t, i, x, y, secs, k = 0.8) => { focus.set(t * 11 + i, [...fr(t, x, y), k]); moveAll(secs); focus.clear(); place(t, i, x, y); }; // (a taker walked to his spot as the rest get where the restart puts them)
   const place = (t, i, x, y) => { const [px, py] = fr(t, x, y); P[t][i].x = px; P[t][i].y = py; P[t][i].vx = 0; P[t][i].vy = 0; };
-  function kickoffSet(team) {
-    for (const t of [0, 1]) for (let i = 0; i < 11; i++) { let [x, y] = GL.homeOf(i, 50, 0.5, t === team, L[t]); x = Math.min(x, 47); place(t, i, x, y); }
+  // where everyone stands for a kickoff (each in the frame of his own side)
+  const kickoffSpots = (team) => { const out = []; for (const t of [0, 1]) for (let i = 0; i < 11; i++) { let [x, y] = GL.homeOf(i, 50, 0.5, t === team, L[t]); x = Math.min(x, 47); out.push([t, i, x, y]); }
     const fw = L[team].fw.filter((q) => on(team, q))[0] ?? outfield(team)[0], mf = L[team].mf.filter((q) => on(team, q))[0] ?? outfield(team)[1];
-    place(team, fw, 50, 0.5); place(team, mf, 46, 0.45); ball.x = 50; ball.y = 0.5;
+    for (const o of out) if (o[0] === team && o[1] === fw) { o[2] = 50; o[3] = 0.5; } else if (o[0] === team && o[1] === mf) { o[2] = 46; o[3] = 0.45; }
+    return { out, fw, mf }; };
+  // TV-24 after a goal everyone walks back to his half for the kickoff over the time the restart takes (never put there)
+  const walkBack = (team) => { for (const [t, i, x, y] of kickoffSpots(team).out) if (on(t, i)) focus.set(t * 11 + i, [...fr(t, x, y), 0.55]); };
+  function kickoffSet(team) {
+    const { out, fw, mf } = kickoffSpots(team);
+    for (const [t, i, x, y] of out) place(t, i, x, y);
+    ball.x = 50; ball.y = 0.5; lastPos = posNow(); trkBuf = []; // (the kickoff's play starts from the line-up: a new half's sides come out to it, they are not run there from the other end)
     st = stOf(team, fw); poss = team; hold = null; const c0 = clock; moveAll(1.2); setHold(team, mf); moveAll(0.4);
     push('kickoff', c0, stOf(team, mf));
   }
@@ -643,7 +654,7 @@ export function simulate(seed, s = [0, 0], formations = null, o = {}) {
     if (r.kind === 'roll') { const dfs = L[t].df.filter((x) => on(t, x)), to = dfs.sort((a, b) => Math.min(...markersOf(t, b).map((m) => m.r), 9) - Math.min(...markersOf(t, a).map((m) => m.r), 9))[0];
       if (to != null) { const R = [P[t][to].x, P[t][to].y], D = d2(P[t][0].x, P[t][0].y, R[0], R[1]), v0 = groundV0(t, 0, D); return pass(clock, { k: 'pass', kind: 'ground', to, R, loft: false, v0, tb: groundT(v0, D), race: lineRace(t, [P[t][0].x, P[t][0].y], R, v0, false), as: 'roll' }, -1); } }
     hold = null; const [lx, ly] = fr(t, r.boot ? 70 + rng.next() * 10 : 55 + rng.next() * 15, 0.3 + rng.next() * 0.4);
-    const c1 = clock; moveAll(Math.min(3.5, loftT(40))); push('punt', c1, null, { tx: fr(t, lx, ly)[0], ty: fr(t, lx, ly)[1], boot: !!r.boot }); st = { team: t, who: 0, x: fr(t, lx, ly)[0], y: fr(t, lx, ly)[1], mk: -1 };
+    const c1 = clock, PD = Math.hypot(lx - P[t][0].x, (ly - P[t][0].y) * W); moveAll(loftT(PD)); /* (TV-24 in the air as long as a ball takes to go that far) */ push('punt', c1, null, { tx: fr(t, lx, ly)[0], ty: fr(t, lx, ly)[1], boot: !!r.boot }); st = { team: t, who: 0, x: fr(t, lx, ly)[0], y: fr(t, lx, ly)[1], mk: -1 };
     return aerialAt(clock, t, lx, ly, 'loose', { why: 'punt' });
   }
   const laneOf3 = (y) => (y < 0.5 ? 0.02 : 0.98);

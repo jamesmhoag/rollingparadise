@@ -33,6 +33,10 @@ function quickTurns(aimAt, playAt, t1, dead, step = 0.1, still = 0.6) {
 }
 { const bc = G.broadcast(G.simulate(3)), ch = globallChannel(bc, { clubs: [0, 1] }), l = liveliness(ch.aimAt, ch.playAt, 0, bc.total), q = quickTurns(ch.aimAt, ch.playAt, bc.total, 9);
   let far = 0; for (let t = 0; t < bc.total; t += 0.2) { const p = ch.playAt(t); if (p == null) continue; if (Math.abs(Math.max(24, Math.min(76, p)) - ch.aimAt(t)) > 22) far++; }
+  // CC-2, CC-3 smooth: never faster than its top pace, eased up to it and down again (its pace changes by its
+  // acceleration at most), but at a cut back from another picture, where it starts on the play
+  let rough = 0, steps = 0; for (let t = 0.2; t < bc.total; t += 0.1) { if ([t - 0.3, t - 0.2, t - 0.1, t].some((x) => ch.playAt(x) == null)) continue; const a = ch.aimAt(t - 0.2), b2 = ch.aimAt(t - 0.1), c = ch.aimAt(t), v1 = (b2 - a) / 0.1, v2 = (c - b2) / 0.1; steps++; if (Math.abs(v2) > 32 * 1.05 || Math.abs(v2 - v1) / 0.1 > 30 * 1.5) rough++; }
+  ok(steps > 1000 && rough === 0, `CC-2 Globall's stadium camera eases: never over its top pace, never a jerk (${rough} of ${steps} steps)`);
   ok(q.bad === 0 && far === 0, `CC-3 Globall's stadium camera turns back quickly only after the play (${q.bad} of ${q.turns} turns without it; ${l.reversals.toFixed(1)} a minute), the ball never out of the shot (${far})`); }
 { const bc = D.broadcast(D.simulate(5)), ch = dribblehoopsChannel(bc, { teams: [0, 1] }), l = liveliness(ch.courtAim, ch.playX, 0, bc.total), q = quickTurns(ch.courtAim, ch.playX, bc.total, 11);
   ok(q.bad === 0, `CC-3 DribbleHoops' court camera turns back quickly only after the play (${q.bad} of ${q.turns} turns without it; ${l.reversals.toFixed(1)} a minute)`); }

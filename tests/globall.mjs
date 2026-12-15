@@ -280,15 +280,30 @@ ok(T.trueOdds === 1 && R.globallChance(0.7) === 0.7, 'GS-4 by default a side win
         if (first) angles.push(Math.atan2(Math.abs(mk.y - c.y) * Y, (mk.x - c.x) * fwd)); // (where the mark lands, at its first faceoff)
         const d = (a, z) => Math.hypot(a.x - z[0], (a.y - z[1]) * Y); if (e.shield && e.res === 'chased') { boxed++; if (d(mk, fr.ball) > d(c, fr.ball)) boxOut++; } // (GE-10 the box-out is the shield: his back to his man, the ball on the far side)
       }
-      if (e.m === 'tackle' && e.res === 'pass') { const end = mo.at(i, 1, b.t + b.dur), tk = end.ps.find((p) => p.team !== e.s0.team && p.i === e.s0.mk); if (tk) through.push(Math.hypot(tk.x - end.ball[0], (tk.y - end.ball[1]) * Y)); }
+      if (e.m === 'tackle' && e.res === 'pass') { // (GB-27 the slide: its frames, one direction, through the spot the ball was struck from)
+        const fr = []; for (let k = 0; k <= 1.0001; k += 1 / Math.max(4, Math.ceil(b.dur * SPEEDS.fps))) { const f = mo.at(i, k, b.t + k * b.dur), tk = f.ps.find((p) => p.team !== e.s0.team && p.i === e.s0.mk); if (tk?.key === 'slide') fr.push({ x: tk.x, y: tk.y * Y, ball: [f.ball[0], f.ball[1] * Y] }); }
+        if (fr.length >= 2) { const d = [fr.at(-1).x - fr[0].x, fr.at(-1).y - fr[0].y], dl = Math.hypot(...d) || 1, ux = d[0] / dl, uy = d[1] / dl, B0 = fr[0].ball;
+          let back = 0; for (let q = 1; q < fr.length; q++) if ((fr[q].x - fr[q - 1].x) * ux + (fr[q].y - fr[q - 1].y) * uy < -0.05) back++;
+          through.push({ back, past: (fr.at(-1).x - B0[0]) * ux + (fr.at(-1).y - B0[1]) * uy >= -0.5 }); } }
     }
   }
-  ok(jump === 0 && quick / n < 0.03, `GB-24 nobody moves faster than a flat-out sprint (${((quick / n) * 100).toFixed(2)}% of the time over it, ${jump} jumps)`);
+  ok(n > 1000 && quick === 0 && jump === 0, `GB-24 nobody moves faster than a flat-out sprint, a slide tackle included (${quick} of ${n} frames over it, ${jump} jumps)`);
+  // TV-24 (GB-18) one second of the match a second on the screen, everyone where the sim had him, the ball never jumping
+  { const un = (Q) => (ArrayBuffer.isView(Q) ? Array.from({ length: 22 }, (_, k) => [Q[2 * k] / 300, Q[2 * k + 1] / 30000]) : [...Q[0], ...Q[1]]);
+    const simAt = (e, c) => { const seq = [[e.c0, e.pos0], ...(e.trk || []), [e.c1, e.pos]], at = Math.min(e.c1, Math.max(e.c0, c)); let k = 1; while (k < seq.length - 1 && seq[k][0] < at) k++; const [t0, P0] = seq[k - 1], [t1, P1] = seq[k], u = t1 > t0 ? Math.min(1, Math.max(0, (at - t0) / (t1 - t0))) : 1, a = un(P0), z = un(P1); return a.map((q, j) => [q[0] + (z[j][0] - q[0]) * u, q[1] + (z[j][1] - q[1]) * u]); };
+    let paced = 0, unpaced = 0, worst = 0, ballJumps = 0, ballFast = 0, ballN = 0;
+    for (let i = 0; i < B.length; i++) { const b = B[i]; if (b.scene !== 'pitch' || !b.e || !b.clock || b.clock[1] <= b.clock[0]) continue;
+      if (Math.abs(b.dur - (b.clock[1] - b.clock[0])) < 1e-6) paced++; else unpaced++;
+      if (b.e.pos && b.e.pos0 && !['goalreact', 'card'].includes(b.kind)) for (const k of [0, 0.5, 1]) { const f = mo.at(i, k, b.t + k * b.dur), S = simAt(b.e, b.clock[0] + k * (b.clock[1] - b.clock[0])); for (const p of f.ps) { const q = S[p.team * 11 + p.i]; worst = Math.max(worst, Math.hypot(p.x - q[0], (p.y - q[1]) * 60)); } }
+      if (b.ball && i > 0 && B[i - 1].scene === 'pitch' && B[i - 1].ball && Math.abs(B[i - 1].t + B[i - 1].dur - b.t) < 1e-6) { const a = mo.at(i - 1, 1, b.t).ball, z = mo.at(i, 0, b.t).ball; if (Math.hypot(a[0] - z[0], (a[1] - z[1]) * 60) > 1) ballJumps++; }
+      if (b.ball) { const N = Math.max(1, Math.ceil(b.dur * SPEEDS.fps)); let pb = mo.at(i, 0, b.t).ball; for (let f = 1; f <= N; f++) { const nb = mo.at(i, f / N, b.t + (f / N) * b.dur).ball; ballN++; if (Math.hypot(nb[0] - pb[0], (nb[1] - pb[1]) * 60) / (b.dur / N) > 45) ballFast++; pb = nb; } } }
+    ok(paced > 500 && unpaced === 0, `TV-24 GB-18 every play on the pitch is on the screen as long as it took in the match (${paced} plays, ${unpaced} not)`);
+    ok(worst < 0.5, `TV-24 everyone is drawn where the sim had him (${worst.toFixed(2)} m at the most)`);
+    ok(ballJumps === 0 && ballFast === 0 && ballN > 1000, `TV-24 the ball never jumps from one play to the next (${ballJumps}) nor goes faster than a struck ball (${ballFast} of ${ballN} frames over 45 m/s)`); }
   const ahead = angles.filter((a) => a < Math.PI / 3).length / angles.length, side = angles.filter((a) => a >= Math.PI / 3 && a <= (2 * Math.PI) / 3).length / angles.length, behind = 1 - ahead - side;
   ok(angles.length > 25 && side > 0.15 && behind > 0.15 && ahead > 0.15, `GB-25 marks come from every angle (${angles.length}: ahead ${(ahead * 100).toFixed(0)}%, beside ${(side * 100).toFixed(0)}%, behind ${(behind * 100).toFixed(0)}%)`);
   ok(boxed > 10 && boxOut / boxed > 0.9, `GB-26 in the box-out the carrier is between his marker and the ball (${((boxOut / boxed) * 100).toFixed(0)}%)`);
-  for (let sd = 1; sd < 12 && !through.length; sd++) { const b2 = G.broadcast(sim(sd)), m2 = movement(b2); b2.beats.forEach((b, i) => { const e = b.e; if (b.scene === 'pitch' && e?.act === 'face' && e.m === 'tackle' && e.res === 'pass') { const end = m2.at(i, 1, b.t + b.dur), tk = end.ps.find((p) => p.team !== e.s0.team && p.i === e.s0.mk); if (tk) through.push(Math.hypot(tk.x - end.ball[0], (tk.y - end.ball[1]) * Y)); } }); } // (none in that match: from others)
-  ok(through.length > 0 && through.every((d) => d > 5), `GB-27 a tackle that misses the pass goes through where the ball was, not after it (${through.length} seen)`);
+  ok(through.length > 0 && through.every((x) => x.back === 0 && x.past), `GB-27 a slide tackle that misses the pass goes one way, on through where the ball was, never with it (${through.length} seen: ${through.filter((x) => x.back).length} turned, ${through.filter((x) => !x.past).length} short of the spot)`);
   ok(sent && !goneSeen, 'GB-28 a player sent off is gone from the pitch'); }
 // GB-18: how long a match runs on screen is what the show comes to, not a requirement (docs/SPORTS-TV.md): not checked
 // GB-9: before a bet, the studio show: goals from around the league, the desk, commercials

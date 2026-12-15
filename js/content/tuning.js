@@ -292,6 +292,7 @@ export const TUNING = {
     // running speed, down a fifth as the legs go; seconds to reach it: accMax − accSpan × running power; a turn keeps 1 −
     // (the turn's share of a half turn) × (1 − agility) × turnCost of the pace, and costs turnSecs × that in a race;
     // reaction: react − reactSpan × reading speed; legs lost a second sprinting, over his engine)
+    outPace: 24, // TV-24 metres a second a ball runs out at, on average from where it was to the line (how long everyone watches it go)
     vMin: 6.0, vSpan: 3.2, accMax: 2.6, accSpan: 1.6, turnCost: 0.9, turnSecs: 0.6, react: 0.45, reactSpan: 0.3, sprintTire: 0.00012,
     // a man is on the ball carrier (marking him) when he is this near (metres) or can be on him this soon (seconds)
     markDist: 3, engage: 0.9,
@@ -317,7 +318,7 @@ export const TUNING = {
     extra: 22.5, // minutes in each period of extra time
     stopMin: 1, // fewest whole minutes of stoppage time a half
     stopMax: 5, // most
-    rate: 7, // match seconds a second on screen (7: seven match minutes a minute)
+    rate: 1, // TV-24 match seconds a second on screen: one, the match as it is played (GB-18)
     markBase: 0.45, // chance the nearest defender comes to mark the ball carrier, on their own goal line
     markDepth: 0.55, // … more by this the further up the field (all of it at the opponent's goal line)
     markRead: 0.3, // extra chance the marker reads the carrier's move whatever the guess (0: the guess alone)

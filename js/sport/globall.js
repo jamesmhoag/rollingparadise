@@ -559,7 +559,8 @@ export function broadcast(m) {
     if (e.act === 'punt') { // a close-up of the goalkeeper punting it (booted at once off a fast break), then the ball deep up the field
       const k = absOf(s0.team, e.ph, s0.x, s0.y), d = absOf(s0.team, e.ph, e.tx, e.ty), split = Math.min(live * 0.45, 1.6 * T.rate);
       play(e, 'punt', split, { scene: 'close', close: 'punt', team: s0.team, who: 0, call: { key: e.boot ? 'tv.gl.call.boot' : 'tv.gl.call.punt', team: s0.team, who: 0 } });
-      play(e, 'flight', live - split, { ball: [k[0], k[1], d[0], d[1], 16], hype: 0.4, ...(from ? { from } : {}) }); last = beats.at(-1).ball; continue;
+      const w = live > 0 ? split / live : 0, k1 = [k[0] + (d[0] - k[0]) * w, k[1] + (d[1] - k[1]) * w]; // (TV-24 back on the stadium with the ball where it has got to by then: it flew all through the close-up)
+      play(e, 'flight', live - split, { ball: [k1[0], k1[1], d[0], d[1], 16 * (1 - w)], hype: 0.4, ...(from ? { from } : {}) }); last = beats.at(-1).ball; continue;
     }
     if (e.act === 'corner') { // from behind the taker at the flag, his run-up and the kick; at the end of the kick, back to the stadium with the ball on its way
       const ck = Math.min(live * 0.45, CORNER_SECS * T.rate);
