@@ -805,6 +805,24 @@ over the runs made in building this).
 and left out (no better on the same games, 50 to 64 points): reckoning where the runner will be on his own curve up to
 his top speed, or along the way he is aiming rather than going, and aiming to get only within his reach or his dive.
 
+## Stage 47 — The pressure matchup's four ways, the cut, the dive across him (14 December, evening)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-13i | **Under duress, four ways out, each its own outcomes** (the duress matchup of GM-13g, reworked; its counters unchanged): **tuck and run** (power): really getting away, still a passer on the move with his eyes down the field (GM-13): won, he is clear of the man; nothing in it, he is out of the pocket with the man still after him; turned, the rusher has him. **Move in the pocket** (agility): a step or two (his own shoulders' width each; two won, one otherwise) away from the pressure for the room for his next look, the read he is on coming a beat (his reaction and turn) later: won, the rusher is round him; turned, the rusher has him. **Force it** (speed): the throw to the read he is on, now: won, clean; nothing in it, hurried; turned, off. **Next read** (technique): won, his next read is looked at at once; nothing in it, a beat later; turned, the rusher has him. Through his reads, the throw-away takes the next read's place, only with the drive not on the line (GM-13h); with it on the line, his last look is the man underneath. | Report (duress outcomes) |
+| GM-46b | **The cut, as runners cut**: retargeting, a man plants and pushes off toward where he now wants to go, not round in an arc: the speed he has across his new way is stopped by the plant (agility), any going the wrong way along it is braked by the same plant (one push shared), and while he plants he is not driving on; the speed along his new way is then driven up on his sprinter's curve (power). A sharp change of target is a sharp change of direction, paid for in speed. Recalibrated to the same drills: the plant 23 to 34 yards a second each second (about 2 to 3 g; the best three-cone 6.40 s, the slowest 8.9 s). A man at 90% of his top speed turning 90° has his new heading in 0.3 to 0.4 s, 0.8 yards wide of the corner (before: 0.7 to 1.0 s, 2.5 to 3 yards wide). | Auto (GM-40 drills) |
+| GM-46c | **The dive by the angle**: a runner running at the tackler (coming on more than across him) is taken at the arms, never dived at (a man diving at a runner coming at him is a man juked); the runner's move against him comes as the two close inside the runner's reaction time (GM-45e). A runner shearing across him (going across more than at him), or going away, he dives at when the dive reaches where the runner will be (GM-45d) and gets him sooner than his feet would: running by his angle he would not get his arms on him in the time the flight takes. From the side this is the longest reach a dive has; from behind, little past his arms. | Report (dives) |
+| GM-46d | **The dive is a flight**: he leaves the ground toward where the runner will be at his takeoff speed and is in the air for as long as his hips take to come down; in the air nobody runs into him and he does nothing else. His hands meet the runner the moment the runner is within his layout of him (a tackle at the legs, or in on one already made); down without reaching him, he missed and is on the grass (as GM-31e). Replaces a dive that was a tackle at the moment he left the ground. | Report |
+
+**As built (Stage 47, 12 games twice, no practice)**: throw-aways 0.4 to 0.5% of dropbacks; under duress (12 games):
+tuck and run 158 (109 won), force it 121, move in the pocket 107, next read 44; completions 73% (67% under pressure,
+77% clean), time to throw 1.8 s; a play 4.1 s snap to whistle; dives about 80 a game, 3.3 yards past the arms on
+average, three in four meeting the runner in the air. Runs 7.7 to 9.1 yards a carry and points 75 to 77 a game for
+both sides: the run game and scoring are far past the NFL's. The finding behind it: the dive that was a tackle the
+moment the tackler left the ground (GM-31e, GM-45d as first built) was stopping runners from up to four yards away,
+and was what held runs to 4 to 6 yards a carry; flown as a flight, the arms-length tackles and the blocks around them
+are not enough on their own. The balance of the tackle against the runner is the next thing to look at.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

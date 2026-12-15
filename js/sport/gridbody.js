@@ -33,7 +33,7 @@ export const weightOf = (p) => { const [, , w, ws] = frameOf(p?.pos); return Mat
 export const frameShare = (p) => [clamp((heightOf(p) - 66) / 14, 0, 1), clamp((weightOf(p) - 165) / 180, 0, 1)];
 
 // the calibration (tuning.js GM-40: T.move): top speed, acceleration, the turn and plant, each from its least to its most
-export const MOVE = { vLo: 7.42, vHi: 10.4, aLo: 11.28, aHi: 25.88, tLo: 8.6, tHi: 15.0 }; // (solved against the drills: tools/grid-drills.mjs)
+export const MOVE = { vLo: 7.42, vHi: 10.4, aLo: 11.28, aHi: 25.88, tLo: 23, tHi: 34 }; // (solved against the drills: tools/grid-drills.mjs)
 // his frame on his numbers: each effect a share of the capability, a cost taken partly back by technique, all held in 0 … 1
 export function capOf(ef, h = 0.5, w = 0.5) {
   const tec = clamp(ef.tec ?? 0.5, 0, 1), cost = (x) => (x < 0 ? x * (1 - 0.6 * tec) : x);
@@ -56,10 +56,18 @@ export function steer(a, ud, uw, v, mo, DT, l = Infinity, arrive = false, top = 
   // (GM-45a getting up to speed is not a constant push: his drive is all his power's at a standstill and falls away as he
   // nears his top speed (the sprinter's curve: v = top·(1 − e^(−t/τ)), τ = top / acceleration), so the last yards a
   // second come slowest; the tenth's gain taken exactly on that curve)
-  const sp = Math.hypot(a.vd, a.vw), lin = Math.max(0, top - sp) * (1 - Math.exp(-mo.acc * DT / Math.max(top, 1e-3))), xd = ud * v - a.vd, xw = uw * v - a.vw, turn = mo.turn * DT;
-  if (sp < 0.5) { const c = Math.min(1, lin / (Math.hypot(xd, xw) || 1)); a.vd += xd * c; a.vw += xw * c; return; }
-  const ud2 = a.vd / sp, uw2 = a.vw / sp, par = clamp(xd * ud2 + xw * uw2, -turn, lin), per = clamp(-xd * uw2 + xw * ud2, -turn, turn);
-  a.vd += ud2 * par - uw2 * per; a.vw += uw2 * par + ud2 * per;
+  // (GM-46b a runner retargets the way runners do: he plants and pushes off toward where he now wants to go, not round in
+  // an arc. Taken in the frame of the way he wants to go: the speed he has across it is stopped by the plant (agility's
+  // turn), and any of it going the wrong way along it, the plant and the speed along it is driven up by his acceleration
+  // (power's, on his sprinter's curve, from what of his speed already goes that way: the speed he keeps through the cut).
+  // The plant is one push: stopping across and braking along share it, and while he plants he is not driving on (the harder his plant, his agility, the
+  // sooner it is done and the more of his speed he keeps; getting it back is his power's). So a sharp change of target is a sharp change of
+  // direction, paid for in speed, more by the less agile)
+  const va = a.vd * ud + a.vw * uw, vc = -a.vd * uw + a.vw * ud, turn = mo.turn * DT, dA = v - va;
+  const lin = Math.max(0, top - Math.max(0, va)) * (1 - Math.exp(-mo.acc * DT / Math.max(top, 1e-3)));
+  let brake = dA < 0 ? Math.min(-dA, turn) : 0, stop = Math.min(Math.abs(vc), turn); const pl = Math.hypot(brake, stop); if (pl > turn) { brake *= turn / pl; stop *= turn / pl; }
+  const na = va + (dA > 0 ? Math.min(dA, lin * (1 - Math.min(1, pl / turn))) : -brake), nc = vc - Math.sign(vc) * stop; /* (a foot planted to stop is not driving: the drive gets what of the step the plant leaves) */
+  a.vd = ud * na - uw * nc; a.vw = uw * na + ud * nc;
 }
 
 // ---- the drills, run in the engine's motion (a tenth of a second at a time, as a play is) ----
