@@ -883,6 +883,22 @@ completions 72.5% (75.3% clean, 59.7% under pressure); time to throw 1.9 s; air 
 five yards on 17% (98% caught). Runs 3.8 yards a carry. Points 49.5 a game for both sides. (An earlier report of one
 interception in 24 games was a counting error in the report script: plays the defence intercepted were left out.)
 
+## Stage 52 — A back's hands, the contested ball, the passer on the move (15 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GS-14 (note) | **Every action its own PAST**: a player carries a set of power, agility, speed and technique for each kind of thing he does (carrying, chasing, tackling, blocking, passing, catching, defending, running, reading, kicking), and each matchup takes the set for what he is doing in it. A receiver throws with his passing numbers (low); a back catches with his catching numbers (below a receiver's), and covers with his defending ones. | — |
+| GM-50a | **A defender's catch is his catching**: when a defender has the ball to catch (a pick), his side of it is his catching, not his covering. | Report |
+| GM-50b | **The contested ball is the receiver's to lose**: when the cover and the receiver both go up for it, the cover's win is a hand to it, knocked away (a pass defensed), unless the receiver's hands still take it off him (GM-32); never a pick. A pick comes where the receiver does not contest it: the cover jumped the route (set under it a reaction or more before it came, and in front of the receiver on its way in), or a ball over or under thrown that comes to him (GM-27); then it is his catch, with his own hands. Replaces GM-49d's pick on any set cover's win. | Report |
+| GM-13k (revised) | **Where the pocket is felt**: a rusher is in the pocket when he is inside where a tackler going the way he is going commits to the passer: his arms with his momentum, or the two of them closing inside the passer's reaction (GM-45e). Before, only the arms (the same reach as the sack), so the passer almost never felt it before he was hit. | Report |
+| GM-13l | **The passer on the move is a runner**: out of the pocket, he takes the lane up the field with the fewest free men in it (as a carrier reads his lanes, GM-9b), or, none of those open, back and out the side of the pocket to find one; at his own pace, his eyes still down the field (his looks slower the faster he goes). | Report |
+
+**As built (Stage 52, 24 real games)**: per team a game 44.5 dropbacks, 33.9 attempts, 7.2 sacks (16.2% of dropbacks),
+3.4 scrambles (7.6%, but −2.6 yards each: mostly caught behind the line), 292 pass yards, 2.2 TD passes, 1.3
+interceptions (3.8% of attempts, from 6.1%); completions 73% (76.5% clean, 61% under pressure); pressure checks 303 in
+24 games (34 before), the passer tucking it most (58 won); at the catch point with a defender within a yard, 51% caught,
+25% knocked away, 6% picked. Runs 4.4 yards a carry. Points 52.2 a game for both sides.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
