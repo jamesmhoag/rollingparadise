@@ -17,7 +17,7 @@ import { GRID } from '../js/content/gridteams.js';
 import { KIT_PATTERNS } from '../js/content/clubs.js';
 import { ANIMALS } from '../js/content/packers.js';
 import { t } from '../js/text.js';
-import { shotOf } from './frames.mjs';
+import { frameOf, sameFrame, tellsSomething } from './frames.mjs';
 
 const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); };
 const T = TUNING.kickball;
@@ -302,7 +302,7 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   for (const seed of [5, 17, 29]) { const m = KB.simulate(seed * 71, [0, 0], [seed % 24, (seed + 3) % 24]), bc = KB.broadcast(m), ch = kickballChannel(bc, { teams: m.teams || [seed % 24, (seed + 3) % 24] }), all = kickballChannel(bc, { teams: m.teams || [seed % 24, (seed + 3) % 24] }, { cams: true });
     for (const b of bc.beats) { if (b.scene !== 'field' || !(b.kind === 'play' || b.kind === 'replay')) continue;
       for (let s = b.t + 0.05; s < b.t + b.dur && !threw; s += 0.3) { try { all.draw(scr, s); } catch (e) { threw = `${b.kind}: ${e.message}`; } }
-      if (b.replay) { seen++; const still = { ...b, replay: false }; const live = kickballChannel({ ...bc, beats: bc.beats.map((x) => (x === b ? still : x)) }, { teams: [seed % 24, (seed + 3) % 24] }); const own = shotOf(ch, b.t + b.dur * 0.5), main = shotOf(live, b.t + b.dur * 0.5); if (own && main && own !== main) differ++; } } }
+      if (b.replay) { seen++; const still = { ...b, replay: false }; const live = kickballChannel({ ...bc, beats: bc.beats.map((x) => (x === b ? still : x)) }, { teams: [seed % 24, (seed + 3) % 24] }); const own = frameOf(ch, b.t + b.dur * 0.5), main = frameOf(live, b.t + b.dur * 0.5); if (tellsSomething(own) && !sameFrame(own, main)) differ++; /* (another camera: everything somewhere else in the frame) */ } } }
   ok(!threw && seen > 0 && differ === seen, `KB-22 a replay of the field is from its own camera, and every play draws from them${threw ? ` (${threw})` : ''} (${differ} of ${seen})`); }
 // every beat draws right through, its first frame, its middle and its last (a pose reached only late in a beat would
 // stop the set there): crash-only, two matches

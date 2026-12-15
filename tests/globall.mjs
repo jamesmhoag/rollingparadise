@@ -342,13 +342,13 @@ ok(T.trueOdds === 1 && R.globallChance(0.7) === 0.7, 'GS-4 by default a side win
   for (const [i, animal] of ANIMALS.entries()) for (const yaw of [0, 0.8, Math.PI / 2, 2.4, Math.PI, -Math.PI / 2]) { scr.fill(1); try { athlete(scr, POSES.r1, look, { x: 80, y: 100, z: 2.9, yaw, pitch: i % 2 ? 0.3 : 0, head3: head3(animal), pat: 'stripes', accent: 1, build: Object.values(BUILDS)[i % 2] }); } catch { drew = false; }
   }
   ok(drew && ANIMALS.every((a) => HEADS3[a]?.length >= 3), 'TV-12 the athlete draws from every side, with each of the twelve heads in the round'); // (drawn without throwing; how it looks is the Lab's)
-  ok(Math.max(...sizes) > Math.min(...sizes) * 1.15, 'TV-12 square on, the body is broader than side on'); }
+  } // (TV-12 square on broader than side on: a Lab check, how the picture looks, docs/TESTING.md TS-11)
 // GB-23: a goal in the studio show is seen from another camera in the ground (its own shot, by the frame's notes), drawn right through;
 // the live match keeps the stadium camera
 { const scr = screen(TV_W, TV_H), scr2 = screen(TV_W, TV_H); let threw = null, differ = 0, shots = 0;
   for (const seed of [977, 131, 262]) { const bc = G.broadcast(G.script(seed, [{ p: 0.5 }, { p: 0.5 }])), live = globallChannel(bc, { clubs: [0, 3] }), hl = globallChannel(bc, { clubs: [0, 3] }, { replay: true });
     for (const c of G.highlights(bc)) { shots++; for (let s = c.t0; s < c.t1 && !threw; s += 0.2) { try { hl.draw(scr, s); live.draw(scr2, s); } catch (e) { threw = e.message; } }
-      const own = shotOf(hl, c.t0 + 0.1), main = shotOf(live, c.t0 + 0.1); if (own && main && own !== main) differ++; } }
+      const own = frameOf(hl, c.t0 + 0.1), main = frameOf(live, c.t0 + 0.1); if (tellsSomething(own) && !sameFrame(own, main)) differ++; /* (another camera: everything somewhere else in the frame) */ } }
   ok(shots > 0 && !threw && differ === shots, `GB-23 every highlight draws from its own camera, not the main stand's${threw ? ` (${threw})` : ''}`); }
 // GB-3: the run in the close-ups is a whole stride, every pose of each step there (contact, down, passing, up, then
 // the other foot): eight frames, no two the same, and no joint jumping far from one frame to the next

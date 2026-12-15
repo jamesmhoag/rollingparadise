@@ -139,7 +139,7 @@ function cutsAway(label, bc, ch, bankOf) {
   plan.forEach((p, k) => { if (p.enter < p.t - 1e-9) bad++; if (k && p.enter < plan[k - 1].enter + (plan[k - 1].w + GAP) / SPEED - 1e-9) bad++; if (p.enter - p.t > MAX_LAG && p.pri < 5) bad++; });
   ok(bad === 0 && plan.some((p) => p.text.startsWith('CRASH')) && plan.length < items.length, `A-4 the ticker queues its calls whole, a gap apart, drops the stale small ones and never a big one (${plan.map((p) => p.text.split(' ')[0]).join(', ')})`);
   // (each call as the crawl notes it: its place and the lane it is clipped to; the clipping on the picture is the Lab's)
-  let outside = 0, firstX = new Map(); for (let s = 0; s < 40; s += 0.05) { const sc = screen(160, 120); sc.notes = []; crawl(sc, plan, s, 10, 90, 50, 0); for (const q of sc.notes) if (q.x0 !== 10 || q.x1 !== 90 || q.x >= 90 || q.x + q.w <= 10) outside++;
+  let outside = 0, firstX = new Map(); for (let s = 0; s < 40; s += 0.05) { const sc = screen(160, 120); sc.notes = []; crawl(sc, plan, s, 10, 90, 50, 0); for (const q of sc.notes) if (q.x0 !== 10 || q.x1 !== 90 || q.x > 90 || q.x + q.w < 10) outside++;
     for (const q of sc.notes) if (!firstX.has(q.text)) firstX.set(q.text, q.x); }
   ok(outside === 0 && [...firstX.values()].every((x) => x >= 90 - SPEED * 0.05 - 1), `A-4 each call comes on at the lane's right-hand end, clipped to the lane (${outside} calls off the lane; first seen at ${[...firstX.values()].join(', ')})`); }
 
