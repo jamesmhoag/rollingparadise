@@ -8,7 +8,6 @@ import { screen, TV_W, TV_H, HIP, NECK } from '../js/ui/pix.js';
 import { fitBench, FIT_MOVES } from '../js/ui/fitbench.js';
 import { bodyOf, rigOf, move } from '../js/ui/hooper.js';
 import { HOOPS } from '../js/content/hoopteams.js';
-import { frameOf, sameFrame } from './frames.mjs';
 
 let failed = 0;
 const ok = (c, m) => { if (!c) { failed++; console.log(`FAIL ${m}`); } };
@@ -91,9 +90,11 @@ const ok = (c, m) => { if (!c) { failed++; console.log(`FAIL ${m}`); } };
 { let threw = false; const A = PACKERS[3], B = PACKERS[11], who = { names: [A.name, B.name], animals: [A.animal, B.animal] };
   const bc = K.broadcast(K.script(9 * 53, [{ p: 0.5 }, { p: 0.5 }])), one = packingChannel(bc, who), two = packingChannel(K.broadcast(K.script(9 * 53, [{ p: 0.5 }, { p: 0.5 }])), who);
   let same = 0, n = 0;
-  for (let t = 0; t < bc.total; t += 0.37) { let a, b; try { a = frameOf(one, t); b = frameOf(two, t); } catch (e) { threw = e; break; } n++; if (sameFrame(a, b)) same++; }
+  const bc2 = K.broadcast(K.script(9 * 53, [{ p: 0.5 }, { p: 0.5 }])); varietyOf(bc, who); varietyOf(bc2, who); // (the picks each beat is drawn with: the same each time)
+  for (let k = 0; k < bc.beats.length; k++) { n++; if (JSON.stringify(picksOf(bc.beats[k]) ?? null) === JSON.stringify(picksOf(bc2.beats[k]) ?? null)) same++; }
+  for (let t = 0; t < bc.total; t += 0.37) { try { one.draw(screen(TV_W, TV_H), t); } catch (e) { threw = e; break; } }
   ok(!threw, `the channel draws every moment with variety on${threw ? `: ${threw.message}` : ''}`);
-  ok(same === n, `the same bout drawn twice is the same frame (${same} of ${n} frames)`); }
+  ok(same === n && n > 20, `the same bout made twice has the same picks on every beat (${same} of ${n})`); }
 
 // The other sports' athletes and grounds: Globall's scorers never celebrate the same way twice running, and use the bank;
 // each DribbleHoops shooter has a jump shot of their own; the house differs from match to match

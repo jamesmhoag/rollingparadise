@@ -702,7 +702,7 @@ function beatFrames(b, ctx, st, ball0 = null) {
         if (u1 < BOX) { const w = Math.sin((b.t + u1 * b.dur) * 9) * 0.25, a = (p.ang ?? mAng) + w; pin(n, Q[0] + Math.cos(a) * MARK_GAP, Q[1] + (Math.sin(a) * MARK_GAP) / YU, 'low', -fwd(1 - team)); continue; }
         if (e.m === 'tackle') { // the slide: through where the ball was and on (with the ball if it won it; down on the grass if it had gone)
           const B0 = ballP(BOX), sx = p.x, sy = p.y, dx = B0[0] - sx, dy = B0[1] * YU - sy, l = Math.hypot(dx, dy) || 1, ex = B0[0] + (dx / l) * 3.2, ey = B0[1] * YU + (dy / l) * 3.2;
-          p.slide = { sx, sy, ex, ey, t: 0, T: Math.hypot(ex - sx, ey - sy) / Math.max(V_JOG, Math.min(V_SPRINT, Math.hypot(p.vx, p.vy))), won: e.res === 'tackled' }; // (a slide goes one way, at the pace he was running: never quicker than his legs had him, GB-24, GB-27) p.ang = null; p.key = 'slide'; continue;
+          p.slide = { sx, sy, ex, ey, t: 0, T: Math.hypot(ex - sx, ey - sy) / Math.max(V_JOG, Math.min(V_SPRINT, Math.hypot(p.vx, p.vy))), won: e.res === 'tackled' }; /* (a slide goes one way, at the pace he was running: never quicker than his legs had him, GB-24, GB-27) */ p.ang = null; p.key = 'slide'; continue;
         }
         if (e.m === 'poke') {
           const v = (u1 - BOX) / 0.2, B0 = ballP(BOX);
@@ -752,13 +752,16 @@ const ctxOf = (B, keys, i) => {
 };
 // A broadcast's movement, worked out beat by beat as the picture needs it, from the first play after each cut.
 function motion(bc, keys) {
-  const B = bc.beats, done = new Map();
+  // (every beat's end is kept, so the next carries on from it; its frames only for the last few beats drawn: a match in
+  // real time is an hour and more of them, TV-24, and nobody needs the frames of a play long gone)
+  const B = bc.beats, done = new Map(), framed = [], KEEP = 12;
   const runStart = (i) => { let s = i; while (s > 0 && keys[s - 1] && joined(B, s - 1, s)) s--; return s; };
+  const keep = (j, r) => { done.set(j, r); framed.push(j); while (framed.length > KEEP) { const o = framed.shift(); const d = done.get(o); if (d && o !== j) d.frames = null; } };
   const work = (i) => {
-    if (done.has(i)) return done.get(i);
+    if (done.get(i)?.frames) return done.get(i);
     const s = runStart(i); let st = null, j = s;
     let bl = null; for (let n = i - 1; n >= s; n--) if (done.has(n)) { st = done.get(n).end.map((p) => ({ ...p })); bl = done.get(n).ballEnd; j = n + 1; break; }
-    for (; j <= i; j++) { const r = beatFrames(B[j], ctxOf(B, keys, j), st, bl); done.set(j, r); st = r.end.map((p) => ({ ...p })); bl = r.ballEnd; }
+    for (; j <= i; j++) { if (j < i && done.has(j)) { st = done.get(j).end.map((p) => ({ ...p })); bl = done.get(j).ballEnd; continue; } const r = beatFrames(B[j], ctxOf(B, keys, j), st, bl); keep(j, r); st = r.end.map((p) => ({ ...p })); bl = r.ballEnd; }
     return done.get(i);
   };
   return {
@@ -2314,7 +2317,7 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
   const house = houseOf(bc.match?.seed ?? 1, bc.finale ? 1 : 0); const light = lightOf(bc.match?.seed ?? 1, [0, -1]); // (ST-3 the sun behind the main stand: the shadows fall toward the far side)
   // (BR-2, ED-4 the station's stinger over every cut into and out of a replay: one over live play, or a goal again)
   const edges = replay || cams ? [] : [...overs.flatMap((o) => [o.t0, o.t1]), ...replayEdges(bc.beats, (b) => b.replay || b.scene === 'slowmo')].sort((a, b) => a - b);
-  return { total: bc.total, finale: bc.finale, aimAt, playAt, draw: (scr, sec) => { setHouse(house); setLight(light); const o = overAt(sec); if (o) over(scr, sec, o); else paint(scr, sec, false); const u = scr.clean ? null : stingerAt(edges, sec); if (u != null) stinger(scr, u); }, focus, overAt,
+  return { total: bc.total, finale: bc.finale, aimAt, playAt, aimTarget: ahead, deadAt, /* (CC-3: what the camera aims at and its dead zone, for the checks) */ draw: (scr, sec) => { setHouse(house); setLight(light); const o = overAt(sec); if (o) over(scr, sec, o); else paint(scr, sec, false); const u = scr.clean ? null : stingerAt(edges, sec); if (u != null) stinger(scr, u); }, focus, overAt,
     chrome: (scr, sec) => { if (scr.clean) return; const f = frame(bc, sec); if (f.b.scene === 'ad') return; bar(scr, f, sd, m.stop, sec, true, -Infinity); } }; // (HL-17 the interface alone, over a picture drawn by someone else)
 }
 

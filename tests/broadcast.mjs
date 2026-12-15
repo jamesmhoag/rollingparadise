@@ -10,7 +10,6 @@ import { stopPlan, shotIn } from '../js/ui/cutaway.js';
 import { STOP_BANK as DH_STOPS } from '../js/ui/channels/dribblehoops.js';
 import * as KB from '../js/sport/kickball.js';
 import { kickballChannel, SWAP_BANK as KB_SWAP } from '../js/ui/channels/kickball.js';
-import { frameOf } from './frames.mjs';
 
 let failed = 0;
 const ok = (c, m) => { if (!c) { failed++; console.log(`FAIL ${m}`); } };
@@ -25,13 +24,13 @@ const ok = (c, m) => { if (!c) { failed++; console.log(`FAIL ${m}`); } };
 // CC-3 the main cameras are calm (docs/BROADCAST-POLISH.md): a main camera never changes direction twice within two
 // seconds unless play itself has gone past the dead zone that way. Checked as the requirement says, at every quick
 // reversal (how many a minute there are is the sport's play, printed, not held to a number: a busier game is not a fault)
-function quickTurns(aimAt, playAt, t1, dead, step = 0.1, still = 0.6) {
+function quickTurns(aimAt, playAt, t1, dead, step = 0.1, still = 0.6) { const deadOf = typeof dead === 'function' ? (t) => dead(t) ?? 9 : () => dead;
   let dir = 0, lastTurn = -Infinity, pa = null, bad = 0, turns = 0;
   for (let t = 0; t <= t1; t += step) { const a = aimAt(t); if (pa != null) { const d = a - pa; if (Math.abs(d) / step > still) { const sg = Math.sign(d);
-    if (dir && sg !== dir) { turns++; const p = playAt(t); if (t - lastTurn < 2 && !(p != null && Math.sign(p - pa) === sg && Math.abs(p - pa) > dead * 0.9)) bad++; lastTurn = t; } dir = sg; } } pa = a; }
+    if (dir && sg !== dir) { turns++; const p = playAt(t); if (t - lastTurn < 2 && !(p != null && Math.sign(p - pa) === sg && Math.abs(p - pa) > deadOf(t) * 0.9)) bad++; lastTurn = t; } dir = sg; } } pa = a; }
   return { bad, turns };
 }
-{ const bc = G.broadcast(G.simulate(3)), ch = globallChannel(bc, { clubs: [0, 1] }), l = liveliness(ch.aimAt, ch.playAt, 0, bc.total), q = quickTurns(ch.aimAt, ch.playAt, bc.total, 9);
+{ const bc = G.broadcast(G.simulate(3)), ch = globallChannel(bc, { clubs: [0, 1] }), l = liveliness(ch.aimAt, ch.playAt, 0, bc.total), q = quickTurns(ch.aimAt, ch.aimTarget, bc.total, ch.deadAt); // (judged against what it aims at: the ball a moment ahead, CC-3)
   let far = 0; for (let t = 0; t < bc.total; t += 0.2) { const p = ch.playAt(t); if (p == null) continue; if (Math.abs(Math.max(24, Math.min(76, p)) - ch.aimAt(t)) > 22) far++; }
   // CC-2, CC-3 smooth: never faster than its top pace, eased up to it and down again (its pace changes by its
   // acceleration at most), but at a cut back from another picture, where it starts on the play
@@ -81,7 +80,8 @@ function cutsAway(label, bc, ch, bankOf) {
   ok(dh === 0 && kb === 0 && gi === 0, `ED-2 no shot too short to read: DribbleHoops ${dh}, Kickball ${kb}, Grid Iron between plays ${gi}`); }
 // BR-2, ED-4 the station's stinger over every cut into and out of a replay: at the cut the picture is all but covered
 { const bc = D.broadcast(D.simulate(5)), ch = dribblehoopsChannel(bc, { teams: [0, 1] }), B = bc.beats, on = (b) => !!b.replay || !!b.rp, cuts = B.filter((b, i) => i && on(b) !== on(B[i - 1]));
-  let open = 0; for (const b of cuts) { const c = frameOf(ch, b.t).find((x) => x.kind === 'cover'); if (!c || Math.abs(c.u - 0.5) > 0.05) open++; } // (the stinger notes how far through it is: the cut lands under it, at the middle, where it covers the picture)
+  const { stingerAt, replayEdges } = await import('../js/ui/station.js'), edges = replayEdges(B, (b) => b.replay || !!b.rp); // (the channel's own: where it cuts, and the stinger over each)
+  let open = 0; for (const b of cuts) { const u = stingerAt(edges, b.t); if (u == null || Math.abs(u - 0.5) > 1e-6) open++; } // (the cut lands under the stinger, at its middle, where it covers the picture)
   ok(cuts.length > 2 && open === 0, `BR-2 the stinger covers every cut to and from a replay (${cuts.length} cuts, ${open} seen bare)`); }
 // BR-3 the station's own spots: about one break in two, its middle spot promotes Paradise Sports, and they differ
 { const { promoOf } = await import('../js/ui/channels/ads.js'), kinds = Array.from({ length: 400 }, (_, i) => promoOf(i * 0.37));

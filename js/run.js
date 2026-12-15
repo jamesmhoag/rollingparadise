@@ -829,7 +829,7 @@ function settleProps(run, ev) {
       const want = (truth, k) => { // (at its own line first, then a line moved to fit)
         for (const x of grp) { if (k <= 0) return 0; if (!free(x) || ev.field.some((f) => f.mk?.[`prop:${x.id}`]?.off)) continue; /* (a side of it not on the board: not one to show) */ const c = count.get(x); if (truth ? c >= x.n : c < x.n) { take(x, x.n); k--; } }
         // (a line moved: the one whose new line is nearest an even bet, so both sides stay on the board)
-        const moves = grp.filter((x) => free(x) && (truth ? count.get(x) >= 1 : true)).map((x) => { const n = truth ? count.get(x) : count.get(x) + 1; const o = LN.overAt(x.stat, x.mean, n); return { x, n, o, d: Math.abs(o - 0.45) }; }).filter((m) => m.o > 0.2 && m.o < 0.74) /* (both sides still priced once the margin is on) */.sort((a, b) => a.d - b.d); // (a line so far off its price is not worth showing)
+        const moves = grp.filter((x) => free(x) && (truth ? count.get(x) >= 1 : true)).map((x) => { const n = truth ? count.get(x) : count.get(x) + 1; const o = LN.overAt(x.stat, x.mean, n); return { x, n, o, d: Math.abs(o - 0.45) }; }).filter((m) => m.o > 0.1 && m.o < 0.9) /* (both sides still on the ladder at their fair price: BW-5, no margin to make room for) */.sort((a, b) => a.d - b.d); // (a line so far off its price is not worth showing)
         for (const mv of moves) { if (k <= 0) return 0; if (!free(mv.x)) continue; take(mv.x, mv.n); k--; }
         return k; };
       const short = want(true, size - lies); want(false, Math.min(lies, Math.ceil((size - lies - short) / 2))); // (a truth missing: fewer lies too, never a lie alone)

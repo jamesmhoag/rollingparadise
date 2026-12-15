@@ -27,10 +27,10 @@ export function followTrackAhead(targetAt, t0, t1, o = {}) {
       if (c == null || missing >= gap || (last != null && Math.abs(tx - last) > jump)) { c = Math.max(lo, Math.min(hi, tx)); v = 0; } // (back from a cut, or a cut to elsewhere: start on the play)
       missing = 0; last = tx;
       // the spot to be at: only as far as keeps the play inside the dead zone; then ease toward it, slowing to stop on it
-      const dead = o.deadAt ? o.deadAt(t0 + i * step) ?? dead0 : dead0, off = tx - c, want = Math.abs(off) <= dead ? 0 : off - Math.sign(off) * dead;
+      const dead = o.deadAt ? o.deadAt(t0 + i * step) ?? dead0 : dead0, off = Math.max(lo, Math.min(hi, tx)) - c, /* (aimed inside its limits, so it eases to a stop at an end, never stopped dead by one) */ want = Math.abs(off) <= dead ? 0 : off - Math.sign(off) * dead;
       const goal = Math.abs(want) < 1e-6 ? 0 : Math.sign(want) * Math.min(vmax, Math.sqrt(2 * acc * Math.abs(want)));
       const dv = goal - v; v += Math.sign(dv) * Math.min(Math.abs(dv), acc * step);
-      if (Math.abs(want) < 1e-6 && Math.abs(v) < acc * step) v = 0;
+      if (Math.abs(want) < 1e-6 && Math.abs(v) < acc * step * 0.5) v = 0; // (stopped only once it has slowed to almost nothing: eased to a stop, never dropped to one, CC-2)
       c = Math.max(lo, Math.min(hi, c + v * step)); if (c === lo || c === hi) v = 0;
       X[i] = c;
     }
