@@ -653,7 +653,7 @@ export function playSnap(ctx) {
     // for, a receiver round the rush (a blocker takes on whoever comes, and the cover plays the man); the turn as quick
     // as his agility lets him, so a man can still be caught
     let ud0 = dd / l, uw0 = dw / l;
-    if (!a.eng && l > 0.6) { let sd2 = 0, sw2 = 0; for (const x of A) { if (x === a || Math.abs(x.d - a.d) > 2.8 || Math.abs(x.w - a.w) > 2.8 || t < x.downTo || (x.side !== a.side && (BLOCKS.has(a.job) || a === car || intends(a, x) || (a.side === 1 ? !BLOCKS.has(x.job) : x.job !== 'rush')))) continue; // (a defender round the blockers; a receiver round the rush; neither round the man he is going for)
+    if (!a.eng && l > 0.6) { let sd2 = 0, sw2 = 0; for (const x of A) { if (x === a || Math.abs(x.d - a.d) > 2.8 || Math.abs(x.w - a.w) > 2.8 || t < x.downTo || (x.side !== a.side && (BLOCKS.has(a.job) || a === car || intends(a, x) || (a.side === 1 ? !BLOCKS.has(x.job) : x.job !== 'rush' && a.job !== 'route' && a.job !== 'scramble')))) continue; // (a defender round the blockers; a receiver round the rush, and on his route round any man in his way (GM-30b: he gets back on his route round him, he does not stand behind him); neither round the man he is going for)
         const rd = x.d - a.d, rw = x.w - a.w, al = rd * ud0 + rw * uw0; if (al <= 0 || al > 2.5 || al > l) continue; const pp = -rd * uw0 + rw * ud0, cl = body(a) + body(x); if (Math.abs(pp) > cl) continue; /* (GM-31f round him only as far as their two shoulders need: a gap a man fits through is a gap) */
         const k2 = (cl - Math.abs(pp)) / cl * (1 - al / 2.5) * 1.6, sg2 = pp > 0 ? -1 : pp < 0 ? 1 : (a.i % 2 ? 1 : -1); sd2 += -uw0 * sg2 * k2; sw2 += ud0 * sg2 * k2; }
       if (sd2 || sw2) { const nd = ud0 + sd2, nw = uw0 + sw2, nl = hyp(nd, nw) || 1; ud0 = nd / nl; uw0 = nw / nl; } }
@@ -693,7 +693,7 @@ export function playSnap(ctx) {
   const jam = (o, d2) => { const s2 = duel(o, d2, 'route'); moves.push({ tt: t, kind: 'bump', by: d2.i, of: o.i, res: s2.res, m: s2.m });
     // (GM-40 the anchor: how much of his speed a bump takes off him, by his power against the other man's)
     const keep = (x, y, k0) => clamp(k0 + 0.3 * (moOf(x).anchor - moOf(y).anchor), 0.1, 0.9);
-    if (s2.res === 'hold') { const k = keep(o, d2, 0.3); o.vd *= k; o.vw *= k; } else if (s2.res === 'nil') { const k1 = keep(o, d2, 0.6), k2 = keep(d2, o, 0.6); o.vd *= k1; o.vw *= k1; d2.vd *= k2; d2.vw *= k2; } else if (s2.res === 'rev') { o.state = 'k'; o.beatTo = t + rec(o); } else { d2.state = 'k'; d2.beatTo = t + rec(d2) * 0.8; } };
+    if (s2.res === 'hold') { const k = keep(o, d2, 0.3); o.vd *= k; o.vw *= k; } else if (s2.res === 'nil') { const k1 = keep(o, d2, 0.6), k2 = keep(d2, o, 0.6); o.vd *= k1; o.vw *= k1; d2.vd *= k2; d2.vw *= k2; } else if (s2.res === 'rev') { if (o.job === 'route' || o.job === 'scramble') { const k = keep(o, d2, 0.3), sd = Math.sign(o.w - d2.w) || 1; o.vd *= k; o.vw *= k; o.w = clamp(o.w + sd * d2.sh, 1, WID - 1); } else { o.state = 'k'; o.beatTo = t + rec(o); } } else { d2.state = 'k'; d2.beatTo = t + rec(d2) * 0.8; } }; /* (GM-30c a receiver on his route turned round in a bump is knocked off his line (the other man's shoulders' width) and slowed, and gets back on it: never stood there) */
   const touch = (o, d2) => {
     const last = (o.bumped ??= new Map()).get(d2) ?? -9; if (t - last < 0.8) return; // (one meeting at a time: they part before they meet again)
     if (o === QB && !threw && !car) return; // (the rush on the passer is its own matchup: GM-13)
@@ -821,7 +821,7 @@ export function playSnap(ctx) {
     const mo = moOf(r), v = vmax(r), on = RUN_ON.has(r.rname) ? 4 : 0, last = pts[pts.length - 1], prev = pts[pts.length - 2] ?? r.home, ll = hyp(last[0] - prev[0], last[1] - prev[1]) || 1;
     for (let s2 = 0; s2 < secs - 1e-6; s2 += DT) { const st = Math.min(DT, secs - s2);
       if (k < pts.length - 1 && hyp(g.d - pts[k][0], g.w - pts[k][1]) < 0.8) k++;
-      const q = k >= pts.length - 1 && hyp(g.d - last[0], g.w - last[1]) < 1 ? [last[0] + on * (last[0] - prev[0]) / ll, last[1] + on * (last[1] - prev[1]) / ll] : pts[k], l = hyp(q[0] - g.d, q[1] - g.w);
+      const past = k >= pts.length - 1 && (hyp(g.d - last[0], g.w - last[1]) < 1 || (g.d - last[0]) * (last[0] - prev[0]) + (g.w - last[1]) * (last[1] - prev[1]) > 0), q = past ? (on ? [g.d + on * (last[0] - prev[0]) / ll, g.w + on * (last[1] - prev[1]) / ll] : last) : pts[k], l = hyp(q[0] - g.d, q[1] - g.w); /* (GM-40b as he runs it: on and on the way the last leg goes, or sitting at its end) */
       if (l < 1e-3) { g.vd *= 0.5; g.vw *= 0.5; } else steer(g, (q[0] - g.d) / l, (q[1] - g.w) / l, Math.min(v, l / DT), mo, DT, Infinity, false, v);
       g.d += g.vd * st; g.w += g.vw * st; }
     return [Math.min(g.d, goal + 9.2), clamp(g.w, 1, WID - 1)];
@@ -1092,7 +1092,8 @@ export function playSnap(ctx) {
     if (a.rt === 0 && !a.released && t > 0.25) { a.released = true; routeStep(a, 'release');
       if (['go', 'seam', 'post'].includes(a.rname)) { const sf = sfs.filter((x) => x.job === 'zone' && x.zone[0] >= 12 && Math.abs(x.w - a.w) < 14)[0]; if (sf) check(a, sf, 'route', 'deep'); } } // (the stem at the deep man: he stays on top, or bites)
     const last = pts[pts.length - 1], prev = pts[pts.length - 2] ?? a.home, ll = hyp(last[0] - prev[0], last[1] - prev[1]) || 1, on = RUN_ON.has(a.rname) ? 4 : 0; /* (GM-40 a route that runs on runs on the way its last leg goes: through the post, the corner, across) */
-    const tgt = a.rt >= pts.length - 1 && hyp(a.d - last[0], a.w - last[1]) < 1 ? [Math.min(last[0] + on * (last[0] - prev[0]) / ll, goal + 9.2), clamp(last[1] + on * (last[1] - prev[1]) / ll, 1, WID - 1)] : wp;
+    const ud = (last[0] - prev[0]) / ll, uw = (last[1] - prev[1]) / ll, past = a.rt >= pts.length - 1 && (hyp(a.d - last[0], a.w - last[1]) < 1 || (a.d - last[0]) * ud + (a.w - last[1]) * uw > 0);
+    const tgt = past ? (on ? [Math.min(a.d + on * ud, goal + 9.2), clamp(a.w + on * uw, 1, WID - 1)] : last) : wp; /* (GM-40b a route that runs on keeps running the way its last leg goes, as far as the field goes; one that does not sits at its end) */
     go(a, tgt[0], tgt[1]);
   }
   // a route's shoot against the man on him (GM-14), at the release and at each break; the ground is separation: won with
@@ -1250,7 +1251,7 @@ export function playSnap(ctx) {
   // GM-13r the scramble drill: every receiver done with his route has a second one built in: off a deep route (its last
   // point ten yards or more down the field) he comes back down his stem toward the passer, outside; off a shorter one he
   // crosses the field at his depth, the way the passer is moving (the far side, with the passer set). → each a new read
-  function drillOn() { for (const x of recv) if (x.job === 'route' && x.rt >= (x.pts?.length ?? 1) - 1) { x.job = 'scramble'; x.drill = (x.pts?.at(-1)?.[0] ?? 0) >= 10 ? 'back' : 'across'; } }
+  function drillOn() { for (const x of recv) if (x.job === 'route' && x.rt >= (x.pts?.length ?? 1) - 1 && !RUN_ON.has(x.rname) && x.pts && hyp(x.d - x.pts.at(-1)[0], x.w - x.pts.at(-1)[1]) < 1) { /* (done with his route: at its end; a route that runs on (the go, the post, the crosser) is never done, it keeps going) */ x.job = 'scramble'; x.drill = (x.pts?.at(-1)?.[0] ?? 0) >= 10 ? 'back' : 'across'; } }
   function ready(a, r, hurry) { a.pend = { r, hurry, at: t + 0.3 * (1 - a.in('reading').pow) }; a.state = 't'; }
   // GM-12d the snap is the offence's: it knows the count, so it is off with the ball, and every defender moves when he
   // sees it move (his reaction: his PAST in reading). A man down at the line (and a rusher) can only be off with it by

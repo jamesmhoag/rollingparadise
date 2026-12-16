@@ -1036,6 +1036,23 @@ post 37% to 74%, go 49% to 70%, dig 66% to 74%; in the full report (24 games) th
 cover reading the placement), off by a median 0.4 yards, caught a quarter of the time. **Open**: runs fell to 8.3 a team
 a game (87% of plays passes): the caller rates the passes still higher now.
 
+## Stage 61 — Receivers never stand on a moving route (15 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-30b | **Round the man in his way**: a receiver on his route (or in the scramble drill) steers round any defender in his path as he would a team-mate, and gets back on his route; he does not stand behind him. | Report |
+| GM-30c | **A bump knocks him off his line, never stops him**: turned round in a bump, a receiver on his route is knocked off his line (the other man's shoulders' width) and slowed, and keeps going. | Report |
+| GM-40b | **A route that runs on keeps running**: the go, the seam, the post, the corner, the slant, the crosser and the drag keep going the way their last leg goes, as far as the field goes (they stopped four yards past their last point and stood); a route that does not run on sits at its end. The passer's lead runs them the same way. | Report |
+| GM-13r (revised) | **Done with his route** is at its end, and a route that runs on is never done (into the scramble drill only from a route that sits): the go no longer turned back at six yards when the passer went round his reads again. | Report |
+
+**Found (8 games, before)**: receivers on routes that move stood still (under half a yard in half a second before the
+throw) 41% of the time: stopped behind a defender in their path (they steered round the rush only), knocked off their
+feet by a lost bump, sent back into the scramble drill off a go at six yards, or stopped four yards past the end of a
+route that runs on. **As built**: 9% (most of them the flat and the dig sitting at their ends). **Open**: with the
+receivers running, the coverage cannot stay with them: 42 points a team a game, 9.2 yards an attempt, the go caught 74%
+at 22.6 yards a target (the nearest defender in front of the receiver at the catch 61% of the time), the slant caught at
+12 yards on average; runs 7.5 a team a game.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
