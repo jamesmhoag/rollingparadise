@@ -8,7 +8,8 @@
 //
 // One play sim is kept at a time (current()): a new run replaces it, dump() lets it go.
 import { playSnap, MID, RUNS } from './gridsim.js';
-import { playerOf, HASH } from './gridiron.js';
+import { HASH, lineupFor } from './gridiron.js';
+import { PACKAGES } from '../content/gridbook.js';
 import { TUNING } from '../content/tuning.js';
 import { DESIGNS } from '../content/griddesigns.js';
 import { PLAYBOOK } from '../content/gridplaybook.js';
@@ -18,7 +19,6 @@ import { RNG } from '../util.js';
 
 export const FAMS = ['box', 'zone', 'man', 'blitz', 'prevent'];
 export const ALL = Array.from({ length: 22 }, (_, i) => i);
-const LINEUP = Array.from({ length: 24 }, (_, j) => j);
 
 // ---- what can be run: the offence's plays and the defence's fronts, each { key, name, group } ----
 // key 'dz:<id>' a play drawn up in Build → Playbook; 'bk:<id>' the book every team runs; 'base:<id>' the engine's own
@@ -40,22 +40,29 @@ export function defenceChoices() {
 // the offence's call as the engine takes it: { play, design, form, pers, dir, run, name }
 export function offenceOf(key, side = 'call') {
   const dir = side === 'left' ? -1 : side === 'right' ? 1 : undefined, [kind, ...rest] = String(key).split(':'), id = rest.join(':');
-  if (kind === 'dz' && DESIGNS[id]) { const z = DESIGNS[id]; return { play: z.kind === 'run' ? 'dive' : 'quick', design: z, form: z.form || 'gun', pers: String(z.pers || '11'), dir: dir ?? (z.dir === 'left' ? -1 : z.dir === 'right' ? 1 : undefined), run: z.kind === 'run', name: z.name || id }; }
-  if (kind === 'bk') { const p = offenceBook().find((x) => x.id === id); if (p) { const z = sided(p.design, dir ?? 1); const run = p.design.kind === 'run'; return { play: run ? 'dive' : 'quick', design: z, form: z.form || 'gun', pers: String(z.pers || p.pers || '11'), dir: dir ?? 1, run, name: p.name }; } }
+  if (kind === 'dz' && DESIGNS[id]) { const z = DESIGNS[id]; return { fill: { pers: String(z.pers || '11') }, play: z.kind === 'run' ? 'dive' : 'quick', design: z, form: z.form || 'gun', pers: String(z.pers || '11'), dir: dir ?? (z.dir === 'left' ? -1 : z.dir === 'right' ? 1 : undefined), run: z.kind === 'run', name: z.name || id }; }
+  if (kind === 'bk') { const p = offenceBook().find((x) => x.id === id); if (p) { const z = sided(p.design, dir ?? 1); const run = p.design.kind === 'run'; return { fill: p, play: run ? 'dive' : 'quick', design: z, form: z.form || 'gun', pers: String(z.pers || p.pers || '11'), dir: dir ?? 1, run, name: p.name }; } }
   const p = PLAYBOOK.find((x) => x.id === id) || PLAYBOOK[0], run = !!RUNS[p.sim];
-  return { play: p.sim, design: null, form: p.form, pers: p.pers, dir, run, name: `${p.sim} (${p.pers} ${p.form})` };
+  return { fill: { pers: p.pers }, play: p.sim, design: null, form: p.form, pers: p.pers, dir, run, name: `${p.sim} (${p.pers} ${p.form})` };
 }
 // the defence's call: { def (its family), ddesign (its drawn or book front), name }
 export function defenceOf(key) {
   const [kind, ...rest] = String(key).split(':'), id = rest.join(':');
-  if (kind === 'dz' && DESIGNS[id]) return { def: DESIGNS[id].call || 'zone', ddesign: DESIGNS[id], name: DESIGNS[id].name || id };
-  if (kind === 'bd') { const d = defenceBook().find((x) => x.id === id); if (d) return { def: d.call, ddesign: d, name: d.name || d.id }; }
-  return { def: FAMS.includes(id) ? id : 'zone', ddesign: null, name: FAMS.includes(id) ? id : 'zone' };
+  if (kind === 'dz' && DESIGNS[id]) return { def: DESIGNS[id].call || 'zone', ddesign: DESIGNS[id], pkg: DESIGNS[id].pkg || 'base43', name: DESIGNS[id].name || id };
+  if (kind === 'bd') { const d = defenceBook().find((x) => x.id === id); if (d) return { def: d.call, ddesign: d, pkg: d.pkg || 'base43', name: d.name || d.id }; }
+  return { def: FAMS.includes(id) ? id : 'zone', ddesign: null, pkg: 'base43', name: FAMS.includes(id) ? id : 'zone' };
 }
 // the place that cannot be left off the field: the passer, the ball is snapped to him (nor can a run's carrier: the
 // engine keeps him on, sim.absent says who was left off)
 export const locked = () => new Set([0]);
 
+// PS-9 the men a game would put on for it: the play's personnel from the offence's depth chart, the front's package from
+// the defence's (a nickel back, a second end, the fullback off the bench), nobody hurt. → { luO, luD (place → roster
+// index), off, dfn (the eleven a side, by place), places (the defence's places by name) }
+export function whoPlays(o, d, offTeam = 0, defTeam = 1) {
+  const roster = (k) => [...GRID[k].squad, ...GRID[k].bench], luO = lineupFor(offTeam, o.fill), luD = lineupFor(defTeam, null, d.pkg);
+  return { luO, luD, off: Array.from({ length: 11 }, (_, i) => roster(offTeam)[luO[i]]), dfn: Array.from({ length: 11 }, (_, i) => roster(defTeam)[luD[11 + i]]), places: PACKAGES[d.pkg]?.places || null };
+}
 // ---- one run ----
 // spec: { off (a key), side ('call' | 'left' | 'right'), dfn (a key), offTeam, defTeam (GRID indices), down, togo, yl,
 // hash ('L' | 'M' | 'R'), absent ([places 0 … 21]), seed (a number, or null for a new one) }
@@ -66,10 +73,12 @@ export function runPlay(spec) {
   const o = offenceOf(spec.off, spec.side), d = defenceOf(spec.dfn), seed = spec.seed ?? ((Math.random() * 2 ** 31) >>> 0);
   const keep = locked(), absent = (spec.absent || []).filter((n) => !keep.has(n)), w0 = spec.hash === 'L' ? HASH[0] : spec.hash === 'R' ? HASH[1] : MID;
   const offTeam = spec.offTeam ?? 0, defTeam = spec.defTeam ?? 1, yl = spec.yl ?? 35, down = spec.down ?? 1, togo = spec.togo ?? 10;
-  const off = Array.from({ length: 11 }, (_, i) => playerOf(offTeam, i)), dfn = Array.from({ length: 11 }, (_, i) => playerOf(defTeam, 11 + i)), log = [];
+  // PS-9 the men a game would put on for it: the play's personnel from the offence's depth chart, the front's package from
+  // the defence's (a nickel back, a second end, the fullback off the bench), nobody hurt
+  const { luO, luD, off, dfn } = whoPlays(o, d, offTeam, defTeam), log = [];
   const r = playSnap({ rng: new RNG(seed), T: TUNING.gridiron, play: o.play, design: o.design, ddesign: d.ddesign, def: d.def, yl, w0, form: o.form, pers: o.pers, dir: o.dir, down, togo, off, dfn, num: () => 1, absent, log, trace: true });
   const men = [...off, ...dfn];
-  CUR = { spec: { ...spec, seed, absent: r.ghosts || [] }, seed, o: { name: o.name, play: o.play, form: o.form, pers: o.pers, run: o.run }, d: { name: d.name, def: d.def }, w0, yl, down, togo, offTeam, defTeam, men, absent: new Set(r.ghosts || []), r, log, e: eventOf(r, { yl, w0, down, togo, form: o.form, pers: o.pers, def: d.def, name: o.name }), made: Date.now() };
+  CUR = { spec: { ...spec, seed, absent: r.ghosts || [] }, seed, o: { name: o.name, play: o.play, form: o.form, pers: o.pers, run: o.run }, d: { name: d.name, def: d.def, pkg: d.pkg, places: PACKAGES[d.pkg]?.places || null }, lu: [luO, luD], w0, yl, down, togo, offTeam, defTeam, men, absent: new Set(r.ghosts || []), r, log, e: eventOf(r, { lu: [luO, luD], yl, w0, down, togo, form: o.form, pers: o.pers, def: d.def, name: o.name }), made: Date.now() };
   return CUR;
 }
 
@@ -79,7 +88,7 @@ function eventOf(r, c) {
   return { act: 'snap', q: 1, t: 300, dt: 0, rt: Math.round((r.tt + 0.6) * 100) / 100, off: 0, down: c.down, togo: c.togo, yl: c.yl, w: c.w0, o: c.name, def: c.def, form: c.form, play: r.play, pers: c.pers,
     kind: r.kind, res: r.res, d: r.d, tt: r.tt, car: lost, carSide: r.carSide, runner: r.car, poss: r.poss, tk: fum && r.res === 'fum' ? fum.by : r.tk, thr: r.thr, moves: r.moves, picked: r.picked, caught: r.caught,
     tracks: r.tracks, states: r.states.map((x) => x.join('')), links: r.links, ball: r.ball, aims: r.aims, reads: r.reads, rings: r.rings, yds, td: r.res === 'td',
-    score: [r.res === 'td' && r.poss === 0 ? 6 : 0, r.res === 'td' && r.poss === 1 ? 6 : 0], tos: [3, 3], spot: c.yl + Math.max(0, yds), next: r.poss, nw: r.w, down1: yds >= c.togo ? 1 : Math.min(4, c.down + 1), togo1: yds >= c.togo ? 10 : c.togo - yds, lu: [LINEUP, LINEUP] };
+    score: [r.res === 'td' && r.poss === 0 ? 6 : 0, r.res === 'td' && r.poss === 1 ? 6 : 0], tos: [3, 3], spot: c.yl + Math.max(0, yds), next: r.poss, nw: r.w, down1: yds >= c.togo ? 1 : Math.min(4, c.down + 1), togo1: yds >= c.togo ? 10 : c.togo - yds, lu: c.lu };
 }
 // the cameras the snap can be seen from (the broadcast's own): main (the game's camera), the end zone's, the replays'
 // chase (behind and over the play) and sideline (the field's level), the field-level replay, the feet, and overhead
@@ -102,6 +111,21 @@ export function manAt(sim, n, t) {
 export function ballAt(sim, t) {
   const B = sim.r.ball, k = B.length / 3, u = Math.max(0, Math.min(k - 1, t / 0.1)), i0 = Math.floor(u), i1 = Math.min(k - 1, i0 + 1), f = u - i0, L = (j) => B[i0 * 3 + j] + (B[i1 * 3 + j] - B[i0 * 3 + j]) * f;
   return [L(0), L(1), L(2)];
+}
+// PS-10 his rings at t, as the engine recorded them that tenth: body (the collision radius: half his shoulders), reach,
+// look, dive, turn (radians in half a second), read (0 … 1), react (seconds)
+export function ringsAt(sim, n, t) {
+  const R = sim.r.ringT?.[n], rr = sim.r.rings?.[n] || [], k = R ? R.length / 5 : 0, i = Math.max(0, Math.min(k - 1, Math.round(t / 0.1)));
+  return R ? { body: rr[0], reach: R[i * 5], look: R[i * 5 + 1], dive: R[i * 5 + 2], turn: R[i * 5 + 3], read: R[i * 5 + 4], react: sim.r.react?.[n] ?? null, i } : null;
+}
+// PS-10 what his rings meet at t: every other man in his look, how far, and which rings overlap (bodies touching, his
+// reach on the other's body, the other's reach on his, his dive). → [{ m, dist, touch, reaches, reached, dive, sees, seen }]
+export function aroundAt(sim, n, t) {
+  const me = manAt(sim, n, t), mr = ringsAt(sim, n, t); if (!mr) return [];
+  const out = []; for (let m = 0; m < 22; m++) { if (m === n || sim.absent.has(m)) continue; const o = manAt(sim, m, t), or = ringsAt(sim, m, t), dist = Math.hypot(o.d - me.d, o.w - me.w);
+    if (dist > Math.max(mr.look, or.look) + 1) continue; const foe = (m < 11) !== (n < 11);
+    out.push({ m, dist, foe, touch: dist <= mr.body + or.body, reaches: dist <= mr.reach + or.body, reached: dist <= or.reach + mr.body, dive: foe && dist <= mr.dive + or.body, sees: dist <= mr.look, seen: dist <= or.look }); }
+  return out.sort((a, b) => a.dist - b.dist);
 }
 // his speed then (yards a second, from the tenths either side)
 export function speedAt(sim, n, t) { const a = manAt(sim, n, Math.max(0, t - 0.05)), b = manAt(sim, n, t + 0.05); return Math.hypot(b.d - a.d, b.w - a.w) / 0.1; }

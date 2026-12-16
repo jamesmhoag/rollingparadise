@@ -13,6 +13,7 @@ import { GRID } from '../content/gridteams.js';
 import { gridironChannel } from './channels/gridiron.js';
 import { screen, TV_W, TV_H } from './pix.js';
 import { labPage, labClock, transport, download } from './labkit.js';
+import { DEBUG } from './debugflags.js';
 
 const STATE = { s: 'set', r: 'moving', b: 'blocking / in contact', k: 'beaten (stumbling)', d: 'down', w: 'wrapped up', t: 'throwing', c: 'catching', p: 'in the pocket' };
 const RES_C = { win: '#6fdc8c', through: '#6fdc8c', hold: '#ffd166', nil: '#a9b4b8', rev: '#ff6b6b' };
@@ -26,7 +27,7 @@ export function openPlaySim(pre = {}) {
   const { run: autorun, ...given } = pre; Object.assign(SPEC, given);
   const page = labPage(t('ps.title'), [btn(t('ps.save'), () => save(), () => t('ps.save.tip'), 'small go'), btn(t('ps.dump'), () => { L.dump(); sim = null; drawAll(); toast(t('ps.dumped')); }, () => t('ps.dump.tip'), 'small danger')]);
   let sim = L.current(), sel = -1, hover = null, liveCh = null, liveCam = 'sky', liveKey = '';
-  const opts = { zoom: 1, bodies: false, trails: true, aims: false, links: true, marks: true, rings: false, live: true, bar: false };
+  const opts = { zoom: 1, bodies: false, trails: true, aims: false, links: true, marks: true, rings: 0, live: true, bar: false };
   const clock = labClock(page.root, { step: 0.1 });
 
   // ---------- the controls ----------
@@ -42,9 +43,11 @@ export function openPlaySim(pre = {}) {
   const teams = GRID.map((tm, i) => [i, `${tm.code} ${tm.name}`]);
   const seedIn = h('input', { type: 'number', value: SPEC.seed ?? '', placeholder: t('ps.seed.new'), style: { width: '110px' }, onchange: (e) => { SPEC.seed = e.target.value === '' ? null : +e.target.value >>> 0; } });
   const men = h('div', { class: 'ps-men' });
-  const labelOf = (n, s = sim) => (n < 11 ? offName(n, s?.o.pers ?? '11', s?.o.form ?? 'gun') : DEF_NAMES[n - 11]);
-  const drawMen = () => { const off = L.offenceOf(SPEC.off, SPEC.side), ab = new Set(SPEC.absent);
-    const chip = (n) => h('button', { class: `btn small ps-man${ab.has(n) ? '' : ' on'}${n === 0 ? ' locked' : ''}`, onclick: () => { if (n === 0) return; ab.has(n) ? ab.delete(n) : ab.add(n); SPEC.absent = [...ab]; drawMen(); }, tip: () => (n === 0 ? t('ps.men.qb') : t('ps.men.tip')) }, n < 11 ? offName(n, off.pers, off.form) : DEF_NAMES[n - 11]);
+  const labelOf = (n, s = sim) => (n < 11 ? offName(n, s?.o.pers ?? '11', s?.o.form ?? 'gun') : s?.d.places?.[n - 11] ?? DEF_NAMES[n - 11]);
+  // (PS-9 each place with the man the depth chart puts there for this play and this front)
+  const drawMen = () => { const off = L.offenceOf(SPEC.off, SPEC.side), W = L.whoPlays(off, L.defenceOf(SPEC.dfn), SPEC.offTeam, SPEC.defTeam), ab = new Set(SPEC.absent);
+    const chip = (n) => { const p = n < 11 ? W.off[n] : W.dfn[n - 11], pl = n < 11 ? offName(n, off.pers, off.form) : W.places?.[n - 11] ?? DEF_NAMES[n - 11];
+      return h('button', { class: `btn small ps-man${ab.has(n) ? '' : ' on'}${n === 0 ? ' locked' : ''}`, onclick: () => { if (n === 0) return; ab.has(n) ? ab.delete(n) : ab.add(n); SPEC.absent = [...ab]; drawMen(); }, tip: () => `<b>${pl} · ${p?.name ?? ''} #${p?.num ?? ''}</b> <span class="dim">${p?.pos ?? ''}</span><p>${n === 0 ? t('ps.men.qb') : t('ps.men.tip')}</p>` }, pl); };
     const preset = (k, list) => btn(t(`ps.men.${k}`), () => { SPEC.absent = list; drawMen(); }, () => t(`ps.men.${k}.tip`), 'small');
     const rng = (a, b) => Array.from({ length: b - a }, (_, i) => a + i);
     men.replaceChildren(h('div', { class: 'ps-men-row' }, h('b', { text: t('ps.offence') }), ...rng(0, 11).map(chip)), h('div', { class: 'ps-men-row' }, h('b', { text: t('ps.defence') }), ...rng(11, 22).map(chip)),
@@ -53,8 +56,8 @@ export function openPlaySim(pre = {}) {
   const lockIn = h('input', { type: 'checkbox', ...(SPEC.lock ? { checked: 'checked' } : {}), onchange: (e) => { SPEC.lock = e.target.checked; } });
   const controls = h('div', { class: 'ps-controls' },
     h('h4', { text: t('ps.offence') }), chooser(offList, () => SPEC.off, (v) => { SPEC.off = v; drawMen(); }), field('side', sel1([['call', t('ps.side.call')], ['left', t('ps.side.left')], ['right', t('ps.side.right')]], SPEC.side, (v) => { SPEC.side = v; })),
-    field('offTeam', sel1(teams, SPEC.offTeam, (v) => { SPEC.offTeam = +v; })),
-    h('h4', { text: t('ps.defence') }), chooser(defList, () => SPEC.dfn, (v) => { SPEC.dfn = v; }), field('defTeam', sel1(teams, SPEC.defTeam, (v) => { SPEC.defTeam = +v; })),
+    field('offTeam', sel1(teams, SPEC.offTeam, (v) => { SPEC.offTeam = +v; drawMen(); })),
+    h('h4', { text: t('ps.defence') }), chooser(defList, () => SPEC.dfn, (v) => { SPEC.dfn = v; drawMen(); }), field('defTeam', sel1(teams, SPEC.defTeam, (v) => { SPEC.defTeam = +v; drawMen(); })),
     h('h4', { text: t('ps.situation') }), h('div', { class: 'row wrap' }, field('down', num(SPEC.down, (v) => { SPEC.down = v; }, 1, 4)), field('togo', num(SPEC.togo, (v) => { SPEC.togo = v; }, 1, 99)), field('yl', num(SPEC.yl, (v) => { SPEC.yl = v; }, 1, 99)),
       field('hash', sel1([['L', t('ps.hash.L')], ['M', t('ps.hash.M')], ['R', t('ps.hash.R')]], SPEC.hash, (v) => { SPEC.hash = v; }))),
     h('h4', { text: t('ps.men') }), h('p', { class: 'sub', text: t('ps.men.about') }), men,
@@ -69,7 +72,8 @@ export function openPlaySim(pre = {}) {
   const tp = transport(clock);
   const jumps = h('div', { class: 'row' }, btn(t('ps.prevRoll'), () => jumpRoll(-1), () => t('ps.prevRoll.tip'), 'small'), btn(t('ps.nextRoll'), () => jumpRoll(1), () => t('ps.nextRoll.tip'), 'small'), h('label', { class: 'ps-tog' }, h('input', { type: 'checkbox', onchange: (e) => { clock.loop = e.target.checked; } }), h('span', { text: t('ps.loop') })));
   const zoomSel = h('label', { class: 'ps-tog', tip: () => t('ps.zoom.tip') }, h('span', { text: t('ps.zoom') }), sel1([[1, t('ps.zoom.fit')], [2, '2×'], [3, '3×'], [5, '5×']], opts.zoom, (v) => { opts.zoom = +v; }));
-  const toggles = h('div', { class: 'row wrap ps-togs' }, zoomSel, ...['bodies', 'trails', 'links', 'aims', 'marks', 'rings', 'live'].map(toggle));
+  const ringSel = h('label', { class: 'ps-tog', tip: () => t('ps.rings.tip') }, h('span', { text: t('ps.rings') }), sel1([[0, t('ps.rings.0')], [1, t('ps.rings.1')], [2, t('ps.rings.2')]], opts.rings, (v) => { opts.rings = +v; liveKey = ''; }));
+  const toggles = h('div', { class: 'row wrap ps-togs' }, zoomSel, ...['bodies', 'trails', 'links', 'aims', 'marks', 'live'].map(toggle), ringSel);
   const summary = h('div', { class: 'ps-summary' }), log = h('div', { class: 'ps-log' }), tabs = h('div', { class: 'row seg' });
   let tab = 'rolls';
   const views = h('div', { class: 'ps-views' }, h('div', { class: 'ps-xobox' }, xo), liveBox);
@@ -126,8 +130,20 @@ export function openPlaySim(pre = {}) {
       else { g.beginPath(); g.ellipse(0, 0, sh * 0.55 * sc, sh * sc, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = n < 11 ? '#e8d7a8' : '#d7d7d7'; g.beginPath(); g.arc(0.06 * sc, 0, 0.17 * sc, 0, 7); g.fill(); g.stroke(); // (shoulders and helmet)
         g.strokeStyle = n < 11 ? 'rgba(236,224,190,.9)' : 'rgba(200,70,60,.9)'; g.lineWidth = 0.14 * sc; g.beginPath(); g.moveTo(0, -sh * 0.8 * sc); g.lineTo(0.35 * sc, -sh * 0.55 * sc); g.moveTo(0, sh * 0.8 * sc); g.lineTo(0.35 * sc, sh * 0.55 * sc); g.stroke(); } // (arms out in front)
       g.restore(); }
-    // (each man's reach, as the engine has it: how far out he takes on the man he goes for)
-    if (opts.rings) for (let n = 0; n < 22; n++) { const m = now[n], rr = r.rings?.[n]; if (!m || !rr) continue; g.strokeStyle = 'rgba(255,255,255,.35)'; g.setLineDash([3 * dpr, 3 * dpr]); g.lineWidth = 1 * dpr; g.beginPath(); g.arc(X(m.w), Y(m.d), rr[1] * sc, 0, 7); g.stroke(); g.setLineDash([]); }
+    // PS-10 each man's rings as the engine had them this tenth: his body (the collision radius), his reach at his pace,
+    // his dive (dashed), his look (dotted: a range all round him; the engine has no field of view), how far through his read
+    // (the arc round his body, white once read), how far round he can turn in half a second (the spokes); and where they
+    // meet: bodies touching (red), a man's reach on another's body (amber). 1: the man under the pointer or picked and the
+    // men his look takes in; 2: everyone
+    if (opts.rings) { const focus = hover?.n ?? (sel >= 0 ? sel : -1), around = focus >= 0 ? L.aroundAt(S, focus, tm) : [], show = new Set(opts.rings === 2 ? now.map((m, n) => (m ? n : -1)).filter((n) => n >= 0) : focus >= 0 ? [focus, ...around.filter((x) => x.sees).map((x) => x.m)] : []);
+      const ring = (x, y, rad, col, w = 1, dash = null, a0 = 0, a1 = 7) => { g.strokeStyle = col; g.lineWidth = w * dpr; g.setLineDash(dash ? dash.map((q) => q * dpr) : []); g.beginPath(); g.arc(x, y, Math.max(0.5, rad * sc), a0, a1); g.stroke(); g.setLineDash([]); };
+      for (const n of show) { const m = now[n], q = L.ringsAt(S, n, tm); if (!m || !q) continue; const x = X(m.w), y = Y(m.d), whole = opts.rings === 2 || n === focus;
+        if (whole) { if (n === focus) { g.fillStyle = 'rgba(160,220,255,.06)'; g.beginPath(); g.arc(x, y, q.look * sc, 0, 7); g.fill(); } ring(x, y, q.look, 'rgba(160,220,255,.45)', 1, [1, 4]); }
+        ring(x, y, q.body, n < 11 ? '#000' : '#300', 2); ring(x, y, q.reach, 'rgba(255,255,255,.8)', 1.2); if (n >= 11 && q.dive > q.reach + 0.15) ring(x, y, q.dive, 'rgba(255,255,255,.45)', 1, [4, 4]);
+        ring(x, y, q.body + 0.12, q.read >= 0.99 ? '#fff' : '#7fc4ff', 2.5, null, -Math.PI / 2, -Math.PI / 2 + q.read * 2 * Math.PI);
+        if (whole) { const [hd, hw] = heading(n, m), a = Math.atan2(-hd, hw); for (const sg of [-1, 1]) line(x, y, x + Math.cos(a + sg * q.turn) * q.reach * 1.6 * sc, y + Math.sin(a + sg * q.turn) * q.reach * 1.6 * sc, 'rgba(0,0,0,.6)', 1.2); } }
+      const pairs = opts.rings === 2 ? [...show].flatMap((n) => L.aroundAt(S, n, tm).filter((x) => x.m > n).map((x) => [n, x])) : around.map((x) => [focus, x]);
+      for (const [n, x] of pairs) { const a = now[n], b = now[x.m]; if (!a || !b) continue; if (x.touch) line(X(a.w), Y(a.d), X(b.w), Y(b.d), '#ff4d4d', 2.5); else if (x.foe && (x.reaches || x.reached)) line(X(a.w), Y(a.d), X(b.w), Y(b.d), '#ffb347', 1.5, [3, 3]); } }
     // (the X's and O's: the offence O, the defence X; the man with the ball gold; down struck through; in contact ringed)
     const carrier = (() => { let best = -1, bl = 1.3; if (ball[2] <= 1.4 && tm > 0.05) now.forEach((m, n) => { if (m) { const l = Math.hypot(m.d - ball[0], m.w - ball[1]); if (l < bl) { bl = l; best = n; } } }); return best; })();
     const R = opts.bodies ? Math.max(3 * dpr, 0.4 * sc) : Math.max(6 * dpr, 0.75 * sc);
@@ -146,9 +162,9 @@ export function openPlaySim(pre = {}) {
   // ---------- the broadcast's renderer, the same snap ----------
   const scr = screen(TV_W, TV_H), img = live.getContext('2d').createImageData(TV_W, TV_H);
   function drawLive(tm) {
-    if (!sim || !opts.live) return; const key = `${sim.seed}:${sim.made}:${liveCam}:${tm.toFixed(3)}:${opts.bar}`; if (key === liveKey) return; liveKey = key;
+    if (!sim || !opts.live) return; const key = `${sim.seed}:${sim.made}:${liveCam}:${tm.toFixed(3)}:${opts.bar}:${opts.rings}`; if (key === liveKey) return; liveKey = key;
     try { if (!liveCh) { const s = L.snapShow(sim, liveCam); liveCh = gridironChannel(s.bc, s.who, s.opts); }
-      scr.notes = []; scr.noteN = 0; scr.clean = !opts.bar; liveCh.draw(scr, tm); scr.toImage(img); live.getContext('2d').putImageData(img, 0, 0); live._notes = scr.notes.filter((x) => x.kind === 'actor' && (x.side === 0 || x.side === 1) && !x.bench); }
+      scr.notes = []; scr.noteN = 0; scr.clean = !opts.bar; const was = DEBUG.rings; DEBUG.rings = opts.rings; try { liveCh.draw(scr, tm); } finally { DEBUG.rings = was; } scr.toImage(img); live.getContext('2d').putImageData(img, 0, 0); live._notes = scr.notes.filter((x) => x.kind === 'actor' && (x.side === 0 || x.side === 1) && !x.bench); }
     catch (e) { console.error(e); liveKey = key; }
   }
 
@@ -161,11 +177,22 @@ export function openPlaySim(pre = {}) {
     const sk = Object.entries(p.sk || {}).map(([k, v]) => `<tr><th>${k}</th><td>${['pow', 'agi', 'spd', 'tec'].map((q) => f2(v[q])).join(' · ')}</td></tr>`).join('');
     return `<b>${labelOf(n)} · ${p.name} #${p.num}</b> <span class="dim">${p.pos} · ${team?.code ?? ''} ${n < 11 ? t('ps.offence') : t('ps.defence')}</span>
       <table>${rows({ [t('ps.c.state')]: STATE[m.state] || m.state, [t('ps.c.job')]: job || '—', [t('ps.c.matchup')]: mk || '—', [t('ps.c.contact')]: partner, [t('ps.c.at')]: `${f2(m.d)} yd past the line, ${f2(m.w)} across`, [t('ps.c.speed')]: `${f2(L.speedAt(S, n, tm))} yd/s`, [t('ps.c.aim')]: m.aim[0] != null ? `${f2(m.aim[0])}, ${f2(m.aim[1])}` : '—', [t('ps.c.read')]: `${m.read}/9`, [t('ps.c.rolls')]: `${rolls.length} (${rolls.filter((x) => (x.a.includes(n) ? x.res === 'win' || x.res === 'through' : x.res === 'rev')).length} won)` })}</table>
+      ${ringsCard(n, tm)}
       <div class="ps-cols"><table><tr><th colspan="2">${t('ps.c.attrs')}</th></tr>${rows(Object.fromEntries(ATTRS.filter((k) => p[k] != null).map((k) => [k, f2(p[k])])))}</table>
       <table><tr><th colspan="2">${t('ps.c.skills')}</th></tr>${sk}<tr><th colspan="2">${t('ps.c.engine')}</th></tr>${rows(Object.fromEntries(rr.map((v, i) => [RING_NAMES[i] || i, f2(v)])))}</table></div>`;
   }
+  // PS-10 his rings as a readout: each one's size, how it stands now, and what it meets (distance, which rings overlap)
+  function ringsCard(n, tm) {
+    const q = L.ringsAt(sim, n, tm), rr = sim.r.rings?.[n] || []; if (!q) return '';
+    const yd = (x) => `${f2(x)} yd`, pct = Math.round(q.read * 100), ar = L.aroundAt(sim, n, tm).filter((x) => x.sees || x.seen || x.reached);
+    const meets = (x) => [x.touch && t('ps.r.touch'), x.foe && x.reaches && t('ps.r.reaches'), x.foe && x.reached && t('ps.r.reached'), n >= 11 && x.foe && x.dive && !x.reaches && t('ps.r.inDive'), x.sees && t('ps.r.sees'), x.seen && t('ps.r.seen')].filter(Boolean).join(', ');
+    return `<table class="ps-rings"><tr><th colspan="2">${t('ps.r.head')}</th></tr>${rows({ [t('ps.r.body')]: `${yd(q.body)} <span class="dim">${t('ps.r.body.how')}</span>`, [t('ps.r.reach')]: `${yd(q.reach)} <span class="dim">${t('ps.r.reach.how', { still: f2(rr[1]), per: f2(rr[5]) })}</span>`,
+      [t('ps.r.dive')]: `${yd(q.dive)} <span class="dim">${t('ps.r.dive.how', { lay: f2(rr[7]), air: f2(rr[6]) })}</span>`, [t('ps.r.look')]: `${yd(q.look)} <span class="dim">${t('ps.r.look.how', { still: f2(rr[2]) })}</span>`,
+      [t('ps.r.read')]: `${pct}% ${q.read >= 0.99 ? t('ps.r.read.done') : ''} <span class="dim">${t('ps.r.read.how', { react: f2(q.react) })}</span>`, [t('ps.r.turn')]: `${Math.round((q.turn * 180) / Math.PI)}° <span class="dim">${t('ps.r.turn.how')}</span>` })}</table>`
+      + (ar.length ? `<table class="ps-rings"><tr><th>${t('ps.r.near')}</th><th>${t('ps.r.dist')}</th><th>${t('ps.r.meets')}</th></tr>${ar.slice(0, 8).map((x) => `<tr><td>${labelOf(x.m)} ${sim.men[x.m]?.name ?? ''}</td><td>${yd(x.dist)}</td><td>${meets(x)}</td></tr>`).join('')}</table>` : '');
+  }
   const showCard = (n, ev) => { if (n == null || !sim) { card.style.display = 'none'; return; } card.innerHTML = manCard(n, clock.t); card.style.display = 'block'; const x = Math.min(window.innerWidth - card.offsetWidth - 10, ev.clientX + 16), y = Math.min(window.innerHeight - card.offsetHeight - 10, ev.clientY + 12); card.style.left = `${Math.max(6, x)}px`; card.style.top = `${Math.max(6, y)}px`; };
-  const nearXo = (ev) => { if (!sim || !V) return null; const r = xo.getBoundingClientRect(), px = (ev.clientX - r.left) * V.dpr, py = (ev.clientY - r.top) * V.dpr; let best = null, bl = 16 * V.dpr; for (let n = 0; n < 22; n++) { if (sim.absent.has(n)) continue; const m = L.manAt(sim, n, clock.t), l = Math.hypot(X(m.w) - px, Y(m.d) - py); if (l < bl) { bl = l; best = n; } } return best; };
+  const nearXo = (ev) => { if (!sim || !V) return null; const r = xo.getBoundingClientRect(), px = (ev.clientX - r.left) * V.dpr, py = (ev.clientY - r.top) * V.dpr; let best = null, bl = 16 * V.dpr; for (let n = 0; n < 22; n++) { if (sim.absent.has(n)) continue; const m = L.manAt(sim, n, clock.t), l = Math.hypot(X(m.w) - px, Y(m.d) - py); if (l < bl) { bl = l; best = n; } } /* (PS-10 rings on: anywhere inside a man's reach is him) */ if (best == null && opts.rings) for (let n = 0; n < 22; n++) { if (sim.absent.has(n)) continue; const m = L.manAt(sim, n, clock.t), q = L.ringsAt(sim, n, clock.t), l = Math.hypot(X(m.w) - px, Y(m.d) - py) / V.sc; if (q && l <= q.reach && l < (bl / V.sc)) { bl = l * V.sc; best = n; } } return best; };
   const nearLive = (ev) => { const ns = live._notes; if (!ns?.length) return null; const r = live.getBoundingClientRect(), px = ((ev.clientX - r.left) / r.width) * TV_W, py = ((ev.clientY - r.top) / r.height) * TV_H; let best = null, bl = 9; for (const x of ns) { const cy = x.y - Math.min(x.h || 6, 30) * 0.45, l = Math.hypot(x.x - px, cy - py); if (l < bl) { bl = l; best = x.side === 1 && x.id < 11 ? x.id + 11 : x.id; } } return best != null && best < 22 && !sim.absent.has(best) ? best : null; };
   for (const [el, near] of [[xo, nearXo], [live, nearLive]]) {
     el.addEventListener('pointermove', (ev) => { const n = near(ev); hover = n == null ? null : { n, ev }; showCard(n, ev); });

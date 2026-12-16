@@ -2221,3 +2221,4 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .ms-set { max-width: 720px; } .ms-set .tv { width: 100%; } .ms-readout { margin: 6px 0; font-size: 12.5px; }
 .ms-timeline { width: 100%; height: 70px; display: block; margin-top: 8px; border-radius: 6px; cursor: var(--cur-pointer, pointer); }
 .ms-cats { display: flex; flex-direction: column; gap: 3px; } .ms-cat { display: flex; gap: 6px; align-items: center; font-size: 13px; } .ms-cat i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; } .ms-cat small { margin-left: auto; } .ms-cat.locked { opacity: .8; }
+.ps-rings { margin-top: 6px; } .ps-rings td { padding-right: 8px; }

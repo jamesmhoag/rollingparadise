@@ -74,6 +74,30 @@ const hashOf = (w) => clamp(w, HASH[0], WID - HASH[0]);
 //   'period' and 'end'.
 // GL-5 the season's men on the teams (the off-season's rosters: gridyear.js); the staffs' books made again for them
 export function setSeason(n) { if (applySeason(n)) resetStaff(); }
+// GK-30, GK-31 who is on for a snap: each offensive place by the formation's role (a back, an end, a receiver, a lineman),
+// the man who plays that place now if he is that role, else the next healthy one of it not already on; each defensive
+// place by its package's position the same way. R: the roster (squad then bench), lu: place → roster index now, hurt:
+// the roster indices out hurt, want: [[place, positions best first]]. → [[place, roster index]] for the places that
+// change, or null when the roster cannot field it
+const ROLE_POS = { rb: ['RB', 'FB'], fb: ['FB', 'RB'], wr: ['WR'], te: ['TE'], ol: ['LT', 'LG', 'C', 'RG', 'RT'] }, DPOS = { DE: ['DE', 'OLB', 'DT'], DT: ['DT', 'NT', 'DE'], NT: ['NT', 'DT'], OLB: ['OLB', 'DE', 'MLB'], MLB: ['MLB', 'OLB'], CB: ['CB', 'FS', 'SS'], FS: ['FS', 'SS', 'CB'], SS: ['SS', 'FS', 'CB'] };
+export function fillPlaces(R, lu, hurt, want, places) {
+  const on = new Set(lu), out = [], used = new Set();
+  for (const [place, poss] of want) { const cur = lu[place]; if (poss.includes(R[cur]?.pos) && !used.has(cur)) { used.add(cur); continue; }
+    let pick = -1; for (const pos of poss) { pick = R.findIndex((x, i) => x.pos === pos && !used.has(i) && !hurt.has(i) && (!on.has(i) || places.includes(lu.indexOf(i)))); if (pick >= 0) break; }
+    if (pick < 0) return null; used.add(pick); out.push([place, pick]); }
+  return out;
+}
+export const offWant = (roles) => [1, 2, 3, 4, 5].map((n) => [n, ROLE_POS[roles[n]] || ['WR']]);
+export const defWant = (pkg) => (PACKAGES[pkg]?.places || []).map((pos, n) => [11 + n, DPOS[pos] || [pos]]);
+// PS-9 a team's men for one snap, from its depth chart fresh (nobody hurt): the play's personnel (p: { pers } or a book
+// play's { design: { gen }, formation }) on offence, the package's on defence. → place → roster index (24 places)
+export function lineupFor(teamIx, p = null, pkg = null) {
+  const t = GRID[teamIx % GRID.length], R = [...t.squad, ...t.bench], lu = Array.from({ length: 24 }, (_, i) => i), none = new Set();
+  const roles = p ? (p.design?.gen ? FORMATIONS[p.formation]?.roles : OFF_PERS[p.pers]?.roles) : null;
+  if (roles) for (const [place, i] of fillPlaces(R, lu, none, offWant(roles), [1, 2, 3, 4, 5]) || []) lu[place] = i;
+  if (pkg && PACKAGES[pkg]) for (const [place, i] of fillPlaces(R, lu, none, defWant(pkg), PACKAGES[pkg].places.map((_, n) => 11 + n)) || []) lu[place] = i;
+  return lu;
+}
 export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const T = G(), rng = new RNG(seed >>> 0), ev = [], TM = teams.map((i) => GRID[i % GRID.length]);
   const pin = staffPin(teams); // (GL-7 the books and plans this game is played with)
@@ -169,18 +193,12 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // place by its package's position the same way. → [[place, roster index]] for the places that change, or null when
   // the roster cannot field it
   const hurtNow = [new Set(), new Set()];
-  const ROLE_POS = { rb: ['RB', 'FB'], fb: ['FB', 'RB'], wr: ['WR'], te: ['TE'], ol: ['LT', 'LG', 'C', 'RG', 'RT'] }, DPOS = { DE: ['DE', 'OLB', 'DT'], DT: ['DT', 'NT', 'DE'], NT: ['NT', 'DT'], OLB: ['OLB', 'DE', 'MLB'], MLB: ['MLB', 'OLB'], CB: ['CB', 'FS', 'SS'], FS: ['FS', 'SS', 'CB'], SS: ['SS', 'FS', 'CB'] };
   const rosterOf = (k) => { const t = GRID[teams[k] % GRID.length]; return [...t.squad, ...t.bench]; };
-  const fillBy = (k, want, places) => { // (want: place → the positions that may play it, best first)
-    const R = rosterOf(k), on = new Set(lu[k]), out = [], used = new Set();
-    for (const [place, poss] of want) { const cur = lu[k][place]; if (poss.includes(R[cur]?.pos) && !used.has(cur)) { used.add(cur); continue; }
-      let pick = -1; for (const pos of poss) { pick = R.findIndex((x, i) => x.pos === pos && !used.has(i) && !hurtNow[k].has(i) && (!on.has(i) || places.includes(lu[k].indexOf(i)))); if (pick >= 0) break; }
-      if (pick < 0) return null; used.add(pick); out.push([place, pick]); }
-    return out; };
+  const fillBy = (k, want, places) => fillPlaces(rosterOf(k), lu[k], hurtNow[k], want, places);
   const FILLS = new Map();
   const fillOff = (k, p) => { const roles = p.design?.gen ? FORMATIONS[p.formation]?.roles : OFF_PERS[p.pers]?.roles; if (!roles) return []; const key = `${k}:${p.formation || p.pers}:${lu[k].join(',')}:${[...hurtNow[k]].join(',')}`; let v = FILLS.get(key); if (v !== undefined) return v;
-    v = fillBy(k, [1, 2, 3, 4, 5].map((n) => [n, ROLE_POS[roles[n]] || ['WR']]), [1, 2, 3, 4, 5]); FILLS.set(key, v); if (FILLS.size > 4000) FILLS.clear(); return v; };
-  const fillDef = (dk, pkg) => { const pl2 = PACKAGES[pkg]?.places; if (!pl2) return []; return fillBy(dk, pl2.map((pos, n) => [D + n, DPOS[pos] || [pos]]), pl2.map((_, n) => D + n)); };
+    v = fillBy(k, offWant(roles), [1, 2, 3, 4, 5]); FILLS.set(key, v); if (FILLS.size > 4000) FILLS.clear(); return v; };
+  const fillDef = (dk, pkg) => { const pl2 = PACKAGES[pkg]?.places; if (!pl2) return []; return fillBy(dk, defWant(pkg), pl2.map((_, n) => D + n)); };
   const persOk = (k, pers, p = null) => !!fillOff(k, p || { pers }); // (the roster can field it: enough healthy men at each role)
   const callable = (S, k, pers = null) => playbook().filter((p) => fits(p, S) && persOk(k, p.pers, p) && (!pers || p.pers === pers));
   const ALL1 = (m) => ({ pow: 0.02, agi: 0.02, spd: 0.02, tec: 0.02, [m]: 1 });
