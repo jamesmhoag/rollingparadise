@@ -292,9 +292,12 @@ export const CAMERAS = {
   close: { name: 'Close-up (the close cameras)' },
   glpitch: { name: 'Globall pitch camera (9 px tall)', mini: 9 / 19 },
   kbhigh: { name: 'Kickball high camera (10 px tall)', mini: 0.5 },
-  gimain: { name: 'Grid Iron main camera (6 px tall)', z: 6.1 / 19 },
-  giend: { name: 'Grid Iron end zone camera (13 px tall)', z: 13.3 / 19 },
-  gilow: { name: 'Grid Iron low sideline camera (16 px tall)', z: 15.9 / 19 },
+  // (and from the game camera's own angle, as the broadcasts' are: the main camera high in the stands at the 50, about 15°
+  // down onto the field and side on to the play; the end zone's 16 m up behind the play, about 18° down, the play coming at
+  // it or going away (turned a quarter); the low camera at the field's level)
+  gimain: { name: 'Grid Iron main camera (6 px tall, 15° down, side on)', z: 6.1 / 19, pitch: 0.26 },
+  giend: { name: 'Grid Iron end zone camera (13 px tall, 18° down, end on)', z: 13.3 / 19, pitch: 0.31, yaw: Math.PI / 2 },
+  gilow: { name: 'Grid Iron low sideline camera (16 px tall, at field level)', z: 15.9 / 19, pitch: 0.05 },
 };
 export function camerasFor(e) {
   if (e.family === 'mini') return ['kbhigh', 'close'];
@@ -321,7 +324,7 @@ export function drawCast(scr, e, cast, t, view = {}) {
     for (const [n, it] of cast.entries()) {
       const build = bk || it.build || 'globall', B = BUILDS[build], animal = view.animal || ANIMALS[2], gear = build === 'gridiron' ? GEAR.helmet(n ? K : S, W) : null;
       const x = Math.round(cx + shift + it.dx * z);
-      out.push(drawSport(scr, it.pose, LOOKS[it.look ?? n % LOOKS.length], { x, y: gy - Math.round((it.lift || 0) * z), z, dir: it.dir, yaw: view.yaw ? view.yaw * it.dir : undefined, build: B, head3: head3(n ? ANIMALS[(ANIMALS.indexOf(animal) + 5) % ANIMALS.length] : animal, { size: roundSize(animal), gear }), prop: it.prop, wt: landWt(wtOf(e, build, t, n), it.pose) }));
+      out.push(drawSport(scr, it.pose, LOOKS[it.look ?? n % LOOKS.length], { x, y: gy - Math.round((it.lift || 0) * z), z, dir: it.dir, yaw: view.yaw || cam.yaw ? ((view.yaw || 0) + (cam.yaw || 0)) * it.dir : undefined, pitch: cam.pitch, build: B, head3: head3(n ? ANIMALS[(ANIMALS.indexOf(animal) + 5) % ANIMALS.length] : animal, { size: roundSize(animal), gear }), prop: it.prop, wt: landWt(wtOf(e, build, t, n), it.pose) }));
       if (it.pose.land) dust(scr, Math.round(x + it.pose[HIP][0] * z * it.dir), gy, it.pose.land.t, it.pose.land.v, z, build === 'kickball' ? 'dirt' : 'grass', n);
     }
   });

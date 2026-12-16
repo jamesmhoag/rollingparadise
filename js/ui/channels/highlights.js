@@ -117,17 +117,21 @@ export function readGame(rec, want = (ms, rc) => rc.clips, had = null) {
     READ.set(rec.key, { rec, show, moments, recap, chans: new Map() }); while (READ.size > KEEP) READ.delete(READ.keys().next().value);
   }
   const g = READ.get(rec.key), clips = want(g.moments, g.recap);
-  const chan = (ranges, o) => { const ck = `${ranges.map((r) => `${r.t0.toFixed(1)}-${r.t1.toFixed(1)}`).join(',')}|${o.cams}|${o.angle ?? 0}`; if (!g.chans.has(ck)) { g.chans.set(ck, channelOf(rec, g.show, ranges, o)); while (g.chans.size > 4) g.chans.delete(g.chans.keys().next().value); } return g.chans.get(ck); }; // (a channel draws and remembers every frame it has shown: a few per game, no more)
+  const chan = (ranges, o) => { const ck = `${ranges.map((r) => `${r.t0.toFixed(1)}-${r.t1.toFixed(1)}`).join(',')}|${o.cams}|${o.angle ?? 0}|${o.on ? o.on.map((x) => x.car).join('.') : ''}`; if (!g.chans.has(ck)) { g.chans.set(ck, channelOf(rec, g.show, ranges, o)); while (g.chans.size > 4) g.chans.delete(g.chans.keys().next().value); } return g.chans.get(ck); }; // (a channel draws and remembers every frame it has shown: a few per game, no more)
   return { ...g, clips, ch: chan(clips.map(around), { replay: true }), chan, names: namesOf(rec) };
 }
 const around = (m) => { const r = replayOf(m); return { t0: Math.min(r.live[0], r.slow?.[0] ?? Infinity) - 0.5, t1: Math.max(r.live[1], r.slow?.[1] ?? 0) + 0.5 }; };
-// HL-14 a play seen more than one way: the sports whose replay cameras have a second angle on a play (Globall's next
-// camera round the goal, Kickball's other side of the field, Grid Iron's sideline at the field's level after the
-// chase camera) give a game's play its other angle for the slowed half; the rest the same cameras again
-export const ANGLES = new Set(['globall', 'kickball', 'gridiron']);
-export const angleOf = (g, m) => (g && ANGLES.has(g.rec.sport) ? g.chan([around(m)], { replay: true, angle: 1 }) : null);
-// (and the match's own camera, for a play the replay's cameras do not have: a net camera on a basket from the corner)
-export const anglesOf = (g, m) => ({ alt: angleOf(g, m), wide: g ? g.chan([around(m)], { replay: true, cams: false }) : null });
+// HL-14 a play seen more than one way: every sport's replay cameras give a game's play its other angle for the slowed
+// half (Globall's next camera round the goal, Kickball's other side of the field, Grid Iron's sideline at the field's
+// level after the chase camera, Prize Packing and DribbleHoops their replay cameras again; a race's, as its broadcast's
+// own replays shoot it: FastCar's chase camera behind the car then the side camera with it, Beast Racing's alongside the
+// runner then the tight pan), on the moment's own car or runner
+export const ANGLES = new Set(['globall', 'kickball', 'gridiron', 'fastcar', 'beast']);
+const onOf = (m) => { const r = around(m); return [{ t0: r.t0, t1: r.t1, car: m.side, kind: m.kind }]; };
+export const angleOf = (g, m) => (g && ANGLES.has(g.rec.sport) ? g.chan([around(m)], { replay: true, cams: true, angle: 1, ...(RACES.has(g.rec.sport) ? { on: onOf(m) } : {}) }) : null);
+// (and the match's own camera, for a play the replay's cameras do not have: a net camera on the rim); a race's play at
+// speed in its replay cameras too (main), the broadcast's own pictures the wide
+export const anglesOf = (g, m) => ({ alt: angleOf(g, m), wide: g ? g.chan([around(m)], { replay: true, cams: false }) : null, main: g && RACES.has(g.rec.sport) ? g.chan([around(m)], { replay: true, cams: true, angle: 0, on: onOf(m) }) : null });
 
 // a broadcast cut to the stretches wanted ([{ t0, t1 }]): their beats and a few either side, the match without its
 // plays (the cut draws from its beats alone, as globall.js cutTo's do)
@@ -305,7 +309,7 @@ export function classicSeg(ch, m, label, o = {}) {
   const ta = m.ta ?? m.tk - 0.5, r = replayOf(m), slow = r.slow || [m.tk - 0.8, m.tk + 0.4], sp = r.speed ?? SLOW_CLASSIC;
   const end = Math.min(m.tk + 0.4, r.live?.[1] ?? m.tk + 0.4), a = Math.max(r.live?.[0] ?? end - 3, o.speed != null ? end - o.speed : Math.max(Math.min(ta - 0.5, end - CLASSIC_SPEED), end - CLASSIC_MAX)), A = end - a; // (the whole action at speed: from just before it (the kick, the snap, the move) to just after it lands)
   let S = (slow[1] - slow[0]) / sp; if (o.slow) S = Math.min(S, o.slow);
-  const ch2 = o.alt || ch; let v1 = null, v2 = null; // (o.alt: the play's other angle, for the slowed half; o.wide: the match's camera, where the replay's have nothing of it)
+  ch = o.main || ch; const ch2 = o.alt || ch; let v1 = null, v2 = null; // (o.alt: the play's other angle, for the slowed half; o.wide: the match's camera, where the replay's have nothing of it)
   return {
     kind: 'classic', dur: A + S, m, label,
     draw(scr, into, sec) {
@@ -328,9 +332,9 @@ const SLOW_CLASSIC = 0.4;
 
 // ---------- the match highlights (HL-10) ----------
 // Every highlight of a game in order (sport/highlights.js matchReelOf): each play at speed in the match's own cameras,
-// and the bigger scoring plays again, slowed, in the replay's cameras (a race's, which has none, close up on the match
-// camera). Opens on its title (the two sides and the score) and closes on the final. → segments
-const HAS_REPLAY_CAMS = new Set(['packing', 'globall', 'kickball', 'dribblehoops', 'gridiron']);
+// and the bigger scoring plays again, slowed, in the replay's cameras (a race's: its broadcast's own replay cameras on the
+// moment's car or runner). Opens on its title (the two sides and the score) and closes on the final. → segments
+const HAS_REPLAY_CAMS = new Set(['packing', 'globall', 'kickball', 'dribblehoops', 'gridiron', 'fastcar', 'beast']); // (every sport: the races' are their broadcasts' own replay cameras, the chase and the side, alongside and the tight pan)
 export const MATCH_TITLE = 3, MATCH_FINAL = 3;
 // (whether the replay's cameras have the action in them at moment m: worked out once a channel, and a point a build in
 // slices may stop at: ui/channels/soon.js turnPoint)
@@ -343,7 +347,7 @@ function camsHave(slow, m) {
 export function matchSegs(g, tag = null) {
   const sport = g.rec.sport, mr = matchReelOf(sport, g.show, g.moments), cams = HAS_REPLAY_CAMS.has(sport);
   const ranges = mr.clips.flatMap((c) => [{ t0: c.live[0] - 0.5, t1: c.live[1] + 0.5 }, ...(c.slow ? [{ t0: c.slow.slow[0] - 0.5, t1: c.slow.slow[1] + 0.5 }] : [])]);
-  const live = g.chan(ranges, { replay: true, cams: false }), slow = cams ? g.chan(ranges, { replay: true, cams: true }) : live, result = resultLine(g.rec, g);
+  const live = g.chan(ranges, { replay: true, cams: false }), slow = cams ? g.chan(ranges, { replay: true, cams: true, ...(RACES.has(sport) ? { on: mr.clips.filter((c) => c.slow).map((c) => ({ t0: c.slow.slow[0] - 0.5, t1: c.slow.slow[1] + 0.5, car: c.m.side })) } : {}) }) : live, result = resultLine(g.rec, g);
   const head = up(t('tv.hl.match')), hl = tag; // (the at-speed plays carry the channel's own Replay mark)
   const segs = [fixed('title', MATCH_TITLE, (scr, into, sec) => titleCard(scr, into / MATCH_TITLE, sec, head, result))];
   for (const c of mr.clips) {

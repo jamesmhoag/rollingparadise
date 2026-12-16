@@ -1556,7 +1556,7 @@ function gridCards(scr, row, pair, cards, season) {
     pair.forEach((dr, side) => { if (dr == null) return; const c = cards?.[DRIVERS[dr].name]; const [v, u] = c ? val(c) : ['-'], w = textWidth(v) + (u ? textWidth(u) + 1 : 0), x = side === 0 ? 30 - w : SW - 30;
       scr.text(v, x, yy, W); if (u) scr.text(u, x + textWidth(v) + 1, yy, E); }); });
 }
-export function fastcarChannel(show, field, { replay = false, cards = null, season = 1 } = {}) {
+export function fastcarChannel(show, field, { replay = false, cards = null, season = 1, cams = false, angle = 0, on = null } = {}) { // (cams: HL-14 the highlights' and the classics' replay cameras on the race, with the car: behind it (angle 0) or alongside (1); on: [{ t0, t1, car }] the car a stretch is about)
   const bug = (scr, sec, live = true, rp = false, name = null, compact = false) => liveBug(scr, sec, live && !replay, rp || replay, name, compact); // (replay: the race shown again, in the highlights)
   const r = show.r, bs = beatSecs(), drOf = (i) => field[i];
   const withDr = (cs) => cs.map((c) => ({ ...c, dr: drOf(c.i) }));
@@ -1618,7 +1618,10 @@ export function fastcarChannel(show, field, { replay = false, cards = null, seas
       return bug(scr, sec);
     }
     // the race (and the cool-down after the flag)
-    const rs = sec - show.t0, bf = Math.min(r.B, rs / bs), shot = shotAt(show, rs);
+    const rs = sec - show.t0, bf = Math.min(r.B, rs / bs), shot0 = shotAt(show, rs), mine = cams && on?.find((x) => sec >= x.t0 && sec <= x.t1);
+    // (the replay's cameras: the race at this moment, not what the broadcast had on, the chase or the side camera on the
+    // moment's car (else the one the director had), as the broadcast's own replays shoot it)
+    const shot = cams && !['ad', 'photo', 'desk', 'blimp'].includes(shot0.cam) ? { ...shot0, cam: angle ? 'side' : 'chase', car: mine ? mine.car : shot0.car, from: null } : shot0;
     // a commercial break under the caution: the race runs on, off screen
     if (shot.cam === 'ad') return commercial(scr, { ads: shot.ads, dur: shot.t1 - shot.t0 }, (rs - shot.t0) / Math.max(0.01, shot.t1 - shot.t0), sec);
     // a photo finish: the still at the line, from the top of the infield wall and square to it, a line down the winner's nose

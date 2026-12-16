@@ -363,7 +363,7 @@ const cardH = () => 10 + 4 * 7 + 10 + 2 * 7 + 2; // (introCard's height: four li
 // ---------- the race show ----------
 // show: raceShow(); who: the field ({ runners, day, heat, race, of }), in post order. o.replay: the race shown again
 // (the highlights); o.xfade false: no dissolves of its own (a card show does them across its races).
-export function beastChannel(show, who, { replay = false, xfade = true } = {}) {
+export function beastChannel(show, who, { replay = false, xfade = true, cams = false, angle = 0, on = null } = {}) { // (cams: HL-14 the highlights' and the classics' replay cameras on the race, close on the moment's runner: alongside it (angle 0) or the tight pan (1); on: [{ t0, t1, car }])
   const bug = (scr, sec, mode = 'live') => liveBug(scr, sec, replay && (mode === 'live' || !mode) ? 'replay' : mode); // (replay: the race shown again, in the highlights)
   const r = show.r, bs = beatSecs(), fin = r.finish, off = fin.official, winner = off[0], n = r.n, all = [...Array(n).keys()], day = r.day;
   const xsAt = (bf) => runnersAt(r, bf), gapsOf = (b, order) => order.map((i, k) => k > 0 && r.P[b * r.n + order[k - 1]] - r.P[b * r.n + i] >= 3);
@@ -443,7 +443,7 @@ export function beastChannel(show, who, { replay = false, xfade = true } = {}) {
     }
     if (seg.kind === 'race' || seg.kind === 'gallop') {
       const rs = sec - show.t0, bf = Math.min(r.B, rs / bs), xs = xsAt(bf), over = seg.kind === 'gallop', shot = over ? { cam: 'pan' } : shotAt(show, rs), L = leaderAt(r, bf);
-      const c = camFor(shot.cam === 'pan' && toRun(xs[L.lead].p) < 1.3 ? 'tight' : shot.cam, xs, over ? winner : L.lead), stretch = toRun(xs[L.lead].p) < 1.6;
+      const mine = cams && !over && on?.find((x) => sec >= x.t0 && sec <= x.t1), c = cams && !over && rs > 3 ? camFor(mine?.kind === 'wire' ? (angle ? 'wire' : 'head') : angle ? 'tight' : 'back', xs, mine ? mine.car : L.lead) /* (the wire as the broadcast's own replays have it: head on down the stretch, then the camera on the line) */ : camFor(shot.cam === 'pan' && toRun(xs[L.lead].p) < 1.3 ? 'tight' : shot.cam, xs, over ? winner : L.lead), stretch = toRun(xs[L.lead].p) < 1.6;
       if (over) xs[winner].pose = 'win';
       scene(scr, c, who, xs, sec, { gate: rs < 3 ? true : rs < 12 ? (rs - 3) * 1.3 : 0, hype: over || stretch || rs < 4 ? 0.9 : 0.3, board: orderAt(r, bf).slice(0, 4).map((i) => who.runners[i].num).join(' ') });
       if (rs > 2 && !over && shot.cam !== 'wire' && shot.cam !== 'gate') trackMap(scr, xs, L.lead); // (the field from above, in the corner; not once they are past the wire, pulling up: the race is run, A-13)
