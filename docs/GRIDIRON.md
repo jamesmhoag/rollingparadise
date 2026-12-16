@@ -959,6 +959,24 @@ top only against cover 0. **Open**: scrambles stop short (a slide or a tackle a 
 coverage converging once he is over it); on the move the throw is the nearest man open, mostly the back behind the
 line; the boot still makes nothing.
 
+## Stage 56 — The pass set as a cup: the ends around, the middle held, the plant that stops (15 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-12h | **The edge**: a rusher lined up outside the tackle on his side is an edge rusher. He rushes round the outside of the man set against him (outside where that blocker lined up, by their two bodies) to the passer's depth, then in. | Report |
+| GM-12i | **A won pass set** (the matchup's four outcomes, no numbers changed): against an edge rusher the blocker runs him on round the arc, wide and on past the passer's depth; against an inside rusher he holds him and gives back no ground (the middle is not collapsed). A tackle on an edge rusher rides him as deep as the passer. | Report |
+| GM-12j | **An escape leaves the rusher in front of his blocker**: inside, only their weight leans (the pocket's middle gives by the power between them); off the edge, he works round the outside of the block, parted from it and still outside it, so the pressure comes round from behind the passer. Only the rusher's counter (his win) gets him through. Replaces, in pass protection, the escape that parted every block (MX-23). | Report |
+| GM-13p | **The pocket**: set, the passer never gives ground back from his depth. Pressure round the edge (level with him, or no further up the field than the rusher's reach) moves him up into the cup away from it; pressure in front moves him along the pocket away from it. | Report |
+| GM-33d | **The plant stops him**: the drop's last step pulls him up at his depth (no faster than he can stop in what is left), and he is set only when planted, not while still going back. | Report (pocket by drop) |
+
+**As built (Stage 56, 24 real games)**: the drops land on their depths: gun 1-step −6.2 (aim −6.0), 3-step −7.7
+(−7.5), 5-step −9.2 (−9.0); under centre 3-step −5.2 (−5.0), 5-step −7.2 (−7.0), 7-step −9.1 (−9.0); the passer
+throws from where he set (before: a yard deeper on every drop, the plant overrun and a drift back). Sacks 1.7 a team a
+game (3.7% of dropbacks, from 10.3%), pressure on 7.9% of dropbacks; the sacks now come from the edges and the
+blitzes, the middle rarely. Scrambles 2.6 a game at 2.7 yards (78% gain ground). **Open**: pressure is now low; the
+ball is out in 1.85 s on average, before a rusher has rolled enough wins to get through, so how often the rush gets
+home is tied to the passer's reads and how long he holds it.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
