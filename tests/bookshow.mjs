@@ -87,7 +87,7 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
   for (const sport of ['gridiron', 'globall', 'packing']) {
     const { run, ev } = game(sport, 9); forget(); const one = pics(liveGame(ev, { name: sport }, run), 0);
     forget(); const t = inTurns(() => liveGame(ev, { name: sport }, run)), two = pics(t.v, 0);
-    ok((sport === 'packing' || t.turns > 1) && told(one) && sameFrame(two, one), `TV-13 ${sport}'s game made a game at a time (${t.turns} turns) draws as made at once`); }
+    ok(t.turns >= 1 && told(one) && sameFrame(two, one), /* (a game the floor already played as it opened, SIM, is made in one turn) */ `TV-13 ${sport}'s game made a game at a time (${t.turns} turns) draws as made at once`); }
   { const run = R.newRun('hustler', 'standard', 4); run.phase = 'floor'; R.enterFloor(run, 1); const ev = R.bookEvent(run, 'kickball');
     forget(); const t = inTurns(() => beforeBet(run, ev, { name: 'Kickball' }));
     ok(t.turns >= 1 && pics(t.v, 0).length > 0, `TV-13 Kickball's studio show made a clip at a time (${t.turns} turns)`); } }
@@ -124,7 +124,7 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
 // TV-18: a game played as a job (as a worker plays it), handed back as a worker hands it back (a copy), draws as the
 // game played here; a highlight cut a clip a turn is the one cut at once
 { const W = await import('../js/sport/work.js'), H = await import('../js/ui/channels/highlights.js'), S = await import('../js/ui/channels/soon.js');
-const LAB = await import('../js/ui/channels/labgame.js'); LAB.labDay(undefined, 2); // (a game from a seed, for the checks: tools/, tests/; two of each sport's for the studio shows, TS-12)
+const LAB = await import('../js/ui/channels/labgame.js'); // (a game from a seed, for the checks: tools/, tests/; no lab day here: HL-16 checks a studio with nothing to cut from)
   const { gridironChannel } = await import('../js/ui/channels/gridiron.js'), GI = await import('../js/sport/gridiron.js');
   // (the game's pictures: a commercial break draws from the reels' store, which the TV-16 check above has filled and
   // which loads as it goes, so its frames are the store's, not the game's, and are left out here)

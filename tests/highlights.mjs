@@ -117,7 +117,7 @@ HL.clearLegacy();
 // replays, then round and round the day's results and highlights, the legacy reel and the montage; every part draws
 const { liveGame, recOf, POST_AFTER, beforeBet } = await import('../js/ui/channels/index.js');
 const { withHighlights, legacyMontage, matchSeg } = await import('../js/ui/channels/highlights.js');
-const LAB = await import('../js/ui/channels/labgame.js'); LAB.labDay(undefined, 2); // (a game from a seed, for the checks: tools/, tests/; two of each sport's for the studio shows, TS-12)
+const LAB = await import('../js/ui/channels/labgame.js'); // (a game from a seed, for the checks: tools/, tests/; no lab day here: HL-16 checks a studio with nothing to cut from)
 const { evOf } = await import('../tools/post-show.mjs');
 const day = [evOf('kickball', 8, 20), evOf('packing', 14, 21), evOf('beast', 5, 22)];
 for (const sp of HL.SPORTS) {

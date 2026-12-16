@@ -573,6 +573,7 @@ export default {
   "tuner.gridMatch.about": "Every Grid Iron matchup: the engager's four plays against the engaged's four counters, one on each trait, what each does, how many phases (the engager must win each for the end result), and how each counter stands to each play. With even men each pick is as likely, so the grid sets the rates: the basic pattern is a quarter lost, a half escaped, a quarter countered. No odds anywhere else: the men's PAST in their skills pick their plays and shift the opposite-trait pairings.",
   "help.tuner.gridMatch.tackleSide": "A tackle from the side: the tackler across the runner's path (tackling against carrying).",
   "help.tuner.gridMatch.tackleBehind": "A tackle from behind: the chaser catching the runner (tackling against carrying).",
+  "help.tuner.gridMatch.qbeye": "A man in coverage seeing the passer take off: whether he reads it and comes up (defending against the situation).",
   "help.tuner.gridMatch.call": "The play call: the offence's play against what the down says the defence will do (calling against calling).",
   "help.tuner.gridMatch.side": "Which way the play goes: the field side against the boundary (field against field).",
   "help.tuner.gridMatch.tempo": "Going no huddle for a drive: what the offence needs against keeping the huddle (calling against calling).",
