@@ -89,7 +89,7 @@ const TRAIN = {
   tackling: { qb: 0.45, rb: 0.6, wr: 0.6, te: 0.65, ol: 0.6, dl: 1, lb: 1, db: 1, k: 0.4 },
   blocking: { qb: 0.4, rb: 0.8, wr: 0.7, te: 0.95, ol: 1, dl: 0.65, lb: 0.7, db: 0.6, k: 0.3 },
   passing: { qb: 1, rb: 0.35, wr: 0.35, te: 0.3, ol: 0.2, dl: 0.2, lb: 0.2, db: 0.25, k: 0.4 },
-  catching: { qb: 0.4, rb: 0.85, wr: 1, te: 0.95, ol: 0.2, dl: 0.35, lb: 0.55, db: 0.75, k: 0.3 },
+  catching: { qb: 0.4, rb: 0.75, wr: 1, te: 0.95, ol: 0.2, dl: 0.35, lb: 0.55, db: 0.75, k: 0.3 }, // (GT-7b a back's hands at best a defensive back's)
   defending: { qb: 0.3, rb: 0.5, wr: 0.6, te: 0.55, ol: 0.55, dl: 1, lb: 1, db: 1, k: 0.3 },
   running: { qb: 0.7, rb: 0.9, wr: 1, te: 0.95, ol: 0.3, dl: 0.4, lb: 0.6, db: 0.8, k: 0.3 },
   reading: { qb: 1, rb: 0.65, wr: 0.7, te: 0.65, ol: 0.75, dl: 0.65, lb: 0.95, db: 0.9, k: 0.3 },

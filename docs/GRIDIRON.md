@@ -994,6 +994,21 @@ after a sack on a five- or seven-step drop the next call in the drive was one ag
 32%); a play that failed (no gain or a sack) was called again later in the same drive 16% of the time (before 20%).
 Five- and seven-step drops 14% of snaps (before 16%). Sacks 131 in 36 games (before 99 in the same season and seeds).
 
+## Stage 58 — The back as a receiver (15 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GT-7b | **A back's hands at best a defensive back's**: the catching trade's weight for a back the same as a defensive back's. | Rule |
+| GT-7c | **The back's check-down sits over the line**: up the middle he sits past the line of scrimmage, between the line's bodies and the backers behind them, the ball dropped over the line's heads; out wide is the flat. Its depths are from the line, not from where he lines up. | Report |
+| GM-31b | **Open counts the men in blocks**: a man in a block still has his arms; a catch in among the line's bodies, in his reach, is not open. | Report |
+| GT-7d | **The man underneath only if he is open**: under pressure through his reads with no throw-away, the passer throws to the man underneath only if he is open; covered, to the next man open; nobody, he holds it. | Report |
+
+**As built (Stage 58, 24 real games)**: the check-down 349 targets at 52% caught, 2.95 yards a target, 1.8 air yards
+(before: 77% caught, 0.23 yards a target, −3.4 air, thrown behind the line), intercepted 9.2% (before 3.4%), the picks
+and breakups by the backers and the strong safety sitting over him. Backs 30% of targets (unchanged). **Open**: the
+check-down is judged open by who can reach the spot before the ball, and the backers over him still get to it: 9% picked
+is far too many.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
