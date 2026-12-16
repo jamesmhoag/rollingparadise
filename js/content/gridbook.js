@@ -137,6 +137,7 @@ const LINE = {
   trap: { pt: 'man', pg: 'climb', c: 'down', bg: 'pull-trap', bt: 'man' },
   iso: { pt: 'man', pg: 'man', c: 'man', bg: 'man', bt: 'man' },
   dive: { pt: 'man', pg: 'double', c: 'double', bg: 'man', bt: 'man' },
+  wedge: { pt: 'man', pg: 'man', c: 'man', bg: 'man', bt: 'man' }, // (the sneak's: every man straight ahead, the spare ones doubling)
   sweep: { pt: 'reach', pg: 'pull-lead', c: 'reach', bg: 'reach', bt: 'reach' },
   toss: { pt: 'reach', pg: 'pull-lead', c: 'reach', bg: 'reach', bt: 'reach' },
   jet: { pt: 'reach', pg: 'reach', c: 'reach', bg: 'reach', bt: 'reach' },
@@ -159,6 +160,11 @@ export const CONCEPTS = {
   toss: RUN('Toss', 'toss', 'E', 'spd', 'toss', { beats: ['man', 'blitz', 'box', 'heavy'], beatenBy: ['prevent'], for: 'the ball pitched out to beat a heavy front to the edge', flip: 'trap', te: 'reach', back: 'lead', edge: true }),
   jetSweep: RUN('Jet Sweep', 'jet', 'E', 'spd', 'jet', { beats: ['man', 'box', 'blitz'], beatenBy: ['prevent', 'zone'], for: 'a receiver in full motion handed it at the snap: the corner outrun', flip: 'insideZone', te: 'reach', back: 'fake', jet: true, edge: true }),
   draw: RUN('Draw', 'draw', 'A', 'agi', 'draw', { beats: ['blitz', 'man', 'box'], beatenBy: ['zone'], for: 'a pass look against a rush pinning its ears back', flip: 'screen', te: 'pro', back: null, passLook: true, gunOnly: true }),
+  // the quarterback's own runs (GK-38): the sneak behind the centre for a yard or less, any passer; the draw and the
+  // power read with him carrying, only for a team whose passer is a runner
+  qbSneak: RUN('QB Sneak', 'sneak', 'A', 'pow', 'wedge', { beats: ['light', 'box', 'zone'], beatenBy: ['heavy'], for: 'a yard or less: the passer straight in behind his centre', flip: 'paShot', te: 'man', carrier: 0, underOnly: true, short: true, inches: true, every: true }), /* (GK-38 every staff has it: a yard or less with the passer under centre, any passer) */
+  qbDraw: RUN('QB Draw', 'draw', 'A', 'agi', 'draw', { beats: ['man', 'blitz', 'prevent'], beatenBy: ['zone', 'box'], for: 'the passer shows pass and runs it: the coverage turned and running with its men', flip: 'screen', te: 'pro', back: 'lead', carrier: 0, passLook: true, gunOnly: true, qbRun: true }),
+  qbPower: RUN('QB Power', 'power', 'B', 'pow', 'power', { beats: ['zone', 'light', 'man'], beatenBy: ['box', 'heavy'], for: 'a running passer behind a pulling guard and his back as a lead blocker: one more man in the run game', flip: 'paBoot', te: 'down', back: 'lead', carrier: 0, gunOnly: true, qbRun: true }),
   // the quick game (three steps; from the gun one)
   slantFlat: PASS('Slant-Flat', 'tec', 3, { s1: 'slant', s2: 'flat', s3: 'slant', w1: 'slant', w2: 'hitch', b: 'check' }, ['s1', 's2'], { beats: ['zone', 'box', 'singleHigh'], beatenBy: ['man', 'blitz'], for: 'the ball out quick against a soft corner', flip: 'mesh', short: true }),
   stick: PASS('Stick', 'tec', 3, { s1: 'go', s2: 'stick', s3: 'flat', w1: 'hitch', w2: 'stick', b: 'check' }, ['s2', 's3'], { beats: ['zone', 'box'], beatenBy: ['man'], for: 'third and short through the air: the stick at the sticks', flip: 'shallow', short: true }),
@@ -177,9 +183,11 @@ export const CONCEPTS = {
   fourVerts: PASS('Four Verticals', 'spd', 5, { s1: 'go', s2: 'seam', s3: 'seam', w1: 'go', w2: 'seam', b: 'check' }, ['s2', 'w2'], { beats: ['singleHigh', 'man', 'blitz'], beatenBy: ['prevent', 'twoHigh'], for: 'four deep against three: a shot', flip: 'curlFlat', deep: true }),
   postWheel: PASS('Post-Wheel', 'spd', 5, { s1: 'post', s2: 'wheel', w1: 'dig', w2: 'curl', b: 'check' }, ['s2', 's1'], { beats: ['man', 'singleHigh', 'blitz'], beatenBy: ['prevent'], for: 'the wheel up the sideline behind a corner squatting on the flat', flip: 'stick', deep: true }),
   // play action (a run to fake: under centre, the pistol, the I)
-  paBoot: PASS('Boot', 'agi', 5, { s1: 'go', s2: 'drag', s3: 'flat', w1: 'dig', w2: 'cross', b: 'flat' }, ['s2', 'b'], { pa: true, beats: ['box', 'heavy', 'man'], beatenBy: ['zone'], for: 'the run faked one way, the passer out the other with a flat and a cross', flip: 'insideZone' }),
+  paBoot: PASS('Boot', 'agi', 5, { s1: 'go', s2: 'drag', s3: 'flat', w1: 'dig', w2: 'cross', b: 'flat' }, ['s2', 'b'], { pa: true, boot: 'boot', beats: ['box', 'heavy', 'man'], beatenBy: ['zone'], for: 'the run faked one way, the passer out the other with a flat and a cross', flip: 'insideZone' }),
   paShot: PASS('Play Action Shot', 'agi', 7, { s1: 'post', s2: 'dig', w1: 'go' }, ['s1', 'w1'], { pa: true, max: true, beats: ['box', 'singleHigh', 'heavy'], beatenBy: ['zone', 'prevent'], for: 'the safety bites on the run: over the top of him', flip: 'power', deep: true }),
   paCross: PASS('Play Action Cross', 'agi', 7, { s1: 'go', s2: 'cross', w1: 'dig', b: 'flat' }, ['s2', 's1'], { pa: true, beats: ['box', 'man', 'heavy'], beatenBy: ['zone'], for: 'the backers step up to the run and the cross goes behind them', flip: 'counter' }),
+  // the moving pocket (GK-39): the launch point moved to the edge, away from where the rush is expected, for a free look
+  sprintOut: PASS('Sprint Out', 'spd', 5, { s1: 'corner', s2: 'curl', s3: 'flat', w1: 'dig', w2: 'go', b: 'flat' }, ['s2', 's3'], { boot: 'sprint', beats: ['blitz', 'man', 'box'], beatenBy: ['zone', 'prevent'], for: 'the pocket moved to the strong side: a free look away from the rush, the corner and the flat on one defender', flip: 'flood' }),
   // the screen (to the back)
   screen: PASS('Screen', 'agi', 3, { s1: 'go', s2: 'go', w1: 'slant', b: 'screen' }, ['b', 'b'], { screen: true, beats: ['blitz', 'box', 'man'], beatenBy: ['zone'], for: 'let the rush through and dump it over them', flip: 'fourVerts', need: ['b'] }),
 };
@@ -195,6 +203,7 @@ function canRun(c, fid) {
     if (c.needLead && !P.b.some((s) => s !== 1)) return false;
     if (c.needKick && !P.b.some((s) => s !== 1) && !P.inline.size && !P.wing.size) return false;
     if (c.gunOnly && f.base !== 'gun' && f.base !== 'pistol') return false;
+    if (c.underOnly && (f.base === 'gun' || f.base === 'pistol')) return false; // (the sneak: the passer under centre)
     if (c.jet && !jetMan(fid)) return false;
     return true; }
   if (c.pa && !(['under', 'pistol', 'iform', 'jumbo'].includes(f.base) && back)) return false;
@@ -211,7 +220,7 @@ function build(cid, fid, strong, motion) {
   const c = CONCEPTS[cid], f = FORMATIONS[fid], P = placesOf(fid), ro = f.roles, jobs = {}, J = (job, o = {}) => ({ job, ...o });
   const dz = { side: 'off', gen: true, name: `${c.name} · ${f.name}${strong < 0 ? ' weak' : ''}${motion ? ' (motion)' : ''}`, concept: cid, pers: f.pers, form: f.base, formation: fid, kind: c.kind, call: c.call, dir: 'call', strong, spots: f.spots, beats: c.beats, beatenBy: c.beatenBy, for: c.for, jobs };
   if (c.kind === 'run') {
-    const carrier = c.jet ? jetMan(fid) : c.carrier ?? 1; dz.run = { carrier, gap: c.gap, type: c.type, ...(c.jet || c.carrier ? { fixed: true } : {}) };
+    const carrier = c.jet ? jetMan(fid) : c.carrier ?? 1; dz.run = { carrier, gap: c.gap, type: c.type, ...(c.jet || c.carrier != null ? { fixed: true } : {}) };
     dz.line = LINE[c.line];
     for (let slot = 1; slot <= 5; slot++) { if (slot === carrier) { jobs[slot] = J('carry'); continue; }
       const [, w] = f.spots[slot], ps = w * strong > 0, role = ro[slot]; // (ps: on the play's side)
@@ -227,7 +236,7 @@ function build(cid, fid, strong, motion) {
     for (let slot = 1; slot <= 5; slot++) if (!jobs[slot]) jobs[slot] = P.b.includes(slot) ? (c.max || c.pa ? J('pro') : J('check', { route: 'check' })) : P.inline.has(slot) && (c.max || ro[slot] === 'te') ? J('pro') : J('route', { route: 'go' });
     if (c.max) for (const s of P.b) jobs[s] = J('pro'); // (max protection: the backs stay in)
     if (c.pa) for (const s of P.b) if (jobs[s].job === 'pro' || jobs[s].route === 'check') jobs[s] = J('fake');
-    dz.pass = { drop: f.base === 'gun' || f.base === 'pistol' ? Math.max(1, c.drop - 2) : c.drop, reads, ...(c.pa ? { pa: true } : {}), ...(c.screen ? { screen: true } : {}) };
+    dz.pass = { drop: f.base === 'gun' || f.base === 'pistol' ? Math.max(1, c.drop - 2) : c.drop, reads, ...(c.pa ? { pa: true } : {}), ...(c.screen ? { screen: true } : {}), ...(c.boot ? { boot: c.boot } : {}) };
     if (motion) { const m = [...P.w].reverse().find((s) => f.spots[s][0] <= -1.5); if (m != null) dz.pre = { motion: { slot: m } }; }
     if (!c.screen) { const hot = reads.find((s) => !P.b.includes(s)); if (hot != null) dz.post = { hot }; }
     const deep = Math.max(0, ...reads.map((sl) => jobs[sl]).filter((j) => j?.job === 'route').map((j) => ROUTE_DEPTH(j.route))); // (how far it goes: where the passer looks, not the clear-outs)
@@ -249,7 +258,7 @@ export function sided(dz, dir) {
 // ---- GK-24 the variations: every concept from every formation that can run it, to the strength and (the inside runs,
 // where there is an end in tight to run away from) away from it; with its motion and without ----
 const tagsOfC = (c, dz) => c.kind === 'run'
-  ? { o: c.gap === 'A' || c.gap === 'B' ? 'in' : 'out', short: !c.edge && !c.passLook, edge: !!c.edge, passLook: !!c.passLook, ...(c.inches || (c.short && ['13', '22', '23', '31'].includes(dz.pers)) ? { inches: !!c.inches, goal: true } : {}) }
+  ? { o: c.gap === 'A' || c.gap === 'B' ? 'in' : 'out', short: !c.edge && !c.passLook, edge: !!c.edge, passLook: !!c.passLook, ...(c.qbRun ? { qbRun: true } : {}), ...(c.every ? { every: true } : {}), ...(c.inches || (c.short && ['13', '22', '23', '31'].includes(dz.pers)) ? { inches: !!c.inches, goal: true } : {}) }
   : { o: c.screen ? 'screen' : c.pa ? 'pa' : dz.deepest >= 18 ? 'deep' : 'quick', short: dz.deepest <= 7, ...(dz.deepest >= 18 ? { room: Math.round(dz.deepest * 0.8) } : {}), ...(c.sideline ? { sideline: true } : {}) };
 let GEN = null;
 export function offenceBook() {

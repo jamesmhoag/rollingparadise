@@ -9,7 +9,7 @@ import { dribblehoopsChannel, dribblehoopsStudio } from './dribblehoops.js';
 import { gridironChannel, gridironStudio, gridironAnthem, ANTHEM_SECS } from './gridiron.js';
 import { broadcast } from '../../sport/packing.js';
 import { raceShow, qualiShow } from '../../sport/fastcar-broadcast.js';
-import { CIRCUIT } from '../../sport/track.js';
+import { RNG } from '../../util.js';
 import { broadcast as glBroadcast } from '../../sport/globall.js';
 import { broadcast as kbBroadcast } from '../../sport/kickball.js';
 import { broadcast as dhBroadcast } from '../../sport/dribblehoops.js';
@@ -26,9 +26,10 @@ import { setLeaving, setHouse, setLight } from '../fieldcam.js';
 import { TEAMS } from '../../content/teams.js';
 import { HOOPS } from '../../content/hoopteams.js';
 import { GRID } from '../../content/gridteams.js';
-import { postShow, withHighlights, leagueRec, pregameShow, withCutaways, namesOf, playsOf } from './highlights.js';
+import { postShow, withHighlights, pregameShow, withCutaways, namesOf, playsOf } from './highlights.js';
 import { t } from '../../text.js';
 import { costly, lazy, LIVE } from './soon.js';
+import { todayRecs, todayOf } from '../../today.js';
 import { K, S, M, E } from '../pix.js';
 import { setPromoFootage } from './ads.js';
 
@@ -52,11 +53,10 @@ export const forgetStudios = () => STUDIOS.clear(); // (developer mode: the Book
 // montage, then the match highlights of a game: today's of this sport on the Book's wall, and two from around the
 // league; docs/HIGHLIGHTS.md HL-7, HL-11)
 function studio(sport, seed, make, games = () => []) { const had = STUDIOS.get(sport); if (had?.seed === seed) return had.ch; const ch = withHighlights(make(seed), sport, games); STUDIOS.set(sport, { seed, ch }); return ch; }
-const gamesFor = (run, ev, seed) => () => [...(run?.fs?.book?.events || []).filter((e) => e.done && e.sport === ev.sport && e.key !== ev.key).map(recOf).filter(Boolean),
-  ...[1, 2].map((k) => leagueRec(ev.sport, (seed ^ Math.imul(k, 0x85ebca6b)) >>> 0, otherTrack(ev, k)))].filter(Boolean);
-// (FastCar's races from around the league are run at the circuit's other tracks: one at the track about to be raced
-// would look like the race itself, before anyone has bet on it)
-const otherTrack = (ev, k) => { if (ev.sport !== 'fastcar' || !ev.track) return ev.track; const i = CIRCUIT.indexOf(ev.track); return i < 0 ? ev.track : CIRCUIT[(i + k) % CIRCUIT.length]; };
+// (the Book's games of the sport that have finished, then today's from around the league as they were played (today.js);
+// never a game made up for the show)
+const gamesFor = (run, ev, seed) => () => { const rng = new RNG(seed >>> 0); return [...(run?.fs?.book?.events || []).filter((e) => e.done && e.sport === ev.sport && e.key !== ev.key).map(recOf).filter(Boolean),
+  ...rng.shuffle(todayRecs(ev.sport)).slice(0, 2)]; };
 export function beforeBet(run, ev, sp) {
   const seedOf = (n) => ((run.seed >>> 0) ^ Math.imul(ev.key + n, 0x9e3779b1)) >>> 0;
   const go = (sport, seed, make) => studio(sport, seed, make, gamesFor(run, ev, seed));
@@ -131,7 +131,7 @@ export function pregameData(ev) {
   // each side's key player this season, warming up (PG-3, DK-4), and the last game each side played (PG-4)
   const team = (i) => ev.sport === 'globall' ? CLUBS[ev.field[i].club] : ev.sport === 'kickball' ? TEAMS[ev.field[i].team] : ev.sport === 'dribblehoops' ? HOOPS[ev.field[i].team] : ev.sport === 'gridiron' ? GRID[ev.field[i].team] : null;
   const keys = [0, 1].flatMap((i) => { const tm = team(i); if (!tm) return []; return keyPlayers(ev.sport, names[i], 1).map((k) => { const pl = [...(tm.squad || []), ...(tm.pen || [])].find((x) => x.name === k.name) || {}; return { side: i, name: k.name, num: k.num ?? pl.num, animal: pl.animal, kit: tm.kit, say: k.say }; }); });
-  const recent = team(0) ? [0, 1].map((i) => leagueRec(ev.sport, (ev.key * 2654435761 + i * 97) >>> 0, null, ev.field[i].club ?? ev.field[i].team) || null) : [];
+  const recent = team(0) ? [0, 1].map((i) => todayOf(ev.sport, ev.field[i].club ?? ev.field[i].team)) : []; // (each side's own game today, if it has played: today.js)
   // the warm-up on the field (PG-3) is each side's walk-out from its last game (WV-6: never this game's own picture,
   // which is live and not seen until it is over)
   // (each side's star for the studio's screens: its key player this season, or before a season has any, its

@@ -14,6 +14,7 @@
 //   (needs x: the actor's position on the screen at a time, and scale: pixels a pose unit); vary: a seed, to take one of
 //   the pose's variants (VARIANTS: at least three of every move that repeats)
 import { mix, HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF } from './pix.js';
+import { minBlend } from './animcheck.js';
 
 const ease = (t) => t * t * (3 - 2 * t), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const UPPER = [HEAD, NECK, EB, HB, EF, HF];
@@ -61,11 +62,19 @@ export function poseOf(track, s, F, o = {}) {
   const T = o.times || starts(track), at = (i, t) => {
     const st = track[i], P = own(st, t, F), d = t - T[i];
     if (i === 0) return P;
-    const b = st.blend ?? 0.18, before = at(i - 1, T[i]); // (where the body was when this began: never a stored pose)
+    const before = at(i - 1, T[i]); // (where the body was when this began: never a stored pose)
+    // (AN-43 never rushed: the blend no shorter than a body needs to get there, every joint within its speed (animcheck.js
+    // minBlend), as long as the time before the next state allows)
+    const room = i + 1 < track.length ? Math.max(0.05, T[i + 1] - T[i]) : Infinity, b = Math.min(Math.max(st.blend ?? 0.18, minBlend(before, P)), Math.max(st.blend ?? 0.18, room));
     let out = d >= b ? P : mix(before, P, ease(clamp(d / b, 0, 1)));
+    let landing = null;
+    // (impact.js: a state that takes the body from up off the ground down onto it (the hips from above 7 units to under 5)
+    // lands it: marked with how long since it hit and how hard, for the drawer's squash, rebound and dust)
+    if (st.land !== false && P[HIP][1] > -5 && before[HIP][1] < -7) { const hit = b * 0.65, v = clamp(((P[HIP][1] - before[HIP][1]) * 0.095) / Math.max(0.08, hit) * 1.3, 2, 9); if (d >= hit) landing = { t: d - hit, v }; }
     if (st.settle && d >= b) { const k = (d - b) / 0.25; if (k < 1) out = mix(P, mix(before, P, 1 + st.settle), Math.sin(Math.PI * k) * (1 - k)); } // (AN-6 carried past it, and back)
     // AN-4 a foot down when it began stays where it was on the ground until this state has it lifted
     if (st.plant && o.x && d < b) for (const f of [FB, FF]) if (before[f][1] > -0.8 && P[f][1] > -0.8) { const ground = o.x(T[i]) + before[f][0] * (o.dir ?? 1) * o.scale; out[f] = [(ground - o.x(t)) / ((o.dir ?? 1) * o.scale), Math.max(out[f][1], -0.2)]; }
+    if (landing) { const o2 = out.slice(); for (const k of Object.keys(out)) if (isNaN(k)) o2[k] = out[k]; o2.land = landing; out = o2; } // (its marks kept: the rig pose, a mix's pair)
     return out;
   };
   let i = 0; while (i < track.length - 1 && T[i + 1] <= s) i++;

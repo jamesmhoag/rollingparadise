@@ -141,7 +141,7 @@ ok(moves.some((m) => m.kind === 'tackle' && m.n > 1) && moves.some((m) => m.kn =
 ok(['pancake', 'shed', 'beat', 'stoned', 'open', 'jumped'].every((k) => moves.some((m) => m.kind === k)), 'GM-6 GM-8 GM-14 blocks driven, shed, beaten and stoned; routes open and jumped');
 ok(['fake', 'route', 'block', 'pump'].every((oi) => moves.some((m) => m.kind === 'check' && m.oi === oi)) && moves.some((m) => m.kind === 'check' && m.res === 'win') && moves.some((m) => m.kind === 'check' && (m.res === 'hold' || m.res === 'rev')), 'GM-20 reads at a distance: fakes, stems, blitz pickups and pump fakes, bitten on and read');
 ok(moves.some((m) => m.kind === 'sack' && m.all?.length > 1) && moves.some((m) => m.kind === 'escape' || m.kind === 'stepup') && moves.some((m) => m.kind === 'slide'), 'GM-13 a gang sack goes down as one; a passer escapes the rush; a running passer slides');
-ok(moves.some((m) => m.kind === 'adjust' && m.res === 'win') && moves.some((m) => m.kind === 'adjust' && m.res !== 'win') && moves.some((m) => m.kind === 'close' && m.res === 'there') && moves.some((m) => m.kind === 'close' && m.res === 'late'), 'GM-14 an off-target ball is a receiver against the throw; a defender off him must close the gap to play the ball');
+ok(moves.some((m) => m.kind === 'adjust' && m.res === 'win') && moves.some((m) => m.kind === 'adjust' && m.res !== 'win') && snaps.some((e) => e.thr?.res === 'pbu'), 'GM-14 an off-target ball is a receiver against the throw; a defender off him must close the gap to play the ball');
 ok(snaps.filter((e) => e.res === 'slide').every((e) => e.kind === 'scramble' || e.car === 0), 'GM-13 only a running passer slides');
 ok(moves.some((m) => m.kind === 'slip') && moves.some((m) => m.kind === 'cut' && m.miss), 'GM-21 elusive men slip blocks and make tacklers miss in space');
 { const sq = GRID.flatMap((tm) => tm.squad), el = (pos) => { const x = sq.filter((p) => pos.includes(p.pos)); return x.reduce((a, p) => a + p.el, 0) / x.length; };
@@ -265,6 +265,7 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
   for (const b of B) { const key = `${b.scene}:${b.kind}:${b.cam}`; if (seen.has(key)) continue; seen.add(key);
     for (const k of [0.1, 0.6]) { const s = screen(TV_W, TV_H); try { ch.draw(s, b.t + b.dur * k); } catch (e) { threw = `${key}: ${e.message}`; } } }
   ok(!threw, `GB- every scene draws (${threw})`); }
+(await import('../js/ui/channels/labgame.js')).labDay(); // (today's games for the studio shows to cut from: SIM, js/today.js)
 { const st = gridironStudio(5); const s = screen(TV_W, TV_H); let threw = null; try { for (const x of [1, 30, 90]) st.draw(s, x); } catch (e) { threw = e.message; } ok(!threw, `GB-13 the studio show draws (${threw})`); }
 
 // Stage 31: the flag (GR-10b, GB-23, GB-7d)

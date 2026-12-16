@@ -8,7 +8,8 @@
 //   node tools/anim-strips.mjs <sport> [seed] [out.png] [kinds,…] [every]
 // sport: packing globall kickball dribblehoops gridiron fastcar beast. every: draw one frame in this many (1: all).
 import { screen, TV_W as SW, TV_H as SH } from '../js/ui/pix.js';
-import { leagueRec, showOf, channelOf } from '../js/ui/channels/highlights.js';
+import { showOf, channelOf } from '../js/ui/channels/highlights.js';
+import { leagueRec } from '../js/ui/channels/labgame.js';
 import { momentsOf } from '../js/sport/highlights.js';
 
 export const FPS = 24, HALF = 0.5, CW = 64, CH = 48;

@@ -81,7 +81,7 @@ const STAND = {
   // arm tucked to the chest, the weight on the front foot; the follow down across to the far hip, the back foot off)
   load: { root: { yaw: -24, tilt: 6 }, spine: { flex: -2, twist: -26 }, look: { flex: -8, twist: 40 }, hip: { L: { flex: 26, abd: 10 }, R: { flex: -8, abd: 10 } }, knee: { L: { flex: 18 }, R: { flex: 26 } }, ankle: { L: { flex: 6 }, R: { flex: 10 } }, hand: 'spread' },
   release: { root: { yaw: 6, tilt: 12 }, spine: { flex: 14, twist: 14 }, look: { flex: -10, twist: -12 }, hip: { L: { flex: 34, abd: 10 }, R: { flex: -22, abd: 8 } }, knee: { L: { flex: 14 }, R: { flex: 26 } }, ankle: { L: { flex: 8 }, R: { flex: -18 } }, toe: { R: { up: 44 } }, hand: { L: 'fist', R: 'open' } },
-  follow: { root: { yaw: 22, tilt: 22 }, spine: { flex: 22, twist: 20 }, look: { flex: -4, twist: -24 }, hip: { L: { flex: 40, abd: 10 }, R: { flex: -8, abd: 10 } }, knee: { L: { flex: 24 }, R: { flex: 40 } }, ankle: { L: { flex: 12 }, R: { flex: -30 } }, toe: { R: { up: 50 } }, hand: { L: 'fist', R: 'relaxed' } },
+  follow: { root: { yaw: 22, tilt: 16 }, spine: { flex: 16, twist: 20 }, look: { flex: -4, twist: -24 }, hip: { L: { flex: 36, abd: 10 }, R: { flex: 4, abd: 10 } }, knee: { L: { flex: 24 }, R: { flex: 26 } }, ankle: { L: { flex: 12 }, R: { flex: -30 } }, toe: { R: { up: 50 } }, hand: { L: 'fist', R: 'relaxed' } },
   // the holder on one knee, the hands out to the spot; the punter's leg up through the ball at full extension
   holdK: { root: { tilt: 14 }, spine: { flex: 22 }, look: { flex: -26 }, hip: { L: { flex: 92, abd: 10 }, R: { flex: -4, abd: 8 } }, knee: { L: { flex: 96 }, R: { flex: 112 } }, ankle: { L: { flex: 6 }, R: { flex: -40 } }, hand: 'spread' },
   punt: { root: { tilt: -14 }, spine: { flex: -6 }, look: { flex: -14 }, hip: { L: { flex: 4, abd: 8 }, R: { flex: 104, abd: 6 } }, knee: { L: { flex: 12 }, R: { flex: 8 } }, ankle: { L: { flex: -26 }, R: { flex: -44 } }, toe: { L: { up: 40 } }, shoulder: { L: { flex: 60, abd: 40 }, R: { flex: 20, abd: 50 } }, elbow: { flex: 20 }, hand: 'open' },
@@ -273,8 +273,11 @@ export function crewAt(sec, seed) { const low = hsh(seed * 3.7) < 0.4; return lo
 // cheering: claps on the beat, a fist pumped, both arms up, one after another by his seed
 export function cheerAt(sec, seed) {
   const k = 0.9 + 0.2 * hsh(seed * 1.3), t = sec * k + hsh(seed) * 9, slot = Math.floor(t / 2.4), tau = t - slot * 2.4, act = ['clap', 'pump', 'clap', 'arms'][Math.floor(hsh(seed * 7 + slot) * 4)];
-  const now = act === 'clap' ? mixOld(G('clapA'), G('clapB'), 0.5 - 0.5 * Math.cos(tau * Math.PI * 2 * 2.2)) : act === 'pump' ? mixOld(G('pumpDown'), G('pump'), smooth(0.5 - 0.5 * Math.cos(tau * Math.PI * 2 * 1.4))) : mixOld(G('armsUp'), G('square'), 0.1 + 0.1 * Math.sin(tau * 5));
-  return tau < 0.35 ? mixOld(G('square'), now, smooth(tau / 0.35)) : now;
+  const pose = (a, u) => (a === 'clap' ? mixOld(G('clapA'), G('clapB'), 0.5 - 0.5 * Math.cos(u * Math.PI * 2 * 2.2)) : a === 'pump' ? mixOld(G('pumpDown'), G('pump'), smooth(0.5 - 0.5 * Math.cos(u * Math.PI * 2 * 1.4))) : mixOld(G('armsUp'), G('square'), 0.1 + 0.1 * Math.sin(u * 5)));
+  // (AN-43 each act eased in from where the last one left the body over half a second, not from a stood pose it was
+  // never in: the hands jumped to the side at every change)
+  const was = slot > 0 ? ['clap', 'pump', 'clap', 'arms'][Math.floor(hsh(seed * 7 + slot - 1) * 4)] : null, now = pose(act, tau);
+  return tau < 0.5 && was ? mixOld(pose(was, 2.4 + tau), now, smooth(tau / 0.5)) : now;
 }
 
 // ---- 13. DOWN AND UP (the catalog, item 13) ----
@@ -311,3 +314,5 @@ export function catchAt(fwd, h) {
   for (const s2 of ['L', 'R']) Q = armTo(Q, BODY, s2, [tgt[0] - 0.04 * M, tgt[1], tgt[2] + sg(s2) * 0.07 * M], hiBall ? [0, -1, sg(s2) * 0.3] : [0, -0.3, sg(s2)]);
   o = toOld(held(Q), BODY, B); CATCHES.set(key, o); if (CATCHES.size > 300) CATCHES.delete(CATCHES.keys().next().value); return o;
 }
+// (for the build menu's animation viewer: every pose written here, by name)
+export const GRID_POSE_NAMES = Object.keys(STAND);

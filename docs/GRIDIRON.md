@@ -566,7 +566,7 @@ picture's two extremes (dark and bright) in place of a broadcast's blue and yell
 | ID | Requirement | Check |
 | --- | --- | --- |
 | GR-18a | **No timeout to get out of a call**: a staff eats a bad call rather than spend a timeout it may need late; timeouts are only the clock's (late in a half: the defence behind stopping it, the offence saving time, after a big first down chasing, setting up the winning kick, icing the kicker). Measured before: about 10 a game, most of them in the first and third quarters. | Auto · Report |
-| GB-5c | **A kick, not one camera swung the length of the field**: the snap and the kick on the main camera; once the ball is up, a cut to behind the returner (low, on him and up the field the way he runs), the ball coming down into the picture from the top, the coverage coming at him, the catch and the return followed without a jump. Punts and kickoffs. | Lab |
+| GB-5c | **A kick as the networks shoot it** (15 December, the owner: the cut to behind the returner was a video game's camera, not a live game's): the main camera stays with it from the snap, panning with the ball up the field and opening out a little while it is high (the ball may leave the top of the picture a moment, as on air), so the ball, the returner under it and the coverage coming down are one picture; it comes back in for the return. The end zone's camera behind the returner is the replay's. Punts and kickoffs. | Lab |
 | GB-2a | **The huddle's bodies fit together**: each man in the ring hands on his knees, bent in at the hips, head up to the passer; the passer stood in the mouth of the horseshoe facing them, his back to the line. Every body is capsules at its own height and flesh (the trunk, the pads, the helmet, each bone), and the ring is the tightest where no two men press into each other past pads squashing (3.5 cm), none of anyone's limbs through his own body, every joint in its range. | Auto (`tests/animation.mjs` GB-2a) · Lab |
 | GS-7 | **What the plays do, per game** (`node tools/grid-plays.mjs [weeks] [camp games]`): a season played as the browser plays it — camp, the preseason, then weeks of random matchups with each side's week of practice against its opponent's film and its lessons (GK-37) before the game, every game logged as the tape — and per side per game: runs and passes that worked and that failed (a run of 1 yard or less, a pass under 3 yards: incomplete, sacked, picked, short), runs of 10+ and passes of 20+, first downs, third downs tried and converted, the spread of each (10th, median, 90th) beside the mean, and how varied the calls were (concepts, formations, personnel groups, the share of the most-called concept). | Report |
 
@@ -865,6 +865,123 @@ Yards before first contact 4.2, after 1.4. Pancakes 320 in 852 runs (1,108 in 1,
 meet the runs at the line now (the outside backers' first contact 0.5 to 0.9 yards, the middle one's 1.8). Pancakes 83 in
 885 runs (540 with "tired" taken as any legs spent); dives 187, 17 coming down on nothing. Missed tackles 0.2 a run.
 Points 53.6 a game for both sides: the passing game is the next look.
+
+## Stage 51 — The ball's side: open, the catch point, pursuit and run support (15 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-49a | **Where the ball is, for a defender**: the carrier; a throw in the air, where it comes down; else the passer. | — |
+| GM-49b | **No block in the back**: a blocker can start a block only from in the defender's way (on the ball's side of him and across his line to it, within the two bodies and the blocker's reach); run into from anywhere else, it is a collision (GM-34), not a block. A defender on a run block, a climb or a stalk whose blocker is no longer in his way to the ball (the ball gone the other way, the man behind him) is off it the way he wants to go: a blocker cannot hold him there. | Report |
+| GM-49c | **Everyone goes for the ball in the air**: every defender not in a block who sees it out (his reaction, or the break his eyes give him) goes for where it comes down: to the spot if he can get a hand there before it does (his ground from how he is moving, his reach and leap, in the time left after he sees it), else on to where the catch will be, to tackle him. Replaces the coverage-only break with its two spare yards. At the catch he is there or he is not (the flight was his time to get there): replaces GM-14's closing duel. **Open** (the passer's read of it, GM-31) is the same reckoning: nobody who could get a hand to the spot before the ball, with his reach and leap, once he sees it out. | Auto (GM-14), Report |
+| GM-49d | **Set under it, or arriving with it**: when each defender got within reach of where it comes down is kept. At the catch point a cover who wins the ball matchup having been set under it a reaction or more before it came has the ball in his hands (the pick); arriving with it, his win is a hand to it, and the receiver's stronger hands may still take it off him (GM-32), else it is knocked away. Replaces the second pick shoot on a win. | Report |
+| GM-49e | **A back in run support keeps his leverage**: a corner or safety coming to a runner (a run, or a catch) comes on the side he is on: outside him, he turns him in to the help; inside him, he comes inside out; never across his face. | Report |
+
+**As built (Stage 51, 24 real games)**: per team a game 41.5 dropbacks, 33.2 attempts, 8.2 sacks (19.8% of dropbacks,
+none of them scrambles), 271 pass yards, 1.8 TD passes, 2.0 interceptions (6.1% of attempts; 7.6% under pressure);
+completions 72.5% (75.3% clean, 59.7% under pressure); time to throw 1.9 s; air yards 6.4 an attempt, YAC 6.2 a catch
+(8.7 before). At the catch point the nearest defender is within a yard on 29% of throws (51% caught, 13% picked), past
+five yards on 17% (98% caught). Runs 3.8 yards a carry. Points 49.5 a game for both sides. (An earlier report of one
+interception in 24 games was a counting error in the report script: plays the defence intercepted were left out.)
+
+## Stage 52 — A back's hands, the contested ball, the passer on the move (15 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GS-14 (note) | **Every action its own PAST**: a player carries a set of power, agility, speed and technique for each kind of thing he does (carrying, chasing, tackling, blocking, passing, catching, defending, running, reading, kicking), and each matchup takes the set for what he is doing in it. A receiver throws with his passing numbers (low); a back catches with his catching numbers (below a receiver's), and covers with his defending ones. | — |
+| GM-50a | **A defender's catch is his catching**: when a defender has the ball to catch (a pick), his side of it is his catching, not his covering. | Report |
+| GM-50b | **The contested ball is the receiver's to lose**: when the cover and the receiver both go up for it, the cover's win is a hand to it, knocked away (a pass defensed), unless the receiver's hands still take it off him (GM-32); never a pick. A pick comes where the receiver does not contest it: the cover jumped the route (set under it a reaction or more before it came, and in front of the receiver on its way in), or a ball over or under thrown that comes to him (GM-27); then it is his catch, with his own hands. Replaces GM-49d's pick on any set cover's win. | Report |
+| GM-13k (revised) | **Where the pocket is felt**: a rusher is in the pocket when he is inside where a tackler going the way he is going commits to the passer: his arms with his momentum, or the two of them closing inside the passer's reaction (GM-45e). Before, only the arms (the same reach as the sack), so the passer almost never felt it before he was hit. | Report |
+| GM-13l | **The passer on the move is a runner**: out of the pocket, he takes the lane up the field with the fewest free men in it (as a carrier reads his lanes, GM-9b), or, none of those open, back and out the side of the pocket to find one; at his own pace, his eyes still down the field (his looks slower the faster he goes). | Report |
+
+**As built (Stage 52, 24 real games)**: per team a game 44.5 dropbacks, 33.9 attempts, 7.2 sacks (16.2% of dropbacks),
+3.4 scrambles (7.6%, but −2.6 yards each: mostly caught behind the line), 292 pass yards, 2.2 TD passes, 1.3
+interceptions (3.8% of attempts, from 6.1%); completions 73% (76.5% clean, 61% under pressure); pressure checks 303 in
+24 games (34 before), the passer tucking it most (58 won); at the catch point with a defender within a yard, 51% caught,
+25% knocked away, 6% picked. Runs 4.4 yards a carry. Points 52.2 a game for both sides.
+
+## Stage 53 — The deep middle stays deepest, zones on their own side, the passer's drop and set drawn (15 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-51a | **The deepest of the deep**: a deep zone defender (a half, a third, the middle) stays over the deepest man in his area by as far as that man runs while a ball thrown over him now is in the air and the defender sees it out (the man's speed going away, times his own reaction plus the throw's flight to that man), plus his reach: nothing goes over his head. Replaces a set cushion over the receiver plus 0.8 s of his speed. | Report |
+| GM-51b | **Each man covers his own side**: two defenders of the same position whose zones (or men) are across the field from where they lined up trade them (a call's left and right are the field's). Before, a corner lined up wide on one side could be given the deep third or the flat on the other, running across the field to it at the snap: the deep ball down his side went uncovered. | Report |
+| GM-13l (revised) | **A lane is a gap he fits through**: the passer on the move turns runner only with nobody in his way (a body of his own side or a block in it within the two of them's width, a free defender within three yards), and his lanes are scored against every body there, his own and the blocks included. | Report |
+| AN-QB1 | **The passer drawn as a passer**: set in the pocket, side on to the target with the feet staggered (the front foot at the target), the ball up by the ear in both hands, the elbows up, ready to throw; the drop a run back turned side on, the front (left, for a right-hander) shoulder at the line, the ball still up by the ear; the throw from there, with no drop of the ball to the chest first: the stride and the arm back, the release, the follow through with the back foot coming through light (not kicked up behind him). | Visual (tools/grid-seq.mjs) |
+
+**As built (Stage 53, 24 real games)**: per team a game 41.3 dropbacks, 32.8 attempts, 7.0 sacks (17.1%), 1.5 scrambles,
+209 pass yards, 1.1 TD passes, 1.2 interceptions (3.7%); completions 67.9% (71.8% clean, 55.4% under pressure); the go
+route 46% complete for 14.7 yards a target (61% and 20.4 before); 35.8 points a game for both sides. Tried and left out:
+a hitch up into the pocket as the first read comes, never drifting back (sacks went to 27% of dropbacks: the edge rush
+bends to the passer's depth and the line does not form a cup, so stepping up met it). Designed quarterback runs: none
+in the playbook (a run design's carrier is the back, a receiver or the fullback; no quarterback).
+
+## Stage 54 — The passer's whole game: drops to the first read, the boot and the sprint out, his own runs, the screen let go (15 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-33a (revised) | **The drop by its steps**: under centre a three-step drop sets him three to five yards back, a five-step five to seven, a seven-step seven to nine; from the gun one step to six, three to seven and a half, five to nine. | Report |
+| GM-33c | **The plant is the first read**: the drop's last step is the plant, and read one is made on the way back and ready by it (the steps are the first route's timing): his reads start from the moment he plants, not from a clock of their own. Not on a screen or a heave. | Report |
+| GK-39 | **The launch point moved**: a boot (the run faked one way, the passer out the other) or a sprint out (to the strong side) sets him out past the end, reading on the move as he goes: the pocket the offence designs to give him a free look away from the pressure it expects. New concept: the sprint out (corner, curl, flat). | Report |
+| GK-38 | **The passer's own runs**: the sneak (a yard or less, under centre, every staff has it, any passer: straight over the centre behind a wedge, each lineman driving the man nearest him and the spare ones doubling), the quarterback draw and the quarterback power (from the gun, only for a passer whose legs make him a runner or mobile; a passer's legs are a runner's, mobile or a pocket passer's, kept in the save). On his own run he runs for the yards he needs: no slide short of them. | Rule (book, legs) / Report |
+| GM-13l (revised) | **A lane is a race to the line**: on the move he turns runner only where there is a lane up to the line of scrimmage: no body of his own side in it, out of the reach of a man in a block (his arms are free), and no free man who can be at any yard of it by the time he is, each on his own sprinter's curve (GM-45a). Met past the line, he has his yards. | Report |
+| GK-45 | **The screen let go**: once the back is out at his spot, a rusher let through who is about to be on the passer (inside his reaction) gets the ball thrown over him at once; the screen's linemen stay within a yard of the line until the ball is out, then climb to block for the catch. | Report |
+
+**Already the NFL's rule**: a sack's yards count against the team's passing, not its rushing; a scramble (he has tucked
+it and gone) is a run.
+
+**As built (Stage 54, 24 real games)**: per team a game 44.5 dropbacks, 40.1 attempts, 4.3 sacks (9.7% of dropbacks,
+from 17.1%), 208 pass yards, 1.0 TD passes, 1.6 interceptions; completions 69.2% (70.7% clean, 54.2% under pressure);
+the screen 96% complete, 7.3 yards a target; scrambles 0.1 a game (a lane to the line is rare: most broken plays end
+in a throw). In a short check (6 games, the teams with running passers) the sprint out 42 calls at 4.8 yards a pass
+play, the boot 11 at about nothing, the draw and the power a handful. The sneak in a drill (60 snaps a front, third and
+one): 63% converted against the generic front, 98% against the bear, 52% against the 4-3 over; a lineman timing the
+count beats the wedge and stops it behind the line. **Open**: the staff hardly ever calls it in a game (once in 48
+team-games): its worth for a play nobody has run yet comes from the run family's record at the down, and the short
+inside runs' record there is poor; the boot still loses its yards (its two reads are the drag and the back's flat,
+short and behind the line).
+
+## Stage 55 — Who is after the passer when he gets out, his lanes, and one offence report (15 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-13m | **Coverage keeps its job until it sees him go**: when the passer is out of the pocket (or has tucked it), each man in coverage (man or zone; not the spy, not a rusher) gets one check against the situation, the passer as a prop: its number how far out of the man's look the passer is (a zone man faces the passer, a man-to-man one faces his receiver, back to the passer). Seen: he comes off his man or zone for the passer after his reaction. Nothing in it: he stays with his job until the passer is over the line, then comes after his reaction. Turned round: the same, a full recovery late. Only the rush (blocked or not), the spy and the men who have seen him are after him; the rest stay on their men and zones, so four rushing leaves seven on coverage and an all-out blitz leaves three. | Report |
+| GM-13l (revised) | **His lanes are a race to the line**: straight up from where he stands or on the angle to a gap either side; no body of his own side in it and out of the reach of a man in a block; no man after him (GM-13m) who can be at any yard of it, his own spot included, by the time he is. A rusher in a block, or one on the ground or turned round, counts from when he can be going again. The race is run as it will be: him with the ball (his carrying PAST's speed), them chasing (their chasing PAST's). | Report |
+| GM-13n | **A lane or a throw**: with a lane in front of him he throws only to a man open past the line; otherwise he takes the lane, flat out through it to the line and over it. | Report |
+| GM-13o | **The slide**: a passer on the run goes down when the man about to hit him will be on him within his reaction (was: within two). On his own designed run he runs for the yards he needs first (GK-38). | Report |
+| GO-1 | **One offence report, the same every time** (tools/grid-offense.mjs, real full games in parallel): 1 overview, 2 passing (clean, pressured, on the move, air-yard bands), 3 against each coverage and rush count, 4 the deep ball and the go route by coverage (open at the catch, over the top at the throw), 5 routes, 6 receivers and the catch point, 7 the pocket, 8 the passer on the move (out of the pocket, coverage's eyes, scrambles, his own runs), 9 concepts, 10 the run game, 11 short yardage. | Tool |
+
+**As built (Stage 55, 24 real games, tools/grid-offense.mjs)**: a team a game 22.7 points, 273 yards, 44.2 dropbacks,
+39.0 attempts at 70.4% and 6.2 yards, 1.65 TD passes, 1.25 interceptions, 4.5 sacks (10.3%); 0.65 scrambles at 1.5
+yards (from 0.1 at −1.8; 68% gain ground). The passer gets out of the pocket about 17 times a game (his two reads
+covered 13, escaped a rush 8): 72% of those are thrown, at under a yard a throw (a dump-off behind the line), 21%
+sacked. The go route: 60% caught, 12.4 yards a target, open at the catch 20% (the rest won in the contest), over the
+top only against cover 0. **Open**: scrambles stop short (a slide or a tackle a yard or two past the line, the
+coverage converging once he is over it); on the move the throw is the nearest man open, mostly the back behind the
+line; the boot still makes nothing.
+
+## Stage 56 — The pass set as a cup: the ends around, the middle held, the plant that stops (15 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-12h | **The edge**: a rusher lined up outside the tackle on his side is an edge rusher. He rushes round the outside of the man set against him (outside where that blocker lined up, by their two bodies) to the passer's depth, then in. | Report |
+| GM-12i | **A won pass set** (the matchup's four outcomes, no numbers changed): against an edge rusher the blocker runs him on round the arc, wide and on past the passer's depth; against an inside rusher he holds him and gives back no ground (the middle is not collapsed). A tackle on an edge rusher rides him as deep as the passer. | Report |
+| GM-12j | **An escape leaves the rusher in front of his blocker** (revised the same day): nobody wins it and nobody is parted; a bit of ground goes to the better man in the move (GM-12k). Once all of the rusher is beside the blocker's reach by those bits he is free, the blocker not turned round, only to take up his angle again. Only the rusher's counter (his win) gets him through the blocker. Replaces, in pass protection, the escape that parted every block (MX-23). | Report |
+| GM-12k | **An escape's bit of ground, by the stat**: the man better in the move's stat gets the other half of a won step only (GM-3a: his number in it against the other's, no guaranteed half). The rusher's bit goes to the side of his blocker, left or right the way he works (an edge rusher round the outside), never through him: the blocker keeps his ground and must take up the angle he gave. The blocker's bit is the pass set's aim (GM-12i): an edge run on round, an inside man held back off the pocket. | Report |
+| GM-13p | **The pocket**: set, the passer never gives ground back from his depth. Pressure round the edge (level with him, or no further up the field than the rusher's reach) moves him up into the cup away from it; pressure in front moves him along the pocket away from it. | Report |
+| GM-33d | **The plant stops him**: the drop's last step pulls him up at his depth (no faster than he can stop in what is left), and he is set only when planted, not while still going back. | Report (pocket by drop) |
+
+**As built (Stage 56, 24 real games)**: the drops land on their depths: gun 1-step −6.2 (aim −6.0), 3-step −7.7
+(−7.5), 5-step −9.2 (−9.0); under centre 3-step −5.2 (−5.0), 5-step −7.2 (−7.0), 7-step −9.1 (−9.0); the passer
+throws from where he set (before: a yard deeper on every drop, the plant overrun and a drift back). Sacks 1.7 a team a
+game (3.7% of dropbacks, from 10.3%), pressure on 7.9% of dropbacks; the sacks now come from the edges and the
+blitzes, the middle rarely. Scrambles 2.6 a game at 2.7 yards (78% gain ground). **Open**: pressure is now low; the
+ball is out in 1.85 s on average, before a rusher has rolled enough wins to get through, so how often the rush gets
+home is tied to the passer's reads and how long he holds it.
+
+**Stage 56b (the escape's bit, 24 real games)**: about 0.17 yards an escape on average (inside the blockers are the
+better man more often, off the edge the rushers). Sacks 1.4 a team a game (2.8% of dropbacks), pressure on 6.6%: not
+the opposite direction; the rush still rarely gets home before the ball is out (1.9 s on average, four or five rolls of
+the matchup).
 
 ## Interpretations to confirm
 

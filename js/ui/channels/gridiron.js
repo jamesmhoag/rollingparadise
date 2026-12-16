@@ -31,6 +31,7 @@ import { sides, card, callTimes, callLine, callStrip, deskNames, F, verbPose, wr
 import { runPoseM, cycleM } from '../runcycle.js';
 import { teamStudio, washOut, scoreBoxes, lerp, callText, studioMatch, deskOver, studioDesk, pose } from './teamgame.js';
 import { camera, onScreen, line3 } from '../pix3d.js';
+import { dust } from '../impact.js';
 import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf, figureCull } from '../fieldcam.js';
 import { steed, draw as drawSteed } from '../steed.js';
 import { clamp } from '../../util.js';
@@ -779,7 +780,7 @@ function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
   if (key === 'pile') return lieOld('chest'); // (13 of the catalog: on the man he brought down, on the chest)
   // GM-33 the passer in the pocket: the ball up in both hands at his chest, ready to throw, his feet shuffling under him
   // as he drops and slides (the legs of a walk at his pace, the body set)
-  if (key === 'pocket') { if (v < 0.15) return gridOld('qbSet'); /* (any step in the pocket is a step: never the set slid along) */ const g = runPoseM(Math.min(2.2, v * 0.9144), (dist * 0.9144) / cycleM(Math.max(0.05, Math.min(2.2, v * 0.9144))) + n * 0.37, { um: UM }); return gridOld('qbSet').map((p, i) => (i >= 7 ? [g[i][0] - g[2][0] + GP.passSet[2][0], g[i][1] - g[2][1] + GP.passSet[2][1]] : p)); }
+  if (key === 'pocket') { const up = gridOld('load'); if (v < 0.15) return up; /* (set: side on, the ball up by the ear in both hands, the elbows up, ready to throw) */ const ms = Math.min(o.qbBack ? 6 : 2.2, v * 0.9144), g = runPoseM(ms, (dist * 0.9144) / cycleM(Math.max(0.05, ms)) + n * 0.37, { um: UM }); return up.map((p, i) => (i >= 7 ? [g[i][0] - g[2][0] + up[2][0], g[i][1] - g[2][1] + up[2][1]] : p)); } // (any step in the pocket is a step: the legs stepping under the ball held up; the drop a run back, side on)
   if (key === 'tumble') return o.ball ? (o.reach ? lieOld('fly') : gridOld('tuckDown')) : lieOld('fly'); // (going over: with the ball tucked, curled on it; reaching, laid out with it) // (going over, laid out on his way to the grass)
   // (7 of the catalog: the line's fight, each man shoving through it with his whole body in his own rhythm, never held:
   // a pass rusher by his own move (the bull rush, the dip and rip, the swim, the hand fight), the blocker set in his
@@ -797,7 +798,7 @@ function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
   if (key === 'set' && o.live && o.idx != null) return o.idx === 0 ? gridOld('qbSet') : o.role === 'line' && o.off && o.pass ? gridOld('olSet') : gridOld(o.idx >= 18 ? 'stDB' : 'st2LB');
   if (key === 'set') return o.pre && o.idx != null ? stanceOf(o, false) : o.pre && o.role !== 'qb' ? GP.stance2 : o.tired && hash(n * 31 + 7) < o.tired * 0.6 ? gridOld('hips') : verbPose('stand', sec, n);
   if (key === 'throw' && o.hurried && !o.fading) { const t2 = poseOf('throw', sec, n, v, dist, { ...o, fading: true }), u = o.u ?? 0.5; return mix(t2, gridOld('fade'), 0.55 * clamp((u - 0.3) / 0.25, 0, 1)); } // (a man on him: let go falling away, the weight back)
-  if (key === 'throw') { const u = o.u ?? 0.5, cock = mix(gridOld('qbSet'), gridOld('cock'), 0.45 + 0.55 * (o.far ?? 0.6)); return u < 0.45 ? (u < 0.22 ? mix(gridOld('qbSet'), gridOld('load'), u / 0.22) : mix(gridOld('load'), cock, Math.min(1, (u - 0.22) / 0.2))) : u < 0.7 ? mix(cock, gridOld('release'), (u - 0.45) / 0.25) : mix(gridOld('release'), gridOld('follow'), Math.min(1, (u - 0.7) / 0.2)); }
+  if (key === 'throw') { const u = o.u ?? 0.5, cock = mix(gridOld('qbSet'), gridOld('cock'), 0.45 + 0.55 * (o.far ?? 0.6)); return u < 0.45 ? mix(gridOld('load'), cock, Math.min(1, u / 0.4)) /* (from the pocket's ball up by the ear: the stride and the arm back, no drop to the chest first) */ : u < 0.7 ? mix(cock, gridOld('release'), (u - 0.45) / 0.25) : mix(gridOld('release'), gridOld('follow'), Math.min(1, (u - 0.7) / 0.2)); }
   // a place kick by its time from contact (o.u): the last strides in, the plant and the leg drawn back, the knee
   // driving through, the foot into the ball at 0, the follow-through high, and down out of it
   if (key === 'kick') { if (o.punt) return gridOld('punt'); const k = o.u ?? 0;
@@ -851,7 +852,7 @@ export const STOP_BANK = { timeout: ['coach', 'huddle', 'crowd', 'other', 'their
 // (it follows the ball all the way to the pylon and into the end zone's back corners, and opens out a little there so the
 // sideline and the end line both stay in it)
 // (re: the same camera aimed dz yards further across, for the composition round the graphics, A-13)
-const mainCam = (bx, bz = 0, dz = 0) => { const x = clamp(bx, -57, 57), deep = clamp((Math.abs(x) - 40) / 17, 0, 1), lz = clamp(clamp(bz * 1.35, -32, 34) - 4 + dz, -40, 27), wide = Math.max(0, lz - 18) * 0.014; /* (GB-1b never looking straight down: toward the near sideline it tilts down only so far and opens out instead) */ const c = camera([x * 0.94, 12.5 + deep * 2.5, MID + 15 + deep * 3], [x, 0, lz], 0.6 + deep * 0.08 + wide); c.re = (d) => mainCam(bx, bz, dz + d); c.along = (d) => mainCam(bx + d, bz, dz); return c; };
+const mainCam = (bx, bz = 0, dz = 0, up = 0) => { const hi = clamp((up - 3) / 22, 0, 1); /* (a kick high in the air: the lens opens out a little, eased by the ball's own height: the ball may leave the top of the picture a moment, as on air) */ const x = clamp(bx, -57, 57), deep = clamp((Math.abs(x) - 40) / 17, 0, 1), lz = clamp(clamp(bz * 1.35, -32, 34) - 4 + dz, -40, 27), wide = Math.max(0, lz - 18) * 0.014; /* (GB-1b never looking straight down: toward the near sideline it tilts down only so far and opens out instead) */ const c = camera([x * 0.94, 12.5 + deep * 2.5, MID + 15 + deep * 3], [x, 0, lz], 0.6 + deep * 0.08 + wide + hi * 0.12); c.re = (d) => mainCam(bx, bz, dz + d, up); c.along = (d) => mainCam(bx + d, bz, dz, up); return c; };
 // A-13 the main camera frames the play clear of the graphics: everyone on the field (not the benches, nor the band) with
 // their head under the live tag and their feet over the bug and the feed. Anyone under the top and it aims further
 // across, so the picture comes down; anyone under the strip and it aims nearer; as little as it takes (found by halves),
@@ -885,10 +886,6 @@ function composed(c, A, ball = null) {
 // the picture however far down the field it is, ED-6 targets in frame)
 const endCam = (sgn, b, dd = 0) => { const h = Math.max(0, (b[2] ?? 0) - 2), at = [sgn * (WALL_X - 1.2), 16, clamp(b[1] * 0.8, -(MID - 2), MID - 2)], near = h > 1 ? 0 : clamp((sgn * b[0] - (ENDL - 14)) / 10, 0, 1), look = [clamp(b[0], -ENDL - 4, ENDL - 2) - sgn * 3 * (1 - near) + sgn * dd, 1 + h * 0.8, b[1] * 0.9], d = Math.hypot(at[0] - look[0], at[1] - look[1]);
   const c = camera(at, look, clamp(0.74 * 24 / Math.max(24, d) + h * 0.025 + near * 0.35, 0.2, 0.95)); c.re = (x) => endCam(sgn, b, dd + x); return c; }; // (re: aimed further up the field or back, for the composition round the graphics, A-13) // (the play come right up under it, into the end zone: on the ball, and wider) // (a ball up in the air: the lens up after it and wider, the ball kept in the picture)
-// GB-5c the returner's camera: behind him and a little up, on him and up the field the way he will run, the ball
-// coming down into the picture from the top; it follows him (and the ball, once it is his) without a jump. sgn: the way
-// his side attacks
-const retCam = (sgn, p) => { const x = clamp(p[0], -ENDL - 6, ENDL + 6), z = clamp(p[1], -MID + 1, MID - 1); return camera([x - sgn * 13, 5.5, z * 0.85], [x + sgn * 9, 2.2, z * 0.95], 0.62); };
 // GB-4b the slow motion's camera: on the sideline at the field's level (a hand-held at the line, as the networks have
 // it), a long lens on where the ball is, a little behind it so the play comes toward it
 const lowCam = (sgn, b) => { const hb = b[2] ?? 0.9, back = Math.max(0, hb - 3) * 1.6, x = clamp(b[0], -ENDL + 4, ENDL - 4), at = [x - sgn * (7 + back), 1.5 + back * 0.15, MID + 3 + back], look = [clamp(b[0], -ENDL - 1, ENDL + 1) + sgn * 1.5 * (1 - Math.min(1, back / 4)), clamp(hb * 0.7, 0.9, 8), clamp(b[1], -MID + 2, MID - 2)], d = Math.hypot(at[0] - look[0], at[2] - look[2]);
@@ -896,6 +893,10 @@ const lowCam = (sgn, b) => { const hb = b[2] ?? 0.9, back = Math.max(0, hb - 3) 
 // GB-4b at his feet: at the grass beside the catch, from the field side looking out at the line he is by (the sideline,
 // or the end line), close and tight on his feet
 const feetCam = (b) => { const side = b[1] > 0 ? 1 : -1, x = clamp(b[0], -ENDL - 9, ENDL + 9), z = b[1]; return camera([x - 3.2, 0.55, z - side * 3.4], [x, 0.4, z], 0.42); };
+// HL-14 the chase camera: behind the play and over it (as a cable camera flies), a lens on the ball and the men round
+// it, following where the ball has been (eased: a pass does not whip it); a ball up in the air: back and wider
+const chaseCam = (sgn, b) => { const h = Math.max(0, (b[2] ?? 1) - 2), x = clamp(b[0], -ENDL - 6, ENDL + 6), z = clamp(b[1], -MID + 2, MID - 2), back = 11 + h * 0.8;
+  return camera([x - sgn * back, 6 + h * 0.4, z * 0.7 + 4], [x + sgn * 4, 1 + h * 0.5, z], clamp(0.6 + h * 0.03, 0.5, 0.9)); };
 // behind the kicker, low, the posts beyond
 const kickCam = (sgn, b) => camera([b[0] - sgn * 13, 4.2, b[1] + 1.5], [b[0] + sgn * 22, 3.2, 0], 0.68);
 const close = (at, look, fov = 0.8) => camera(at, look, fov);
@@ -962,6 +963,8 @@ function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null, net = 
     if (DEBUG.keys) { const k = `${a.team >= 0 ? 'player' : 'other'}:${a.key}${a.key === 'run' ? (a.v > 6 ? ':fast' : a.v > 3 ? ':run' : ':walk') : ''}${a.po?.ball ? ':ball' : ''}`; DEBUG.keys[k] = (DEBUG.keys[k] || 0) + tall; } // (the tools' tally: weighted by how big he is on the picture)
     const heft = a.heft ?? (a.team >= 0 && a.i >= 0 ? heftOf(man(sd, a.team, a.i, a.raw)) : 0.45); // (his flesh and his weight by his build: weight.js)
     put(a, s[2], (hidden) => stood(scr, c, a.at[0], a.at[1], hd, UNIT * (a.size || 1), ps, a.look || g.look, { hidden, heft, wt: a.wt ? { ...a.wt, m: heft } : { m: heft, run: a.key === 'run', breath: sec + A.indexOf(a) * 1.37, hard: a.po?.tired ?? 0 }, animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, print: a.look ? null : g.print, prop: a.carry && ball && ball[2] < 1.6 ? heldBall(a) : undefined, join: UNIT_DRAW.join, hold: UNIT_DRAW.hold, pb: UNIT_DRAW.pb, build: BUILD, rig: true, up: a.up || 0, headGear: a.bare ? null : g.gear, lookAt: eyes }), figureCull(c, a.at[0], a.at[1], UNIT * (a.size || 1), ps, a.up || 0, BUILD)); /* (bare: the helmet off, under his arm: the anthem) */ /* (figureCull: where he can reach on the picture and where he is solid, for the cast's flush) */
+    // (AN-45 a man hitting the grass: the turf thrown up round him, as hard as he came down, gone in under a second)
+    if (a.wt?.land && a.wt.land.t < 0.75 && tall > 8) { const L = a.wt.land, px = tall / 20; list.add(s[2] - 0.003, () => dust(scr, s[0], s[1], L.t, L.v, px, 'grass', (a.i ?? 0) + (a.team ?? 0) * 11)); }
     // (GA-5 loose kit, close up: the quarterback's and the linemen's towels tucked in at the waist, trailing as they
     // move and swinging on the stride)
     if (a.team >= 0 && tall > 16 && (a.i === 0 || (a.i >= 6 && a.i <= 10)) && !['down', 'downBack', 'pile', 'tumble', 'dive', 'sprawl'].includes(a.key)) {
@@ -1230,7 +1233,7 @@ function feed(scr, said, bw) {
 // The channel for one game: draw(scr, sec) paints the broadcast at `sec` seconds in. who: { teams, records, forms }.
 export const _paint = (sd) => fieldTone(sd); // (for the checks: the field's paint, by where on it)
 export const _between = (plan, tb) => betweenAt(plan, tb), _playAt = (e, tt) => playAt(e, tt, e.q);
-export function gridironChannel(bc, who, { replay = false } = {}) {
+export function gridironChannel(bc, who, { replay = false, cams = replay, angle = 0 } = {}) { // (cams: the replay's cameras on every play, for the highlights and the classics (HL-14); angle 1: the other one)
   const sd = people(who), m = bc.match, cast = bc.cast || { ref: 'owl', desk: ['hog', 'fox'], fan: 'emu', racer: 'fox' }, calls = resultTimes(bc), B = bc.beats;
   const E = m.ev || [], house = houseOf(m?.seed ?? 1, bc.finale ? 1 : 0);
   if (m?.teams?.length === 2) queuePractice(idleTask, [m.teams]); // (GL-4 the league's practice in the TV's spare time: camp and the preseason where not done, the week's against each other)
@@ -1289,7 +1292,11 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
       } else if (A[n].key === 'run') A[n].key = 'set'; });
     s.list.forEach((a, n) => { if (a.lie && n < A.length) A[n].head = a.lie; }); // (down: lying the way the tackle put him)
     // GM-33 the passer in the pocket faces down the field whichever way his feet are going (the drop, a slide, a step up)
-    s.list.forEach((a, n) => { if (a.key === 'pocket' && n < A.length) A[n].head = [a.at[0] + sgn * 10, a.at[1]]; });
+    // (the drop: a right-handed passer opens to his right and gets back, side on, the front (left) shoulder at the line,
+    // the ball up by his ear, his eyes down the field over that shoulder: going back quickly, turned to run back at a
+    // slant; set, or stepping up, side on to the target, never square to it with his feet at the line)
+    s.list.forEach((a, n) => { if (a.key !== 'pocket' || n >= A.length) return; const p2 = s2.list[n].at, back = -(p2[0] - a.at[0]) * sgn / 0.15;
+      A[n].head = back > 1.5 ? [a.at[0] - sgn * 7, a.at[1] + sgn * 7] : [a.at[0] + sgn * 2, a.at[1] + sgn * 10]; A[n].qbBack = back > 1.5; });
     // (GM-12c a back or an end kept in to block on a pass, stood by the passer: facing up the field for a rusher, never
     // turned round to the ball in the passer's hands)
     if (e.act === 'snap' && !!e.states?.[0]?.includes('t') && tt > 0.3) s.list.forEach((a, n) => { if (n < A.length && a.team === e.off && a.i !== 0 && (a.key === 'set' || a.key === 'push') && !A[n].v) { const qb = s.list.find((x) => x.team === e.off && x.i === 0); if (qb && Math.hypot(qb.at[0] - a.at[0], qb.at[1] - a.at[1]) < 5) A[n].head = [a.at[0] + sgn * 10, a.at[1]]; } });
@@ -1318,7 +1325,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
         if (m.kind === 'hurried' && m.of === n && a.team === e.off) po.hurried = true;
         if (m.kind === 'adjust' && m.of === n && a.team === e.off && tt > m.tt - 0.45 && tt < m.tt + 0.3) po.adj = { m: m.m, u: (tt - m.tt + 0.45) / 0.75 }; }
       if (a.key === 'up' && e.td && a.i === runner && off) po.way = Math.floor(hash(Math.round(e.t * 10) + e.q * 97) * 4);
-      if (A[n].pedal) po.pedal = true;
+      if (A[n].pedal) po.pedal = true; if (A[n].qbBack) po.qbBack = true;
       if (a.tkl) po.tkl = a.tkl;
       if (a.ek) po.ek = a.ek; if (a.gu != null) po.gu = a.gu; // (AN-12 how far through getting up, or helping him up)
       // (the spin: his heading turned all the way round through it, back to where he was going; the hurdle and the
@@ -1335,7 +1342,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
       s.list.forEach((a, n) => { if (n >= A.length) return; const A2 = A[n], p0 = s1.list[n]?.at || a.at, p2 = s2b.list[n]?.at || a.at, po = A2.po || {};
         const v0 = [(a.at[0] - p0[0]) / DT, (a.at[1] - p0[1]) / DT], v1 = [(p2[0] - a.at[0]) / DT, (p2[1] - a.at[1]) / DT], ac = [(v1[0] - v0[0]) / DT, (v1[1] - v0[1]) / DT];
         const hh = A2.head ? [A2.head[0] - a.at[0], A2.head[1] - a.at[1]] : s.ball ? [s.ball[0] - a.at[0], s.ball[1] - a.at[1]] : [1, 0], hl = Math.hypot(hh[0], hh[1]) || 1, f = [hh[0] / hl, hh[1] / hl], rt = [-f[1], f[0]];
-        const vs = Math.hypot(v1[0], v1[1]), wt = { m: A2.heft ?? 0.5, run: A2.key === 'run', acc: [clamp(ac[0] * f[0] + ac[1] * f[1], -12, 12), clamp(ac[0] * rt[0] + ac[1] * rt[1], -12, 12)] };
+        const vs = Math.hypot(v1[0], v1[1]), wt = { m: A2.heft ?? 0.5, run: A2.key === 'run', v: A2.key === 'run' ? vs * 0.9144 : 0, dist: A2.dist ?? 0, acc: [clamp(ac[0] * f[0] + ac[1] * f[1], -12, 12), clamp(ac[0] * rt[0] + ac[1] * rt[1], -12, 12)] };
         if (po.live && !LYING.has(A2.key)) wt.ath = A2.key === 'set' ? 0.35 : A2.key === 'low' ? 0 : A2.key === 'run' ? clamp(1 - vs / 3.5, 0, 1) * 0.8 : A2.key === 'pocket' || A2.key === 'catch' ? 0.45 : 0;
         if (A2.key === 'push') { const pr = a.pair >= 0 ? s.list[a.pair]?.at : null; wt.push = { f: clamp((v1[0] * f[0] + v1[1] * f[1]) / 1.2, -1, 1), ph: tt, n: n * 7 + (A2.team ?? 0) * 3, d: pr ? Math.hypot(pr[0] - a.at[0], pr[1] - a.at[1]) : 1 }; }
         if (LYING.has(A2.key)) { let t0 = null; for (let d = 0.1; d <= 0.9; d += 0.1) if (!LYING.has(at(tt - d).list[n]?.key)) { t0 = d - 0.05; break; }
@@ -1517,14 +1524,18 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
         paint(scr, cam, sd, b, sec, A, ball); return;
       }
       const camFor = (s) => { if (b.cam === 'feet') return feetCam(s.ball); if (b.cam === 'low' && b.rp) return lowCam(GI.dirOf(s.team, e.q), s.ball); // (GB-4b the moment slowed, from the field's level)
-        // (GB-5c a kick live: the main camera for the snap and the kick, then cut, once the ball is up, to the end zone's
-        // behind the returner for it coming down, the catch and the return: never one camera swung the length of the field)
-        const kickCut = !b.rp && !b.line && !b.settle && b.kind === e.act && (e.act === 'punt' || e.act === 'kick') && tt > (e.act === 'punt' ? (e.call === 'speedpunt' ? 1.85 : 2.05) : 1.1) + 0.55;
-        if (kickCut) { const rk = e.act === 'punt' ? 1 - e.off : e.rec, rt = s.list.find((a) => a.team === rk && a.i === (e.who ?? WR3)), p = rt?.at || s.ball; return retCam(GI.dirOf(rk, e.q), p); }
+        // (HL-14 a highlight's or a classic's play from the replay's cameras, the athletes close: chasing the ball from
+        // behind and over the play (angle 0) or at the field's level on the sideline (angle 1); a kick from behind the kicker)
+        if (cams && !b.chor && b.kind !== 'celebrate') { if (e.act === 'fg') return kickCam(GI.dirOf(e.off, e.q), at(e.off, e.q, e.yl - 7, MID)); const sg = GI.dirOf(s.team, e.q), seen = tt > 0 ? [0, 0.12, 0.24, 0.36, 0.48].map((d) => (d ? playAt(e, Math.max(0, tt - d), e.q).ball : s.ball)) : [s.ball], av = [0, 1, 2].map((i) => seen.reduce((q, p) => q + (p[i] ?? 1), 0) / seen.length); if (e.act === 'punt' || e.act === 'kick') { const upT = (e.act === 'punt' ? (e.call === 'speedpunt' ? 1.85 : 2.05) : 1.1) + 0.55; if (tt > upT) { const rk = e.act === 'punt' ? 1 - e.off : e.rec, rt = s.list.find((a) => a.team === rk && a.i === (e.who ?? WR3)); if (tt > upT + 1.2 && av[2] < 2.2) return angle ? lowCam(GI.dirOf(rk, e.q), av) : chaseCam(GI.dirOf(rk, e.q), av); return endCam(-GI.dirOf(rk, e.q), rt?.at ? [rt.at[0], rt.at[1], s.ball[2]] : s.ball); } /* (coming down: the end zone's camera behind the returner, high, as the replays have it) */ if (angle) return kickCam(GI.dirOf(e.off, e.q), s.ball); } /* (a kick: up the field behind the kicker, then once it is up the end zone's camera behind the returner) */ return angle ? lowCam(sg, av) : chaseCam(sg, av); } // (aimed at where the ball has been over the last half second: a pass carries the camera, never whips it)
+        // (GB-5c a kick live, as the networks shoot one (15 December, the owner: the cut to behind the returner was a video
+        // game's camera, not a live game's): the main camera stays with it, panning with the ball up the field and
+        // opening out while it is high, so the ball, the returner under it and the coverage coming down are in one picture,
+        // and it comes back in for the return; the end zone's camera is for the replay)
+        const kickUp = !b.rp && !b.line && !b.settle && b.kind === e.act && (e.act === 'punt' || e.act === 'kick') && tt > 0 ? [0, 0.15, 0.3, 0.45, 0.6].reduce((h, d) => h + (playAt(e, Math.max(0, tt - d), e.q).ball[2] ?? 0), 0) / 5 : 0;
         if ((b.rp || b.cam === 'endzone') && e.act !== 'fg') { const sgn = GI.dirOf(s.team, e.q) * (e.act === 'kick' || e.act === 'punt' ? 1 : 1); return endCam(sgn, s.ball); }
         if (e.act === 'fg' && e.kind === 'pat' && !b.line) { const sg = GI.dirOf(e.off, e.q), hold = at(e.off, e.q, e.yl - 7, MID); return camera([sg * (ENDL + 16), 9, 0], [hold[0], 1.4, hold[1]], 0.5); } // (the extra point: from the stands behind the net, looking back down at the kicker, the posts and the net in front)
         if (e.act === 'fg' || b.cam === 'kick') return kickCam(GI.dirOf(e.off, e.q), at(e.off, e.q, e.yl - 7, MID));
-        const fo = focus(sec) || s.ball; return mainCam(fo[0], fo[1]); };
+        const fo = focus(sec) || s.ball; return mainCam(fo[0], fo[1], 0, kickUp); };
       if (b.line && b.snapAt != null && e.act === 'snap' && !b.rp) { field(scr, b, k, sec, e, Math.min(0, (sec - b.snapAt) / (b.sc || 1)), camFor, (x) => (x < 0 ? preAt(e, -x, e.q) : playAt(e, x, e.q))); return; } // (GK-10 the time at the line: tt counts up to the snap)
       field(scr, b, k, sec, e, tt, camFor);
       return;

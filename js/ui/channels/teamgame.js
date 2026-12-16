@@ -8,6 +8,7 @@ import { centred, studioShow, anchors, bottomLine, bigScreen, studioWall } from 
 import { rundown, asClips, callStrip } from './globall.js';
 import { RNG } from '../../util.js';
 import { costly } from './soon.js';
+import { todayRecs } from '../../today.js';
 import { t } from '../../text.js';
 
 export const lerp = (a, b, u) => a + (b - a) * u, mid = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];
@@ -50,9 +51,12 @@ export function washOut(scr) {
 export function teamStudio(seed, n, match, desk, o = {}) {
   const rng = new RNG(seed >>> 0), cast = { ump: rng.pick(ANIMALS), desk: [rng.pick(ANIMALS), rng.pick(ANIMALS)] };
   const pair = () => { const a = rng.int(n); return [a, (a + 1 + rng.int(n - 1)) % n]; }, home = pair();
+  // (the clips: today's games of the league, as they were played (today.js), never a match made up for the show; when
+  // the day has none, the library's (rundown) carries the show)
+  const real = rng.shuffle(todayRecs(match.sport)); let at = 0;
   const clips = (k) => {
     const out = [];
-    for (let tries = 0; out.length < k && tries < 8; tries++) { const teams = pair(), g = match(rng.int(2 ** 31), teams); out.push(...asClips(rng.shuffle(g.clips).slice(0, o.each ?? 2), g.bc, g.channel)); }
+    while (out.length < k && at < real.length) { const g = match(real[at++]); out.push(...asClips(rng.shuffle(g.clips).slice(0, o.each ?? 2), g.bc, g.channel)); }
     return out;
   };
   const mark = o.markAt === 'top' ? (scr) => { const h = t('tv.highlights').toUpperCase(); scr.rect(0, 0, SAFE_X + textWidth(h) + 3, SAFE_Y + 7, K); scr.text(h, SAFE_X, SAFE_Y, W); } // (o.markAt: where the show's mark goes, clear of the sport's own bug: 'top' left, else bottom right)
@@ -72,9 +76,9 @@ export function callText(call, sd) {
   const tm = sd.c[call.team ?? 0], t2 = sd.c[call.other ?? call.team ?? 0], nm = (id, x = tm) => (id != null && id >= 0 ? x.squad[id]?.name ?? '' : ''), salt = `${call.key}${call.n ?? ''}${call.who ?? ''}${call.at ?? ''}`, said = spoken(tm, salt);
   return t(call.key, { name: nm(call.who), name2: nm(call.who2, t2), team: said, code: said, code2: spoken(t2, `${salt}2`), n: call.n ?? 0, r1: call.r1 != null ? ord(call.r1) : '', r2: call.r2 != null ? ord(call.r2) : '', stat: call.stat ? t(call.stat) : '', ...(call.vars || {}) });
 }
-// a studio show's match from around the league: a game between two (SP: the sport's rules, broadcast and highlights),
-// its clips and the channel to play them, marked Replay
-export const studioMatch = (SP, channel, sport) => Object.assign((seed, teams) => { const field = teams.map((team) => ({ p: 0.5, team })), bc = costly(`studio:${channel.name}:${seed}:${teams}`, () => SP.broadcast(SP.script(seed, field)), ['show', sport, seed, field]); return { bc, clips: SP.highlights(bc), channel: (cut) => channel(cut, { teams }, { replay: true }) }; }, { sport: sport || channel.name.replace(/Channel$/, '') });
+// a studio show's match from around the league: one of today's games, as it was played (rec: today.js; SP: the sport's
+// rules, broadcast and highlights), its clips and the channel to play them, marked Replay
+export const studioMatch = (SP, channel, sport) => Object.assign((rec) => { const teams = rec.who?.teams || [0, 1], bc = rec.cut || costly(`studio:${rec.key}`, () => SP.broadcast(rec.match)); return { bc, clips: rec.hl || SP.highlights(bc), channel: (cut) => channel(cut, { teams }, { replay: true }) }; }, { sport: sport || channel.name.replace(/Channel$/, '') });
 // the announcers over the washed-out picture, a clip on the big screen behind them if there is one, and the desk's line
 // The studio desk at half time and full time (A-3): the station's studio, not the field; the two announcers, the big
 // screen behind them (words: up to two lines on it, or shot: a picture on it), the desk's own line along the bottom

@@ -345,6 +345,10 @@ export function move(B, name, o = {}) {
   else pose = STILL[name] || READY;
   // (arms: another move's arms over this one's legs: the referee signalling, or carrying the ball, on the run)
   if (o.arms && STILL[o.arms]) { const a = STILL[o.arms]; pose = { ...pose, hL: a.hL, hR: a.hR, eL: a.eL, eR: a.eR }; if (o.arms === 'chin' || o.arms === 'catch') ball = { on: 'both' }; }
+  // AN-42 never still: under every move a moving hold (the free hands a quarter beat apart, so one is always moving, and a
+  // nod of the head), by the game's clock: a stood dribble or a held pose was the same frame over and over
+  if (o.sec != null && pose) { const k = 2 * Math.PI * 0.45 * sec + n, wob = (h, a) => (h ? [h[0] + 0.012 * Math.sin(a), h[1] + 0.01 * Math.cos(a), h[2]] : h); // (each hand round a small circle: never at rest
+    pose = { ...pose, nod: (pose.nod ?? 0) + 0.03 * Math.sin(k * 0.7 + 1.1), hL: ball?.on === 'both' ? pose.hL : wob(pose.hL, k), hR: ball ? pose.hR : wob(pose.hR, k + 1.6), lean: (pose.lean ?? 0) + 0.012 * Math.sin(k * 0.6) }; }
   return { pose: B.left ? flip(pose) : pose, ball, up };
 }
 

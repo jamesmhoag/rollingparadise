@@ -1881,3 +1881,77 @@ Checked with `tools/anim-states.mjs` (AN-0): no figure at the plate holds one or
   out, the out a fist up, a foul both arms up, ball four an arm to first, a kicker called up with an arm out.
 - **Open**: the kicker is next (his own routine between rolls, out of the box and back, no stance swapped in at a cut);
   then the rest of the broadcast's figures, sport by sport, through the same check.
+
+## The animation viewer (Build → Animations, 15 December 2026)
+
+Every animation the game draws people and beasts with is in one list in the build menu (`js/ui/animlib.js`, shown by
+`js/ui/animviewer.js`; loaded the first time the tool is opened). About 800 entries, each calling the sports' own code,
+so what plays is what goes on air:
+
+- **Close-ups (Globall, Kickball)**: the eight-drawing strides, the rig's runs by speed (walk, jog, run, sprint, arms back),
+  starts and stops, the two-pose swings, the dive out of a sprint on the state animator, every key pose of `F`.
+- **Kickball**: the roll (three deliveries, three paces), the kick (four kinds, either foot), the throw (flip to heave,
+  either hand), catches on the run, the trot's celebrations, the ready and split step, standing about, the ways up, and
+  every pose written on the rig.
+- **Grid Iron**: standing about by who he is, the sideline, the matchups' moves, runs with the ball, catches, tackles,
+  helped up and the line (two men drawn as one unit), and every pose on the rig.
+- **Prize Packing**: every pair pose (two packers drawn in one depth pass, the grips on the other), each hold's whole move
+  (grip, air, top, hold, end through the bout's in-betweens), every idle, every figure.
+- **DribbleHoops**: the clips (shots, dunks, layups, passes, rebound, juke), the runs and dribbles, the stills.
+- **Beast Racing**: every beast through each gait, the gate break and the winner's circle.
+- **Kickball high camera**: the small figures' doings and runs.
+
+Each can be played, paused, stepped a frame at a time (24 a second, the picture's), scrubbed and looped, at the game's
+speed (its base state) or slowed; it shows the frame number and count, the drawing or key shown, and how the game times
+it (frames a pass, drawings a second). A figure can be shown on any sport's body, or all five side by side, as any
+animal, from the side, three-quarter, front or back, larger, with the camera on the body or fixed over ground marks.
+
+**Transitions**: any animation can be run into any other of its family (the same number of bodies) and back, a set
+number of passes each, by the game's own blending: the close-ups' state animator (`animstate.js`, with its wind-ups and
+settle), Packing's in-betweens (`bridgedPair`), the hooper's eased keys, the high camera's eight-frame blend; the steeds
+change gait at a frame. The blend time defaults to the game's (AN-2, by how far the body goes) and can be changed. The
+starts, stops, get-ups and holds' chains are transitions the game plays as animations of their own, and are in the list
+as such. Checked by `tests/animlib.mjs` (every entry draws; every entry runs into another and back).
+
+## The principles, frame by frame (15 December 2026)
+
+The owner's notes, reviewing in the viewer: an idle has as many frames of its own as it has frames, none a copy of the
+last; every animation plays at one frame rate; no transition rushes a limb or a joint faster than it can go, or jitters
+it; the twelve principles of animation (Thomas and Johnston, *The Illusion of Life*) are the measure for every frame,
+squash and stretch, follow-through, exaggeration and anticipation above all.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| AN-40 | **One frame rate.** Every animation is posed afresh at the picture's 24 frames a second. Nothing steps through drawings at a rate of its own: the highlights' runners and referee (eight drawings at 15 and 13 a second), the stand's two-drawing flip (2 a second), the keeper's sat slap and the scorer's roar (4), Kickball's flip books (8, 7, 4.5) and its coaches' arms (4) are now mixed one drawing into the next every frame, or swung (`swing()`). Left as they were: the far cameras' sprite sheets (a few pixels each) and the faces' mood drawings. | Auto (`tests/animqa.mjs`) |
+| AN-41 | **Nothing snapped or flicked.** No pose rounded to the whole pixel or unit before it is drawn (Packing's idles and pairs were snapped, so a slow idle held for frames then jumped a pixel; the keeper's bob moved by whole units); no swing held at its ends (the last 15% of each beat was a held frame); the held one's thrashing at a pin on smooth curves, not a pixel flicked back and forth; a grip's hand put on the other's near joints weighed by nearness, not flicked between the nearest two. | Auto · Lab |
+| AN-42 | **A moving hold under every pose.** Nobody is ever still: weight.js's breath and drift (§9) under every close-up figure (the body above the hips: a planted foot stays planted), now with the head looking about and the two elbows a quarter beat apart (so one is always moving); a breath and a hand's drift under every Packing idle and every high-camera doing; the hooper's free hands on a small circle. Every idle and loop has every frame its own. | Auto (`tests/animqa.mjs`: 183 loops, every frame its own) |
+| AN-43 | **No transition rushes a limb.** A blend takes no less than a body needs to get there (`animcheck.js minBlend`: every joint within its speed, every knee and elbow within its folding rate, a foot that steps at least eight frames in the air), in the close-ups' state animator, the high camera's blends and the speed-limited swings; the viewer's transitions are measured on the joints as drawn and lengthened until nothing in them goes faster than a body can. On the rig, a foot stepped through a blend is lifted and set down on a smooth arc (it sprang up and slammed down), the step spread over the blend's last 55%; Packing's idles and grips eased through a blend with the bodies, not switched with the figure. | Auto (`tests/animqa.mjs`) · Lab |
+| AN-44 | **The twelve principles, judged.** Every frame of every animation and transition is judged (`js/ui/animqa.js`) where a machine can judge it: squash and stretch (the trunk's give), anticipation (a move the other way before a burst), follow-through and overlap (the hands and head going on after the hips stop), slow in and out (no joint starting or stopping dead at a key), arcs (no sharp corner at speed), secondary action (something alive where the body is still), timing (24 a second, every frame its own, no joint over its speed, no fold over its rate, no jitter), solid drawing (the knees, hips and neck inside a body's range); staging, straight ahead and pose to pose, exaggeration and appeal by eye. The viewer shows the twelve for what is playing, outlines the frames that break one, steps to the next, and draws the arcs (the head, hands and feet through the pass) and an onion skin (spacing). | Lab (the viewer) · Report |
+
+The limits (m/s, the hips against the ground, the rest against the hips): head and neck 6, hips 11, elbows 12, knees 13,
+hands 20, feet 22; a knee or elbow folds at most 2,000°/s (a kick's knee straightens at 1,100–1,900).
+
+**What is left** is the fix list, `docs/ANIM-PRINCIPLES.md` (`node tools/anim-principles.mjs`): the moves that still
+break a principle (joints over their speed in the tackles and Packing's holds going on, knees jittering in the rig's
+moves and in poses converted from the eleven points, the converter's elbows flipping in a few swings), and the
+transitions with something left in the blend's own path. `tests/animqa.mjs` holds the transitions to no more than
+were left on this date (20 too fast, 74 jitter of 637 tried: 136 before Packing's stepped frames stopped holding a
+frame on a rounding), to be lowered as they are fixed.
+
+## Seen at the game's size, with weight in it (15 December 2026)
+
+The owner, reviewing: the animations cannot be judged at the size the games draw them (Globall's pitch, Grid Iron's
+main camera, Kickball's high camera); a body that falls or lies down has no effect on the ground and no weight; the
+classics and highlights only blow the footage up, so many are dead shots; the players look rigid (a stiff back, runs
+with little or no lean, exaggeration ignored); and the gaps left between the moves are to be filled, the obvious first.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| AN-45 | **Seen at the size the game draws it.** The viewer (Build → Animations) shows any animation through each camera it is drawn by in the game (*Show it on*): close up, and at the game's own sizes (Globall's pitch 9 px, Kickball's high camera's small figures, Grid Iron's main 6 px, end zone 13 px and low 16 px). Globall's pitch is drawn in the posed small figures (`kbmini.js`) at 9 px, posed every frame (it was two-drawing sprites). Grid Iron's cameras are seen from their own angle, as the broadcasts' are: the main camera about 15° down and side on, the end zone's about 18° down and end on, the low camera at the field's level. | Lab |
+| AN-46 | **The ground takes the weight.** A body coming down onto the ground lands with its weight: squashed on the hit, a rebound, the head, hands and feet flung on and back a beat after the trunk (`js/ui/impact.js landed`; on the rig weight.js §4, now for a body face down as well); and the ground shows it, dust and turf thrown out low either side (grass, dirt) or a slap ring on the mat (`dust`), as hard as it came down, gone in under a second. In Globall's close-ups (a dive, a tackle, a fall), the close-ups' state animator (any drop of the hips to the ground), Kickball's field cameras (a dive), Grid Iron's (a tackle, a dive, a pile) and Prize Packing (a slam, a takedown). | Auto · Lab |
+| AN-47 | **The back is alive and the run leans.** Every run on the rig leans with its pace (jog 16°, run 25°, sprint 33° of the trunk, against 10, 14 and 17), the spine curls over each landing and opens out of each push, the chest and the hips counter-twist against the arms and the head is carried with the lean more than held level (`gaits.js EXAGGERATE`); on top, a runner going faster leans further (weight.js §2b: up to 28° at a sprint, by the pace, less for a big man), in Grid Iron, Kickball's field cameras and every close-up. | Auto |
+| AN-48 | **Classics and highlights are drawn, not blown up.** A classic and the slowed half of a highlight are the play drawn again through the sport's replay cameras, the athletes close and whole doing the action: never the broadcast's picture blown up (docs/HIGHLIGHTS.md HL-14). A classic at speed runs the whole action, from just before it (the kick, the snap, the move) to just after it lands, up to 7 s; its slowed half is the same play from the other angle (Globall: the next camera round the goal or the touchline nearer the ball; Kickball: the other side of the field, a home run's next camera; Grid Iron: the chase camera at speed, the sideline at the field's level slowed, a kick from behind the kicker then the returner's camera), so a play is seen more than one way. Where the replay cameras have nothing of the play (a net camera on the rim) the match's own camera, whole. The races too, in their broadcasts' own replay cameras on the moment's car or runner: FastCar's chase camera at speed, the side camera slowed; Beast Racing alongside the runner then the tight pan, and at the wire head on down the stretch then the camera on the line. | Auto · Lab |
+
+`node tools/classic-shots.mjs <sport> out.png [seed] [plays]` draws a league game's best plays as classics, frames
+through each, on one sheet.
+

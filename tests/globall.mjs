@@ -179,9 +179,9 @@ ok(T.trueOdds === 1 && R.globallChance(0.7) === 0.7, 'GS-4 by default a side win
   ok(after[0].gf - before[0].gf === ev.match.score[0] && after[1].gf - before[1].gf === ev.match.score[1], 'GC-3 the goals count');
   // (GC-4 since the season's calendar (SL-1) the league plays by the day's games: the early ones as the day begins, the
   // rest on the Book's slates, played when a floor is left if nobody bet them)
-  // (the floor's slate as the Book holds it, none bet: the floors' Books are other checks', so it is put down as the Book would)
-  { const day = run.day ?? 0, fl = [1, 2, 3, 4].find((f) => R.slateFor(day, f).some((g) => g.sport === 'globall')), sl = fl ? R.slateFor(day, fl).filter((g) => g.sport === 'globall') : [];
-    const names = sl.flatMap((g) => g.pair), b4 = names.map((n) => R.clubStats(n)); R.closeSlate({ ...run, fs: { book: { events: sl.map((g) => ({ sport: 'globall', slate: { ...g, day } })) } } }); const af = names.map((n) => R.clubStats(n));
+  // (the day the floor was on: its games nobody bet on, played as the floor is left, closeSlate; the Book's own games are other checks')
+  { const day = run.day ?? 0, sl = R.dayGames(day).filter((g) => !g.early && g.sport === 'globall'), names = sl.flatMap((g) => g.pair), b4 = names.map((n) => R.clubStats(n));
+    R.closeSlate({ fs: { day, book: { events: [] } } }); const af = names.map((n) => R.clubStats(n));
     ok(sl.length > 0 && names.every((n, i) => af[i].w + af[i].l + af[i].d === b4[i].w + b4[i].l + b4[i].d + 1), 'GC-4 the rest of the league played too: the slate\'s games nobody bet on, as the floor is left'); }
   delete globalThis.localStorage; }
 
@@ -343,6 +343,7 @@ ok(T.trueOdds === 1 && R.globallChance(0.7) === 0.7, 'GS-4 by default a side win
   const whole = cs.length > 0 && cs.every((c) => { for (let i = Math.max(0, idx(c.t0) - RUN_IN); i <= idx(c.t1); i++) if (!kept.has(B[i])) return false; return true; });
   ok(whole && cut.beats.every((b) => B.includes(b)), `GB-9 a highlight cut from its match keeps its plays and the ${RUN_IN} before each, as they were: it draws as the match did (${cs.length} clips)`);
   ok(cut.beats.length < bc.beats.length / 4 && !cut.match.ev, `GB-9 the studio keeps only the beats its clips play (${cut.beats.length} of ${bc.beats.length})`);
+(await import('../js/ui/channels/labgame.js')).labDay(); // (today's games for the studio shows to cut from: SIM, js/today.js)
   const st = globallStudio(99); let held = 0; for (const g of new Set(st.segs.filter((x) => x.kind === 'hl').map((x) => x.ch))) held++; ok(held > 0, 'GB-9 the studio show has its highlights'); }
 { const st = globallStudio(99), kinds = st.segs.map((g) => g.kind);
   ok(kinds.includes('hl') && kinds.includes('talk') && kinds.includes('ad') && st.total === Infinity && st.cast.every((a) => ANIMALS.includes(a)), 'GB-9 the studio show: highlights, the desk, a break');

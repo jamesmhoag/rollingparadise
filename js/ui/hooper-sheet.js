@@ -11,12 +11,17 @@ const LOOKS = [{ skin: H, sleeve: H, suit: W, thigh: W, legs: W, shoes: K, bare:
 const SUITED = { skin: H, sleeve: S, suit: S, thigh: S, legs: S, shoes: K }, GROUND = 104;
 // one hooper on a page: p: the player, name and o: the move (hooper.js move()), x: where, yaw, zoom: pixels a foot
 function put(s, p, name, o, x, yaw, zoom, dark, plain = false) {
-  const B = bodyOf(p, plain), m = move(B, name, o), sk = rigOf(B, m.pose), z = zoom * B.unit, y = GROUND - Math.round(m.up * zoom);
+  const B = bodyOf(p, plain); drawHooper(s, B, move(B, name, o), p.animal, x, GROUND, yaw, zoom, plain ? SUITED : LOOKS[dark ? 1 : 0], dark ? 'plain' : 'stripes');
+}
+// a hooper's move at a moment (m: move()'s { pose, ball, up }) drawn stood on the ground line gy, the ball in or out of the hands
+// (also the build menu's animation viewer, animlib.js)
+export function drawHooper(s, B, m, animal, x, gy, yaw, zoom, look = LOOKS[0], pat = 'stripes') {
+  const sk = rigOf(B, m.pose), z = zoom * B.unit, y = gy - Math.round(m.up * zoom);
   const at = (v) => [x + (v[0] * Math.cos(yaw) - v[2] * Math.sin(yaw)) * z, y + 1 - v[1] * z, v[0] * Math.sin(yaw) + v[2] * Math.cos(yaw)];
   const b = m.ball ? ballIn(sk, m.ball) : null, q = b && at(b), behind = q && q[2] < at(sk.pelvis)[2] - 0.5;
   const ball = () => { if (!q) return; const r = Math.max(1, Math.round(B.ballR * z)); s.disc(Math.round(q[0]), Math.round(q[1]), r + 1, K); s.disc(Math.round(q[0]), Math.round(q[1]), r, M); };
   if (behind) ball();
-  athlete(s, null, plain ? SUITED : LOOKS[dark ? 1 : 0], { sk, build: B, x: Math.round(x), y, z, yaw, pat: dark ? 'plain' : 'stripes', accent: E, head3: head3(p.animal, { turn: sk.look * (B.left ? -1 : 1), nod: sk.nod, size: B.headSize }) });
+  athlete(s, null, look, { sk, build: B, x: Math.round(x), y, z, yaw, pat, accent: E, head3: head3(animal, { turn: sk.look * (B.left ? -1 : 1), nod: sk.nod, size: B.headSize }) });
   if (!behind) ball();
 }
 export function hooperSheet(team = 0) {

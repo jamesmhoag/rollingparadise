@@ -244,6 +244,18 @@ export async function closePanel(now) {
   const p = panel; if (!p) return; panel = null; p.classList.remove('in'); p.classList.add('out');
   if (now) { setTimeout(() => p.remove(), 380); return; } await wait(380); p.remove();
 }
+// A listener on the page (window, document) for as long as a screen (root) is shown: taken off once root is gone from
+// the page, at the latest a couple of seconds after (a sweep), never left holding the screen. A listener that took
+// itself off only when its event next fired held its whole screen (the Book's TV wall, every set and its shows) until
+// then, which for a resize or a developer-mode change could be never: each opening of the Book was kept for good.
+const WHILE = new Set(); let sweeping = null;
+function sweepListeners() { const now = Date.now(); for (const x of WHILE) { if (x.root.isConnected) { x.seen = true; continue; } if (x.seen || now - x.at > 10000) { x.target.removeEventListener(x.type, x.fn, x.opt); WHILE.delete(x); } } if (!WHILE.size) { clearInterval(sweeping); sweeping = null; } } // (a screen not on the page yet is given a moment to go on)
+export function listenWhile(root, target, type, fn, opt) {
+  const x = { root, target, type, opt, at: Date.now(), seen: false, fn: (e) => { if (!root.isConnected) { sweepListeners(); return; } fn(e); } };
+  target.addEventListener(type, x.fn, opt); WHILE.add(x); sweepListeners(); if (!sweeping && WHILE.size) sweeping = setInterval(sweepListeners, 2000);
+  return () => { target.removeEventListener(type, x.fn, opt); WHILE.delete(x); };
+}
+export const listenersHeld = () => WHILE.size;
 export function toast(msg, kind = '') {
   const el = h('div', { class: `toast ${kind}`, text: msg }); $('toast-layer').append(el);
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));

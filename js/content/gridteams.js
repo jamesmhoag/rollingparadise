@@ -45,7 +45,7 @@ const SHAPE = {
 const LINE = { LT: { agi: 0.1, tec: 0.08, str: -0.04 }, RT: { agi: 0.08, tec: 0.06, str: -0.03 }, C: { tec: 0.1 } };
 // GT-1a a passer's legs: most run as a linebacker does, about one in four as a back, one in twenty as a receiver or a
 // corner (his speed and his agility; a seed of his own decides which)
-export const qbLegs = (p, f) => { if (p.pos !== 'QB') return; const [ds, da, dp] = f < 0.05 ? [0.42, 0.34, 0.22] : f < 0.3 ? [0.3, 0.24, 0.16] : [0.04, 0.02, 0.03]; p.spd = r2(Math.min(1, p.spd + ds)); p.agi = r2(Math.min(1, p.agi + da)); p.str = r2(Math.min(1, p.str + dp)); }; // (his getting going is power's, GM-40)
+export const qbLegs = (p, f) => { if (p.pos !== 'QB') return; const [ds, da, dp] = f < 0.05 ? [0.42, 0.34, 0.22] : f < 0.3 ? [0.3, 0.24, 0.16] : [0.04, 0.02, 0.03]; p.spd = r2(Math.min(1, p.spd + ds)); p.agi = r2(Math.min(1, p.agi + da)); p.str = r2(Math.min(1, p.str + dp)); p.legs = f < 0.05 ? 'runner' : f < 0.3 ? 'mobile' : 'pocket'; }; // (his getting going is power's, GM-40; GK-38 what kind of passer that makes him: a runner, mobile, or a pocket passer)
 export const shapeOf = (pos) => { const S = SHAPE[pos] || SHAPE[['LT', 'LG', 'C', 'RG', 'RT'].includes(pos) ? 'OL' : 'WR'], d = LINE[pos]; if (!d) return S; const o = { ...S }; for (const k in d) o[k] = S[k] + d[k]; return o; };
 // each team's 24, in squad order (SQUAD)
 const NAMES = [

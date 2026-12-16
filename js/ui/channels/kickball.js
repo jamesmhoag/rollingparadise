@@ -5,6 +5,7 @@
 // for a close throw, the fence for a dinger). The announcers' desk has the field behind it, bright and washed out.
 // Everyone is one of the twelve animals. Everything here is a function of the moment, so the same second always draws
 // the same picture.
+import { dust } from '../impact.js';
 import { printFor } from '../kitprint.js';
 import { chromeOf, captionOf, tagWord, tagBox, sourceMark } from './chrome.js';
 import { stinger, stingerAt, replayEdges } from '../station.js';
@@ -92,6 +93,7 @@ const RX = Object.fromEntries([['hips', GF.stand], ['headHands', GF.head], ['kne
 // a fielder's lay-out τ seconds from its act (the ball reached about 0.2 s in): off the push foot, through the air, down
 // on the chest and held there a moment (DIVE_DOWN) before the get-up (kbmoves.js UPS.chest)
 const DIVE_DOWN = 0.45, sm3 = (u) => { const v = clamp(u, 0, 1); return v * v * (3 - 2 * v); };
+const DIVE_HIT = 0.2; // (seconds into a dive its chest meets the ground: KDIVE.flight into .chest)
 const diveAt = (tau) => (tau < 0.05 ? mix(KDIVE.launch, KDIVE.flight, sm3((tau + 0.12) / 0.17)) : tau < 0.3 ? mix(KDIVE.flight, KDIVE.chest, sm3((tau - 0.05) / 0.25)) : KDIVE.chest);
 const KDIVE = Object.fromEntries(['launch', 'flight', 'chest'].map((k) => { const q = DIVE[k].slice(); q.rig = divePose(k); return [k, q]; }));
 P.squat = GF.crouch.slice(); P.squat.rig = catcherPose('crouch'); P.cscoop = P.scoop.slice(); P.cscoop.rig = catcherPose('scoop');
@@ -767,8 +769,9 @@ const CATCH_IN = 0.14, ROOM_PX = 17; // (KB-59 a body's width between catcher an
 const STEPS = ['run1', 'runa', 'run2', 'runb'], step = (sec, n) => STEPS[Math.floor(sec * 12 + n * 2) % 4];
 // (the high camera's semantic doings as flip books, for field3's old poses: a celebration's jumps, the arm round, the
 // practice kick, the coach's both hands up, a hand out in the line)
-const FLIPS = { bounce: (sec, n) => ['knees', 'toes', 'jump', 'up', 'toes'][Math.floor(sec * 8 + n) % 5], wave: (sec, n) => ['up', 'point', 'look', 'point'][Math.floor(sec * 7 + n) % 4],
-  kickcycle: (sec) => ['stand', 'shift', 'lunge', 'kick', 'poke', 'shift', 'look', 'stand'][Math.floor(sec * 4.5) % 8], hold2: () => 'jump', shake: () => 'point', stab: () => 'lunge', grab: () => 'jump' };
+const FLIPS = { bounce: [['knees', 'toes', 'jump', 'up', 'toes'], 8], wave: [['up', 'point', 'look', 'point'], 7], kickcycle: [['stand', 'shift', 'lunge', 'kick', 'poke', 'shift', 'look', 'stand'], 4.5, 0], hold2: [['jump'], 1], shake: [['point'], 1], stab: [['lunge'], 1], grab: [['jump'], 1] };
+// (AN-40 one frame rate: a flip book's doings mixed one into the next every frame of 24, eased, never switched)
+const flipPose = ([list, rate, off = 1], sec, n, m) => { const c = sec * rate + n * off, i = Math.floor(c), w = c - i, L = list.length; return L < 2 ? verbPose(list[0], sec, m) : mix(verbPose(list[((i % L) + L) % L], sec, m), verbPose(list[(((i + 1) % L) + L) % L], sec, m), w * w * (3 - 2 * w)); };
 // Before the game (KB-18, KB-51): the side being introduced in the field at their places taking practice, the other
 // kicking to them from the plate off a coach's rolls, the rest of that side by its dugout waiting a turn. Each kicker
 // of the order in turn (b.n) gets the ball kicked to them: in to it at their own pace, it fielded (or caught, out
@@ -1056,7 +1059,7 @@ function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
   if (opts.dry) return A; // (only where everyone is: kbStrides, below)
   if (opts.cam3 && live && p && ball) { const PH = kbStrides(b, k, sec, sd, cast, opts, A); A.forEach((a, i) => { if (PH[i]) { a.ph = PH[i].ph; a.ms = PH[i].ms; } }); }
   b.__tt = tt; // (the play's clock for field3's camera)
-  if (opts.cam3 && live && p && ball) return field3(scr, b, sec, sd, cast, A, ball, p, (d) => (back0 != null ? (tt - d >= back0 ? ballBack(p, tt - d - back0) : ballIn(p, tt - d, true)) : ballIn(p, Math.max(0, tt - d), true)), opts.close); // (shown again: from another camera; a close camera on the play)
+  if (opts.cam3 && live && p && ball) return field3(scr, b, sec, sd, cast, A, ball, p, (d) => (back0 != null ? (tt - d >= back0 ? ballBack(p, tt - d - back0) : ballIn(p, tt - d, true)) : ballIn(p, Math.max(0, tt - d), true)), opts.close, opts.angle || 0); // (shown again: from another camera; a close camera on the play)
   // the camera follows the ball: across a little, and up when it is deep
   // (once a dinger is gone the shot follows the runners, the kicker on their trot, not the ball at the fence: b.follow)
   const me = b.follow === 'runners' && live && p ? p.runners.find((r) => r.id === e.who) : null, rw = me ? KB.runnerAt(p, me, tt) : null;
@@ -1176,12 +1179,12 @@ export function reframe(c, ball3) {
   if (pitch >= Math.atan2(c.f[1], d) - 1e-6 && F === fov0) return c;
   return camera(at, [at[0] + flat[0] * dist, at[1] + Math.tan(pitch) * dist, at[2] + flat[1] * dist], F);
 }
-function field3(scr, b, sec, sd, cast, A, ball, p, ballBefore = null, close = null) {
+function field3(scr, b, sec, sd, cast, A, ball, p, ballBefore = null, close = null, alt = 0) { // (alt: HL-14 the play's other angle: the other side of the field, a dinger's next camera)
   // (CC-4 aimed at where the ball has been over the last moment, not this frame: the camera follows, never jerks)
   const seen = ballBefore ? [0, 0.1, 0.2, 0.3, 0.4].map((d) => (d ? ballBefore(d) : ball)).filter(Boolean) : [ball], am = [seen.reduce((a2, q) => a2 + q[0], 0) / seen.length, seen.reduce((a2, q) => a2 + q[1], 0) / seen.length];
   const amH = seen.reduce((a2, q) => a2 + q[2], 0) / seen.length; // (and up with it: a fly is sixty feet up at the top)
   const fence = TUNING.kickball.fence, bw = [ball[0], -ball[1]], aw = [am[0], -am[1]], toward = (to, f) => [lerp(aw[0], to[0], f), 3 + Math.max(0, amH - 3) * (1 - f) * 0.85, lerp(aw[1], -to[1], f)];
-  const side = hash(Math.round(p.end * 100) + b.inn * 7) < 0.5 ? -1 : 1;
+  const side = (hash(Math.round(p.end * 100) + b.inn * 7) < 0.5 ? -1 : 1) * (alt ? -1 : 1);
   // (a dinger, from one of three angles by the play (b.angle): low behind the plate, the ball going away; from the
   // stand behind the wall, the ball and the outfielder coming at us; down the line, the flight across the picture. Once
   // it is over, the camera eases down onto the outfielder at the wall, not on to the seats the ball has gone into)
@@ -1189,7 +1192,7 @@ function field3(scr, b, sec, sd, cast, A, ball, p, ballBefore = null, close = nu
   // (settled on the outfielder nearest where it went out, if one is near it: the camera comes down onto someone)
   const of = A.filter((q) => q.id >= 0 && q.look !== sd.small[b.kt] && Math.hypot(q.x - land[0], q.y - land[1]) < 90).sort((q1, q2) => Math.hypot(q1.x - land[0], q1.y - land[1]) - Math.hypot(q2.x - land[0], q2.y - land[1]))[0], lw = of ? [of.x, 3, -of.y] : wallAt;
   const gone = p.res === 'dinger' ? clamp((ballT(b) - (p.hang - 0.3)) / 0.8, 0, 1) : 0, settle = (q) => [lerp(q[0], lw[0], gone), lerp(q[1], lw[1], gone), lerp(q[2], lw[2], gone)];
-  const ang = (b.angle ?? 0) === 2 ? 0 : b.angle ?? 0, ls = land[0] < 0 ? -1 : 1; // (not down the line: from there a dinger's flight is a picture of the stands)
+  const ang0 = (b.angle ?? 0) === 2 ? 0 : b.angle ?? 0, ang = alt ? (ang0 ? 0 : 1) : ang0, ls = land[0] < 0 ? -1 : 1; // (not down the line: from there a dinger's flight is a picture of the stands)
   const CLEAR = close ? 40 : 12; // (the people round the edges kept out of a close camera's lens: the base umpires, the coaches, the kids)
   A.kickLook = sd.small[b.kt]; let c = close ? closeCam(close, b, p, ballT(b), A) : p.res === 'dinger' ? (ang === 1 ? camera([land[0] * 1.03, 7, -land[1] * 1.03], settle(toward([0, 30], 0.5)), 0.62) // (from just over the wall, in the front row)
       : ang === 2 ? camera([ls * 78, 12, -48], settle(toward([0, 80], 0.3)), 0.6) // (down the line)
@@ -1226,7 +1229,7 @@ function field3(scr, b, sec, sd, cast, A, ball, p, ballBefore = null, close = nu
       : key === 'jump' && a.id >= 0 && team !== b.kt ? (a.up ? fieldOld('leapUp') : P.mitt)
       : key === 'ready' ? (a.pos === 'C' ? P.squat : readyAt(a.tau, a.infield)) : key === 'watch' ? fieldOld('readyOF') : key === 'idle' ? idleNow.pose
       : key === 'target' || key === 'swipe' || key === 'show' ? fieldOld(key) : key === 'stretch' ? P.stretch : key === 'gone' ? RX.watch : key === 'hips' || key === 'slump' ? RX.hips
-      : FLIPS[key] ? verbPose(FLIPS[key](sec, a.id + team * 9), sec, a.id + team * 9 + 20)
+      : FLIPS[key] ? flipPose(FLIPS[key], sec, a.id + team * 9, a.id + team * 9 + 20)
       : STEPS.includes(key) && a.ph != null ? runPoseM(a.pedal ? Math.min(a.ms, 4.5) : a.ms, a.pedal ? ((-a.ph % 1) + 1) % 1 : a.ph, { um: UM_KB }) : verbPose(key, sec, a.id + team * 9 + 20); // (a run: the stride from the ground they cover, kbStrides)
     const idleNow = idle(a.key) || idle(a.from?.key);
     let pose = a.mv ? (a.from && a.from.w < 1 ? mix(poseFor(a.from.key), a.mv, a.from.w) : a.mv) : poseFor(a.key);
@@ -1244,7 +1247,13 @@ function field3(scr, b, sec, sd, cast, A, ball, p, ballBefore = null, close = nu
       const rel = [Math.max(0.15, (dx * ux + dz * uz) * 0.3048), bb[2] * 0.3048, (dx * -uz + dz * ux) * 0.3048], w = clamp((tt0 - (a.take.t - 0.5)) / 0.4, 0, 1);
       if (w > 0) pose = mix(pose, reachOld(rel, a.glove), w * w * (3 - 2 * w)); }
     const prop = a === holder && RIG.on ? { hand: a.mv && a.cock ? a.hand : 'both', r: BALL_U } : undefined;
-    list.add(s[2], () => stood(scr, c, x, z, face, FT, pose, who.look, { lookAt: eyes, animal: who.animal, pat: who.pat, accent: who.accent, print: who.print, build: BUILDS.kickball, rig: true, up: a.up || 0, prop }));
+    // (weight.js on the field as on the other sports' (15 December, the owner: "players look rigid ... runs have little
+    // to no lean"): the lean of the pace on a run, by the stride it is at; a dive coming down onto the grass (§4), the dust
+    // thrown up where it lands)
+    const runs = STEPS.includes(a.key) && a.ph != null && !a.pedal, v = runs ? a.ms ?? 0 : 0, landT = a.key === 'dive' && a.dive != null ? a.dive - DIVE_HIT : -1;
+    const wt = { m: 0.5, run: runs, v, dist: runs ? (a.ph * Math.max(1.4, 0.36 * v + 0.9)) / 0.9144 : 0, ...(landT >= 0 && landT < 0.8 ? { land: { t: landT, v: 5.5 } } : {}) };
+    list.add(s[2], () => stood(scr, c, x, z, face, FT, pose, who.look, { lookAt: eyes, animal: who.animal, pat: who.pat, accent: who.accent, print: who.print, build: BUILDS.kickball, rig: true, up: a.up || 0, prop, wt }));
+    if (landT >= 0 && landT < 0.75) { const px = (c.F * FT) / s[2]; list.add(s[2] - 0.01, () => dust(scr, s[0], s[1], landT, 5.5, px, dirtAt(x, a.y) ? 'dirt' : 'grass', a.id + team * 9)); }
   }
   // ST-6 the edges alive: a ball kid down in foul ground off each line, crouched, up on their feet as the ball comes their
   // way; photographers knelt either side behind the plate, lenses swinging after the ball each at their own speed
@@ -1255,7 +1264,7 @@ function field3(scr, b, sec, sd, cast, A, ball, p, ballBefore = null, close = nu
   // (VK-5 the base coaches, in their boxes beyond first and third in foul ground: third's coach windmilling the runners
   // round while the ball is deep in the outfield, both arms up to hold them once it is back in the infield; first's
   // watching it, hands on knees; each turned to the play)
-  { const deep = ball[1] > 95, wind = (Math.floor(sec * 4) % 2 ? GF.wide : GF.wide2);
+  { const deep = ball[1] > 95, wind = swing('wide2', 'wide', 4)(sec); // (AN-40 swung through, never flipped)
     for (const [n, x, y] of [[0, -KB.BASES[1][0] - 12, KB.BASES[3][1] - 4], [1, KB.BASES[1][0] + 12, KB.BASES[1][1] - 4]]) { const s3 = onScreen(c, [x, 0, -y]); if (s3 && Math.hypot(x - c.at[0], -y - c.at[2]) >= CLEAR) list.add(s3[2], () => stood(scr, c, x, -y, n ? [bw[0] - x, bw[1] + y] : [1, 0.3], FT, n ? GF.ready2 : deep ? wind : ball[1] > 40 ? GF.fists : GF.stand, COACHED, { animal: n ? 'yak' : 'hog', lookAt: bw, build: BUILDS.kickball, rig: true })); } }
   // (EX-1 the base umpires: one in foul ground off first, one behind second, set with the hands on the knees, eyes on the
   // ball; up and turned to it once it is past them)
@@ -1673,7 +1682,7 @@ function desk(scr, b, k, sec, sd, cast, line, shot = null) {
 export const SWAP_BANK = ['swap', 'dugout', 'stand', 'other'];
 const ROLL = { roll: rollBeat, call: callBeat, up: upBeat, kickerup: upBeat, replay: kickAgain };
 // The channel for one match: draw(scr, sec) paints the broadcast at `sec` seconds in. who: { teams, records, forms }.
-export function kickballChannel(bc, who, { replay = false, cams = replay } = {}) {
+export function kickballChannel(bc, who, { replay = false, cams = replay, angle = 0 } = {}) {
   warmSport(BUILDS.kickball); // (its runs made ready in the TV's spare time, sportbody.js)
   const sd = people(who), m = bc.match, cast = bc.cast || { ump: 'owl', desk: ['hog', 'fox'] };
   sd.season = who.season ?? null; sd.today = gameLines(m); // (KB-50 the kickers' lines for the graphics)
@@ -1698,9 +1707,9 @@ export function kickballChannel(bc, who, { replay = false, cams = replay } = {})
         const sh = shotIn(stopPlan(b.dur, SWAP_BANK, Math.round(b.t * 10)), k * b.dur), team = 1 - (b.kt ?? 0);
         if (sh.name === 'dugout' || sh.name === 'other') dugout(scr, { ...b, team: sh.name === 'dugout' ? team : 1 - team, hype: 0.3 }, sh.k, sec, sd);
         else if (sh.name === 'stand') fanShot(scr, sec, { seed: Math.round(b.t), side: 1, mood: b.cheer === 1 ? 'cheer' : 'clap', tag: false }); // (the fans close in the stand behind the plate, standing and stretching: A-9, the crowd shot framed on the crowd)
-        else fieldView(scr, b, k, sec, sd, cast, { cam3: cams || !!b.replay });
+        else fieldView(scr, b, k, sec, sd, cast, { cam3: cams || !!b.replay, angle });
       }
-      else if (b.scene === 'field') fieldView(scr, b, k, sec, sd, cast, { still: b.kind === 'lineup', shiftX: b.kind === 'lineup' ? 30 : 0, cam3: cams || !!b.replay || (RIG.on && b.kind === 'settle' && !b.retire), close: !cams && !b.replay && b.kind === 'settle' && !b.retire ? 'between' : undefined }); // (after a play, the infield between the plays, close: FT-9)
+      else if (b.scene === 'field') fieldView(scr, b, k, sec, sd, cast, { still: b.kind === 'lineup', shiftX: b.kind === 'lineup' ? 30 : 0, cam3: cams || !!b.replay || (RIG.on && b.kind === 'settle' && !b.retire), close: !cams && !b.replay && b.kind === 'settle' && !b.retire ? 'between' : undefined, angle }); // (after a play, the infield between the plays, close: FT-9)
       else if (b.scene === 'close' && RIG.on && CLOSE3.has(b.cam) && b.e?.play && !b.e.play.foul && b.pt) fieldView(scr, b, k, sec, sd, cast, { cam3: true, close: b.cam }); // (the close cameras on the simulated play)
       else if (b.scene === 'close') closeUp(scr, b, k, sec, sd, cast);
       else if (b.scene === 'change') changeBeat(scr, b, k, sec, sd, cast);

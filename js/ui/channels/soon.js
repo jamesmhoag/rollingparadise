@@ -37,15 +37,19 @@ function workers() {
   }
   return WORKERS;
 }
+// (the workers let go once nothing has been out with them for IDLE ms: each holds a whole copy of the sports engine, and
+// they are made again when a game is next sent out)
+const IDLE = 15000; let idleTimer = null;
+function idleCheck() { clearTimeout(idleTimer); idleTimer = null; if (away.size || !WORKERS.length) return; idleTimer = setTimeout(() => { if (away.size) return; for (const w of WORKERS) w.terminate(); WORKERS.length = 0; }, IDLE); }
 function send(key, job) {
-  away.set(key, job); const w = WORKERS.reduce((a, b) => (b.out < a.out ? b : a)); w.out++; w.postMessage({ key, job });
+  clearTimeout(idleTimer); away.set(key, job); const w = WORKERS.reduce((a, b) => (b.out < a.out ? b : a)); w.out++; w.postMessage({ key, job });
 }
 // a job for a worker that is not a game a build waits on (a circuit's ground): → a promise of its result, or null
 // where there are no workers
 const waiters = new Map();
-export function awayJob(key, job) { if (!workers()) return null; return new Promise((res, rej) => { waiters.set(key, { res, rej }); away.set(key, job); const w = WORKERS.reduce((a, b) => (b.out < a.out ? b : a)); w.out++; w.postMessage({ key, job }); }); }
+export function awayJob(key, job) { if (!workers()) return null; clearTimeout(idleTimer); return new Promise((res, rej) => { waiters.set(key, { res, rej }); away.set(key, job); const w = WORKERS.reduce((a, b) => (b.out < a.out ? b : a)); w.out++; w.postMessage({ key, job }); }); }
 function back({ key, v, error }) {
-  const job = away.get(key); away.delete(key);
+  const job = away.get(key); away.delete(key); if (!away.size) idleCheck();
   const wt = waiters.get(key); if (wt) { waiters.delete(key); if (error) wt.rej(new Error(error)); else wt.res(v); return; }
   if (error) { console.warn('TV: a game played on another core failed; playing it here', key, error); local.add(key); }
   else { putPlayed(key, v);
@@ -78,8 +82,8 @@ export function ready(key, build, want = true) {
 }
 // A value made a slice at a time: get() → it, or null until it is made (asking for it the first time)
 export function lazy(key, build) {
-  let v = null, asked = false;
-  return () => { if (v != null) return v; if (!LIVE || until != null) return (v = build()); if (!asked) { asked = true; soon(key, build, (x) => { v = x; }); } return v; };
+  let v = null, asked = -1; // (asked: the generation it was queued in; queued builds let go (dropQueued), it asks again)
+  return () => { if (v != null) return v; if (!LIVE || until != null) return (v = build()); if (asked !== GEN) { asked = GEN; soon(key, build, (x) => { v = x; }); } return v; };
 }
 // Make build() a slice at a time; done(value) when it is made. The builds wait in line, one at a time, the latest asked
 // for first (what has just come on screen matters more than what was queued before it); steps() wait behind them all.
@@ -103,6 +107,11 @@ export function steps(key, step, done = null) {
   const j = { key, step, done: done ? [done] : [] }; jobs.set(key, j); line.push(j); pump();
 }
 export const pending = (key) => jobs.has(key);
+// A new floor: the builds still queued for the last one are let go (their sets are gone with it; a set on now asks for
+// its own afresh). Left queued, a build waiting on a game held its whole channel, and every floor's added to the pile.
+let GEN = 0;
+export function dropQueued() { line.length = 0; jobs.clear(); GEN++; }
+export const queued = () => jobs.size;
 // (between turns a frame is drawn, so the page keeps moving while the games are played; steps() wait for the page to
 // be idle, and take only what it has spare)
 const turn = (f) => (typeof document !== 'undefined' && document.hidden ? setTimeout(f, 0) : requestAnimationFrame(() => setTimeout(f, 0)));

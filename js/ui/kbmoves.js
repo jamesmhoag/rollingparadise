@@ -678,3 +678,5 @@ export function upOld(kind, tau) {
 }
 // … and the rig poses themselves, for the sheets and the checks
 export const upPose = (name) => (UP_FROM[name] ? UP_FROM[name]() : held(pose(UP_RIG[name])));
+// (for the build menu's animation viewer: the poses written on the rig here, by table)
+export const KB_POSE_NAMES = { catcher: Object.keys(CATCH), umpire: Object.keys(UMP), dive: Object.keys(DIVE_RIG), react: Object.keys(REACT), field: Object.keys(FIELD), idle: Object.keys(IDLE), ground: Object.keys(GROUND), up: Object.keys(UP_RIG) };

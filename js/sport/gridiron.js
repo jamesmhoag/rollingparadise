@@ -207,7 +207,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const ABIL = new Map();
   const ability = (k, p) => { // (the men the play is for: the carrier carrying; the passer passing and his reads running and catching)
     const key = `${k}:${p.id}:${lu[k].join(',')}`; let v = ABIL.get(key); if (v != null) return v; const dz = p.design;
-    if (!dz) v = 0.5; else if (dz.kind === 'run') v = avg4(manAt(k, p, dz.run?.carrier ?? 1)?.sk?.carrying) * 0.7 + 0.3 * [6, 7, 8, 9, 10].reduce((a, i) => a + avg4(pl(k, i).sk?.blocking), 0) / 5;
+    if (!dz) v = 0.5; else if (dz.kind === 'run') { const wedge = dz.run?.type === 'sneak', w = wedge ? 0.3 : 0.7; v = avg4(manAt(k, p, dz.run?.carrier ?? 1)?.sk?.carrying) * w + (1 - w) * [6, 7, 8, 9, 10].reduce((a, i) => a + avg4(pl(k, i).sk?.blocking), 0) / 5; } /* (GK-38 the sneak is the line's push more than the carrier's legs: the weights the other way round) */
     else { const rd = (dz.pass?.reads || []).map((sl) => manAt(k, p, sl)); v = 0.45 * avg4(pl(k, QB).sk?.passing) + 0.55 * (rd.length ? rd.reduce((a, x) => a + (avg4(x?.sk?.running) + avg4(x?.sk?.catching)) / 2, 0) / rd.length : 0.5); }
     ABIL.set(key, v); if (ABIL.size > 6000) ABIL.clear(); return v; };
   const SHELL = (S) => (S.togo >= 8 || S.chase ? 'twoHigh' : S.togo <= 4 || S.protect ? 'singleHigh' : null);
@@ -233,7 +233,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const sheets = [null, null], reads = [null, null];
   const offCall = (S) => {
     const k = off, own = teamBook(teams[k]).off, R = offRead(S, k), L = learnOf(teams[k]), cls = R.cls;
-    let pool = playsFor(S).length ? playbook().filter((p) => (own.has(p.id) || !p.gen) && allowedOff(p, S) && (!S.pers || p.pers === S.pers) && persOk(k, p.pers, p)) : [];
+    let pool = playsFor(S).length ? playbook().filter((p) => (own.has(p.id) || !p.gen || p.every) && allowedOff(p, S) && (!p.qbRun || ['runner', 'mobile'].includes(pl(k, QB).legs)) && (!S.pers || p.pers === S.pers) && persOk(k, p.pers, p)) : []; /* (GK-38 the passer's own runs only for a passer who can run) */
     if (!pool.length) pool = callable(S, k, S.pers); if (!pool.length) pool = callable(S, k);
     { const ok = (p) => !L?.bad?.[p.id]?.includes(cls); if (L && pool.some(ok)) pool = pool.filter(ok); } // (GK-37 not a play the staff has seen lose ground here, if it has others)
     // (each personnel group's best four, the group with the best four on; all four from it: one personnel on for the snap)
@@ -369,7 +369,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // ---- the play (GR-6) ----
   const D = 11, OFF_ALL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], DEF_ALL = OFF_ALL.map((i) => i + D); // (the defence's first place in a squad)
   const RET_UNIT = [RB, WR1, WR2, TE, 15, 16, 17, 20, 21, 18], COVER_UNIT = [18, 19, 20, 21, 15, 16, 17, TE, WR1, WR2];
-  const HITS = new Set(['tackle', 'sack', 'pancake', 'strip', 'fumble', 'ram', 'rollup']), CALLED = new Set(['divemiss', 'tuck', 'awaystep', 'ram', 'sure', 'grab', 'helps', 'duress', 'reachqb', 'lunge', 'reach', 'pileup', 'bump', 'collide', 'rushbeat', 'readr', 'hot', 'greendog', 'tackle', 'sack', 'strip', 'fumble', 'int', 'recover', 'pancake', 'shed', 'beat', 'stoned', 'escape', 'stepup', 'hurry', 'tip', 'slide', 'check', 'adjust', 'close', 'slip', 'open', 'jumped', 'scramble', 'stumble', 'armhit', 'timing', 'hurried']);
+  const HITS = new Set(['tackle', 'sack', 'pancake', 'strip', 'fumble', 'ram', 'rollup']), CALLED = new Set(['divemiss', 'tuck', 'awaystep', 'ram', 'sure', 'grab', 'helps', 'duress', 'reachqb', 'lunge', 'reach', 'pileup', 'bump', 'collide', 'rushbeat', 'readr', 'hot', 'greendog', 'tackle', 'sack', 'strip', 'fumble', 'int', 'recover', 'pancake', 'shed', 'beat', 'stoned', 'escape', 'stepup', 'hurry', 'tip', 'slide', 'check', 'adjust', 'close', 'slip', 'open', 'jumped', 'scramble', 'stumble', 'armhit', 'timing', 'hurried', 'drill', 'qbeye']);
   const at = (d, ww) => [Math.round(d * 10) / 10, Math.round(clamp(ww, -1, WID + 1) * 10) / 10];
   // a snap played out (Stage 23): the call's play, the twenty-two at their numbers, each man's edge, legs and mood
   // folded into his (ctx.num); every man tires by his part in it, every hit can hurt either man (GR-20)
@@ -693,7 +693,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     const fum = r.moves.find((m) => m.kind === 'fumble'), lostBy = r.poss === 1 ? (r.thr?.res === 'int' ? QB : fum ? fum.of : QB) : r.car;
     return { play: r.play, kind: r.kind, res: r.res, d: r.d, w: r.w, tt: r.tt, car: lostBy, carSide: r.carSide, runner: r.car, poss: r.poss, tk: fum && r.res === 'fum' ? fum.by : r.tk, thr: r.thr, moves: r.moves.filter((m) => CALLED.has(m.kind) || m.miss), picked: r.picked, caught: r.caught,
       tracks: r.tracks, states: r.states, links: r.links, ball: r.ball, aims: r.aims, reads: r.reads, rings: r.rings,
-      pres: r.pres?.length ? r.pres : undefined, qbh: r.qbh?.length ? r.qbh : undefined, bt: r.bt || undefined, mt: r.mt?.length ? r.mt : undefined, yac: r.ctD != null && r.poss === 0 ? Math.round((r.d - r.ctD) * 10) / 10 : undefined, ctD: r.ctD ?? undefined, ctBy: r.ctBy >= 0 ? r.ctBy : undefined, ctT: r.ctT ?? undefined }; // (GS-9 who pressured the passer and who hit him; the man with it: tackles broken, yards after the first contact)
+      rn: r.rn && Object.keys(r.rn).length ? r.rn : undefined, /* (the route each receiver ran: for the passing report) */ pres: r.pres?.length ? r.pres : undefined, qbh: r.qbh?.length ? r.qbh : undefined, bt: r.bt || undefined, mt: r.mt?.length ? r.mt : undefined, yac: r.ctD != null && r.poss === 0 ? Math.round((r.d - r.ctD) * 10) / 10 : undefined, ctD: r.ctD ?? undefined, ctBy: r.ctBy >= 0 ? r.ctBy : undefined, ctT: r.ctT ?? undefined }; // (GS-9 who pressured the passer and who hit him; the man with it: tackles broken, yards after the first contact)
   };
   const fieldGoal = (dist) => {
     const k = off, dk = 1 - k, iced = q === 4 && left() < 60 && Math.abs(lead(k)) <= 3 && tos[dk] > 0; // (a kick to win or tie late: the other side ices him, always)
