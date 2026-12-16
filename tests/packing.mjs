@@ -150,7 +150,7 @@ for (let s = 1; s < 60; s++) for (const b of K.broadcast(sim(s * 29)).beats) if 
 for (let s = 1; s < 20; s++) { const bb = K.broadcast(sim(s * 17)), hl = K.highlights(bb), want = bb.beats.filter((b) => b.kind === 'move' && b.ex && (((b.ex.res === 'escape' || b.ex.res === 'reverse') && b.ex.depth >= 1) || (b.ex.res === 'hold' && b.ex.depth === 1) || b.ex.res === 'finish'));
   ok(hl.length === want.length && hl.every((c, n) => c.ex === want[n].ex && c.t0 < want[n].t && c.t1 > want[n].t + want[n].dur), 'BC-15 a highlight for each T2+ escape or execution, around its move'); }
 // BC-16: before a bet: highlights, the desk, a commercial break, the desk, highlights, and round again
-(await import('../js/ui/channels/labgame.js')).labDay(); // (today's games for the studio shows to cut from: SIM, js/today.js)
+(await import('../js/ui/channels/labgame.js')).labDay(['packing'], 3); // (today's games for the studio show to cut from: SIM, js/today.js; its own sport's, three, TS-12)
 { const st = studioChannel(99), kinds = st.segs.map((g) => g.kind).join(' ');
   ok(kinds.startsWith('hl hl hl talk ad talk hl hl hl hl hl talk ad talk hl hl') && st.segs.filter((g) => g.kind === 'ad').every((g) => g.ads.length === 3) && st.total === Infinity, 'BC-16 the studio show: highlights, the desk, a break, the desk, highlights');
   ok(st.cast.every((a) => ANIMALS.includes(a)) && [0, 1, 2, 3].every((n) => !t(`tv.studio.${n}`).startsWith('tv.')), 'BC-16 the desk is two animals, its lines have words'); }

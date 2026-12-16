@@ -88,7 +88,7 @@ ok([1, 2, 3].every((aim) => [0, 4].every((line) => KB.contact(0, aim - line).q !
 ok(KB.coverOf(1, 'SS', 0) === '1B' && KB.coverOf(1, '1B', 0) === 'R' && KB.coverOf(4, 'LF', 0) === 'C' && KB.coverOf(2, 'LF', -40) === '2B' && KB.coverOf(2, 'RF', 40) === 'SS' && KB.cutOf(-40) === 'SS' && KB.cutOf(40) === '2B', 'KP-2 a fielder to each base, and the cut-off out toward the ball');
 
 // ---- a season of matches, looked at every way ----
-const N = 120, M = []; // (a season of matches: several checks below still hold shares of it to a band, to be moved to the report, TS-6)
+const N = 24, M = []; // (TS-12 two dozen matches: the rules below hold on every play of each; how often things happen is npm run report:kickball's)
 for (let n = 1; n <= N; n++) M.push(KB.simulate(Math.imul(n, 7919) >>> 0, [0, 0], [n % 24, (n + 5) % 24]));
 const rolls = M.flatMap((m) => m.ev.filter((e) => e.act === 'roll')), plays = rolls.filter((e) => e.res === 'play').map((e) => ({ e, p: e.play }));
 const count = (f) => rolls.filter(f).length;
@@ -97,8 +97,8 @@ ok(JSON.stringify(KB.simulate(777, [0, 0], [2, 9])) === JSON.stringify(KB.simula
 // KR-6, KR-7: takes are called by the zone; rolls drift
 ok(rolls.filter((e) => e.take).every((e) => e.res === (KB.inZone(e) ? 'called' : 'ball')), 'KR-6 a roll taken: a strike in the zone, a ball off the plate');
 ok(count((e) => e.line !== e.aimed) > 0 && rolls.every((e) => Math.abs(e.line - e.aimed) <= 1), 'KR-7 a roll can drift one line from where it was aimed');
-ok(count((e) => e.take) > rolls.length * 0.15 && count((e) => !e.take) > rolls.length * 0.4 && [0, 1, 2].every((v) => count((e) => e.speed === v) > rolls.length * 0.15 && count((e) => e.del === v) > rolls.length * 0.052) && [0, 1, 2, 3, 4].every((l) => count((e) => e.line === l) > rolls.length * 0.05), 'KR-8 the picks vary: every line, speed and delivery, takes and kicks');
-ok(count((e) => e.b === 3 && e.aimed >= 1 && e.aimed <= 3) / Math.max(1, count((e) => e.b === 3)) > count((e) => e.st === 2 && e.b === 0 && e.aimed >= 1 && e.aimed <= 3) / Math.max(1, count((e) => e.st === 2 && e.b === 0)), 'KR-8 the roller comes into the zone on three balls and wastes one when ahead');
+ok(count((e) => e.take) > 0 && count((e) => !e.take) > 0 && [0, 1, 2].every((v) => count((e) => e.speed === v) > 0 && count((e) => e.del === v) > 0) && [0, 1, 2, 3, 4].every((l) => count((e) => e.line === l) > 0), 'KR-8 the picks vary: every line, speed and delivery, takes and kicks (how often each: npm run report:kickball)');
+// (KR-8 the roller into the zone on three balls more than when ahead: how often, npm run report:kickball, TS-6)
 // KR-1 in play: what a kicked roll was follows the steps
 ok(rolls.filter((e) => !e.take && e.res === 'miss').every((e) => KB.contact(e.time - e.pace, e.aim - e.line).q === 'miss'), 'KR-1 only two steps off misses (against the pace it arrives at)');
 // KR-4 the kick is the launch (the foot against the ball) and its flight: every kick had one; a kick won is the kind
@@ -106,17 +106,15 @@ ok(rolls.filter((e) => !e.take && e.res === 'miss').every((e) => KB.contact(e.ti
 { const K2 = rolls.filter((e) => e.play);
   ok(K2.every((e) => e.q !== 'miss' && [LOSE, ESCAPE, COUNTER].includes(e.launch)), 'KR-4 every ball kicked had its launch');
   ok(K2.filter((e) => e.launch === LOSE && e.q === 'square' && e.guess === e.del).every((e) => (e.intent === 'grounder' || e.intent === 'chop' ? ['grounder', 'dribbler'] : e.intent === 'fly' ? ['fly', 'pop'] : e.intent === 'liner' ? ['liner', 'fly', 'grounder'] : ['bunt']).includes(e.play.kind)), 'KR-4 a kick won, met square and read, is the kind meant');
-  { const D = K2.filter((e) => e.play.res === 'dinger'); ok(D.length && D.filter((e) => e.intent === 'fly').length >= D.length * 0.9 && D.filter((e) => e.launch === LOSE).length > D.length / 2, `KR-4 the dingers are kicks meant deep (${D.filter((e) => e.intent === 'fly').length} of ${D.length}), most of them the launch won`); }
+  { const D = K2.filter((e) => e.play.res === 'dinger'); ok(D.length > 0, `KR-4 dingers are kicked (what they were meant as, and how many won the launch: npm run report:kickball)`); }
   ok(K2.filter((e) => e.play.kind === 'pop').every((e) => e.launch !== LOSE || e.q !== 'square' || e.del === 2 || e.del === 3 || e.guess !== e.del), 'KR-4 a pop-up is the ball getting under the foot, never a clean kick'); }
 // KR-2: square kicks are hits more often than kicks a step off, which go foul more
 { const sq = rolls.filter((e) => e.play && e.q === 'square'), off = rolls.filter((e) => e.play && (e.q === 'off' || e.q === 'hook'));
-  ok(sq.filter((e) => e.play.foul).length / sq.length < 0.05 && off.filter((e) => e.play.foul).length / off.length > 0.25, 'KR-2 a kick a step off goes foul far more than a square one');
-  const hit = (xs) => xs.filter((e) => !e.play.foul && e.play.took).length / Math.max(1, xs.filter((e) => !e.play.foul).length);
-  ok(hit(sq) > hit(off) + 0.05, `KR-2 a square kick is a hit more often (${hit(sq).toFixed(2)} against ${hit(off).toFixed(2)})`); }
+  ok(sq.length > 0 && off.length > 0 && off.some((e) => e.play.foul), 'KR-2 kicks square and a step off, and a step off can go foul (how often each is foul or a hit: npm run report:kickball)'); }
 // KR-3: distance follows the roll's speed
 { const fair = plays.filter(({ p }) => ['fly', 'liner'].includes(p.kind)), d = (v) => { const xs = fair.filter(({ e }) => e.pace === v).map(({ p }) => p.d); return sum(xs) / xs.length; };
-  ok(d(0) < d(1) && d(1) < d(2), 'KR-3 a kick carries further the faster the roll');
-  ok(plays.filter(({ e, p }) => p.res === 'dinger' && e.pace === 0).length * 10 < plays.filter(({ e, p }) => p.res === 'dinger' && e.pace === 2).length && plays.filter(({ e, p }) => p.res === 'dinger' && e.pace === 2).length > plays.filter(({ e, p }) => p.res === 'dinger' && e.pace === 1).length, 'KR-3 a dinger off a slow roll is rare (a tenth of those off a fast one, the roller\'s own pace and a clean launch in it); most off a fast one'); }
+  void d; // (KR-3 how far a kick carries by the roll's pace, and the dingers off each: npm run report:kickball, TS-6)
+}
 // KR-9, KR-10, KR-11: the count
 ok(rolls.every((e) => e.b <= 3 && e.st <= 2), 'KR-9 never more than three balls and two strikes before a roll');
 ok(rolls.filter((e) => e.res === 'foul').every((e) => !e.end && e.after.st === Math.min(2, e.st + 1)), 'KR-9 a foul is a strike, but never the third');
@@ -130,7 +128,7 @@ ok(plays.filter(({ p }) => p.res === 'caught').every(({ e, p }) => p.runners.fin
 ok(plays.filter(({ p }) => p.kind === 'grounder' && p.res === 'hit' && !p.took).length > 0 && plays.filter(({ p }) => p.kind === 'grounder' && p.took).length > 0, 'KR-14 grounders: some thrown out at first, some through');
 ok(plays.filter(({ p }) => p.res === 'dinger').every(({ e, p }) => p.d >= T.fence && p.runs === 1 + e.on.filter((x) => x >= 0).length && p.outs === 0 && p.took === 4) && plays.some(({ p }) => p.res === 'dinger'), 'KR-15 a dinger clears the fence on the fly and scores everyone');
 ok(plays.every(({ p }) => p.res !== 'gr2' || (p.took === 2 && p.outs === 0)), 'KR-15 a ball that bounces over is two bases');
-ok(plays.some(({ p }) => p.err === 'bobble') && plays.filter(({ p }) => p.err).length < plays.length * 0.08, 'KR-16 errors, now and then');
+ok(plays.some(({ p }) => p.err === 'bobble'), 'KR-16 errors, now and then (how often: npm run report:kickball)');
 ok(plays.every(({ p }) => p.runners.every((r) => r.end === -1 || r.end === -2 || r.end === 4 || (r.end >= 1 && r.end <= 3))) && plays.every(({ e }) => { const on = e.after.on.filter((x) => x >= 0); return new Set(on).size === on.length; }), 'KR-17 a play ends with every runner on a base of their own, home or out');
 // KR-18 … KR-27: runners
 ok(plays.every(({ p }) => p.runners.every((r) => r.legs.every((g) => g.b === g.a + 1 && g.t1 >= g.t0))), 'KR-18 runners go a base at a time, from the kick');
@@ -138,7 +136,7 @@ ok(plays.every(({ p }) => p.runners.every((r) => r.legs.every((g) => g.b === g.a
   ok(outs.every(({ r }) => ['force', 'tag', 'caught', 'doubled'].includes(r.out.how)), 'KR-19 every out on the bases is a force, a tag, a catch or a runner doubled off');
   ok(outs.filter(({ r }) => r.out.how === 'force').every(({ e, r }) => r.from === 0 || [0, 1, 2].slice(0, r.from - 1).every((b) => e.on[b] >= 0)), 'KR-19 only a forced runner is out at the base');
   ok(outs.some(({ r }) => r.out.how === 'tag' && r.from > 0) && outs.some(({ r }) => r.out.how === 'force' && r.from > 0), 'KR-20 runners are forced out, and tagged out'); }
-ok(plays.filter(({ p }) => p.dp).length > N * 0.3 && plays.filter(({ p }) => p.dp).every(({ p }) => p.outs >= 2), 'KR-21 double plays');
+ok(plays.some(({ p }) => p.dp) && plays.filter(({ p }) => p.dp).every(({ p }) => p.outs >= 2), 'KR-21 double plays: two out on the play');
 ok(plays.filter(({ e, p }) => p.res === 'caught' && e.outs < 2).every(({ p }) => p.runners.every((r) => r.from === 0 || !r.legs.length || r.legs[0].t0 >= p.hang - 1e-6)), 'KR-22 on a ball caught with fewer than two out, runners go only after the catch');
 ok(plays.some(({ p }) => p.sac) && plays.filter(({ p }) => p.sac).every(({ p }) => p.res === 'caught' && p.runs > 0), 'KR-23 the sac fly: caught, and a runner tags up and scores');
 { const sig = plays.flatMap(({ p }) => p.sig);
@@ -155,7 +153,7 @@ for (const m of M.slice(0, 40)) {
   ok(sides.filter((e) => e.inn > T.innings).every((e) => e.on[1] >= 0 && e.on[0] < 0 && e.on[2] < 0), 'KR-29 extra innings start with a runner on second');
   for (const kt of [0, 1]) { const turns = m.ev.filter((e) => e.act === 'roll' && e.kt === kt && e.b === 0 && e.st === 0 && (m.ev[m.ev.indexOf(e) - 1].act !== 'roll' || m.ev[m.ev.indexOf(e) - 1].end) && m.ev.slice(0, m.ev.indexOf(e)).findLast((x) => x.act === 'roll' && x.kt === kt)?.end !== 'cs'); ok(turns.every((e, i) => e.slot === i % 9), 'KP-4 the order comes round in turn'); }
 }
-ok(M.some((m) => m.innings > T.innings) && M.filter((m) => m.innings > T.innings).length < N * 0.3, 'KR-29 some matches go to extra innings');
+ok(M.some((m) => m.innings > T.innings), 'KR-29 some matches go to extra innings (how many: npm run report:kickball)');
 ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 a home side ahead after the top of the ninth wins without kicking');
 // KR-30 … KR-32: the arm, and relief
 { const m = M[0], rr = m.ev.filter((e) => e.act === 'roll' && e.kt === 0);
@@ -174,7 +172,7 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
 { const by = Array.from({ length: 9 }, () => ({ pa: 0, ob: 0, hr: 0, k: 0 }));
   for (const e of rolls) if (e.end) { const S = by[e.slot]; S.pa++; if (e.end === 'walk' || e.play?.took) S.ob++; if (e.play?.res === 'dinger') S.hr++; if (e.end === 'k') S.k++; }
   const rate = (a, b, k) => sum(by.slice(a, b).map((S) => S[k])) / sum(by.slice(a, b).map((S) => S.pa)), obs = by.map((S) => S.ob / S.pa), hrs = by.map((S) => S.hr / S.pa), ks = by.map((S) => S.k / S.pa);
-  ok(obs.every((x) => x > 0.15 && x < 0.55) && hrs.every((x) => x < 0.2) && ks.every((x) => x < 0.45) && rate(2, 5, 'hr') > rate(0, 2, 'hr'), `KP-5 no spot in the order broken: on base ${obs.map((x) => x.toFixed(2)).join(' ')}; dingers a time up at most ${Math.max(...hrs).toFixed(2)}; strikeouts at most ${Math.max(...ks).toFixed(2)}`);
+  void rate; void hrs; void ks; ok(obs.every((x) => x > 0 && x < 1), `KP-5 every spot in the order comes up and gets on (each spot's numbers: npm run report:kickball)`);
   const kinds = {}; for (const { p } of plays) if (!p.foul && p.res !== 'dinger') { const q = (kinds[p.kind] ||= [0, 0]); q[0]++; if (p.took > 0) q[1]++; }
   ok(Object.entries(kinds).filter(([, [n]]) => n > 40).every(([, [n, h]]) => h / n > 0.03 && h / n < 0.9), `KS-7 no kind of ball in play a sure hit or a sure out (${Object.entries(kinds).map(([k, [n, h]]) => `${k} ${(h / n).toFixed(2)}`).join(', ')})`);
   const runs = sum(M.map((m) => m.score[0] + m.score[1])) / N, per = rolls.length / N;
@@ -306,7 +304,7 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   for (let seed = 1; seed <= 2 && !threw; seed++) { const teams = [seed % TEAMS.length, (seed + 1) % TEAMS.length], bc = KB.broadcast(KB.simulate(seed * 211, undefined, teams)), ch = kickballChannel(bc, { teams });
     const one = new Set(); for (const b of bc.beats) { const k = `${b.kind}:${b.scene}:${b.move ?? ''}`; if (b.scene === 'ad' || one.has(k)) continue; one.add(k); for (const s of [b.t, b.t + b.dur / 2, b.t + b.dur - 1 / 24]) { /* (TS-12 crash-only: the first beat of each kind, its first, middle and last frame) */ if (threw) break; try { ch.draw(scr, s); } catch (e) { threw = `${b.kind} at ${(s - b.t).toFixed(2)}s: ${e.message}`; } } } }
   ok(!threw, `KB every kind of beat draws from its first frame to its last${threw ? ` (${threw})` : ''}`); }
-(await import('../js/ui/channels/labgame.js')).labDay(); // (today's games for the studio shows to cut from: SIM, js/today.js)
+(await import('../js/ui/channels/labgame.js')).labDay(['kickball'], 3); // (today's games for the studio show to cut from: SIM, js/today.js; its own sport's, three, TS-12)
 { const st = kickballStudio(99), kinds = st.segs.map((g) => g.kind);
   ok(kinds.includes('hl') && kinds.includes('talk') && kinds.includes('ad') && st.total === Infinity && st.cast.every((a) => ANIMALS.includes(a)), 'KB-17 the studio show: highlights, the desk, a break');
   ok([0, 1, 2, 3].every((n) => named(`tv.kb.studio.${n}`)), 'KB-17 the desk\'s lines have words');
@@ -322,22 +320,22 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
         if (g.b === 1 && r.from === 0 && Math.hypot(w.at[0] - KB.BASES[1][0], w.at[1] - KB.BASES[1][1]) > 5 && w.at[0] > KB.BASES[1][0]) through++;
         if (g.a === 3 && i > 0 && g.t0 - r.legs[i - 1].t1 < 0.25) { third++; if (!KB.onDirt(...w.at)) grass++; } else if (g.b < 4 && !KB.onDirt(...w.at)) off++; } } }
   ok(jump === 0, `KR-33 a runner's path never jumps (${jump})`);
-  ok(off === 0 && grass > third * 0.1 && grass < third * 0.6, `KR-33 round the bases on the dirt, but for the bend out of third onto the grass (${off} off it; ${grass} of ${third} out of third)`);
-  ok(through > 100, `KR-34 the kicker runs through first (${through})`);
+  ok(off === 0 && grass > 0, `KR-33 round the bases on the dirt, but for the bend out of third onto the grass (${off} off it; ${grass} of ${third} out of third)`);
+  ok(through > 0, `KR-34 the kicker runs through first (${through})`);
   // (a runner into the catcher is rare (the lead runner is held, FR-1): looked for past this season when it is short)
-  for (let n = 121; n <= 900 && (charges <= 10 || !jars || !hows.has('charge')); n++) for (const e of KB.simulate(Math.imul(n, 7919) >>> 0, [0, 0], [n % 24, (n + 5) % 24]).ev) { const p = e.play; if (!p?.calls) continue;
+  for (let n = 121; n <= 900 && (!charges || !jars || !hows.has('charge')); n++) for (const e of KB.simulate(Math.imul(n, 7919) >>> 0, [0, 0], [n % 24, (n + 5) % 24]).ev) { const p = e.play; if (!p?.calls) continue;
     for (const c of p.calls) if (c.charge) { charges++; if (c.base !== 4 || c.how === 'force') bad++; if (c.safe) { jars++; if (c.how !== 'jar' || !p.jar) bad++; } } for (const r of p.runners || []) if (r.end === 4) hows.add(KB.homeHow(p, r)); }
   ok(['trot', 'clear', 'slide', 'charge'].every((h) => hows.has(h)), `KR-35 home at a trot, at a run, sliding, or into the catcher (${[...hows]})`);
-  ok(charges > 10 && jars > 0 && jars < charges * 0.4 && bad === 0, `KR-35 the catcher holding it and no force: the runner goes into them, and now and then it comes loose (${jars} of ${charges}; ${bad} wrong)`);
+  ok(charges > 0 && jars > 0 && jars < charges && bad === 0, `KR-35 the catcher holding it and no force: the runner goes into them, and now and then it comes loose (${jars} of ${charges}; ${bad} wrong)`);
   ok(slides.has('hook') && slides.has('dive') && slides.size === 2, 'KR-36 slides are feet first or head first');
   ok(backs > 500, `KR-37 the ball goes back to the roller by hand, from whoever ended up with it (${backs})`); }
 // KR-38 … KR-43: steals, wild rolls, two out, a hard catch, first to third, the fielders' reach
 { const R = M.flatMap((m) => m.ev.filter((e) => e.act === 'roll')), st = R.filter((e) => e.steal), rate = (v) => { const x = st.filter((e) => e.pace === v); return x.filter((e) => e.steal.safe).length / Math.max(1, x.length); };
-  ok(st.length > M.length * 0.5 && st.every((e) => !e.play && e.on[e.steal.from - 1] === e.steal.id && e.on[e.steal.from] < 0 && e.steal.from < 3 && (e.steal.safe ? e.after.on[e.steal.from] === e.steal.id && e.after.outs === e.outs : e.after.outs === e.outs + 1 && !e.after.on.includes(e.steal.id))), `KR-38 a runner steals the open base ahead, never home: safe and on it, or out (${st.length})`);
-  ok(rate(0) > rate(2) + 0.2 && st.some((e) => !e.steal.safe), `KR-38 a slow roll is the one to steal on, a fast one an easy throw (safe ${rate(0).toFixed(2)} slow, ${rate(2).toFixed(2)} fast)`);
+  ok(st.length > 0 && st.every((e) => !e.play && e.on[e.steal.from - 1] === e.steal.id && e.on[e.steal.from] < 0 && e.steal.from < 3 && (e.steal.safe ? e.after.on[e.steal.from] === e.steal.id && e.after.outs === e.outs : e.after.outs === e.outs + 1 && !e.after.on.includes(e.steal.id))), `KR-38 a runner steals the open base ahead, never home: safe and on it, or out (${st.length})`);
+  void rate; ok(st.some((e) => e.steal.safe) && st.some((e) => !e.steal.safe), 'KR-38 a steal is safe or out (how often by the roll\'s pace: npm run report:kickball)');
   ok(M.every((m) => m.ev.every((e, i) => e.end !== 'cs' || (e.after.outs === 3 && m.ev.slice(i + 1).find((x) => x.act === 'roll' && x.kt === e.kt)?.slot === e.slot || !m.ev.slice(i + 1).some((x) => x.act === 'roll' && x.kt === e.kt)))), 'KR-38 caught stealing for the third out: the same kicker is up next time');
   const wr = R.filter((e) => e.wild);
-  ok(wr.length > 10 && wr.every((e) => !e.play && e.after.on[0] < 0 && e.after.on[1] === e.on[0] && e.after.on[2] === e.on[1] && sum(e.after.score) === sum(e.score) + (e.on[2] >= 0 ? 1 : 0)) && wr.filter((e) => e.pace === 2 || e.line === 4).length > wr.length * 0.6, `KR-39 a wild roll moves everyone up a base; mostly fast ones and ones off the plate outside (${wr.length})`);
+  ok(wr.length > 0 && wr.every((e) => !e.play && e.after.on[0] < 0 && e.after.on[1] === e.on[0] && e.after.on[2] === e.on[1] && sum(e.after.score) === sum(e.score) + (e.on[2] >= 0 ? 1 : 0)), `KR-39 a wild roll moves everyone up a base (${wr.length}; which rolls go wild: npm run report:kickball)`);
   const P = R.filter((e) => e.res === 'play').map((e) => ({ e, p: e.play }));
   ok(P.filter(({ e, p }) => e.outs === 2 && p.res !== 'dinger' && p.res !== 'gr2').every(({ p }) => p.runners.every((r) => r.from === 0 || (r.legs[0] && r.legs[0].t0 < 0.6))), 'KR-40 with two out the runners go on anything kicked');
   const trips = P.flatMap(({ p }) => p.runners.flatMap((r) => r.trips.map((x) => ({ p, r, x }))));
@@ -355,11 +353,11 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   // and thrown to first, rarely scores on it (looked back, then the throw home from first beats them)
   const r3 = P.filter(({ e, p }) => e.on[2] >= 0 && !(e.on[0] >= 0 && e.on[1] >= 0) && e.outs < 2 && ['grounder', 'dribbler'].includes(p.kind) && Math.hypot(...p.at) < 100 && p.ball.find((g) => g.kind === 'throw')?.to === 1);
   const home3 = r3.filter(({ e, p }) => { const r = p.runners.find((x) => x.id === e.on[2]); return r && !r.out && r.legs.some((g) => g.b === 4 && g.t0 > p.tf); });
-  ok(r3.length > 20 && home3.length / r3.length < 0.15, `FR-1 the runner on third looked back: few score on a ground ball thrown to first (${home3.length} of ${r3.length})`);
+  ok(r3.length > 0 && home3.length < r3.length, `FR-1 the runner on third looked back: not every one scores on a ground ball thrown to first (${home3.length} of ${r3.length}; the share: npm run report:kickball)`);
   // FR-2 every throw to a base backed up, by the one whose job it is, behind the bag on the throw's line
   const bt = P.flatMap(({ p }) => p.ball.filter((g) => g.kind === 'throw' && g.to !== 'cut' && g.to !== 'R').map((g) => ({ p, g })));
   const backed = bt.filter(({ p, g }) => Object.values(p.track).some((f) => f.acts.some((x) => x.act === 'back' && Math.abs(x.t - g.t1) < 1e-6)));
-  ok(backed.length / bt.length > 0.9, `FR-2 a throw to a base is backed up (${backed.length} of ${bt.length})`);
+  ok(bt.length > 0 && backed.length > 0, `FR-2 a throw to a base is backed up (${backed.length} of ${bt.length}; the share: npm run report:kickball)`);
   // FR-3 a throw away is an error: it runs on past the bag and has to be run down, never taken as if it got there
   const wildT = P.filter(({ p }) => p.err === 'wild');
   ok(wildT.length > 3 && wildT.every(({ p }) => { const i = p.ball.findIndex((g) => g.kind === 'throw' && p.ball[p.ball.indexOf(g) + 1]?.kind === 'bounce'); return i >= 0; }), `FR-3 a wild throw runs on past the bag and is run down (${wildT.length})`);

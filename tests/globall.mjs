@@ -343,7 +343,7 @@ ok(T.trueOdds === 1 && R.globallChance(0.7) === 0.7, 'GS-4 by default a side win
   const whole = cs.length > 0 && cs.every((c) => { for (let i = Math.max(0, idx(c.t0) - RUN_IN); i <= idx(c.t1); i++) if (!kept.has(B[i])) return false; return true; });
   ok(whole && cut.beats.every((b) => B.includes(b)), `GB-9 a highlight cut from its match keeps its plays and the ${RUN_IN} before each, as they were: it draws as the match did (${cs.length} clips)`);
   ok(cut.beats.length < bc.beats.length / 4 && !cut.match.ev, `GB-9 the studio keeps only the beats its clips play (${cut.beats.length} of ${bc.beats.length})`);
-(await import('../js/ui/channels/labgame.js')).labDay(); // (today's games for the studio shows to cut from: SIM, js/today.js)
+(await import('../js/ui/channels/labgame.js')).labDay(['globall'], 3); // (today's games for the studio show to cut from: SIM, js/today.js; its own sport's, three, TS-12)
   const st = globallStudio(99); let held = 0; for (const g of new Set(st.segs.filter((x) => x.kind === 'hl').map((x) => x.ch))) held++; ok(held > 0, 'GB-9 the studio show has its highlights'); }
 { const st = globallStudio(99), kinds = st.segs.map((g) => g.kind);
   ok(kinds.includes('hl') && kinds.includes('talk') && kinds.includes('ad') && st.total === Infinity && st.cast.every((a) => ANIMALS.includes(a)), 'GB-9 the studio show: highlights, the desk, a break');

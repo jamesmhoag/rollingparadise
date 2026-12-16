@@ -3,3 +3,4 @@ node_modules/
 audit-*.json
 audit-*.jsonl
 tools/out/
+.cache/

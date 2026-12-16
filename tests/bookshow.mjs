@@ -124,7 +124,7 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
 // TV-18: a game played as a job (as a worker plays it), handed back as a worker hands it back (a copy), draws as the
 // game played here; a highlight cut a clip a turn is the one cut at once
 { const W = await import('../js/sport/work.js'), H = await import('../js/ui/channels/highlights.js'), S = await import('../js/ui/channels/soon.js');
-const LAB = await import('../js/ui/channels/labgame.js'); LAB.labDay(); // (a game from a seed, for the checks: tools/, tests/)
+const LAB = await import('../js/ui/channels/labgame.js'); LAB.labDay(undefined, 2); // (a game from a seed, for the checks: tools/, tests/; two of each sport's for the studio shows, TS-12)
   const { gridironChannel } = await import('../js/ui/channels/gridiron.js'), GI = await import('../js/sport/gridiron.js');
   // (the game's pictures: a commercial break draws from the reels' store, which the TV-16 check above has filled and
   // which loads as it goes, so its frames are the store's, not the game's, and are left out here)

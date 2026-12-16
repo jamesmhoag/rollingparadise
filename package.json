@@ -21,7 +21,8 @@
     "report:beastrace": "node tools/reports/beastrace-report.mjs",
     "report:gridiron": "node tools/reports/gridiron-report.mjs",
     "report:book": "node tools/reports/book-calibration.mjs",
-    "predeploy": "node tests/all.mjs --predeploy"
+    "predeploy": "node tests/all.mjs --predeploy",
+    "test:changed": "node tests/all.mjs --changed"
   },
   "devDependencies": {
     "acorn": "^8.14.0",

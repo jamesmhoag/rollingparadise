@@ -68,6 +68,11 @@ export const realChance = realChanceOf(placesOf, P);
 // → { seed, n, laps, B (beats), D (progress after each beat, (B+1)·n: row 0 the grid), L (lanes), Y (where across the
 // road, a lane number, fractional between lanes: the line it drove), S (statuses),
 // C (the caution, per beat), events, finish: { b, order, winner }, stops (per car), crashes }
+// FC-3, FR-13 what a driver's aggression does (0 calm … 1 wild): how many beats he takes to set up his next attack (an
+// aggressive one fewer, so he attacks more often), and how much likelier a fight of his goes wrong
+export const attackGapOf = (aggr) => { const T = P(); return Math.max(1, Math.round(T.attackGap * (1 + T.aggrGap * (1 - 2 * aggr)))); };
+export const crashPush = (aggr) => (aggr / 0.5) ** P().crashAggr;
+
 export function simulate(seed, opts = {}) {
   useTrack(opts.track ?? CIRCUIT[0]);
   const T = P(), rng = new RNG(seed >>> 0), n = opts.n ?? 24, laps = opts.laps ?? T.laps, goal = laps * LAP;
@@ -76,7 +81,7 @@ export function simulate(seed, opts = {}) {
   const base = (i) => opts.aggr?.[i] ?? 0.5, agNow = new Float64Array(n).fill(0.5), saving = new Uint8Array(n), chasing = new Uint8Array(n);
   const ag = (i) => agNow[i];
   // an aggressive driver sets up its next attack sooner, and leans to changing lanes (inside, outside) over the draft
-  const gapOf = (i) => Math.max(1, Math.round(T.attackGap * (1 + T.aggrGap * (1 - 2 * ag(i)))));
+  const gapOf = (i) => attackGapOf(ag(i));
   const style = (i, o) => (o === 'draft' ? 1.5 - ag(i) : 0.5 + ag(i));
   // a lane change in a fight wears the tyres, and wears them harder the older they are
   const fightWear = (i) => { tyre[i] -= T.tyreFight * LAP * (1 + T.wearGrowth * clamp(1 - tyre[i] / full(T.tyreLaps), 0, 1)); };
@@ -174,7 +179,7 @@ export function simulate(seed, opts = {}) {
     const p = pos(y), sec = sectionAt(p); let abreast = 0;
     for (let o = 0; o < n; o++) { if (!onTrack(o)) continue; if (Math.abs(sd(p, pos(o))) < 1) abreast++; }
     tight = { abreast, width: sec.width }; if (abreast > 2) tights++;
-    const wear = Math.max(wornOf(x), wornOf(y)), push = (ag(x) / 0.5) ** T.crashAggr;
+    const wear = Math.max(wornOf(x), wornOf(y)), push = crashPush(ag(x));
     return T.crashBase * push * (1 + T.crashWear * wear ** 2) * (1 + T.crashAbreast * Math.max(0, abreast - 2)) * (sec.kind === 'hard' ? T.crashHard : sec.kind === 'soft' ? T.crashSoft : 1) * (sec.width < LANES ? T.crashNarrow : 1);
   }
   // No car ends a move in a lane that has closed: it stops short of the narrowing and merges when there is room. A

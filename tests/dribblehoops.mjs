@@ -221,7 +221,7 @@ ok(got['sub.wind'] > 0 && got['sub.back'] > 0 && got['sub.fouls'] > 0, 'DP-8 coa
   ok(LIGHT.banks === null, 'DB-40 the arena lights are put back after the picture is drawn'); }
 
 // the studio show
-(await import('../js/ui/channels/labgame.js')).labDay(); // (today's games for the studio shows to cut from: SIM, js/today.js)
+(await import('../js/ui/channels/labgame.js')).labDay(['dribblehoops'], 3); // (today's games for the studio show to cut from: SIM, js/today.js; its own sport's, three, TS-12)
 { const st = dribblehoopsStudio(77), scr = screen(TV_W, TV_H); let hl = 0;
   for (const g of st.segs.slice(0, 14)) { try { st.draw(scr, g.t + g.dur / 2); } catch (e) { ok(false, `DB-15 the studio show draws (${g.kind}: ${e.message})`); } if (g.kind === 'hl') hl++; }
   ok(hl > 0 && st.cast.length === 2, 'DB-15 highlights from around the league, and the desk'); }

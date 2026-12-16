@@ -265,7 +265,7 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
   for (const b of B) { const key = `${b.scene}:${b.kind}:${b.cam}`; if (seen.has(key)) continue; seen.add(key);
     for (const k of [0.1, 0.6]) { const s = screen(TV_W, TV_H); try { ch.draw(s, b.t + b.dur * k); } catch (e) { threw = `${key}: ${e.message}`; } } }
   ok(!threw, `GB- every scene draws (${threw})`); }
-(await import('../js/ui/channels/labgame.js')).labDay(); // (today's games for the studio shows to cut from: SIM, js/today.js)
+(await import('../js/ui/channels/labgame.js')).labDay(['gridiron'], 3); // (today's games for the studio show to cut from: SIM, js/today.js; its own sport's, three, TS-12)
 { const st = gridironStudio(5); const s = screen(TV_W, TV_H); let threw = null; try { for (const x of [1, 30, 90]) st.draw(s, x); } catch (e) { threw = e.message; } ok(!threw, `GB-13 the studio show draws (${threw})`); }
 
 // Stage 31: the flag (GR-10b, GB-23, GB-7d)
