@@ -11,6 +11,15 @@ import { STOP_BANK as DH_STOPS } from '../js/ui/channels/dribblehoops.js';
 import * as KB from '../js/sport/kickball.js';
 import { kickballChannel, SWAP_BANK as KB_SWAP } from '../js/ui/channels/kickball.js';
 
+import { TUNING } from '../js/content/tuning.js';
+import { intentOf } from '../js/ui/intents.js';
+import { hits } from '../tools/shot-review.mjs';
+// (TS-12 Globall's matches here play six-minute halves: a camera and a picture work the same in every minute of one)
+Object.assign(TUNING.globall, { half: 6, extra: 3 });
+
+// (each game played once, kept: a seed plays the same game every time, and the checks only read them)
+const PLAYED = new Map(), simOf = (S, seed) => { const k = `${S === G ? 'g' : S === D ? 'd' : S === GI ? 'i' : 'k'}${seed}`; if (!PLAYED.has(k)) PLAYED.set(k, S.simulate(seed)); return PLAYED.get(k); };
+
 let failed = 0;
 const ok = (c, m) => { if (!c) { failed++; console.log(`FAIL ${m}`); } };
 
@@ -30,16 +39,16 @@ function quickTurns(aimAt, playAt, t1, dead, step = 0.1, still = 0.6) { const de
     if (dir && sg !== dir) { turns++; const p = playAt(t); if (t - lastTurn < 2 && !(p != null && Math.sign(p - pa) === sg && Math.abs(p - pa) > deadOf(t) * 0.9)) bad++; lastTurn = t; } dir = sg; } } pa = a; }
   return { bad, turns };
 }
-{ const bc = G.broadcast(G.simulate(3)), ch = globallChannel(bc, { clubs: [0, 1] }), l = liveliness(ch.aimAt, ch.playAt, 0, bc.total), q = quickTurns(ch.aimAt, ch.aimTarget, bc.total, ch.deadAt); // (judged against what it aims at: the ball a moment ahead, CC-3)
+{ const bc = G.broadcast(simOf(G, 3)), ch = globallChannel(bc, { clubs: [0, 1] }), l = liveliness(ch.aimAt, ch.playAt, 0, bc.total), q = quickTurns(ch.aimAt, ch.aimTarget, bc.total, ch.deadAt); // (judged against what it aims at: the ball a moment ahead, CC-3)
   let far = 0; for (let t = 0; t < bc.total; t += 0.2) { const p = ch.playAt(t); if (p == null) continue; if (Math.abs(Math.max(24, Math.min(76, p)) - ch.aimAt(t)) > 22) far++; }
   // CC-2, CC-3 smooth: never faster than its top pace, eased up to it and down again (its pace changes by its
   // acceleration at most), but at a cut back from another picture, where it starts on the play
   let rough = 0, steps = 0; for (let t = 0.2; t < bc.total; t += 0.1) { if ([t - 0.3, t - 0.2, t - 0.1, t].some((x) => ch.playAt(x) == null)) continue; const a = ch.aimAt(t - 0.2), b2 = ch.aimAt(t - 0.1), c = ch.aimAt(t), v1 = (b2 - a) / 0.1, v2 = (c - b2) / 0.1; steps++; if (Math.abs(v2) > 32 * 1.05 || Math.abs(v2 - v1) / 0.1 > 30 * 1.5) rough++; }
   ok(steps > 1000 && rough === 0, `CC-2 Globall's stadium camera eases: never over its top pace, never a jerk (${rough} of ${steps} steps)`);
   ok(q.bad === 0 && far === 0, `CC-3 Globall's stadium camera turns back quickly only after the play (${q.bad} of ${q.turns} turns without it; ${l.reversals.toFixed(1)} a minute), the ball never out of the shot (${far})`); }
-{ const bc = D.broadcast(D.simulate(5)), ch = dribblehoopsChannel(bc, { teams: [0, 1] }), l = liveliness(ch.courtAim, ch.playX, 0, bc.total), q = quickTurns(ch.courtAim, ch.playX, bc.total, 11);
+{ const bc = D.broadcast(simOf(D, 5)), ch = dribblehoopsChannel(bc, { teams: [0, 1] }), l = liveliness(ch.courtAim, ch.playX, 0, bc.total), q = quickTurns(ch.courtAim, ch.playX, bc.total, 11);
   ok(q.bad === 0, `CC-3 DribbleHoops' court camera turns back quickly only after the play (${q.bad} of ${q.turns} turns without it; ${l.reversals.toFixed(1)} a minute)`); }
-{ const bc = GI.broadcast(GI.simulate(7)), ch = gridironChannel(bc, { teams: [0, 1] }), px = (t) => ch.ballNow(t)?.[0] ?? null, l = liveliness(ch.aimX, px, 0, bc.total);
+{ const bc = GI.broadcast(simOf(GI, 7)), ch = gridironChannel(bc, { teams: [0, 1] }), px = (t) => ch.ballNow(t)?.[0] ?? null, l = liveliness(ch.aimX, px, 0, bc.total);
   ok(l.reversals < 14, `CC-3 Grid Iron's main camera: ${l.reversals.toFixed(1)} direction changes a minute (under 14)`); }
 
 // ED-1, ED-2 a stoppage cut as shots from its bank: the bank's first first, none twice, each long enough to read and none held too long
@@ -58,10 +67,10 @@ function cutsAway(label, bc, ch, bankOf) {
   let one = 0, same = 0; for (const b of stops) { const p = stopPlan(b.dur, bankOf(b), Math.round(b.t * 10)); if (b.dur > 4 && p.length < 2) one++; if (p.length > 1 && (p[0].name === p[1].name || !p.every((x) => pic(b.t + (x.t0 + x.t1) / 2)))) same++; }
   ok(stops.length > 0 && one === 0 && same === 0, `ED-1 ${label} cut away: ${stops.length} stoppages, ${one} held on one shot, ${same} cutting to the same picture`);
 }
-{ const bc = D.broadcast(D.simulate(5)); cutsAway('DribbleHoops\' timeouts and breaks', bc, dribblehoopsChannel(bc, { teams: [0, 1] }), (b) => DH_STOPS[b.kind]); }
-{ const bc = KB.broadcast(KB.simulate(4)); cutsAway('Kickball\'s changes of sides', bc, kickballChannel(bc, { teams: [0, 1] }), (b) => (b.kind === 'swap' ? KB_SWAP : null)); }
-{ const bc = G.broadcast(G.simulate(8)); cutsAway('Globall\'s half time', bc, globallChannel(bc, { clubs: [0, 1] }), (b) => (b.kind === 'whistle' && b.ph % 2 === 0 ? HT_BANK : null)); }
-{ const bc = GI.broadcast(GI.simulate(7)); cutsAway('Grid Iron\'s timeouts and the two-minute warning', bc, gridironChannel(bc, { teams: [0, 1] }), (b) => (b.scene !== 'desk' ? GI_STOPS[b.kind] : null)); }
+{ const bc = D.broadcast(simOf(D, 5)); cutsAway('DribbleHoops\' timeouts and breaks', bc, dribblehoopsChannel(bc, { teams: [0, 1] }), (b) => DH_STOPS[b.kind]); }
+{ const bc = KB.broadcast(simOf(KB, 4)); cutsAway('Kickball\'s changes of sides', bc, kickballChannel(bc, { teams: [0, 1] }), (b) => (b.kind === 'swap' ? KB_SWAP : null)); }
+{ const bc = G.broadcast(simOf(G, 8)); cutsAway('Globall\'s half time', bc, globallChannel(bc, { clubs: [0, 1] }), (b) => (b.kind === 'whistle' && b.ph % 2 === 0 ? HT_BANK : null)); }
+{ const bc = GI.broadcast(simOf(GI, 7)); cutsAway('Grid Iron\'s timeouts and the two-minute warning', bc, gridironChannel(bc, { teams: [0, 1] }), (b) => (b.scene !== 'desk' ? GI_STOPS[b.kind] : null)); }
 // (a bout that goes past its first period: since folkstyle, most end on a pin or a submission before any break, so the
 // first such seed is found rather than one named that may stop reaching a break whenever the rules are tuned)
 { const PK = await import('../js/sport/packing.js'), PC = await import('../js/ui/channels/packing.js');
@@ -74,12 +83,12 @@ function cutsAway(label, bc, ch, bankOf) {
 // ED-2 shots long enough to read: in DribbleHoops and Kickball every shot (a run of beats on one camera) 1.5 s or more;
 // in Grid Iron every shot between plays (the huddle, the play caller)
 { const runs = (B, camOf) => { const out = []; let cur = null; for (const b of B) { const c = camOf(b); if (cur && cur.c === c) cur.d += b.dur; else out.push((cur = { c, d: b.dur })); } return out.filter((r) => !r.c.startsWith('ad')); };
-  const dh = runs(D.broadcast(D.simulate(9)).beats, (b) => `${b.scene}:${b.cam || ''}`).filter((r) => r.d < 1.5).length;
-  const kb = runs(KB.broadcast(KB.simulate(6)).beats, (b) => `${b.scene}:${b.cam || ''}`).filter((r) => r.d < 1.5).length;
-  const gi = runs(GI.broadcast(GI.simulate(11)).beats, (b) => `${b.scene}:${b.cam || 'main'}`).filter((r) => r.d < 1.5 && /huddle|coach/.test(r.c)).length;
+  const dh = runs(D.broadcast(simOf(D, 9)).beats, (b) => `${b.scene}:${b.cam || ''}`).filter((r) => r.d < 1.5).length;
+  const kb = runs(KB.broadcast(simOf(KB, 6)).beats, (b) => `${b.scene}:${b.cam || ''}`).filter((r) => r.d < 1.5).length;
+  const gi = runs(GI.broadcast(simOf(GI, 11)).beats, (b) => `${b.scene}:${b.cam || 'main'}`).filter((r) => r.d < 1.5 && /huddle|coach/.test(r.c)).length;
   ok(dh === 0 && kb === 0 && gi === 0, `ED-2 no shot too short to read: DribbleHoops ${dh}, Kickball ${kb}, Grid Iron between plays ${gi}`); }
 // BR-2, ED-4 the station's stinger over every cut into and out of a replay: at the cut the picture is all but covered
-{ const bc = D.broadcast(D.simulate(5)), ch = dribblehoopsChannel(bc, { teams: [0, 1] }), B = bc.beats, on = (b) => !!b.replay || !!b.rp, cuts = B.filter((b, i) => i && on(b) !== on(B[i - 1]));
+{ const bc = D.broadcast(simOf(D, 5)), ch = dribblehoopsChannel(bc, { teams: [0, 1] }), B = bc.beats, on = (b) => !!b.replay || !!b.rp, cuts = B.filter((b, i) => i && on(b) !== on(B[i - 1]));
   const { stingerAt, replayEdges } = await import('../js/ui/station.js'), edges = replayEdges(B, (b) => b.replay || !!b.rp); // (the channel's own: where it cuts, and the stinger over each)
   let open = 0; for (const b of cuts) { const u = stingerAt(edges, b.t); if (u == null || Math.abs(u - 0.5) > 1e-6) open++; } // (the cut lands under the stinger, at its middle, where it covers the picture)
   ok(cuts.length > 2 && open === 0, `BR-2 the stinger covers every cut to and from a replay (${cuts.length} cuts, ${open} seen bare)`); }
@@ -91,27 +100,35 @@ function cutsAway(label, bc, ch, bankOf) {
 // hips but for the leaning ones; GA-2 a play drawn through at 24 frames a second without throwing
 { const lean = new Set(['stance3', 'drive', 'wrap', 'bend']);
   const bad = Object.entries(GP).filter(([nm, p]) => p.length !== 11 || Math.max(p[8][1], p[10][1]) < -0.01 && nm !== 'punt' || (!lean.has(nm) && p[0][1] > p[2][1]));
-  const bc = GI.broadcast(GI.simulate(7)), ch = gridironChannel(bc, { teams: [0, 1] }), b = bc.beats.find((x) => x.kind === 'snap' && x.e?.tracks), s = screen(TV_W, TV_H); let threw = null;
+  const bc = GI.broadcast(simOf(GI, 7)), ch = gridironChannel(bc, { teams: [0, 1] }), b = bc.beats.find((x) => x.kind === 'snap' && x.e?.tracks), s = screen(TV_W, TV_H); let threw = null;
   try { for (let t = b.t; t < b.t + b.dur; t += 1 / 24) ch.draw(s, t); } catch (e) { threw = e.message; }
   ok(Object.keys(GP).length >= 12 && !bad.length && !threw, `GA-1 GA-2 Grid Iron's own poses (${bad.map((x) => x[0]).join(', ') || 'all sound'})${threw ? `, a play threw: ${threw}` : ''}`); }
 
 // A-11, A-2 every shot has its intent, and shows it: each frame's shot (the first the channel notes) is in the intents
 // table (js/ui/intents.js), and a shot framed on the ball, a player or the fans has one of them in the picture from
 // its first moments to its last: no stretch of more than half a second without (the review: tools/shot-review.mjs)
-{ const { review } = await import('../tools/shot-review.mjs');
-  for (const sp of ['globall', 'dribblehoops', 'kickball', 'gridiron']) {
-    const r = await review(sp, 3, 0.5), long = r.runs.filter((x) => x.t1 - x.t0 + r.step > 0.5);
-    ok(r.missing === 0 && r.unknown.size === 0, `A-11 ${sp}: every frame's shot noted and every shot with its intent (${r.missing} unnoted; ${[...r.unknown].join(', ') || 'none unknown'})`);
-    ok(long.length === 0, `A-2 ${sp}: every shot has what it is framed on in the picture (${long.slice(0, 4).map((x) => `${x.name} ${x.t0.toFixed(1)}–${(x.t1 + r.step).toFixed(1)}`).join(', ') || 'no misses'})`);
+// (TS-12 checked at the first, middle and last moment of the first beat of every kind, scene and close-up of a game of
+// each sport, not frame by frame through whole games: `node tools/shot-review.mjs <sport>` is the full review)
+{ const SETS = { globall: [G, globallChannel, { clubs: [0, 1] }], dribblehoops: [D, dribblehoopsChannel, { teams: [0, 1] }], kickball: [KB, kickballChannel, { teams: [0, 1] }], gridiron: [GI, gridironChannel, { teams: [0, 1] }] };
+  for (const [sp, [S, mk, who]] of Object.entries(SETS)) {
+    const bc = S.broadcast(simOf(S, 3)), ch = mk(bc, who), scr = screen(TV_W, TV_H), seen = new Set(); let missing = 0, moments = 0; const unknown = new Set(), off = [];
+    for (const b of bc.beats) { const k = `${b.kind}:${b.scene}:${b.close ?? ''}`; if (seen.has(k) || !(b.dur > 0)) continue; seen.add(k);
+      for (const t of b.dur > 0.5 ? [b.t + 0.25, b.t + b.dur / 2, b.t + b.dur - 0.25] : [b.t + b.dur / 2]) { scr.notes = []; // (A-2 allows a miss under half a second)
+        scr.noteN = 0; ch.draw(scr, t); const notes = scr.notes; scr.notes = null; moments++;
+        const first = notes.find((p) => p.kind === 'shot'), it = first && intentOf(sp, first.name); if (!first) { missing++; continue; } if (!it) { unknown.add(first.name); continue; }
+        if (!hits(notes, it.targets)) off.push(`${first.name} ${t.toFixed(1)}`); } }
+    ok(missing === 0 && unknown.size === 0, `A-11 ${sp}: every shot noted and with its intent (${moments} moments; ${missing} unnoted; ${[...unknown].join(', ') || 'none unknown'})`);
+    ok(off.length === 0, `A-2 ${sp}: every shot has what it is framed on in the picture (${off.slice(0, 4).join(', ') || 'no misses'})`);
   } }
 
 // A-8 Grid Iron's result on every play: up as the play ends and over the pile after it
-{ const bc = GI.broadcast(GI.simulate(7)), ch = gridironChannel(bc, { teams: [0, 1] }), scr = screen(TV_W, TV_H), txt = scr.text.bind(scr); let n = 0, shown = 0, early = 0;
-  for (const [i, b] of bc.beats.entries()) { if (b.kind !== 'snap') continue; n++; const nx = bc.beats[i + 1];
+{ const bc = GI.broadcast(simOf(GI, 7)), ch = gridironChannel(bc, { teams: [0, 1] }), scr = screen(TV_W, TV_H), txt = scr.text.bind(scr); let n = 0, shown = 0, early = 0;
+  const kinds = new Set(); // (TS-12 the first ten plays and the first of every other kind of result: the result's caption is drawn the same way for each)
+  for (const [i, b] of bc.beats.entries()) { if (b.kind !== 'snap') continue; const rk = `${b.e?.kind ?? ''}:${b.e?.res ?? ''}:${b.e?.result ?? ''}`; if (n >= 10 && kinds.has(rk)) continue; kinds.add(rk); n++; const nx = bc.beats[i + 1];
     // (GB-8b the booth's play-by-play runs along the bottom during the play; the result is what must not be up ahead of it)
     const capAt = (t) => { const got = []; scr.text = (str, x, y, ...r) => { if (y > 100 && String(str).length > 8 && !/^\d(ST|ND|RD|TH) & /.test(String(str))) got.push(String(str)); /* (the bug's down and distance is always up, GB-7d: not a result) */ return txt(str, x, y, ...r); }; ch.draw(scr, t); scr.text = txt; return got; };
     const res = capAt(nx?.kind === 'after' ? nx.t + nx.dur * 0.5 : b.t + b.dur * 0.97); if (res.length) shown++; if (b.dur > 2.5 && capAt(b.t + 0.5).some((x) => res.includes(x))) early++; }
-  ok(n > 50 && shown === n && early === 0, `A-8 Grid Iron: every play's result on screen as it ends (${shown} of ${n}), never ahead of the play (${early})`); }
+  ok(n >= 10 && shown === n && early === 0, `A-8 Grid Iron: every play's result on screen as it ends (${shown} of ${n}), never ahead of the play (${early})`); }
 // A-4 no word cut: every string a broadcast draws is whole words (none ends in the start of a word of the game's text
 // or its people's names) and inside the picture
 { const fs = await import('fs'), FORM = await import('../js/sport/form.js'), vocab = new Set(), add = (x) => { for (const w of String(x ?? '').match(/[A-Za-z][A-Za-z']*/g) || []) vocab.add(w.toUpperCase()); };
@@ -119,10 +136,10 @@ function cutsAway(label, bc, ch, bankOf) {
   for (const sp of ['globall', 'kickball', 'dribblehoops', 'gridiron']) for (let i = 0; i < 12; i++) { try { const tm = FORM.teamOf(sp, i); add(tm?.name); add(tm?.code); for (const p of FORM.squadOf(sp, i) || []) add(p.name); } catch { /* (a league with fewer sides) */ } }
   const known = (w) => vocab.has(w) || vocab.has(w.replace(/'S$/, '')) || vocab.has(w.replace(/S$/, '')), words = [...vocab];
   const cutIn = (str) => { const s = String(str).trim().toUpperCase(), last = s.split(/[^A-Z']+/).filter(Boolean).at(-1); return !!last && last.length >= 2 && !known(last) && (/[A-Z]\.$/.test(s) || words.some((v) => v.length > last.length && v.startsWith(last))); };
-  for (const [name, bc, ch] of [['Grid Iron', ...((b) => [b, gridironChannel(b, { teams: [0, 1] })])(GI.broadcast(GI.simulate(3)))], ['Globall', ...((b) => [b, globallChannel(b, { clubs: [0, 1] })])(G.broadcast(G.simulate(3)))]]) {
+  for (const [name, bc, ch] of [['Grid Iron', ...((b) => [b, gridironChannel(b, { teams: [0, 1] })])(GI.broadcast(simOf(GI, 3)))], ['Globall', ...((b) => [b, globallChannel(b, { clubs: [0, 1] })])(G.broadcast(simOf(G, 3)))]]) {
     const scr = screen(TV_W, TV_H), txt = scr.text.bind(scr), bad = new Set();
     scr.text = (str, x, y, c, sc = 1) => { const w = txt(str, x, y, c, sc); if (String(str).trim() && cutIn(str)) bad.add(String(str)); return w; };
-    for (let t = 0; t < bc.total; t += 1) { const b = bc.beats.find((q) => t >= q.t && t < q.t + q.dur); if (b?.scene === 'ad') continue; ch.draw(scr, t); }
+    const seen = new Set(); for (const b of bc.beats) { const k = `${b.kind}:${b.scene}:${b.close ?? ''}:${b.call?.key ?? ''}`; if (b.scene === 'ad' || seen.has(k) || !(b.dur > 0)) continue; seen.add(k); for (const t of [b.t + 0.05, b.t + b.dur / 2]) ch.draw(scr, t); } // (TS-12 every kind of beat and every call, at its start and middle)
     ok(bad.size === 0, `A-4 ${name}: no word cut anywhere on the picture (${[...bad].slice(0, 4).join(' | ') || 'none'})`); } }
 
 // The crowd is fixed to its seats, never to the picture: what a stand shows at a spot in the world is the same

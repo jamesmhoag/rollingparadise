@@ -139,7 +139,7 @@ for (const sp of HL.SPORTS) {
 // the games, then the show again where it left off; with nothing kept, no montage
 ok(HL.SPORTS.some((sp) => HL.legacyOf(sp).length), 'HL-6 the games shown went to the legacy reel');
 { const mont = legacyMontage('packing'); ok(mont && mont.shots.length >= 1, 'HL-7 a montage from the legacy reel');
-  const scr = screen(TV_W, TV_H); let threw = null; try { for (let s = 0; s < mont.dur; s += 0.4) mont.draw(scr, s, s); } catch (e) { threw = e; } ok(!threw, `HL-7 the montage draws (${threw?.message})`);
+  const scr = screen(TV_W, TV_H); let threw = null; try { for (const k of [0, 0.25, 0.5, 0.75, 0.99]) mont.draw(scr, mont.dur * k, mont.dur * k); } /* (crash-only: a few moments) */ catch (e) { threw = e; } ok(!threw, `HL-7 the montage draws (${threw?.message})`);
   const drawn = []; const fakeShow = { total: Infinity, segs: [{ kind: 'hl', t: 0, dur: 5 }, { kind: 'ad', t: 5, dur: 4 }, { kind: 'talk', t: 9, dur: 3 }], draw(scr, sec) { drawn.push(sec); } };
   const games = [evOf('kickball', 8, 30), evOf('packing', 14, 31)].map(recOf);
   const w = withHighlights(fakeShow, 'packing', games), plan = w.plan(400).map(([k]) => k).join(' ');

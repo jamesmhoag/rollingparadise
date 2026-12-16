@@ -7,3 +7,15 @@ export function memStore(mem = new Map(), { firstDay = 1 } = {}) {
   if (firstDay != null && !mem.has(CALENDAR_KEY)) mem.set(CALENDAR_KEY, JSON.stringify({ day: firstDay - 1, first: firstDay, played: {} }));
   return { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k), mem };
 }
+// the first day on which every one of these leagues is in its regular season, with games that day (for a store's firstDay)
+import * as CAL from '../js/content/calendar.js';
+export function seasonDay(...sports) {
+  for (let d = 1; d < 2 * CAL.YEAR_WEEKS * CAL.WEEK_DAYS; d++) if (sports.every((sp) => CAL.phaseOf(sp, d).phase === 'season' && (CAL.SEASONS[sp].perDay[CAL.weekdayOf(d)] ?? 0) > 0)) return d;
+  return null;
+}
+// short games (TS-12): every sport's rules are the same in each minute, lap or inning of a game, so a check about what
+// happens around a game (the Book, the shows, the records) plays short ones. A sport's own rules file checks its full
+// length against the tuning.
+import { TUNING } from '../js/content/tuning.js';
+export const SHORT = { globall: { half: 6, extra: 3 }, dribblehoops: { periodMins: 3, otMins: 1 }, gridiron: { quarterMins: 4, otMins: 2 }, kickball: { innings: 3 }, fastcar: { laps: 12 } };
+export function shortGames(sports = Object.keys(SHORT)) { for (const sp of sports) Object.assign(TUNING[sp], SHORT[sp]); }

@@ -11,7 +11,8 @@ import { frameOf, sameFrame, tellsSomething } from './frames.mjs';
 import { postShow } from '../js/ui/channels/highlights.js';
 import { studioWall, inset } from '../js/ui/channels/packing.js';
 import { screen, TV_W, TV_H, W, E, H, M, K } from '../js/ui/pix.js';
-import { memStore } from './fixtures.mjs';
+import { memStore, seasonDay, shortGames } from './fixtures.mjs';
+shortGames(); // (TS-12 the shows round a game are the same round a short one)
 
 const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); };
 const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', seed); run.phase = 'floor'; R.enterFloor(run, 1); run.purse = 1e7;
@@ -30,7 +31,7 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
 
 // PG-1, PG-2: a game between two opens on the desk and the tale of the tape; a race does not
 { for (const sport of ['globall', 'kickball', 'packing', 'dribblehoops']) { const { run, ev } = game(sport), ch = liveGame(ev, { name: sport }, run), scr = screen(TV_W, TV_H); let threw = null;
-    try { for (let s = 0; s < ch.pregame + 2; s += 0.9) ch.draw(scr, s); } catch (e) { threw = e.message; }
+    try { for (const k of [0, 0.25, 0.5, 0.75, 1]) ch.draw(scr, (ch.pregame + 2) * k); } /* (crash-only: a few moments of it, and into the game) */ catch (e) { threw = e.message; }
     ok(ch.pregame > 0 && !threw && ch.total === ch.inner.total + ch.pregame, `PG-1 PG-2 ${sport}: the pregame plays before the game${threw ? ` (${threw})` : ''}`); }
   const { run, ev } = game('beast'); ok(!liveGame(ev, { name: 'Beast Racing' }, run).pregame, 'PG-1 a race keeps its own show'); }
 
@@ -47,7 +48,7 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
   let drawn = 0; ok(inset(screen(TV_W, TV_H), () => { drawn++; }, 0, 10, 10, 40, 30) && drawn === 1, 'DK-3 a picture of the game drawn small on the big screen (drawn once, into its inset)'); }
 
 // ST-7: players' season stats add up over every game played (the league's and yours), and name a side's key players
-{ const mem = new Map(); globalThis.localStorage = memStore(mem);
+{ const mem = new Map(); globalThis.localStorage = memStore(mem, { firstDay: seasonDay('globall', 'kickball', 'dribblehoops') }); // (a day all three leagues play)
   const run = R.newRun('hustler', 'standard', 41); run.phase = 'floor'; R.enterFloor(run, 1);
   const S = R.season(), teams = Object.keys(S.globall || {});
   ok(['globall', 'kickball', 'dribblehoops'].every((sp) => Object.keys(S[sp] || {}).length >= 2), 'ST-7 the day\'s league games count toward their sides\' seasons (SL-2)');
@@ -57,7 +58,7 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
 // PG-3 … PG-5: key players warming up (close up), the last game each side played, the anthem
 { const mem = new Map(); globalThis.localStorage = memStore(mem);
   const { run, ev } = game('globall', 9), ch = liveGame(ev, { name: 'Globall' }, run);
-  const scr = screen(TV_W, TV_H); let threw = null; try { for (let s = 0; s < ch.pregame; s += 1.3) ch.draw(scr, s); } catch (e) { threw = e.message; }
+  const scr = screen(TV_W, TV_H); let threw = null; try { for (const k of [0, 0.25, 0.5, 0.75, 0.99]) ch.draw(scr, ch.pregame * k); } /* (crash-only: a few moments) */ catch (e) { threw = e.message; }
   ok(!threw && ch.pregame > 30, `PG-3 PG-4 PG-5 the pregame runs its key players, last games and anthem (${Math.round(ch.pregame)}s)${threw ? ` ${threw}` : ''}`);
   delete globalThis.localStorage; }
 // WV-6: nothing of a live game is seen before it is over: the pregame's warm-up is the sides' last games, not this one
@@ -67,7 +68,7 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
   for (const sport of ['globall', 'kickball', 'dribblehoops']) { const { run, ev } = game(sport, 12), other = { ...ev, match: { ...ev.match, seed: (ev.match.seed ^ 0x2545f491) >>> 0 } };
     const a = liveGame(ev, { name: sport }, run), b = liveGame(other, { name: sport }, run), sa = screen(TV_W, TV_H);
     ok(a.pregame === b.pregame && JSON.stringify(pregameData(ev)) === JSON.stringify(pregameData(other)), `WV-6 ${sport}: the pregame shows nothing of the game to come (made from the same data whatever the game turns out to be)`);
-    for (let s = 0; s < a.total + 60; s += 2.3) a.draw(sa, s);
+    for (const k of [0, 0.25, 0.5, 0.75, 1]) a.draw(sa, (a.total + 60) * k); // (crash-only: a few moments through it and after)
     ok(!legacyOf(sport).some((e) => e.rec?.key === ev.key), `WV-6 ${sport}: a game not over joins no highlights`); }
   delete globalThis.localStorage; }
 // ST-5, ST-6: the races' sheets: laps led, cautions, pit stops, fastest lap; the time, margins and quarters

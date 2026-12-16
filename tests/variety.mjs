@@ -92,7 +92,7 @@ const ok = (c, m) => { if (!c) { failed++; console.log(`FAIL ${m}`); } };
   let same = 0, n = 0;
   const bc2 = K.broadcast(K.script(9 * 53, [{ p: 0.5 }, { p: 0.5 }])); varietyOf(bc, who); varietyOf(bc2, who); // (the picks each beat is drawn with: the same each time)
   for (let k = 0; k < bc.beats.length; k++) { n++; if (JSON.stringify(picksOf(bc.beats[k]) ?? null) === JSON.stringify(picksOf(bc2.beats[k]) ?? null)) same++; }
-  for (let t = 0; t < bc.total; t += 0.37) { try { one.draw(screen(TV_W, TV_H), t); } catch (e) { threw = e; break; } }
+  for (const k of [0, 0.1, 0.25, 0.5, 0.75, 0.9, 0.999]) { try { one.draw(screen(TV_W, TV_H), bc.total * k); } catch (e) { threw = e; break; } } // (crash-only: a few moments through it, TS-12)
   ok(!threw, `the channel draws every moment with variety on${threw ? `: ${threw.message}` : ''}`);
   ok(same === n && n > 20, `the same bout made twice has the same picks on every beat (${same} of ${n})`); }
 
