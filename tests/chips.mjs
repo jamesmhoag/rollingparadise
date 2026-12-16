@@ -1,5 +1,7 @@
 // Shop chips: tier pricing and floor gates, deployment at the base, and each chip's effect at the table.
 import * as R from '../js/run.js'; import * as B from '../js/bout.js'; import * as D from '../js/data.js';
+import { quickFloors } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 const assert = (ok, msg) => { if (!ok) { console.error('FAIL', msg); process.exit(1); } };
 const { engage, ticks } = B._test;
 const drain = (g) => { for (const _ of g); }; // eslint-disable-line no-unused-vars

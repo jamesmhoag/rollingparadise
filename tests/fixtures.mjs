@@ -22,3 +22,7 @@ export const SHORT = { globall: { half: 6, extra: 3 }, dribblehoops: { periodMin
 // for whole games, and a short one has too few goals or threes to make two truths and a lie)
 export const BOOK_SHORT = ['gridiron', 'fastcar', 'beast'];
 export function shortGames(sports = Object.keys(SHORT)) { for (const sp of sports) Object.assign(TUNING[sp], SHORT[sp]); }
+// quick floors (TS-12): a floor's Book priced without playing its TV games first. The House picking its props from the
+// games played (BK-18, book.propTell) is the Book's own tests' business; everywhere else a floor is entered for what else
+// is on it (the boss, the chips, the shop, the trades), and its Book is dealt round short games and priced blind.
+export function quickFloors() { shortGames(BOOK_SHORT); TUNING.book.propTell = false; }

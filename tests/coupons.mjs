@@ -6,7 +6,8 @@
 //   one die in a mixed material (3).
 import * as R from '../js/run.js';
 import * as D from '../js/data.js';
-import { memStore } from './fixtures.mjs';
+import { memStore, quickFloors } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); };
 // (entering a floor stages its Sports Book, which is slow: one run a floor, its shelf and corner rolled again as needed)

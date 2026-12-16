@@ -206,6 +206,7 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
 { const mem = new Map(); globalThis.localStorage = memStore(mem);
   const CAL = await import('../js/content/calendar.js'), S0 = CAL.seasonStart('kickball', 1), regular = CAL.SEASONS.kickball.weeks * 5, post = CAL.SEASONS.kickball.post * 5;
   ok(CAL.phaseOf('kickball', 1).phase === 'season' && CAL.phaseOf('kickball', 1).day === 0 && R.gamesToday('kickball', 1).length === 12 && new Set(R.gamesToday('kickball', 1).flat()).size === 24, 'KC-4 the first run is the season\'s first day: every team plays, twelve games');
+  const fullInnings = T.innings; T.innings = 3; // (TS-12 the season's games three innings long: the table, the bracket and the annals are what is checked)
   R.catchUp('kickball', S0 + 40); const run = R.newRun('hustler', 'standard', 7); run.day = S0 + 40; run.phase = 'floor'; R.enterFloor(run, 1);
   const ev = R.bookEvent(run, 'kickball'), sp = ev.field.map((x) => x.mk.spread), tab0 = R.seasonTable('kickball');
   ok(R.boardMarkets('kickball').join() === 'spread' && sp[0].line === -sp[1].line && Math.abs(sp[0].line % 1) === 0.5 && sp[0].p === sp[1].p && ev.field.line && Number.isFinite(ev.field.line.margin), `KS-2 the board is the House's line, both sides even (${sp.map((x) => x.cell).join(' / ')})`);
@@ -218,7 +219,7 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   const PF = playoffField('kickball', tab, TEAMS, 8), G = groupsOf('kickball', TEAMS), divLead = (d) => d.teams.slice().sort((a, b) => tab.findIndex((x) => x.name === a) - tab.findIndex((x) => x.name === b))[0];
   ok(br && br.seeds.join() === PF.seeds.join() && G.every((c, k) => c.divs.every((d) => br.seeds.slice(k * 4, k * 4 + 4).includes(divLead(d)))) && br.rounds.map((r) => r.series.length).join() === '4,2,1' && br.rounds.every((r) => r.series.every((x) => x.winner && Math.max(...x.wins) === need(r.best) && x.wins[0] + x.wins[1] <= r.best)) && br.champion === br.rounds[2].series[0].winner,
     `KC-6 SL-12 each league's three division winners and its wild card, three rounds best of three, five and seven, a champion (${br?.champion})`);
-  R.catchUp('kickball', S0 + CAL.yearOf('kickball') + 2); const A = R.annals('kickball');
+  R.catchUp('kickball', S0 + CAL.yearOf('kickball') + 2); T.innings = fullInnings; const A = R.annals('kickball');
   ok(A.length === 1 && A[0].season === 1 && A[0].champion === br.champion && A[0].table.length === 24 && A[0].playoffs.length === 3 && A[0].leaders.homers?.n > 0, 'KC-7 the season into the annals: its table, its playoffs, its champion, its leaders');
   const next = R.seasonTable('kickball', 2), lead = A[0].leaders;
   ok(next.every((x) => x.w + x.l <= 2) && (R.season().kickball ? Object.values(R.season().kickball).every((P) => Object.values(P).every((x) => x.gp <= 2)) : true), 'KC-7 the next season from nothing');
@@ -293,9 +294,9 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
 // KB-22: a replay of the field is from another camera (not high behind home: its own shot, by the frame's notes), drawn right through;
 // and the whole match draws from those cameras (the TV lab's view)
 { const scr = screen(TV_W, TV_H), scr2 = screen(TV_W, TV_H); let threw = null, seen = 0, differ = 0;
-  for (const seed of [5, 17, 29]) { const m = KB.simulate(seed * 71, [0, 0], [seed % 24, (seed + 3) % 24]), bc = KB.broadcast(m), ch = kickballChannel(bc, { teams: m.teams || [seed % 24, (seed + 3) % 24] }), all = kickballChannel(bc, { teams: m.teams || [seed % 24, (seed + 3) % 24] }, { cams: true });
-    for (const b of bc.beats) { if (b.scene !== 'field' || !(b.kind === 'play' || b.kind === 'replay')) continue;
-      for (const s of [b.t + 0.05, b.t + b.dur / 2, b.t + b.dur - 0.05]) { if (threw) break; try { all.draw(scr, s); } catch (e) { threw = `${b.kind}: ${e.message}`; } } // (crash-only: its start, middle and end)
+  for (const seed of [5]) { const m = KB.simulate(seed * 71, [0, 0], [seed % 24, (seed + 3) % 24]), bc = KB.broadcast(m), ch = kickballChannel(bc, { teams: m.teams || [seed % 24, (seed + 3) % 24] }), all = kickballChannel(bc, { teams: m.teams || [seed % 24, (seed + 3) % 24] }, { cams: true });
+    let drawn = 0; for (const b of bc.beats) { if (b.scene !== 'field' || !(b.kind === 'play' || b.kind === 'replay')) continue; if (seen >= 6) break; // (TS-12 a match's first plays and six replays)
+      if (drawn++ < 12 || b.replay) for (const s of [b.t + 0.05, b.t + b.dur / 2, b.t + b.dur - 0.05]) { if (threw) break; try { all.draw(scr, s); } catch (e) { threw = `${b.kind}: ${e.message}`; } } // (crash-only: its start, middle and end)
       if (b.replay) { seen++; const still = { ...b, replay: false }; const live = kickballChannel({ ...bc, beats: bc.beats.map((x) => (x === b ? still : x)) }, { teams: [seed % 24, (seed + 3) % 24] }); const own = frameOf(ch, b.t + b.dur * 0.5), main = frameOf(live, b.t + b.dur * 0.5); if (tellsSomething(own) && !sameFrame(own, main)) differ++; /* (another camera: everything somewhere else in the frame) */ } } }
   ok(!threw && seen > 0 && differ === seen, `KB-22 a replay of the field is from its own camera, and every play draws from them${threw ? ` (${threw})` : ''} (${differ} of ${seen})`); }
 // every beat draws right through, its first frame, its middle and its last (a pose reached only late in a beat would

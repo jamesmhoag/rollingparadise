@@ -2,6 +2,8 @@
 // Dodgy Corner searched again, a bout decided midway, and free moves. None of them reachable in play.
 import * as R from '../js/run.js';
 import * as B from '../js/bout.js';
+import { quickFloors } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); };
 const fresh = (seed = 41, floor = 2) => { const run = R.newRun('hustler', 'standard', seed); run.phase = 'floor'; R.enterFloor(run, floor); run.purse = 100000; return run; };

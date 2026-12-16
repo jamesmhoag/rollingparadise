@@ -3,7 +3,8 @@ import * as R from '../js/run.js';
 import * as B from '../js/bout.js';
 import { autoTurn } from '../js/ai.js';
 import * as D from '../js/data.js';
-import { shortGames, BOOK_SHORT } from './fixtures.mjs';
+import { shortGames, BOOK_SHORT, quickFloors } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 shortGames(BOOK_SHORT); // (the floors' Books dealt round short games: the run is what is checked here)
 const assert = (ok, msg) => { if (!ok) { console.error('FAIL', msg); process.exit(1); } };
 

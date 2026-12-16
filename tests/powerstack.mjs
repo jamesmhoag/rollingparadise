@@ -2,6 +2,8 @@
 // whatever it does, one better against checks), up to the Roller's stack height; Power chips don't lift each other,
 // hits are not effect value, and Power no longer adds to roll effects.
 import * as R from '../js/run.js'; import * as B from '../js/bout.js'; import * as D from '../js/data.js';
+import { quickFloors } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 const assert = (ok, msg) => { if (!ok) { console.error('FAIL', msg); process.exit(1); } };
 const drain = (g) => { const out = []; for (const st of g) out.push(st); return out; };
 function table(seed = 3, cls = 'hustler') {

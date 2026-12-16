@@ -1,6 +1,8 @@
 // Restoring: what is tapped this turn waits out the next; Vigor and Tenacity bring back tricks and dice whatever the
 // position holds, and what they have spare sends a shown trick back to the Book or a die in the roll to the Pouch.
 import * as R from '../js/run.js'; import * as B from '../js/bout.js'; import * as D from '../js/data.js';
+import { quickFloors } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 const fails = []; const ok = (c, m) => { if (!c) fails.push(m); };
 const run = R.newRun('hustler', 'standard', 11); R.enterFloor(run, 1); run.purse = 3000;
 const { bout } = R.startTable(run, R.newPrep(run, 'table', 0)), s = bout.sides[0];

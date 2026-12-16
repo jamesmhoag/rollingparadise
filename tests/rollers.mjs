@@ -1,6 +1,8 @@
 // Classes, Rollers and Opponents: a Class is attributes (TIP, BVD, a starting CCC); a Roller is a name, a Class and a
 // starting inventory; every opponent names a Class; a High Roller's business card is yours once you clear them.
 import * as R from '../js/run.js'; import * as B from '../js/bout.js'; import * as D from '../js/data.js';
+import { quickFloors } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exit(1); } };
 
 ok(Object.values(D.CLASSES).every((K) => !('hero' in K) && !('tricks' in K) && !('dice' in K) && !('ccc' in K) && ['charisma', 'cunning', 'conviction'].includes(K.rewards)), 'a class holds attributes and a primary C, no CCC of its own');

@@ -3,6 +3,8 @@ import * as D from '../js/data.js';
 import * as R from '../js/run.js';
 import { canUpgrade, matOf, dieName, boneDie, facesOf } from '../js/dice.js';
 import { RNG } from '../js/util.js';
+import { quickFloors } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 
 const fails = [];
 const assert = (ok, msg) => { if (!ok) fails.push(msg); };

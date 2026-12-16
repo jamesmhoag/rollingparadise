@@ -1,7 +1,9 @@
+import { quickFloors, memStore } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 // The day's games (docs: claude/sports-sim-memory-readout.md, SIM-A … SIM-J): every game played in full, frame for frame;
 // a Book game nobody bet on resolves by the Book's own playing; each floor a day; the Book's N filled rarest first;
 // DribbleHoops 2–3 games a side a loop and the same over a season; the shows cut from today's games, never made up.
-const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+const mem = new Map(); globalThis.localStorage = memStore(mem); // (a new player's storage: no season of history replayed, TS-12)
 const R = await import('../js/run.js'), CAL = await import('../js/content/calendar.js'), T = await import('../js/today.js'), D = await import('../js/data.js');
 const H = await import('../js/sport/highlights.js'), N = await import('../js/sportnet.js');
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); };

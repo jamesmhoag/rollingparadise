@@ -1,6 +1,7 @@
 // Round 17: trick condition (wear, sale price), rarity (Foil tiers, Misprint, Reprint), quality dice, foil packs.
 import * as R from '../js/run.js'; import * as B from '../js/bout.js'; import * as D from '../js/data.js';
-import { memStore } from './fixtures.mjs';
+import { memStore, quickFloors } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 const assert = (ok, msg) => { if (!ok) { console.error('FAIL', msg); process.exit(1); } };
 const drain = (g) => { const out = []; for (const st of g) out.push(st); return out; };
 function table(seed = 3, cls = 'hustler', floor = 2) {

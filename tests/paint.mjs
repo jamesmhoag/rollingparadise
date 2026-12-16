@@ -1,6 +1,8 @@
 // A painted position: counts come from the layout, it deploys exactly, shop chips go around it, and it is dropped
 // when it no longer fits the purse or the position.
 import * as R from '../js/run.js'; import * as B from '../js/bout.js';
+import { quickFloors } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); };
 const run = R.newRun('rascal', 'standard', 4); R.enterFloor(run, 2); run.purse = 300; run.chips = { reducer: 2 };

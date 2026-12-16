@@ -2,7 +2,8 @@
 // the requirements: the project's trick-trades-and-take-requirements.md, TR / OF / TA).
 import * as D from '../js/data.js';
 import * as R from '../js/run.js';
-import { shortGames } from './fixtures.mjs';
+import { shortGames, quickFloors } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 shortGames(); // (the floors' Books are dealt from short games: the trades are what is checked here)
 
 const fails = []; const assert = (c, m) => { if (!c) fails.push(m); };

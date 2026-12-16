@@ -4,6 +4,8 @@
 // else (here the chip painter) it plays the same effect on the space it sits on.
 import * as R from '../js/run.js'; import * as B from '../js/bout.js'; import * as D from '../js/data.js';
 import { EFFECTS, ARRANGES, ACTIONS } from '../js/content/chipmaker.js';
+import { quickFloors } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); };
 const drain = (g) => { for (const x of g) void x; };

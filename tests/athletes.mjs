@@ -3,6 +3,8 @@
 import * as R from '../js/run.js';
 import * as AC from '../js/athletes.js';
 import * as D from '../js/data.js';
+import { quickFloors } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 
 const fails = []; const ok = (c, m) => { if (!c) fails.push(m); };
 AC.resetCollection();

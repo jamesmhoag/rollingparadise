@@ -2,6 +2,8 @@
 import * as R from '../js/run.js';
 import * as D from '../js/data.js';
 import { facesOf } from '../js/dice.js';
+import { quickFloors } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 const assert = (ok, msg) => { if (!ok) { console.error('FAIL', msg); process.exit(1); } };
 
 // the Shady Corner can turn up a Bone die, already rolled: its trait set, in your pouch

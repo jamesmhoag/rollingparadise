@@ -1,6 +1,8 @@
 // Round 19 rules: bids of any value (zero and Debt), bidding on a tapped trick to bring it back, base effects,
 // taking a stack apart.
 import * as R from '../js/run.js'; import * as B from '../js/bout.js'; import * as D from '../js/data.js';
+import { quickFloors } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 const fails = []; const ok = (c, m) => { if (!c) fails.push(m); };
 const drain = (g) => { const out = []; for (const st of g) out.push(st); return out; };
 function table(seed = 11) {

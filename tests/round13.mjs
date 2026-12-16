@@ -3,6 +3,8 @@
 // Doom, Spy, eggs, Volcano, Tornado, Blizzard, B-52 and the Black Hole.
 import * as R from '../js/run.js'; import * as B from '../js/bout.js'; import * as D from '../js/data.js';
 import { traitsOf, TRAITS } from '../js/traits.js';
+import { quickFloors } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 const assert = (ok, msg) => { if (!ok) { console.error('FAIL', msg); process.exit(1); } };
 const { engage, settleAll, ticks, play, sidePhase, growth, strike, water, newCreature, setHard, arrange } = B._test;
 const drain = (g) => { for (const _ of g); }; // eslint-disable-line no-unused-vars

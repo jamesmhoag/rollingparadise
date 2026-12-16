@@ -2,6 +2,8 @@
 // (thrown away, pushed out by a floor's pass, left behind at the end), find lost ones and High Rollers' in the corner and drawer.
 import * as R from '../js/run.js';
 import * as D from '../js/data.js';
+import { quickFloors } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 const assert = (ok, msg) => { if (!ok) { console.error('FAIL', msg); process.exit(1); } };
 // pass slots as the tests expect them, whatever the content's tuning
 Object.assign(D.WALLETS.velvet_zip, { passes: 3, slots: 2 }); D.WALLETS.worn_cloth.passes = 1;

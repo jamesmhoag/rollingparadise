@@ -2,6 +2,8 @@
 // Avoid (Insurance, the Fox's) and Advance (Investment, the Owl's), the physical slide (push what is in the way, fall
 // onto what is lower), the sunk Pit and the forever hole, chips that last until resolved, Debt in the Pit.
 import * as R from '../js/run.js'; import * as B from '../js/bout.js'; import * as D from '../js/data.js';
+import { quickFloors } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 const fails = []; const ok = (c, m) => { if (!c) fails.push(m); };
 const drain = (g) => { const out = []; for (const st of g) out.push(st); return out; };
 const table = (cls = 'hustler', seed = 11) => { const run = R.newRun(cls, 'standard', seed); R.enterFloor(run, 1); run.purse = 3000; const { bout } = R.startTable(run, R.newPrep(run, 'table', 0)); return { bout, me: bout.sides[0], opp: bout.sides[1] }; };

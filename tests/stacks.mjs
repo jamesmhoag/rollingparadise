@@ -1,6 +1,8 @@
 // Trick rules: bid before dice, any dice on a bid trick, Bonus dice, no Trait, the bid adds to the effect, and
 // lingering by stacking copies of a trick (each copy plays a turn, with its own print).
 import * as R from '../js/run.js'; import * as B from '../js/bout.js'; import * as D from '../js/data.js';
+import { quickFloors } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 const assert = (ok, msg) => { if (!ok) { console.error('FAIL', msg); process.exit(1); } };
 const drain = (g) => { const out = []; for (const st of g) out.push(st); return out; };
 function table(seed = 11) {

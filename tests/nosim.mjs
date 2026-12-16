@@ -1,8 +1,10 @@
+import { quickFloors, memStore } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 // SIM (docs/SIM.md): every game of a run is played once, as its floor opens; nothing is played again after that. With
 // the page's derivation (ui/channels/derive.js): the run's games are kept cut down (no full playing held), each game's
 // SportNet page and each kept play's footage are in the vault, and betting, the live games, the studio shows and the
 // classics play nothing again (RESIMS stays where it was).
-const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+const mem = new Map(); globalThis.localStorage = memStore(mem); // (a new player's storage: no season of history replayed, TS-12)
 const R = await import('../js/run.js'), D = await import('../js/data.js'), T = await import('../js/today.js'), V = await import('../js/vault.js'), SH = await import('../js/sport/highlights.js');
 await import('../js/ui/channels/derive.js'); const HL = await import('../js/ui/channels/highlights.js'), IX = await import('../js/ui/channels/index.js'), { screen, TV_W, TV_H } = await import('../js/ui/pix.js');
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); };

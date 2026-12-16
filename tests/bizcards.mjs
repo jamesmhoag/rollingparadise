@@ -2,6 +2,8 @@
 // Every trigger, condition, effect and target the vocabulary names is played here on a real table.
 import * as R from '../js/run.js'; import * as B from '../js/bout.js'; import * as D from '../js/data.js';
 import { TRIGGERS, CONDITIONS, EFFECTS } from '../js/content/bosstraits.js';
+import { quickFloors } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); };
 const drain = (g) => { for (const x of g) void x; };

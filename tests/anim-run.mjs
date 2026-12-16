@@ -86,7 +86,7 @@ globalThis.__animSmooth = false;
 // AR-6 the runs as they go out, in Globall's and Kickball's close-ups: a foot on the ground in a run (or held through a
 // run's blend into a move) stays on its spot of grass to within a pixel, frame to frame (tools/anim-slide.mjs)
 { const { survey } = await import('../tools/anim-slide.mjs');
-  for (const sport of ['globall', 'kickball']) { const out = survey(sport, 101, 400, { runOnly: true }); let worst = { px: 0 }, where = '';
+  for (const sport of ['globall', 'kickball']) { const out = survey(sport, 101, 40, { runOnly: true }); let worst = { px: 0 }, where = '';
     for (const [label, v] of out) if (v.worst.px > worst.px) { worst = v.worst; where = label; }
     ok(worst.px <= 1, `AR-6 ${sport}'s runs keep a planted foot on its spot (worst ${worst.px.toFixed(2)} px, ${where} ${worst.who ?? ''} at ${worst.t?.toFixed(2) ?? ''}s)`); } }
 

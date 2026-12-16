@@ -1,6 +1,8 @@
 // The Puddle is a chip with no thickness at the bottom of its space.
 import * as R from '../js/run.js'; import * as B from '../js/bout.js'; import * as D from '../js/data.js';
 import { NEW_TRICK } from '../js/content/trickmaker.js';
+import { quickFloors } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); };
 const drain = (g) => { for (const _ of g); }; // eslint-disable-line no-unused-vars

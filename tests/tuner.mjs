@@ -1,6 +1,8 @@
 // The gameplay tuner: the system numbers come from TUNING, and changing them changes the game.
 import * as R from '../js/run.js'; import * as B from '../js/bout.js'; import * as D from '../js/data.js';
 import * as Draft from '../js/build/draft.js';
+import { quickFloors } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); };
 const run = R.newRun('hustler', 'standard', 3); R.enterFloor(run, 2); run.purse = 1e6; run.cards = []; // no membership to start

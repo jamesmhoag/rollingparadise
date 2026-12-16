@@ -1,6 +1,8 @@
 // Round 16: unused actions pay as chips when their phase is passed, Power and Steal chips, maker areas, best aims.
 import * as R from '../js/run.js'; import * as B from '../js/bout.js'; import * as D from '../js/data.js';
 import { bestTarget } from '../js/ai.js';
+import { quickFloors } from './fixtures.mjs';
+quickFloors(); // (TS-12 a floor's Book dealt round short games and priced blind: what this file checks is the rest of the floor)
 const assert = (ok, msg) => { if (!ok) { console.error('FAIL', msg); process.exit(1); } };
 const drain = (g) => { const out = []; for (const st of g) out.push(st); return out; };
 const meter = (s) => s.grid.slice(0, s.dims.meterRows).flat();
