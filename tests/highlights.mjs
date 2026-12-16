@@ -131,7 +131,7 @@ for (const sp of HL.SPORTS) {
   ok(/^ad open desk desk desk stats mvp (box (scoring ){0,3}(quarters flow )?(players ){1,2})?(title (classic )+)?title (clip |desk )+final desk ad (bumper )?desk results/.test(kinds), `HL-8 PO-6 ${sp}: the running order, the box score after the player of the game (${kinds})`);
   ok(post.segs.slice(0, post.segs.findIndex((x) => x.kind === 'results')).filter((g) => g.kind === 'clip').length >= 2, `HL-8 ${sp}: the game's replays before the day's`);
   ok(post.rows.length === run.fs.book.events.length, `HL-8 ${sp}: the day's results, every finished game`);
-  { const one = new Set(); for (const g of post.segs) { if (one.has(g.kind) && g.t > 600) continue; one.add(g.kind); for (const k of [0.1, 0.6, 0.95]) { try { ch.draw(scr, ch.total + POST_AFTER + g.t + g.dur * k); } catch (e) { threw = e; } } } } // (TS-12 crash-only: the first time round, then each kind once)
+  if (sp === 'globall' || sp === 'packing' || sp === 'beast') { const one = new Set(); for (const g of post.segs) { if (one.has(g.kind) && g.t > 600) continue; one.add(g.kind); for (const k of [0.1, 0.6, 0.95]) { try { ch.draw(scr, ch.total + POST_AFTER + g.t + g.dur * k); } catch (e) { threw = e; } } } } // (TS-12 crash-only, the show's every part on a team game, a bout and a race: the show is one show for all; each sport's cards draw in bookshow's BX-3)
   ok(!threw, `HL-8 ${sp}: every part of the show draws (${threw?.stack?.split('\n').slice(0, 3).join(' ')})`);
   ok(post.length > 60 && post.total === Infinity, `HL-8 ${sp}: round and round`);
 }
