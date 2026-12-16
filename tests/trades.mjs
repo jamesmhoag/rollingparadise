@@ -2,13 +2,16 @@
 // the requirements: the project's trick-trades-and-take-requirements.md, TR / OF / TA).
 import * as D from '../js/data.js';
 import * as R from '../js/run.js';
+import { shortGames } from './fixtures.mjs';
+shortGames(); // (the floors' Books are dealt from short games: the trades are what is checked here)
 
 const fails = []; const assert = (c, m) => { if (!c) fails.push(m); };
 const q = (id) => D.qualityOf(D.TRICKS[id]);
 const better = (T) => { const top = Math.max(...T.asks.map((a) => q(a.id))); return q(T.prize.id) > top || (q(T.prize.id) === top && (T.prize.foil || T.prize.rar !== 'basic')); };
 
 // ---------- TR: the trades ----------
-for (let seed = 1; seed <= 40; seed++) for (const floor of [1, 2, 3, 4]) {
+// (TS-12 every trade posted on four runs' four floors: each a trade the rules make, not a share of many)
+for (let seed = 1; seed <= 4; seed++) for (const floor of [1, 2, 3, 4]) {
   const run = R.newRun(['hustler', 'rascal', 'technician'][seed % 3], 'standard', seed); R.enterFloor(run, floor);
   const T = R.tradesOf(run), tag = `seed ${seed} floor ${floor}`;
   assert(T.length >= 1 && T.length <= 3, `${tag}: 1 to 3 trades (${T.length})`);

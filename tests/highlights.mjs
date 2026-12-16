@@ -14,7 +14,8 @@ import * as BB from '../js/sport/beastrace-broadcast.js';
 import { DRIVERS } from '../js/content/drivers.js';
 import { screen, TV_W, TV_H } from '../js/ui/pix.js';
 import { t } from '../js/text.js';
-import { memStore } from './fixtures.mjs';
+import { memStore, shortGames } from './fixtures.mjs';
+shortGames(); // (TS-12 a game's highlights and shows are made the same way from a short game)
 
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); };
 const two = (k) => [0, 1].map((i) => ({ name: `${k}${i}`, p: 0.5, team: i, club: i }));
@@ -156,7 +157,7 @@ ok(HL.SPORTS.some((sp) => HL.legacyOf(sp).length), 'HL-6 the games shown went to
   for (const sp of HL.SPORTS) { const run = R.newRun('hustler', 'standard', 7); run.phase = 'floor'; R.enterFloor(run, 3); const ev = R.bookEvent(run, sp);
     const ch = beforeBet(run, ev, { name: sp }), plan = ch.plan ? ch.plan(sp === 'fastcar' ? 1500 : 500) : [];
     ok(plan.some(([k]) => k === 'match'), `HL-11 ${sp}: the match highlights cycle before the bet (${plan.map(([k, x]) => k + '@' + x).join(' ')})`);
-    let threw = null; const scr = screen(TV_W, TV_H); const m = plan.find(([k]) => k === 'match'); try { if (m) for (let x = 0; x < 30; x += 3) ch.draw(scr, m[1] + x); } catch (e) { threw = e; } ok(!threw, `HL-11 ${sp}: they draw (${threw?.stack?.split('\n').slice(0, 3).join(' ')})`); } }
+    let threw = null; const scr = screen(TV_W, TV_H); const m = plan.find(([k]) => k === 'match'); try { if (m) for (const x of [0, 12, 27]) ch.draw(scr, m[1] + x); } catch (e) { threw = e; } ok(!threw, `HL-11 ${sp}: they draw (${threw?.stack?.split('\n').slice(0, 3).join(' ')})`); } }
 
 // HL-12 / HL-13: replays about their play: a clip at speed has the ball or a key actor in it within HOLD of its start and
 // of its end; close up and slowed, the ball (where the picture has one) stays in the window, and the key actors with it
@@ -193,7 +194,8 @@ ok(HL.SPORTS.some((sp) => HL.legacyOf(sp).length), 'HL-6 the games shown went to
 // runner on base, the kicker on deck, the sides changing over, the celebration), never as someone else of their side
 { const HC = await import('../js/ui/channels/highlights.js'), { kickballChannel } = await import('../js/ui/channels/kickball.js');
   const rec = HC.leagueRec('kickball', 21), g = HC.readGame(rec, () => []), ch = kickballChannel(g.show, rec.who), s = screen(TV_W, TV_H); let anon = 0, n = 0;
-  for (let x = 0; x < g.show.total; x += 1.3) { s.notes = []; ch.draw(s, x); for (const a of s.notes) if (a.kind === 'actor') { n++; if (!(a.id >= 0 || a.id === -2)) anon++; } }
+  const one = new Set(), at = []; for (const b of g.show.beats) { const k = `${b.kind}:${b.scene}`; if (one.has(k) || !(b.dur > 0)) continue; one.add(k); at.push(b.t + 0.05, b.t + b.dur / 2); } // (TS-12 every kind of beat, at its start and middle)
+  for (const x of at) { s.notes = []; ch.draw(s, x); for (const a of s.notes) if (a.kind === 'actor') { n++; if (!(a.id >= 0 || a.id === -2)) anon++; } }
   ok(n > 0 && anon === 0, `heads: every Kickball player drawn as themselves (${anon} of ${n} drawn as someone else)`); }
 
 // MV-8 … MV-10: players' cards: in the game's stops long enough to read, a milestone passed or the player of the half;

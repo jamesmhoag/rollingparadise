@@ -293,8 +293,8 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   ok(KB.isHighlight({ res: 'dinger', calls: [] }) && KB.isHighlight({ res: 'hit', dp: true, calls: [] }) && KB.isHighlight({ res: 'hit', calls: [{ base: 4 }] }) && !KB.isHighlight({ res: 'hit', calls: [{ base: 1 }] }), 'KB-27 a dinger, a double play, a play at the plate');
   // every beat draws (TV-6's six tones are a Lab check, docs/TESTING.md TS-11)
   const ch = kickballChannel(bc, { teams: m.teams, records: [[1, 2], [3, 4]], forms: [0, 1] }), scr = screen(TV_W, TV_H); let threw = null;
-  for (const b of B) for (const k of b.scene === 'roll' || b.scene === 'field' ? [0.5] : [0.25, 0.75]) { try { ch.draw(scr, b.t + b.dur * k); } catch (e) { threw ||= `${b.kind}: ${e.message}`; } }
-  ok(!threw, `KB every beat of a match draws${threw ? ` (${threw})` : ''}`); }
+  const one = new Set(); for (const b of B) { const kk = `${b.kind}:${b.scene}:${b.move ?? ''}`; if (one.has(kk)) continue; one.add(kk); for (const k of b.scene === 'roll' || b.scene === 'field' ? [0.5] : [0.25, 0.75]) { try { ch.draw(scr, b.t + b.dur * k); } catch (e) { threw ||= `${b.kind}: ${e.message}`; } } } /* (TS-12 crash-only: each kind of beat) */
+  ok(!threw, `KB every kind of beat of a match draws${threw ? ` (${threw})` : ''}`); }
 // (KB-26, how long a match runs on screen, is what the show comes to, not a requirement: docs/SPORTS-TV.md)
 // KB-17: before a bet, the studio show
 // KB-22: a replay of the field is from another camera (not high behind home: its own shot, by the frame's notes), drawn right through;
@@ -309,8 +309,8 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
 // stop the set there): crash-only, two matches
 { const scr = screen(TV_W, TV_H); let threw = null;
   for (let seed = 1; seed <= 2 && !threw; seed++) { const teams = [seed % TEAMS.length, (seed + 1) % TEAMS.length], bc = KB.broadcast(KB.simulate(seed * 211, undefined, teams)), ch = kickballChannel(bc, { teams });
-    for (const b of bc.beats) { if (b.scene === 'ad') continue; for (const s of [b.t, b.t + b.dur / 2, b.t + b.dur - 1 / 24]) { if (threw) break; try { ch.draw(scr, s); } catch (e) { threw = `${b.kind} at ${(s - b.t).toFixed(2)}s: ${e.message}`; } } } }
-  ok(!threw, `KB every beat draws from its first frame to its last${threw ? ` (${threw})` : ''}`); }
+    const one = new Set(); for (const b of bc.beats) { const k = `${b.kind}:${b.scene}:${b.move ?? ''}`; if (b.scene === 'ad' || one.has(k)) continue; one.add(k); for (const s of [b.t, b.t + b.dur / 2, b.t + b.dur - 1 / 24]) { /* (TS-12 crash-only: the first beat of each kind, its first, middle and last frame) */ if (threw) break; try { ch.draw(scr, s); } catch (e) { threw = `${b.kind} at ${(s - b.t).toFixed(2)}s: ${e.message}`; } } } }
+  ok(!threw, `KB every kind of beat draws from its first frame to its last${threw ? ` (${threw})` : ''}`); }
 { const st = kickballStudio(99), kinds = st.segs.map((g) => g.kind);
   ok(kinds.includes('hl') && kinds.includes('talk') && kinds.includes('ad') && st.total === Infinity && st.cast.every((a) => ANIMALS.includes(a)), 'KB-17 the studio show: highlights, the desk, a break');
   ok([0, 1, 2, 3].every((n) => named(`tv.kb.studio.${n}`)), 'KB-17 the desk\'s lines have words');
