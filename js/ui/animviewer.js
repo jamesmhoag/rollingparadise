@@ -4,12 +4,12 @@
 // The list goes in the build screen's middle column (animList), the viewer in its editor (animViewer).
 import { h, btn } from './core.js';
 import { screen } from './pix.js';
-import { library, entryById, frameOf, transition, canBlend, blendInfo, BLENDS, FPS, SCR_W, SCR_H, BUILD_KEYS, ANIMALS, castJoints, GROUND_Y } from './animlib.js';
+import { library, entryById, frameOf, transition, canBlend, blendInfo, BLENDS, FPS, SCR_W, SCR_H, BUILD_KEYS, ANIMALS, castJoints, GROUND_Y, CAMERAS, camerasFor } from './animlib.js';
 import { judge, SPEED, TURN } from './animqa.js';
 import { HEAD, HIP, HB, HF, FB, FF } from './pix.js';
 
 // what the viewer is doing, kept across the build screen's redraws
-const V = { sport: null, id: null, t: 0, playing: true, speed: 1, loop: true, builds: [], animal: 'fox', yaw: 0, zoom: 1, follow: true, ground: true, film: true, onion: false, arcs: false,
+const V = { cam: 'close', sport: null, id: null, t: 0, playing: true, speed: 1, loop: true, builds: [], animal: 'fox', yaw: 0, zoom: 1, follow: true, ground: true, film: true, onion: false, arcs: false,
   tr: null, to: null, nA: 2, nB: 2, blend: null, windup: '', settle: 0, back: true };
 const SPEEDS = [[1, 'Game speed (1×)'], [0.5, '½×'], [0.25, '¼×'], [0.125, '⅛×'], [2, '2×']];
 const VIEWS = [[0, 'Side on'], [0.75, 'Three-quarter'], [Math.PI / 2, 'Front'], [-Math.PI / 2, 'Back']];
@@ -34,11 +34,12 @@ export const firstAnim = () => library().entries.find((e) => e.sport === (V.spor
 export function animViewer(id, redraw) {
   const e = entryById(id); if (!e) return h('p', { class: 'sub', text: 'Pick an animation from the list.' });
   if (V.id !== id) { V.id = id; V.t = 0; V.tr = null; V.to = null; V.blend = null; V.playing = e.kind !== 'still'; }
-  const SW = e.family === 'fig' && V.builds.length > 1 ? SCR_W * 2 : SCR_W; // (every body side by side: a picture twice as wide)
+  const SW = e.family === 'fig' && V.builds.length > 1 && !CAMERAS[V.cam]?.mini ? SCR_W * 2 : SCR_W; // (every body side by side: a picture twice as wide)
   const cvs = h('canvas', { class: 'av-screen', width: SW, height: SCR_H }), ctx = cvs.getContext('2d'), img = ctx.createImageData(SW, SCR_H), scr = screen(SW, SCR_H);
   const readout = h('div', { class: 'av-readout mono' }), idLine = h('div', { class: 'av-id mono' }), film = h('div', { class: 'av-film' });
   const slider = h('input', { type: 'range', class: 'av-scrub', min: 0, step: 1, oninput: (ev) => { V.playing = false; V.t = Number(ev.target.value) / FPS; paint(); } });
-  const view = () => ({ builds: e.family === 'fig' ? V.builds : [], animal: V.animal, yaw: V.yaw, zoom: V.zoom, follow: V.follow, ground: V.ground });
+  const cams = camerasFor(e), cam = cams.includes(V.cam) ? V.cam : cams[0];
+  const view = () => ({ builds: e.family === 'fig' ? V.builds : [], animal: V.animal, yaw: V.yaw, zoom: V.zoom, follow: V.follow, ground: V.ground, cam });
   // the thing playing: the animation, or a transition out of it
   const T = () => (V.tr ? V.tr : { total: e.kind === 'still' ? 1 / FPS : e.secs, frames: e.frames, at: e.at, idAt: e.idAt, segs: null });
   const drawAt = (t, s) => { const tr = V.tr; return tr ? frameOf({ ...e, at: tr.at }, t, view(), s) : frameOf(e, t, view(), s); };
@@ -60,7 +61,7 @@ export function animViewer(id, redraw) {
     ctx.save(); for (const [k, a] of [[i - 2, 0.15], [i - 1, 0.3], [i + 1, 0.3], [i + 2, 0.15]]) { if (k < 0 || k >= n) continue; drawAt(k / FPS, screen(SW, SCR_H)).toImage(im); gx.putImageData(im, 0, 0); ctx.globalAlpha = a; ctx.drawImage(g, 0, 0); } ctx.restore(); }
   // ARCS: the head, the hands and the feet traced through the whole pass, the frame shown marked on each path
   function arcs(i, n) {
-    if (e.family !== 'fig' || V.builds.length > 1) return; const tr = T(), z = 3.1 * V.zoom, at0 = tr.at(i / FPS), hip0 = at0[0].pose[HIP][0] * at0[0].dir + at0[0].dx, cx = SW / 2 - (V.follow !== false ? hip0 * z : 0);
+    if (e.family !== 'fig' || V.builds.length > 1 || cam !== 'close') return; const tr = T(), z = 3.1 * V.zoom, at0 = tr.at(i / FPS), hip0 = at0[0].pose[HIP][0] * at0[0].dir + at0[0].dx, cx = SW / 2 - (V.follow !== false ? hip0 * z : 0);
     const paths = [[HEAD, '#f6d36b'], [HB, '#7df3ff'], [HF, '#ff7ad9'], [FB, '#a6ff7d'], [FF, '#ffa65c']].map(([j, c]) => [j, c, []]);
     for (let k = 0; k < n; k++) { const J = castJoints(e, tr.at(k / FPS), k / FPS)[0]; for (const pth of paths) pth[2].push([cx + J[pth[0]][0] * z, GROUND_Y + J[pth[0]][1] * z]); }
     ctx.save(); ctx.lineWidth = 0.6; for (const [, c, pts] of paths) { ctx.strokeStyle = c; ctx.beginPath(); pts.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); ctx.fillStyle = c; for (const [x, y] of pts) ctx.fillRect(x - 0.3, y - 0.3, 0.6, 0.6); const [x, y] = pts[i]; ctx.fillRect(x - 1, y - 1, 2, 2); } ctx.restore();
@@ -113,6 +114,7 @@ export function animViewer(id, redraw) {
   const bodyOpts = e.family === 'fig' ? [['own', 'Its own body'], ...BUILD_KEYS.map((b) => [b, b]), ['all', 'Every body, side by side']] : null;
   const bodyVal = !V.builds.length ? 'own' : V.builds.length > 1 ? 'all' : V.builds[0];
   const render = h('div', { class: 'row av-render' }, h('span', { class: 'cap', text: 'Show it on' }),
+    cams.length > 1 ? sel(cam, cams.map((c) => [c, CAMERAS[c].name]), (v) => { V.cam = v; V.zoom = 1; redraw(); }) : null,
     bodyOpts ? sel(bodyVal, bodyOpts, (v) => { V.builds = v === 'own' ? [] : v === 'all' ? BUILD_KEYS.slice() : [v]; redraw(); }) : null,
     e.family !== 'steed' ? sel(V.animal, ANIMALS.map((a) => [a, a]), (v) => { V.animal = v; paint(); }) : null,
     sel(V.yaw, VIEWS, (v) => { V.yaw = Number(v); paint(); }), sel(V.zoom, ZOOMS.map((z) => [z, `${z}× the game's size`]), (v) => { V.zoom = Number(v); paint(); }),

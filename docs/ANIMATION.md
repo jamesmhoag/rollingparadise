@@ -1934,4 +1934,23 @@ hands 20, feet 22; a knee or elbow folds at most 2,000°/s (a kick's knee straig
 break a principle (joints over their speed in the tackles and Packing's holds going on, knees jittering in the rig's
 moves and in poses converted from the eleven points, the converter's elbows flipping in a few swings), and the
 transitions with something left in the blend's own path. `tests/animqa.mjs` holds the transitions to no more than
-were left on this date (20 too fast, 136 jitter of 637 tried), to be lowered as they are fixed.
+were left on this date (20 too fast, 74 jitter of 637 tried: 136 before Packing's stepped frames stopped holding a
+frame on a rounding), to be lowered as they are fixed.
+
+## Seen at the game's size, with weight in it (15 December 2026)
+
+The owner, reviewing: the animations cannot be judged at the size the games draw them (Globall's pitch, Grid Iron's
+main camera, Kickball's high camera); a body that falls or lies down has no effect on the ground and no weight; the
+classics and highlights only blow the footage up, so many are dead shots; the players look rigid (a stiff back, runs
+with little or no lean, exaggeration ignored); and the gaps left between the moves are to be filled, the obvious first.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| AN-45 | **Seen at the size the game draws it.** The viewer (Build → Animations) shows any animation through each camera it is drawn by in the game (*Show it on*): close up, and at the game's own sizes (Globall's pitch 9 px, Kickball's high camera's small figures, Grid Iron's main 6 px, end zone 13 px and low 16 px). Globall's pitch is drawn in the posed small figures (`kbmini.js`) at 9 px, posed every frame (it was two-drawing sprites). | Lab |
+| AN-46 | **The ground takes the weight.** A body coming down onto the ground lands with its weight: squashed on the hit, a rebound, the head, hands and feet flung on and back a beat after the trunk (`js/ui/impact.js landed`; on the rig weight.js §4, now for a body face down as well); and the ground shows it, dust and turf thrown out low either side (grass, dirt) or a slap ring on the mat (`dust`), as hard as it came down, gone in under a second. In Globall's close-ups (a dive, a tackle, a fall), the close-ups' state animator (any drop of the hips to the ground), Kickball's field cameras (a dive), Grid Iron's (a tackle, a dive, a pile) and Prize Packing (a slam, a takedown). | Auto · Lab |
+| AN-47 | **The back is alive and the run leans.** Every run on the rig leans with its pace (jog 16°, run 25°, sprint 33° of the trunk, against 10, 14 and 17), the spine curls over each landing and opens out of each push, the chest and the hips counter-twist against the arms and the head is carried with the lean more than held level (`gaits.js EXAGGERATE`); on top, a runner going faster leans further (weight.js §2b: up to 28° at a sprint, by the pace, less for a big man), in Grid Iron, Kickball's field cameras and every close-up. | Auto |
+| AN-48 | **Classics and highlights are drawn, not blown up.** A classic and the slowed half of a highlight are the play drawn again through the sport's replay cameras, the athletes close and whole doing the action: never the broadcast's picture blown up (docs/HIGHLIGHTS.md HL-14). A classic at speed runs the whole action, from just before it (the kick, the snap, the move) to just after it lands, up to 7 s; its slowed half is the same play from the other angle (Globall: the next camera round the goal or the touchline nearer the ball; Kickball: the other side of the field, a home run's next camera; Grid Iron: the chase camera at speed, the sideline at the field's level slowed, a kick from behind the kicker then the returner's camera), so a play is seen more than one way. Where the replay cameras have nothing of the play (a net camera on the rim) the match's own camera, whole. Races, with no replay cameras, are still framed close on the broadcast. | Auto · Lab |
+
+`node tools/classic-shots.mjs <sport> out.png [seed] [plays]` draws a league game's best plays as classics, frames
+through each, on one sheet.
+

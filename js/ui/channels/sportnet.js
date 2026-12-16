@@ -26,7 +26,7 @@ import * as N from '../../sportnet.js';
 import * as ST from '../../netstories.js';
 import { t } from '../../text.js';
 import { lazy } from './soon.js';
-import { showOf, channelOf, readGame, matchSegs, labelOf, classicSeg, namesOf, playOfLibrary } from './highlights.js';
+import { showOf, channelOf, readGame, matchSegs, labelOf, classicSeg, namesOf, playOfLibrary, anglesOf } from './highlights.js';
 import { gridSheet } from './statnet.js';
 import { recOf } from './index.js';
 import { todayRec } from '../../today.js';
@@ -292,7 +292,7 @@ export function sportnetChannel(ctx = {}, open = null) {
     return out;
   }
   const classicName = (e) => { try { return labelOf(e.m, namesOf(e.rec), e.rec); } catch { return `${e.kind}`; } };
-  const playClassic = (e) => { let c = null; const get = () => { if (c) return c; const d = playOfLibrary(e); return d ? (c = classicSeg(d.ch, e.m, labelOf(e.m, d.names, d.rec))) : null; }; play(classicName(e), { get, seg: true }, null); }; // (from its footage, read as it is asked for)
+  const playClassic = (e) => { let c = null; const get = () => { if (c) return c; const d = playOfLibrary(e); return d ? (c = classicSeg(d.ch, e.m, labelOf(e.m, d.names, d.rec), anglesOf(d, e.m))) : null; }; play(classicName(e), { get, seg: true }, null); }; // (from its footage, read as it is asked for)
 
   // ---------- a game ----------
   // what the network knows of a game: the schedule's or the ledger's (a team game), an event's (a card, a race), or a
@@ -439,7 +439,7 @@ export function sportnetChannel(ctx = {}, open = null) {
   function highlightRows(g, rd) {
     // (the run's games: their match reel, from the run's cut of them; earlier games: the plays the library kept of them,
     // each from its footage)
-    const segsOf = rd.kept ? () => gamePlays(rd.rec.key).map((e) => { const d = playOfLibrary(e); return d ? { ...classicSeg(d.ch, e.m, labelOf(e.m, d.names, d.rec)), kind: 'clip', slowed: true } : null; }).filter(Boolean)
+    const segsOf = rd.kept ? () => gamePlays(rd.rec.key).map((e) => { const d = playOfLibrary(e); return d ? { ...classicSeg(d.ch, e.m, labelOf(e.m, d.names, d.rec), anglesOf(d, e.m)), kind: 'clip', slowed: true } : null; }).filter(Boolean)
       : lazy(`net:segs:${g.id}`, () => { const d = readGame(rd.rec); return d ? matchSegs(d) : []; });
     const out = [gap(3)], segs = segsOf();
     const btn = (label, sub, go2) => [row(2 * LH + 2, (scr, y) => { scr.rect(4, y - 1, PW - 8, 2 * LH, M); scr.rect(4, y - 1, 3, 2 * LH, W); text(scr, label, 12, y + 1, W, true, PW - 24); text(scr, sub, 12, y + LH, E, false, PW - 24); }, [{ x: 4, y: -1, w: PW - 8, h: 2 * LH, go: go2 }]), gap(4)];
