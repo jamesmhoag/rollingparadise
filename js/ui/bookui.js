@@ -12,6 +12,7 @@ import { ready, soon } from './channels/soon.js';
 import * as D from '../data.js';
 import { GRID } from '../content/gridteams.js';
 import { frame } from '../sport/packing.js';
+import { onAir } from './channels/onair.js';
 import * as R from '../run.js';
 import { cents } from '../util.js';
 import { t as tx } from '../text.js';
@@ -39,7 +40,7 @@ export function follow(run, ev, r, onFinal, instant = false) {
   if (!set.channel || r.pre || r.key !== ev.key) {
     r.pre = false; r.key = ev.key; r.ch = null;
     const live = () => (Date.now() - (ev.match?.on ?? ev.betAt ?? Date.now())) / 1000;
-    tuneSoon(r, `live:${run.seed}:${ev.key}`, () => liveGame(ev, sp, run), (ch) => { r.ch = ch;
+    tuneSoon(r, `live:${run.seed}:${ev.key}`, () => liveGame(ev, sp, run), (ch) => { r.ch = ch; onAir(ev.key, ch); /* (TV-24 for SportNet's live play by play) */
       const clk = () => { const s = live(); return ev.done && ev.doneAt && ch.finale != null && s < ch.finale ? ch.finale + (Date.now() - ev.doneAt) / 1000 : s; }, end = () => { if (R.settleWatched(run, ev.key)) onFinal?.(ev); };
       r.live = [ch, clk, end]; set.tune(ch, clk, end); });
     set.power(true, instant);

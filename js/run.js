@@ -2124,6 +2124,15 @@ const untake = (fs, pre) => { for (const k of Object.keys(fs.taken || {})) if (k
 export function devSetDay(run, day) { const d = Math.max(0, Math.round(day)), c = CAL.calendar(); c.day = d; CAL.saveCalendar(c); run.day = d; startDay(run); if (run.fs?.book) RESTOCK.book(run, run.fs); return d; }
 export const devRestockable = (shop) => !!RESTOCK[shop];
 export function devRestock(run, shop) { if (!run.fs || !RESTOCK[shop]) return false; RESTOCK[shop](run, run.fs); return true; }
+// SL-15 the day's games for a dump: each Book game (this floor's wall and the ones tickets hold), its match as it is or,
+// not yet bet, as it will be played (the same seed and sides), and whether it is on, to come or over
+export function devDayGames(run) {
+  const evs = [...(run.fs?.book?.events || []), ...Object.values(run.games || {})], seen = new Set(), out = [];
+  for (const ev of evs) { if (seen.has(ev.key)) continue; seen.add(ev.key);
+    const match = ev.match || (TV_GAMES[ev.sport] && ev.field ? TV_GAMES[ev.sport](matchSeed(run, ev.key), ev) : null);
+    out.push({ ev, match, state: ev.done ? 'final' : ev.match ? (ev.match.on > Date.now() ? 'starting' : 'live') : 'to come' }); }
+  return out;
+}
 // every live game on the Book's TVs jumps to its end (the screens then settle them as if watched)
 export function devEndGames(run) {
   let n = 0; for (const ev of [...(run.fs?.book.events || []), ...Object.values(run.games || {})]) if (ev.match && !ev.done) { ev.match.on = Date.now() - 24 * 3600e3; n++; }

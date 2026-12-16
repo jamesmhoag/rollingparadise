@@ -26,6 +26,8 @@ import * as N from '../../sportnet.js';
 import * as ST from '../../netstories.js';
 import { t } from '../../text.js';
 import { lazy } from './soon.js';
+import { shownSoFar } from './onair.js';
+import { playsOf } from './highlights.js';
 import { showOf, channelOf, readGame, matchSegs, labelOf, classicSeg, namesOf, playOfLibrary, anglesOf } from './highlights.js';
 import { gridSheet } from './statnet.js';
 import { recOf } from './index.js';
@@ -308,7 +310,9 @@ export function sportnetChannel(ctx = {}, open = null) {
     if (g) { g.sport = sport; GAMES.set(id, { g, at: Date.now() }); if (GAMES.size > 60) GAMES.delete(GAMES.keys().next().value); }
     return g;
   }
-  const gameTabs = (g) => (!g ? ['summary'] : g.event ? ['summary', 'highlights'] : g.result ? ['summary', 'pbp', 'players', 'highlights'] : ['preview']);
+  // (TV-24 a Grid Iron game live on a set: its play by play as it airs, beside the preview)
+  const liveGrid = (g) => g?.sport === 'gridiron' && g.ev?.match && !g.ev.done && !g.result;
+  const gameTabs = (g) => (!g ? ['summary'] : g.event ? ['summary', 'highlights'] : g.result ? ['summary', 'pbp', 'players', 'highlights'] : liveGrid(g) ? ['pbp', 'preview'] : ['preview']);
   // the game played again (its broadcast, its numbers), made a slice at a time: null till it is
   const READS = new Map(), READ_KEEP = 2;
   // A game's page: a Book game of this run from its own playing (held until it resolves); every other game from what
@@ -342,6 +346,7 @@ export function sportnetChannel(ctx = {}, open = null) {
     const g = gameOf(id); if (!g) return para(t('net.none'), E);
     const tabs = gameTabs(g), tb = tab || tabs[0], out = [scoreHead(g)];
     if (tb === 'preview') return [...out, ...previewRows(g)];
+    if (tb === 'pbp' && liveGrid(g)) return [...out, ...livePbpRows(g)];
     if (g.event && tb === 'summary') return [...out, ...eventRows(g)];
     const rd = readOf(g);
     if (!rd) return [...out, loading()];
@@ -395,6 +400,18 @@ export function sportnetChannel(ctx = {}, open = null) {
     if (rd.sheet?.rows) out.push(gap(3), ...table([{ label: '' }, { label: N.codeOf(g.sport, g.pair[0]), right: true }, { label: N.codeOf(g.sport, g.pair[1]), right: true }], rd.sheet.rows.map((r) => ({ cells: r })), { name: 0 }));
     out.push(gap(4), ...recapRows(g));
     if (rd.story?.kind) out.push(...para(t(`tv.hl.story.${rd.story.kind}`) === `tv.hl.story.${rd.story.kind}` ? '' : t(`tv.hl.story.${rd.story.kind}`), E));
+    return out;
+  }
+  // TV-24 the play by play of a game live on a set, as far as the set has shown it: the score now, then the quarters,
+  // the one being played first, each drive's plays in order (read again every few seconds as the game goes on)
+  function livePbpRows(g) {
+    const so = shownSoFar(g.ev); if (!so) return para(t('net.live.pbp.off'), E);
+    const full = playsOf('gridiron', g.ev.match), teams = g.ev.match.teams, codes = [0, 1].map((k) => N.codeOf('gridiron', g.pair[k]));
+    const qn = so.q > 4 ? 'OT' : `Q${so.q || 1}`, out = [row(LH + 2, (scr, y) => { scr.rect(0, y - 1, PW, LH + 1, M); text(scr, `${t('net.live').toUpperCase()} · ${qn}`, 4, y, W, true); const sc = `${codes[0]} ${so.score[0]}  ${codes[1]} ${so.score[1]}`, sw = netWidth(sc); text(scr, sc, PW - 6 - sw, y, W, true); }), gap(2)];
+    if (!so.plays.length) return [...out, ...para(t('net.live.pbp.none'), E)];
+    const sheet = gridSheet({ ...full, ev: so.plays }, teams), lines = sheet.pages.find((p) => p.title === 'PLAY BY PLAY')?.lines || [], qs = []; let q = null;
+    for (const l of lines) { const m = /^(Q\d|OT) /.exec(l.text); if (l.head && m && m[1] !== q?.key) { q = { key: m[1], lines: [] }; qs.push(q); } if (q) q.lines.push(l); }
+    for (const p of qs.reverse()) { out.push(heading(p.key, '')); for (const l of p.lines) out.push(...para(l.text.toLowerCase().replace(/(^|\s)([a-z])/g, (x) => x.toUpperCase()), l.head ? W : H, null, l.head ? 4 : 12)); out.push(gap(2)); }
     return out;
   }
   // the play by play: each period summed up in a line (the score in it, who scored), opened to its plays with a click

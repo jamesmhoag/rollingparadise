@@ -69,6 +69,7 @@ export function devShopRow(room, reopen) {
     R.devRestockable(room) && room !== 'book' ? btn(t('dev.restock'), () => { R.devRestock(run, room); did(t('dev.restock.done')); }, t('dev.restock.tip'), 'small') : null,
     room === 'book' ? btn(t('dev.book.new'), () => { R.devRestock(run, 'book'); did(t('dev.book.new.done')); }, t('dev.book.new.tip'), 'small') : null,
     room === 'book' ? h('span', { class: 'row', style: { gap: '4px', alignItems: 'center' } }, btn('−', () => { R.devSetDay(run, (run.day ?? 0) - 1); did(t('dev.day.done', { day: R.dayName(run) })); }, t('dev.day.tip'), 'small'), h('small', { class: 'dim', text: t('dev.day', { day: R.dayName(run) }) }), btn('+', () => { R.devSetDay(run, (run.day ?? 0) + 1); did(t('dev.day.done', { day: R.dayName(run) })); }, t('dev.day.tip'), 'small')) : null, // (SL-5 another day: its slate)
+    room === 'book' ? btn(t('dev.book.dump'), () => dumpGames(run), t('dev.book.dump.tip'), 'small') : null,
     room === 'book' ? btn(t('dev.book.end'), () => { const n = R.devEndGames(run); did(t('dev.book.end.done', { n })); }, t('dev.book.end.tip'), 'small') : null,
     btn(`+${cents(10000)}`, () => { run.purse += 10000; did(t('dev.purse.done', { purse: cents(run.purse) })); }, null, 'small'));
   return guided(row, 'dev');
@@ -81,4 +82,24 @@ export function devBoutBar(bout, decide, sync) {
   const bar = h('div', { class: 'row dev-row dev-bout' }, h('span', { class: 'cap', text: t('dev.btn') }),
     btn(t('dev.bout.win'), () => decide(true), t('dev.bout.win.tip'), 'small go'), btn(t('dev.bout.lose'), () => decide(false), t('dev.bout.lose.tip'), 'small danger'), free);
   return guided(bar, 'dev');
+}
+
+// SL-15 the day's games dumped to a file to share: every Book game of the day (live, to come, over), with its whole
+// playing as its set shows it (a team game's plays from the one playing the run keeps, ui/channels/highlights.js
+// playsOf; Grid Iron's with each play's tracks, moves and links), and the build's season. A game is played here if it
+// has not been yet (a game to come: as it will be when it is bet)
+export async function dumpGames(run) {
+  toast(t('dev.book.dump.wait'));
+  try {
+    const { playsOf } = await import('./channels/highlights.js'), GY = await import('../sport/gridyear.js').catch(() => null);
+    const games = R.devDayGames(run).map(({ ev, match, state }) => {
+      const base = { key: ev.key, sport: ev.sport, state, bet: !!ev.bet, field: ev.field, slate: ev.slate ?? null, match: match ? { ...match, ev: undefined } : null };
+      if (!match || !['gridiron', 'globall', 'kickball', 'dribblehoops'].includes(ev.sport)) return base;
+      try { const full = playsOf(ev.sport, match); return { ...base, played: full }; } catch (e) { return { ...base, error: String(e?.message || e) }; }
+    });
+    const dump = { at: new Date().toISOString(), day: run.day ?? null, dayName: R.dayName?.(run) ?? null, floor: run.floor ?? null, seed: run.seed, season: GY?.seasonOn?.() ?? null, games };
+    const text = JSON.stringify(dump, (k, v) => (ArrayBuffer.isView(v) ? Array.from(v, (x) => Math.round(x * 100) / 100) : typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v)), a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: `games-day${run.day ?? 0}-${Date.now()}.json` });
+    document.body.append(a); a.click(); a.remove();
+    toast(t('dev.book.dump.done', { n: games.length, mb: (text.length / 1e6).toFixed(1) }));
+  } catch (e) { console.error('dump', e); toast(String(e?.message || e), 'warn'); }
 }
