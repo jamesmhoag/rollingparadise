@@ -18,4 +18,7 @@ export function seasonDay(...sports) {
 // length against the tuning. (Where wear is by the play, a short game wears as fast as a whole one does: Grid Iron's legs.)
 import { TUNING } from '../js/content/tuning.js';
 export const SHORT = { globall: { half: 6, extra: 3 }, dribblehoops: { periodMins: 3, otMins: 1 }, gridiron: { quarterMins: 4, otMins: 2, tirePlay: 0.008 * 15 / 4, tireHit: 0.012 * 15 / 4 }, fastcar: { laps: 12 }, beast: { priceRaces: 12 } }; // (the Book prices a race card from a dozen runs of it, not a hundred; Kickball keeps its nine innings: its props and lines are priced for a whole game)
+// (BOOK_SHORT: the ones whose short games still give the Book its props: Globall's and DribbleHoops' props are priced
+// for whole games, and a short one has too few goals or threes to make two truths and a lie)
+export const BOOK_SHORT = ['gridiron', 'fastcar', 'beast'];
 export function shortGames(sports = Object.keys(SHORT)) { for (const sp of sports) Object.assign(TUNING[sp], SHORT[sp]); }

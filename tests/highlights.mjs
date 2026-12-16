@@ -15,7 +15,7 @@ import { DRIVERS } from '../js/content/drivers.js';
 import { screen, TV_W, TV_H } from '../js/ui/pix.js';
 import { t } from '../js/text.js';
 import { memStore, shortGames } from './fixtures.mjs';
-shortGames(); // (TS-12 a game's highlights and shows are made the same way from a short game)
+shortGames(['gridiron', 'beast']); // (TS-12 Grid Iron's games short, races priced from fewer runs: highlights are made the same way from them; Globall's and FastCar's short games have too little in them to mark)
 
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); };
 const two = (k) => [0, 1].map((i) => ({ name: `${k}${i}`, p: 0.5, team: i, club: i }));
@@ -131,7 +131,7 @@ for (const sp of HL.SPORTS) {
   ok(/^ad open desk desk desk stats mvp (box (scoring ){0,3}(quarters flow )?(players ){1,2})?(title (classic )+)?title (clip |desk )+final desk ad (bumper )?desk results/.test(kinds), `HL-8 PO-6 ${sp}: the running order, the box score after the player of the game (${kinds})`);
   ok(post.segs.slice(0, post.segs.findIndex((x) => x.kind === 'results')).filter((g) => g.kind === 'clip').length >= 2, `HL-8 ${sp}: the game's replays before the day's`);
   ok(post.rows.length === run.fs.book.events.length, `HL-8 ${sp}: the day's results, every finished game`);
-  for (const g of post.segs) for (const k of [0.1, 0.6, 0.95]) { try { ch.draw(scr, ch.total + POST_AFTER + g.t + g.dur * k); } catch (e) { threw = e; } }
+  { const one = new Set(); for (const g of post.segs) { if (one.has(g.kind) && g.t > 600) continue; one.add(g.kind); for (const k of [0.1, 0.6, 0.95]) { try { ch.draw(scr, ch.total + POST_AFTER + g.t + g.dur * k); } catch (e) { threw = e; } } } } // (TS-12 crash-only: the first time round, then each kind once)
   ok(!threw, `HL-8 ${sp}: every part of the show draws (${threw?.stack?.split('\n').slice(0, 3).join(' ')})`);
   ok(post.length > 60 && post.total === Infinity, `HL-8 ${sp}: round and round`);
 }
@@ -153,8 +153,8 @@ ok(HL.SPORTS.some((sp) => HL.legacyOf(sp).length), 'HL-6 the games shown went to
   const seg = matchSeg(games[0]); ok(seg.segs[0].kind === 'title' && seg.segs.at(-1).kind === 'final' && seg.segs.slice(1, -1).every((g) => g.kind === 'clip'), 'HL-10 the match highlights: title, plays, final');
   threw = null; try { for (const g of seg.segs) seg.draw(scr, g.t + g.dur * 0.7, 0); } catch (e) { threw = e; } ok(!threw, `HL-10 every play draws (${threw?.message})`); }
 // HL-11: the Book's own pre-bet shows, every sport: the match highlights come round
-{ const R = await import('../js/run.js');
-  for (const sp of HL.SPORTS) { const run = R.newRun('hustler', 'standard', 7); run.phase = 'floor'; R.enterFloor(run, 3); const ev = R.bookEvent(run, sp);
+{ const R = await import('../js/run.js'), run = R.newRun('hustler', 'standard', 7); run.phase = 'floor'; R.enterFloor(run, 3); // (one floor's Book: each sport's game on it)
+  for (const sp of HL.SPORTS) { const ev = R.bookEvent(run, sp);
     const ch = beforeBet(run, ev, { name: sp }), plan = ch.plan ? ch.plan(sp === 'fastcar' ? 1500 : 500) : [];
     ok(plan.some(([k]) => k === 'match'), `HL-11 ${sp}: the match highlights cycle before the bet (${plan.map(([k, x]) => k + '@' + x).join(' ')})`);
     let threw = null; const scr = screen(TV_W, TV_H); const m = plan.find(([k]) => k === 'match'); try { if (m) for (const x of [0, 12, 27]) ch.draw(scr, m[1] + x); } catch (e) { threw = e; } ok(!threw, `HL-11 ${sp}: they draw (${threw?.stack?.split('\n').slice(0, 3).join(' ')})`); } }

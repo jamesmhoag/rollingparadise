@@ -1,6 +1,6 @@
 // TV-23 SportNet (docs/SPORTNET.md): the font, the ledger every league game goes into, the pages read off it, and a
 // game played again from what the ledger keeps coming out as it was played.
-const { memStore } = await import('./fixtures.mjs'), mem = new Map(); globalThis.localStorage = memStore(mem);
+const { memStore, shortGames } = await import('./fixtures.mjs'), mem = new Map(); globalThis.localStorage = memStore(mem); shortGames(); // (TS-12 the ledger and its pages are the same from short games)
 const R = await import('../js/run.js'), CAL = await import('../js/content/calendar.js'), N = await import('../js/sportnet.js'), ST = await import('../js/netstories.js');
 const F = await import('../js/ui/netfont.js'), { sportnetChannel, SW, SH, traceText } = await import('../js/ui/channels/sportnet.js'), { screen } = await import('../js/ui/pix.js');
 const CONF = await import('../js/content/conferences.js'), { runJob } = await import('../js/sport/work.js');
@@ -24,12 +24,13 @@ for (const [sp, list, n] of [['gridiron', (await import('../js/content/gridteams
   const G = CONF.groupsOf(sp, list); ok(list.length === n && G.length === 2 && G.every((c) => c.divs.every((d) => d.teams.length === n / 2 / c.divs.length)), `SL-12 ${sp}: two conferences of equal divisions`);
   const PF = CONF.playoffField(sp, list.map((x) => ({ name: x.name })), list, 8); ok(PF.seeds.length === 8 && new Set(PF.seeds).size === 8 && PF.divWinners.every((w) => PF.seeds.includes(w)) && G.every((c, k) => c.divs.every((d) => PF.seeds.slice(k * 4, k * 4 + 4).includes(d.teams[0]))), `SL-12 ${sp}: each conference's division winners and wild cards`); }
 // SL-13 opening day: the previews take different angles
-{ CAL.saveCalendar({ day: 1, played: {} }); R.startDay({ day: 1, seed: 7, floor: 1 }); const P = N.gamesOn('kickball', 1).filter((g) => !g.result).map((g) => ST.preview(g, 1));
+{ CAL.saveCalendar({ day: 1, first: 1, played: {} }); R.startDay({ day: 1, seed: 7, floor: 1 }); const P = N.gamesOn('kickball', 1).filter((g) => !g.result).map((g) => ST.preview(g, 1));
   ok(new Set(P.map((x) => x.angle)).size >= 3 && new Set(P.map((x) => x.head)).size === P.length, `SL-13 opening day's previews: ${[...new Set(P.map((x) => x.angle))].join(', ')}`);
   for (const k of [...mem.keys()]) mem.delete(k); }
 // three days of every league's games, as the Book plays them
 const day = 32;
-for (let d = day - 2; d <= day; d++) { CAL.saveCalendar({ day: d, played: {} }); const run = { day: d, seed: 7, floor: 1 }; R.startDay(run);
+for (let d = day - 2; d <= day; d++) { CAL.saveCalendar({ day: d, first: day - 2, played: {} }); // (a browser whose first day was three days ago: those three days' games, not the seasons before them, TS-12)
+  const run = { day: d, seed: 7, floor: 1 }; R.startDay(run);
   R.closeSlate({ ...run, fs: { book: { events: R.dayGames(d).filter((g) => !g.early).map((g) => ({ sport: g.sport, slate: { ...g, day: d } })) } } }); R.leagueDay(run, [], d); }
 for (const sp of CAL.TEAM_SPORTS) {
   const games = N.recent(sp, 400, day), T = N.table(sp, day);

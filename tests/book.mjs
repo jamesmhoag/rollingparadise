@@ -8,8 +8,8 @@ import * as FC from '../js/sport/fastcar.js';
 import * as GL from '../js/sport/globall.js';
 import * as KB from '../js/sport/kickball.js';
 import { t } from '../js/text.js';
-import { memStore, shortGames } from './fixtures.mjs';
-shortGames(); // (TS-12 the Book round a game is the same round a short one)
+import { memStore, shortGames, BOOK_SHORT } from './fixtures.mjs';
+shortGames(BOOK_SHORT); // (TS-12 the Book round a game is the same round a short one)
 
 const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); };
 // the ladder's step nearest a price (BW-5: prices are the fair price's nearest step, neither side's way)

@@ -11,7 +11,7 @@ import { frameOf, sameFrame, tellsSomething } from './frames.mjs';
 import { postShow } from '../js/ui/channels/highlights.js';
 import { studioWall, inset } from '../js/ui/channels/packing.js';
 import { screen, TV_W, TV_H, W, E, H, M, K } from '../js/ui/pix.js';
-import { memStore, seasonDay, shortGames } from './fixtures.mjs';
+import { memStore, seasonDay, shortGames, BOOK_SHORT } from './fixtures.mjs';
 shortGames(); // (TS-12 the shows round a game are the same round a short one)
 
 const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); };
@@ -82,7 +82,7 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
 
 // TV-13: a set's channel made a game at a time, as the page makes it between frames, comes out as made in one go
 { const { inTurns, forget } = await import('../js/ui/channels/soon.js'), { beforeBet } = await import('../js/ui/channels/index.js');
-  const pics = (ch, from) => [0, 7, 31, 95, 180].map((s) => frameOf(ch, from + s)), told = (fs) => fs.some(tellsSomething); // (the frames' data: the shot and where everyone is)
+  const pics = (ch, from) => [0, 7, 31, 95, 180, 300, 600].map((s) => frameOf(ch, from + s)), told = (fs) => fs.some(tellsSomething); // (the frames' data: the shot and where everyone is)
   for (const sport of ['gridiron', 'globall', 'packing']) {
     const { run, ev } = game(sport, 9); forget(); const one = pics(liveGame(ev, { name: sport }, run), 0);
     forget(); const t = inTurns(() => liveGame(ev, { name: sport }, run)), two = pics(t.v, 0);

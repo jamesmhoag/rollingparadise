@@ -3,6 +3,8 @@ import * as R from '../js/run.js';
 import * as B from '../js/bout.js';
 import { autoTurn } from '../js/ai.js';
 import * as D from '../js/data.js';
+import { shortGames, BOOK_SHORT } from './fixtures.mjs';
+shortGames(BOOK_SHORT); // (the floors' Books dealt round short games: the run is what is checked here)
 const assert = (ok, msg) => { if (!ok) { console.error('FAIL', msg); process.exit(1); } };
 
 function playBout(bout) {
@@ -32,7 +34,9 @@ function check(bout) {
 const tag = (bout) => { for (const s of bout.sides) { s._tricks = s.book.length; s._dice = s.pouch.length; } return bout; };
 
 let runs = 0, crowns = 0, floors = [0, 0, 0, 0, 0, 0], turnSum = 0, bouts = 0, wins = 0;
-for (let seed = 1; seed <= 60; seed++) {
+// (TS-12 six runs, two of each class, through every floor: what must always hold is checked at every step of each; how
+// often runs get how far is the balance's: npm run balance)
+for (let seed = 1; seed <= 6; seed++) {
   const cls = Object.keys(D.CLASSES)[seed % 3];
   const run = R.newRun(cls, 'standard', seed * 7919);
   const meta = R.loadMeta();

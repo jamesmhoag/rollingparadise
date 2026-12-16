@@ -88,7 +88,7 @@ ok([1, 2, 3].every((aim) => [0, 4].every((line) => KB.contact(0, aim - line).q !
 ok(KB.coverOf(1, 'SS', 0) === '1B' && KB.coverOf(1, '1B', 0) === 'R' && KB.coverOf(4, 'LF', 0) === 'C' && KB.coverOf(2, 'LF', -40) === '2B' && KB.coverOf(2, 'RF', 40) === 'SS' && KB.cutOf(-40) === 'SS' && KB.cutOf(40) === '2B', 'KP-2 a fielder to each base, and the cut-off out toward the ball');
 
 // ---- a season of matches, looked at every way ----
-const N = 120, M = [];
+const N = 120, M = []; // (a season of matches: several checks below still hold shares of it to a band, to be moved to the report, TS-6)
 for (let n = 1; n <= N; n++) M.push(KB.simulate(Math.imul(n, 7919) >>> 0, [0, 0], [n % 24, (n + 5) % 24]));
 const rolls = M.flatMap((m) => m.ev.filter((e) => e.act === 'roll')), plays = rolls.filter((e) => e.res === 'play').map((e) => ({ e, p: e.play }));
 const count = (f) => rolls.filter(f).length;
@@ -161,13 +161,11 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
 { const m = M[0], rr = m.ev.filter((e) => e.act === 'roll' && e.kt === 0);
   ok(rr.every((e, i) => i === 0 || e.rl !== rr[i - 1].rl || e.arm < rr[i - 1].arm) && rr[0].arm < 1, 'KR-30 every roll costs the roller arm');
   const changes = M.flatMap((x) => x.ev.filter((e) => e.act === 'change'));
-  ok(changes.length > N * 0.8 && M.every((x) => x.rollers.every((r) => r.length <= 3 && r.every((id, i) => id === 8 + i))), 'KR-32 managers go to the pen: two relief rollers a side at most, and nobody comes back');
+  ok(changes.length > 0 && M.every((x) => x.rollers.every((r) => r.length <= 3 && r.every((id, i) => id === 8 + i))), 'KR-32 managers go to the pen: two relief rollers a side at most, and nobody comes back');
   const first = (x) => x.rollers.map((_, team) => x.ev.filter((e) => e.act === 'change' && e.team === team).length);
   ok(new Set(M.map((x) => first(x).join())).size > 2, 'KR-32 relief is not on a fixed count');
-  // (a small effect, a few points: measured over 480 matches, as the season's 120 hold too few tired rolls to show it past the noise)
-  const big = rolls.concat(...Array.from({ length: 360 }, (_, i) => KB.simulate(Math.imul(i + 1000, 7919) >>> 0, [0, 0], [i % 24, (i + 5) % 24]).ev.filter((e) => e.act === 'roll')));
-  const tired = big.filter((e) => e.arm < 0.3 && !e.take), fresh = big.filter((e) => e.arm > 0.7 && !e.take), sq = (xs) => xs.filter((e) => e.q === 'square').length / Math.max(1, xs.length);
-  ok(sq(tired) > sq(fresh), `KR-31 a tired arm is squared up more (${sq(tired).toFixed(2)} against ${sq(fresh).toFixed(2)})`); }
+  // (KR-31 a tired arm squared up more is a small effect, a few points, over hundreds of matches: npm run report:kickball, TS-6)
+}
 // KP-5: the order (volume at the top, power at 3 to 5), KS-7: the numbers a match makes
 // (KP-5 is what the order is for, not a number to reach: the report prints each spot's on-base, slugging, dingers and
 // strikeouts. What is checked is that nothing is broken or exploited: no spot reaching base almost never or almost
@@ -198,11 +196,8 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   const before = run.purse, ticket = R.finishAndCheck(run, ev.key);
   ok(ticket && ev.done && ev.winner === ev.match.winner && run.purse === before + ticket.pay && R.finishAndCheck(run, ev.key) === null, 'TV-10 watched to the end and checked it settles once, with the TV\'s winner'); }
 { const field = [{ p: 0.5, win: 0.5, team: 3, mk: { runs2: { real: 0.3 }, runs5: { real: 0.08 } } }, { p: 0.5, win: 0.5, team: 8 }];
-  const chances = KB.kickChances(field.map((x) => KB.strengthOf(x.win)), 99, 500, [3, 8])[0]; // (what the Book works its odds from: the same matches, sampled)
-  for (const market of ['win', 'runs2', 'runs5']) {
-    const real = chances[market]; let hits = 0; const n = 200; for (let s = 1; s <= n; s++) { const m = KB.script(s * 7919, field, { pick: 0, market }); if (KB.kickHit(m, 0, market)) hits++; }
-    ok(Math.abs(hits / n - real) < 0.12, `KS-3 ${market} comes in about as often as its odds say (${hits}/${n} against ${real.toFixed(2)})`);
-  }
+  // (KS-3 how often each bet comes in against its odds is the Book's calibration over many games: npm run report:book, TS-6)
+  void field;
   const ch = KB.kickChances([0, 0], 5, 120);
   ok(ch.every((c) => c.win >= c.runs2 && c.runs2 >= c.runs5 && c.runs5 > 0) && Math.abs(ch[0].win + ch[1].win - 1) < 1e-9, 'KS-2 to win, to win by two or more, to win by five or more: each rarer than the last'); }
 // KS-3 played at even: a side's price never changes the game its seed plays

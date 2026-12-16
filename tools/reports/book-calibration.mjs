@@ -23,3 +23,10 @@ const GAMES = Number(process.argv[2]) || 90;
     { const off = Object.values(acc).some(([c, w, h]) => Math.abs(h / c - w / c) >= 0.09); console.log(`${off ? 'OFF' : 'ok '} ${sp.padEnd(12)} lines as priced → as landed: ${Object.entries(acc).map(([k, [c, w, h]]) => `${k} ${(w / c).toFixed(2)} → ${(h / c).toFixed(2)}`).join(', ')}`); }
   } }
 
+// BK-11 how long a floor's Book takes to make: its prices alone (the House picking props blind), then with each TV game
+// played from its seed for BK-18's props (moved here from tests/bookmath.mjs: a time is measured, not checked)
+{ const R = await import('../../js/run.js'), { TUNING } = await import('../../js/content/tuning.js');
+  const floor = (seed) => { const run = R.newRun('hustler', 'standard', seed); run.phase = 'floor'; R.enterFloor(run, 3); };
+  TUNING.book.propTell = false; let t0 = performance.now(); for (let k = 0; k < 6; k++) floor(500 + k); const blind = (performance.now() - t0) / 6; TUNING.book.propTell = true;
+  t0 = performance.now(); for (let k = 0; k < 6; k++) floor(500 + k); const told = (performance.now() - t0) / 6;
+  console.log(`a floor's Book: ${blind.toFixed(0)} ms priced, ${told.toFixed(0)} ms with its games played for the props`); }

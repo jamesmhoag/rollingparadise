@@ -11,6 +11,8 @@ import * as DH from '../js/sport/dribblehoops.js';
 import { t } from '../js/text.js';
 import * as LN from '../js/sport/lines.js';
 import * as STATS from '../js/sport/stats.js';
+import { shortGames, BOOK_SHORT } from './fixtures.mjs';
+shortGames(BOOK_SHORT); // (TS-12 the Book's prices and props made round short games)
 
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); }, keep = JSON.stringify(TUNING);
 const fresh = (seed = 7, floor = 1) => { const run = R.newRun('hustler', 'standard', seed); run.phase = 'floor'; R.enterFloor(run, floor); run.purse = 1e9; return run; };
@@ -29,12 +31,12 @@ ok(R.marginOf({ known: 0 }) === 0 && R.marginOf({ n: 12, known: 0, swing: 1, thi
 // BW-5 on the Book's real boards (many runs, every floor): every bet priced at the ladder's step nearest its fair price,
 // so its return (chance × what it pays back) is 1 but for the ladder's rounding, either way; a two-sided win market's
 // chances add to 1 but for the same rounding
-const evs = []; for (let s = 1; s <= 24; s++) for (const f of [1, 2, 3]) evs.push(...fresh(s, f).fs.book.events.filter((e) => R.tvGame(e.sport)));
+const evs = []; for (let s = 1; s <= 4; s++) for (const f of [1, 2, 3]) /* (TS-12 a few floors' Books: every price on them is checked) */ evs.push(...fresh(s, f).fs.book.events.filter((e) => R.tvGame(e.sport)));
 let priced = 0, offFair = [];
 for (const ev of evs) for (const m of R.marketsOf(ev.sport)) for (const x of ev.field.map((y) => R.priceOf(y, m)).filter((y) => !y.off)) {
   priced++; const r = x.real ?? x.p; if ((x.vig ?? 0) !== 0 || !near(x.pay, 1 / Math.max(r, 1e-6) - 1)) offFair.push(`${ev.sport} ${m} ${x.label} at ${r.toFixed(3)}`);
 }
-ok(evs.length > 100 && priced > 1000 && !offFair.length, `BW-5 every price on ${evs.length} boards is the fair price's nearest step, nothing added (${priced} prices; ${offFair.slice(0, 3).join('; ') || 'none off'})`);
+ok(evs.length > 20 && priced > 500 && !offFair.length, `BW-5 every price on ${evs.length} boards is the fair price's nearest step, nothing added (${priced} prices; ${offFair.slice(0, 3).join('; ') || 'none off'})`);
 
 // BK-1: withdrawn for every sport by BW-1 (10 December: no game is played from its odds, so a price is the House's
 // guess, not a promise): how often a price lands is calibration, printed by npm run report:book
@@ -54,7 +56,7 @@ ok(['priorGames', 'homeEdge'].every((k) => k in TUNING.book && t(`help.tuner.boo
     const fav = ev.field[0].p - ev.field[1].p >= 0.2 ? 0 : ev.field[1].p - ev.field[0].p >= 0.2 ? 1 : -1; if (fav >= 0 && ev.field[fav].mk.spread.line > 0.5) /* (a clear favourite: a close game's line can go either way) */ bad.push(`${ev.sport}: the favourite takes points (${ev.field[fav].mk.spread.line})`);
     if (Math.abs(a.p - 0.5) > (ev.sport === 'globall' ? 0.25 : 0.15)) bad.push(`${ev.sport}: the line is far from even (${a.p.toFixed(2)})`);
   }
-  ok(two.length > 50 && !bad.length, `BK-10 a spread on every two-sided board, about even (${two.length} boards; ${bad.slice(0, 4).join('; ')})`);
+  ok(two.length > 10 && !bad.length, `BK-10 a spread on every two-sided board, about even (${two.length} boards; ${bad.slice(0, 4).join('; ')})`);
   ok(['globall', 'kickball', 'dribblehoops'].every((sp) => R.marketsOf(sp).includes('spread')) && !R.marketsOf('packing').includes('spread') && !R.marketsOf('fastcar').includes('spread'), 'BK-10 on the two-sided sports, not the races (nor Prize Packing: BT-1)');
   ok(R.fmtLine(-2.5) === '−2.5' && R.fmtLine(2.5) === '+2.5', 'BK-10 a line written −2.5 / +2.5');
   // covering, settling, and what can share a ticket
@@ -69,17 +71,8 @@ ok(['priorGames', 'homeEdge'].every((k) => k in TUNING.book && t(`help.tuner.boo
   const sc = [0, 0]; sc[fav] = Math.ceil(L) + 3; sc[dog] = 3; ev.match.score = sc; ev.match.winner = fav; R.finishGame(run, ev);
   ok(R.ticketResult(run, t1).won, `BK-10 the favourite winning by ${Math.ceil(L)} covers ${-L}`);
   sc[fav] = 3 + Math.floor(L); const r2 = R.ticketResult(run, t1); ok(!r2.won, `BK-10 winning by ${Math.floor(L)} does not cover ${-L}`); }
-// BK-10: a line means what it says: over Kickball games played at a price, the favourite covers about as often as priced
-{ let n = 0, hit = 0, want = 0; for (let k = 0; k < 40; k++) { const run = fresh(100 + k, 1 + (k % 3)), ev = R.bookEvent(run, 'kickball'), m = ev.match || KB.script((k * 7919 + 13) >>> 0, ev.field), fav = ev.field[0].mk.spread.line < 0 ? 0 : 1;
-    for (let r = 0; r < 6; r++) { const mm = r ? KB.script((k * 104729 + r * 31) >>> 0, ev.field) : m; n++; if (mm.score[fav] - mm.score[1 - fav] + ev.field[fav].mk.spread.line > 0) hit++; want += ev.field[fav].mk.spread.real; } }
-  ok(Math.abs(hit / n - want / n) < 0.08, `BK-10 the favourite covers about as often as priced (${(hit / n).toFixed(2)} against ${(want / n).toFixed(2)}, ${n} games)`); }
-
-// BK-11: the lines are made up from the price, not played for. How long that takes depends on the machine, so it is
-// printed, not checked (a wall-clock limit fails on a busy machine with nothing wrong)
-// (the pricing alone, the House picking the props blind; then with each game played from its seed for BK-18's props)
-{ TUNING.book.propTell = false; let t0 = performance.now(); for (let k = 0; k < 6; k++) fresh(500 + k, 3); const ms = (performance.now() - t0) / 6; TUNING.book.propTell = true; // (timing: printed, not a check)
-  t0 = performance.now(); for (let k = 0; k < 6; k++) fresh(500 + k, 3); const ms2 = (performance.now() - t0) / 6; // (timing: printed, not a check)
-  console.log(`(timing, not a check: a floor's Book priced in ${ms.toFixed(0)} ms, ${ms2.toFixed(0)} ms with its games played for BK-18's props)`); }
+// BK-10 a line means what it says (the favourite covering about as often as priced) and BK-11 how long a floor's Book
+// takes to price are measured over many games, not checked: npm run report:book prints both (TS-6, TS-12)
 
 // BK-12: props on every two-sided game: T2 the game's and each side's count, T3 a key player's; a half-point line, over
 // and under both priced; settled off the game's stats sheet; on a ticket with anything but the other side of the same

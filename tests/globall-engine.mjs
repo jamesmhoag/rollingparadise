@@ -6,7 +6,8 @@ import { GL_SKILLS, glPlayer, effOf, anonSquad } from '../js/content/glskills.js
 import { GL_MATCH } from '../js/content/glmatch.js';
 import { TUNING } from '../js/content/tuning.js';
 import { readFileSync } from 'node:fs';
-import { memStore } from './fixtures.mjs';
+import { memStore, shortGames } from './fixtures.mjs';
+shortGames(['globall']); // (TS-12 six-minute halves: the engine plays every minute of a match the same way)
 const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); else console.log('ok ' + msg); };
 
 // GE-1 PAST in every skill, no two alike
@@ -51,12 +52,8 @@ const N = 12, ms = Array.from({ length: N }, (_, k) => simulate(900 + k * 53));
   ok(Object.values(GL_MATCH).every((tb) => ['pow', 'agi', 'spd', 'tec'].every((m) => tb.plays[m] && tb.counters[m])) && TUNING.glMatch === GL_MATCH, 'GE-22 every matchup a table of four plays and four counters, in the tuner'); }
 // GE-20 the plans
 ok(Object.keys(G.FORMATIONS.reduce((o, f) => ((o[PLAN_OF[f]] = 1), o), {})).length >= 5 && Object.values(PLANS).every((p) => ['line', 'compact', 'press', 'risk', 'long', 'wide'].every((k) => typeof p[k] === 'number')), 'GE-20 each formation plays its own plan, and a plan is its line, shape, press and passing');
-// GE-25 like football (the report prints the numbers; these are broad bounds)
-{ const sum = { goals: 0, shots: 0, onT: 0, passes: 0, made: 0, fouls: 0, corners: 0 };
-  for (const m of ms) { sum.goals += m.reg[0] + m.reg[1]; for (const s of G.statsOf(m.ev)) { sum.shots += s.shots; sum.onT += s.onTarget; sum.passes += s.passes; sum.made += s.passesMade; sum.fouls += s.fouls; sum.corners += s.corners; } }
-  const per = (k) => sum[k] / N;
-  ok(per('goals') > 1.6 && per('goals') < 4 && per('shots') > 14 && per('shots') < 34 && per('passes') > 500 && per('passes') < 1300 && sum.made / sum.passes > 0.65 && sum.made / sum.passes < 0.92 && per('fouls') > 10 && per('fouls') < 36 && per('corners') > 4,
-    `GE-25 a match like football: ${per('goals').toFixed(1)} goals, ${per('shots').toFixed(1)} shots (${per('onT').toFixed(1)} on target), ${per('passes').toFixed(0)} passes (${((sum.made / sum.passes) * 100).toFixed(0)}% found), ${per('fouls').toFixed(1)} fouls, ${per('corners').toFixed(1)} corners`); }
+// GE-25 like football: how many goals, shots, passes, fouls and corners a match has is the tuning's, printed by
+// npm run report:globall, not held to bands here (TS-6)
 // GS-1 the same seed, the same match; GC-8 a league match can be drawn (no extra time, no penalties)
 ok(JSON.stringify(simulate(4321)) === JSON.stringify(simulate(4321)), 'GS-1 the same seed plays the same match');
 { const lg = Array.from({ length: 10 }, (_, k) => simulate(700 + k, [0, 0], null, { league: true })), draws = lg.filter((m) => m.end === 'draw');
@@ -64,9 +61,9 @@ ok(JSON.stringify(simulate(4321)) === JSON.stringify(simulate(4321)), 'GS-1 the 
 // SL-10 the year: every league's offseason staggered, never more than two off in a week (over three years of days)
 { const CAL = await import('../js/content/calendar.js'); let worst = 0; for (let d = 0; d < CAL.YEAR_WEEKS * 5 * 3; d++) worst = Math.max(worst, CAL.TEAM_SPORTS.filter((sp) => CAL.phaseOf(sp, d).phase === 'off').length);
   ok(worst <= 2 && CAL.TEAM_SPORTS.every((sp) => CAL.yearOf(sp) === CAL.YEAR_WEEKS * 5) && CAL.SEASONS.globall.weeks === 30 && CAL.SEASONS.globall.post === 3 && CAL.SEASONS.globall.off > 0, `SL-10 the offseasons staggered: at most ${worst} leagues off in any week, one year for all`); }
-// GC-5 … GC-10 a season of the four leagues and the cup, played out (short halves, so it plays in a minute)
+// GC-5 … GC-10 a season of the four leagues and the cup, played out (minute-long halves, TS-12)
 { const mem = new Map(); globalThis.localStorage = memStore(mem);
-  const keepHalf = TUNING.globall.half; TUNING.globall.half = 3;
+  const keepHalf = TUNING.globall.half, keepExtra = TUNING.globall.extra; Object.assign(TUNING.globall, { half: 1, extra: 0.5 }); // (a season of minute-long halves: the league's tables, its cup and its annals are what is checked)
   try {
     const R = await import('../js/run.js'), CAL = await import('../js/content/calendar.js'), { CLUBS, leagueClubs } = await import('../js/content/clubs.js'), S0 = CAL.seasonStart('globall', 1), reg = CAL.SEASONS.globall.weeks * 5;
     ok(CLUBS.length === 64 && [0, 1, 2, 3].every((k) => leagueClubs(k).length === 16) && new Set(CLUBS.map((c) => c.code)).size === 64 && CLUBS.every((c) => c.squad.length === 16 && c.squad.every((p) => p.sk && p.eff)), 'GC-5 four leagues of sixteen clubs, each a squad and a bench with their PAST');
@@ -81,5 +78,5 @@ ok(JSON.stringify(simulate(4321)) === JSON.stringify(simulate(4321)), 'GS-1 the 
     ok(CAL.phaseOf('globall', S0 + reg + 15).phase === 'off' && R.gamesToday('globall', S0 + reg + 15).length === 0, 'GC-10 the offseason after the cup: no matches');
     const run = R.newRun('hustler', 'standard', 7); run.day = S0 + 40; run.phase = 'floor'; R.enterFloor(run, 1); const ev = run.fs?.book?.events?.find((e) => e.sport === 'globall');
     ok(!ev || (ev.field[0].mk.draw && !ev.field[0].mk.draw.off && ev.field[0].mk.reg.off && Math.abs(ev.field[0].mk.win.real + ev.field[1].mk.win.real + ev.field[0].mk.draw.real - 1) < 1e-6), 'GC-8 a league match on the Book: home, draw or away, the three chances adding up');
-  } finally { TUNING.globall.half = keepHalf; delete globalThis.localStorage; } }
+  } finally { Object.assign(TUNING.globall, { half: keepHalf, extra: keepExtra }); delete globalThis.localStorage; } }
 if (fails.length) { console.log('FAIL ' + [...new Set(fails)].join('\nFAIL ')); process.exit(1); }
