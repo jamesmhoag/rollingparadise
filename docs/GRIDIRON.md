@@ -1053,6 +1053,22 @@ receivers running, the coverage cannot stay with them: 42 points a team a game, 
 at 22.6 yards a target (the nearest defender in front of the receiver at the catch 61% of the time), the slant caught at
 12 yards on average; runs 7.5 a team a game.
 
+## Stage 62 — Man and press coverage, the contest even, the deep man over the deepest (16 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GK-25b | **The man calls carry their technique**: cover 0 and cover 1 press (on the receiver at the line, a yard off him, inside him); 2 man presses and trails on his hip underneath with two deep over the top; cover 1 robber plays off with a cushion. A family's man call presses when it brings the house or loads the box, off otherwise. | Rule |
+| GK-25c | **The press at the line**: the pressing man gets his hands on the receiver only inside five yards of the line; the receiver is trying to get off it and into his route, a matchup (his running against the cover's defending, his release against the jam): won by the receiver, clean off it, the cover turned and a step behind (his stumble); nothing in it, both slowed and still together; held, the receiver slowed; turned round, he is knocked off his line (the cover's shoulders' width) and slowed, and gets back onto his route. Never stood there; past five yards, or the ball thrown, it is over. A pressed man's release is the press. | Report |
+| GM-14c | **Man coverage on his own legs**: the man cover runs with his man by his own speed and turn, seeing him a reaction late (where the man was then and how he was going), with the technique's leverage (press: on him and inside; trail: his hip underneath; off: his cushion over him till the man eats it). Beaten at a break or by a pump, he stumbles (his legs lose the ground meanwhile); reading the route, he sits on it ahead of him. Open is physical: nobody, his cover included, can get a hand to where the ball would meet him (his cover running with him needs no beat to go for it), the meeting point worked out as the throw works it out. | Report |
+| GM-14b | **The contest even between them**: the cover's win is his (knocked away; a pick only on a route he jumped); held, both have it and the hands decide; nothing in it, the receiver's catch with the cover on him; turned round, the receiver's clean. (Before, the receiver's stronger hands took it off the cover even when the cover won.) | Report |
+| GM-24b | **The deepest of the deep never goes to a spot**: his area is his width of the field at every depth, and he stays deeper than the deepest man in it by his cushion, from where he lined up. | Report |
+
+**As built (Stage 62, 24 real games)**: thrown into a defender within a yard, 35% caught (from 58% at Stage 59),
+the pass breakups 543 (19% of attempts). Press at the line: 160 press rolls in 40 runs of four verticals against
+cover 1, all at the line (receivers half a yard past it at most). **Open**: the offence still runs away with it: 46
+points a team a game, 9.3 yards an attempt, a third of the throws to a man with three yards or more on everyone; sacks
+1.9% and time to throw 2.0 s; runs 9 a team a game.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

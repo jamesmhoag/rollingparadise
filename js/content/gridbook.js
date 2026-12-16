@@ -309,12 +309,14 @@ export const FRONTS = {
 // the coverages: each place's job (4 WILL, 5 MIKE, 6 SAM or the nickel, 7 and 8 the corners, 9 the free safety, 10 the
 // strong safety or the heavy front's end); man on the offence's slots (2 X, 3 Z, 4 the slot, 5 the end, 1 the back)
 const Z = (area, at) => ({ job: 'zone', area, at }), M = (on) => ({ job: 'man', on }), RU = (gap, at) => ({ job: 'rush', gap, at });
+// GK-25b each man call carries its technique: press (on the receiver at the line, a jam inside five yards), trail (press
+// and run on his hip, underneath, two deep over the top), off (a cushion, reading the route)
 export const COVERS = {
-  c0: { name: 'Cover 0', man: true, shell: 'none', jobs: { 4: M(1), 5: RU('A', 'L'), 6: RU('D', 'R'), 7: M(2), 8: M(3), 9: M(5), 10: M(4) } },
-  c1: { name: 'Cover 1', man: true, shell: 'singleHigh', jobs: { 4: M(1), 5: Z('hook', 'M'), 6: M(5), 7: M(2), 8: M(3), 9: Z('deepmid', 'M'), 10: M(4) } },
-  c1r: { name: 'Cover 1 Robber', man: true, shell: 'singleHigh', jobs: { 4: M(1), 5: M(5), 6: M(4), 7: M(2), 8: M(3), 9: Z('deepmid', 'M'), 10: Z('robber', 'M') } },
+  c0: { name: 'Cover 0', man: true, press: 'press', shell: 'none', jobs: { 4: M(1), 5: RU('A', 'L'), 6: RU('D', 'R'), 7: M(2), 8: M(3), 9: M(5), 10: M(4) } },
+  c1: { name: 'Cover 1', man: true, press: 'press', shell: 'singleHigh', jobs: { 4: M(1), 5: Z('hook', 'M'), 6: M(5), 7: M(2), 8: M(3), 9: Z('deepmid', 'M'), 10: M(4) } },
+  c1r: { name: 'Cover 1 Robber', man: true, press: 'off', shell: 'singleHigh', jobs: { 4: M(1), 5: M(5), 6: M(4), 7: M(2), 8: M(3), 9: Z('deepmid', 'M'), 10: Z('robber', 'M') } },
   c2: { name: 'Cover 2', shell: 'twoHigh', jobs: { 4: Z('hook', 'L'), 5: Z('middle', 'M'), 6: Z('hook', 'R'), 7: Z('flat', 'L'), 8: Z('flat', 'R'), 9: Z('deep2', 'L'), 10: Z('deep2', 'R') } },
-  c2m: { name: '2 Man', man: true, shell: 'twoHigh', jobs: { 4: M(1), 5: M(5), 6: M(4), 7: M(2), 8: M(3), 9: Z('deep2', 'L'), 10: Z('deep2', 'R') } },
+  c2m: { name: '2 Man', man: true, press: 'trail', shell: 'twoHigh', jobs: { 4: M(1), 5: M(5), 6: M(4), 7: M(2), 8: M(3), 9: Z('deep2', 'L'), 10: Z('deep2', 'R') } },
   t2: { name: 'Tampa 2', shell: 'twoHigh', jobs: null }, // (cover 2 with the middle backer running down the middle: below)
   c3: { name: 'Cover 3', shell: 'singleHigh', jobs: { 4: Z('curl', 'L'), 5: Z('hook', 'L'), 6: Z('hook', 'R'), 7: Z('deep3', 'L'), 8: Z('deep3', 'R'), 9: Z('deepmid', 'M'), 10: Z('curl', 'R') } },
   c3b: { name: 'Cover 3 Buzz', shell: 'singleHigh', jobs: { 4: Z('curl', 'L'), 5: Z('middle', 'M'), 6: Z('flat', 'R'), 7: Z('deep3', 'L'), 8: Z('deep3', 'R'), 9: Z('deepmid', 'M'), 10: Z('hook', 'R') } },
@@ -365,7 +367,7 @@ function defBuild(fr, cv, pr) {
   const beatenBy = [...(rushers >= 5 ? ['screen', 'quick', 'draw'] : []), ...(rushers <= 3 ? ['in', 'scramble'] : []), ...(shell === 'twoHigh' ? ['in'] : []), ...(shell === 'singleHigh' ? ['deep'] : []), ...(man ? ['agi', 'mesh'] : []), ...(F2.box ? ['pa', 'out'] : []), ...(light ? ['power', 'heavy'] : []), ...(C.prevent ? ['in', 'short'] : [])];
   if (call === 'box' && !F2.heavy && jobs[10]?.job === 'zone') jobs[10] = Z('box', 'R'); // (the eighth man: the strong safety down in the box, on the run first)
   const spots = call === 'box' && !F2.box ? F2.spots.map((x, n) => (n === 10 ? [5, 4] : n >= 4 && n <= 6 && x ? [Math.min(x[0], 3.8), x[1]] : x)) : F2.spots; // (eight in the box: the strong safety down, the backers up)
-  return { side: 'def', gen: true, name: [F2.name, C.name, P2.name].filter(Boolean).join(' · '), front: fr, cover: cv, pressure: pr, pkg: F2.pkg, pers: F2.pkg, call, shell, rushers, jobs, spots, beats: [...new Set(beats)], beatenBy: [...new Set(beatenBy)],
+  return { side: 'def', gen: true, name: [F2.name, C.name, P2.name].filter(Boolean).join(' · '), front: fr, cover: cv, pressure: pr, pkg: F2.pkg, pers: F2.pkg, call, shell, rushers, jobs, spots, press: C.press ?? null, /* (GK-25b the man calls' technique: press at the line (cover 0, cover 1), press and trail underneath with two deep (2 man), off and read with a robber down (cover 1 robber)) */ beats: [...new Set(beats)], beatenBy: [...new Set(beatenBy)],
     for: C.prevent ? 'the end of a half: nothing over the top' : F2.heavy ? 'the goal line and a yard to go' : rushers >= 6 ? 'all out: get home before the ball is out' : rushers >= 5 ? `pressure from ${P2.name.toLowerCase()} behind ${C.name}` : rushers <= 3 ? `three rush, eight drop into ${C.name}` : F2.box ? 'eight in the box against the run' : man ? 'tight on every receiver' : `${C.name}: everyone his area, the ball in front` };
 }
 let DGEN = null;
