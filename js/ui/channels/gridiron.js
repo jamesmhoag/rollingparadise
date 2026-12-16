@@ -900,6 +900,8 @@ const chaseCam = (sgn, b) => { const h = Math.max(0, (b[2] ?? 1) - 2), x = clamp
 // behind the kicker, low, the posts beyond
 const kickCam = (sgn, b) => camera([b[0] - sgn * 13, 4.2, b[1] + 1.5], [b[0] + sgn * 22, 3.2, 0], 0.68);
 const close = (at, look, fov = 0.8) => camera(at, look, fov);
+// PS-5 overhead, for the play sim: high over the play and a little behind it, looking almost straight down at the ball
+const skyCam = (b) => camera([b[0] - 6, 32, b[1] * 0.9], [b[0] + 2, 0, b[1] * 0.9], 0.95);
 
 // 1–2 of the catalog: who is standing about (or sat), and so which acts he has (gridmoves.js standAt): a player on the
 // field between plays or in the line before it (not in his stance: that is the play's), a man on the sideline, a coach
@@ -1523,7 +1525,7 @@ export function gridironChannel(bc, who, { replay = false, cams = replay, angle 
         const cam = k < 0.45 ? endCam(sgn, [cxz[0], cxz[1]]) : close([cxz[0] - sgn * 7.5, 1.8, cxz[1] + 3], [cxz[0], 1.15, cxz[1]], 0.62);
         paint(scr, cam, sd, b, sec, A, ball); return;
       }
-      const camFor = (s) => { if (b.cam === 'feet') return feetCam(s.ball); if (b.cam === 'low' && b.rp) return lowCam(GI.dirOf(s.team, e.q), s.ball); // (GB-4b the moment slowed, from the field's level)
+      const camFor = (s) => { if (b.cam === 'feet') return feetCam(s.ball); if (b.cam === 'sky') return skyCam(focus(sec) || s.ball); if (b.cam === 'low' && b.rp) return lowCam(GI.dirOf(s.team, e.q), s.ball); // (GB-4b the moment slowed, from the field's level)
         // (HL-14 a highlight's or a classic's play from the replay's cameras, the athletes close: chasing the ball from
         // behind and over the play (angle 0) or at the field's level on the sideline (angle 1); a kick from behind the kicker)
         if (cams && !b.chor && b.kind !== 'celebrate') { if (e.act === 'fg') return kickCam(GI.dirOf(e.off, e.q), at(e.off, e.q, e.yl - 7, MID)); const sg = GI.dirOf(s.team, e.q), seen = tt > 0 ? [0, 0.12, 0.24, 0.36, 0.48].map((d) => (d ? playAt(e, Math.max(0, tt - d), e.q).ball : s.ball)) : [s.ball], av = [0, 1, 2].map((i) => seen.reduce((q, p) => q + (p[i] ?? 1), 0) / seen.length); if (e.act === 'punt' || e.act === 'kick') { const upT = (e.act === 'punt' ? (e.call === 'speedpunt' ? 1.85 : 2.05) : 1.1) + 0.55; if (tt > upT) { const rk = e.act === 'punt' ? 1 - e.off : e.rec, rt = s.list.find((a) => a.team === rk && a.i === (e.who ?? WR3)); if (tt > upT + 1.2 && av[2] < 2.2) return angle ? lowCam(GI.dirOf(rk, e.q), av) : chaseCam(GI.dirOf(rk, e.q), av); return endCam(-GI.dirOf(rk, e.q), rt?.at ? [rt.at[0], rt.at[1], s.ball[2]] : s.ball); } /* (coming down: the end zone's camera behind the returner, high, as the replays have it) */ if (angle) return kickCam(GI.dirOf(e.off, e.q), s.ball); } /* (a kick: up the field behind the kicker, then once it is up the end zone's camera behind the returner) */ return angle ? lowCam(sg, av) : chaseCam(sg, av); } // (aimed at where the ball has been over the last half second: a pass carries the camera, never whips it)

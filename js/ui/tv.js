@@ -97,7 +97,7 @@ export function tv({ gl: useGl = true, label = '' } = {}) {
   // page again: a new canvas and context in the old one's place, rather than a dead white tube)
   const revive = () => { if (!lost || !el.isConnected) return; const np = h('canvas', { class: 'tv-picture', width: pic.width, height: pic.height }); np.style.cssText = pic.style.cssText; pic.replaceWith(np); pic = np; crt = glScreen(pic); crt?.src(low.width, low.height); lost = false; fresh = true; lastPic = -1; if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(pic); };
   let view = { off: 0, held: null }; // (TV-20 the remote: what the viewer is watching against the live clock: paused, rewound, caught up)
-  let channel = null, clock = () => 0, onEnd = null, ended = false, on = false, power = 0, lastPic = -1, paused = false, fresh = true, glowAt = -1, glowKey = '';
+  let home = null, channel = null, clock = () => 0, onEnd = null, ended = false, on = false, power = 0, lastPic = -1, paused = false, fresh = true, glowAt = -1, glowKey = '';
   const phase = (phases++ * 0.381966) % 1; // (its moment in each 24th of a second)
   // (the glass is drawn near the size it is shown, two to four of its pixels to one of the picture's, a whole number so
   // every pixel is the same size: a set on the wall is a third the size of one held up close, and the CRT pass is paid
@@ -138,7 +138,14 @@ export function tv({ gl: useGl = true, label = '' } = {}) {
       live() { view = { off: 0, held: null }; lastPic = -1; },
       skip(to) { const now = view.held ?? clock() + view.off; view.held = null; view.off = Math.max(view.off, to - clock()); void now; lastPic = -1; },
     },
-    tune(ch, clk, end) { revive(); resize(ch?.res); if (!ch?.pointer) el.style.cursor = ''; view = { off: 0, held: null }; channel = ch; clock = clk || (() => 0); onEnd = end || null; ended = false; lastPic = -1; fresh = true; if (on) wake(set); return set; },
+    tune(ch, clk, end) { revive(); resize(ch?.res); if (!ch?.pointer) el.style.cursor = '';
+      // (TV-25 a set taken from a game to SportNet keeps the game it left, where the remote had it, so the remote can take
+      // it back there (back()); tuned to anything else that is not the network, what it left is forgotten)
+      if (ch?.statNet) { if (channel && !channel.statNet) home = { channel, clock, onEnd, view }; } else home = null;
+      view = { off: 0, held: null }; channel = ch; clock = clk || (() => 0); onEnd = end || null; ended = false; lastPic = -1; fresh = true; if (on) wake(set); return set; },
+    // TV-25 back to the game it was showing before SportNet (as the remote left it: paused, rewound, live); → whether there was one
+    back() { if (!home) return false; const h0 = home; set.tune(h0.channel, h0.clock, h0.onEnd); view = h0.view; return true; },
+    get home() { return home?.channel ?? null; },
     // turn it on or off (instant: no tube animation, as when a screen is already on when you walk up)
     power(want, instant) { revive(); on = !!want; if (instant) power = on ? 1 : 0; el.classList.toggle('on', on); wake(set); return set; },
     pause(p) { paused = !!p; },

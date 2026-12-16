@@ -237,6 +237,7 @@ export function playSnap(ctx) {
     const s = resolve(rng, T, kind, as, rs, ka, kb, nm2, styled(as[0], bl ? { ...(mu.lean || {}), ...Object.fromEntries(Object.entries(bl).map(([k2, v]) => [k2, v * (mu.lean?.[k2] ?? 1)])) } : mu.lean));
     if (bl && as.length >= 2 && s.res === 'rev') s.res = 'hold'; // (GM-9h a double team leaves him no counter: at best he holds his ground and gets off it)
     if (PROBE.on) { const k2 = `${kind}|${as.length}v${rs.length}|${s.res}`; PROBE[k2] = (PROBE[k2] || 0) + 1; }
+    if (ctx.log) ctx.log.push({ t, kind, a: as.map((x) => x.i), b: rs.map((x) => x.i), ka, kb, m: s.m, c: s.c, res: s.res, by: s.by != null ? Math.round(s.by * 100) / 100 : null, at: [Math.round(as[0].d * 10) / 10, Math.round(as[0].w * 10) / 10] }); // (PS-3 the play sim's log: every roll, who, what each brought, and where)
     return s; };
   const duel = (a, b, kind, lean = null) => step({ kind, as: [a], rs: [b], lean });
   // MX-21 a matchup played out at once, its table's phases in a row (the engager must win every one); ta, tb: the
@@ -533,6 +534,13 @@ export function playSnap(ctx) {
     }
     for (const a of A) { a.job = a.side ? 'cover' : 'climb'; a.mark = null; a.zone = null; }
   }
+  // PS-6 the play sim's barebones (ctx.absent: places 0 … 21 left off the field): an absent man is no man at all. He is
+  // stood far off the field, never moves and is nobody's matchup; a block or a cover that was on him finds other work
+  // (the blocker helps, the cover sits in the area he lined up over); a route of his is no read. The passer and a run's carrier are never left off.
+  const GHOST = new Set((ctx.absent || []).filter((n) => n > 0 && n < 22 && !(isRun && n === BC.i))); // (nor a run's carrier)
+  if (GHOST.size) { for (const a of A) if (GHOST.has(a.i)) { Object.assign(a, { ghost: true, out: true, setTo: 1e9, d: a.side ? 400 : -400, job: 'ghost', route: null, pts: null, mark: null, zone: null, target: null }); a.home = [a.d, a.w]; }
+    for (const a of A) { if (a.ghost) continue; if (a.mark?.ghost) { a.job = 'zone'; a.zone = [Math.max(4, a.home[0] + 2), a.home[1]]; a.mark = null; } if (a.target?.ghost) a.target = null; if (a.help?.ghost) a.help = null; }
+    if (QB.reads) QB.reads = QB.reads.filter((x) => !x.ghost); rushers = rushers.filter((x) => !x.ghost); blitzers = blitzers.filter((x) => !x.ghost); }
   // ---- the tracks (GM-18) ----
   const tracks = ctx.lite ? null : A.map(() => []), states = ctx.lite ? null : A.map(() => []), ballT = ctx.lite ? null : [], links = ctx.lite ? null : A.map(() => []);
   // (GM-31d for the developer's rings: where each is going (the point he steers at) and how far through reading the
@@ -540,7 +548,8 @@ export function playSnap(ctx) {
   const aims = ctx.lite ? null : A.map(() => []), reads = ctx.lite ? null : A.map(() => []);
   // (links: who each is in contact with, the other side's lead man of his matchup, +1; 0 for nobody: GM-30's one picture of them)
   const linkOf = (a) => { const mu = a.eng; if (!mu || !CONTACT.has(mu.kind)) return 0; const other = mu.as.includes(a) ? mu.rs : mu.as; const x = other.find((y) => y.side !== a.side); return x ? x.i + 1 : 0; };
-  const record = () => { if (!tracks) return; A.forEach((a, n) => { tracks[n].push(Math.round(a.d * 10) / 10, Math.round(a.w * 10) / 10); states[n].push(a.state); links[n].push(linkOf(a)); aims[n].push(Math.round((a.aimD ?? a.d) * 2) / 2, Math.round((a.aimW ?? a.w) * 2) / 2); reads[n].push(Math.min(9, Math.floor(10 * clamp(t / (react(a) * (1 + (2 * hyp(a.d - ball.d, a.w - ball.w)) / lookOf(a))), 0, 0.999)))); }); ballT.push(Math.round(ball.d * 10) / 10, Math.round(ball.w * 10) / 10, Math.round(ball.h * 10) / 10); };
+  const jobsT = ctx.trace && tracks ? A.map(() => []) : null; // (PS-4 the play sim's trace: each man's job and his matchup's kind every tenth)
+  const record = () => { if (GHOST.size) for (const a of A) if (a.ghost) { [a.d, a.w] = a.home; a.vd = 0; a.vw = 0; } /* (PS-6 off the field: pinned where he was put) */ if (!tracks) return; if (jobsT) A.forEach((a, n) => jobsT[n].push(`${a.job}${a.eng ? `:${a.eng.kind}` : ''}`)); A.forEach((a, n) => { tracks[n].push(Math.round(a.d * 10) / 10, Math.round(a.w * 10) / 10); states[n].push(a.state); links[n].push(linkOf(a)); aims[n].push(Math.round((a.aimD ?? a.d) * 2) / 2, Math.round((a.aimW ?? a.w) * 2) / 2); reads[n].push(Math.min(9, Math.floor(10 * clamp(t / (react(a) * (1 + (2 * hyp(a.d - ball.d, a.w - ball.w)) / lookOf(a))), 0, 0.999)))); }); ballT.push(Math.round(ball.d * 10) / 10, Math.round(ball.w * 10) / 10, Math.round(ball.h * 10) / 10); };
   // ---- moving ----
   // GM-1 moving by his numbers: his top speed in a line is his speed's; getting up to it (and pulling up) his speed's
   // too; turning, cutting and shuffling across his agility's: a quick man changes direction at once, a slow one swings
@@ -989,7 +998,7 @@ export function playSnap(ctx) {
   // GS-12 a missed tackle: a man who had his go at the carrier, who got away from him and was brought down by another
   // further on (yards gained after the miss)
   const mt = res === 'tackle' && tk ? [...(moves.filter((m) => m.at != null && m.of === last.i && m.by !== tk.i && A[m.by]?.side !== last.side && (at[0] - m.at) * sign() > 0).map((m) => m.by))] : []; /* (every miss counts: a man who missed him twice missed him twice) */
-  return { rn: isRun ? undefined : Object.fromEntries(A.filter((a) => a.rname && a.side === 0).map((a) => [a.i, a.rname])), mt, kind, res: fumbled && res !== 'td' ? 'fum' : res, lost: fumbled && poss === 1 && thr?.res !== 'int', d: at[0], w: clamp(at[1], 0, WID), tt: Math.round(t * 100) / 100, car: last.i, carSide: last.side, tk: tk ? tk.i : -1, thr, moves, pens, poss, td, pres: [...pres], qbh: [...qbHits], ctD: last.ctD ?? null, ctBy: last.ctBy ?? -1, ctT: last.ctT ?? null, bt: moves.filter((m) => m.miss && m.of === last.i).length, caught: thr?.res === 'catch', holeT, picked: thr?.res === 'int' ? thr.by : -1, tracks, states, links, ball: ballT, play, aims, reads: reads && reads.map((x) => x.join('')), rings: tracks && A.map((a) => [body(a), body(a) + extOf(a, 0), 5 + 15 * a.in('reading').tec, moOf(a).vmax, moOf(a).turn, (extOf(a, VTOP) - extOf(a, 0)) / VTOP, airOf(a), layoutOf(a)].map((v) => Math.round(v * 100) / 100)) };
+  return { rn: isRun ? undefined : Object.fromEntries(A.filter((a) => a.rname && a.side === 0).map((a) => [a.i, a.rname])), mt, kind, res: fumbled && res !== 'td' ? 'fum' : res, lost: fumbled && poss === 1 && thr?.res !== 'int', d: at[0], w: clamp(at[1], 0, WID), tt: Math.round(t * 100) / 100, car: last.i, carSide: last.side, tk: tk ? tk.i : -1, thr, moves, pens, poss, td, pres: [...pres], qbh: [...qbHits], ctD: last.ctD ?? null, ctBy: last.ctBy ?? -1, ctT: last.ctT ?? null, bt: moves.filter((m) => m.miss && m.of === last.i).length, caught: thr?.res === 'catch', holeT, picked: thr?.res === 'int' ? thr.by : -1, tracks, states, links, ball: ballT, play, aims, ...(jobsT ? { jobs: jobsT } : {}), ...(GHOST.size ? { ghosts: [...GHOST] } : {}), reads: reads && reads.map((x) => x.join('')), rings: tracks && A.map((a) => [body(a), body(a) + extOf(a, 0), 5 + 15 * a.in('reading').tec, moOf(a).vmax, moOf(a).turn, (extOf(a, VTOP) - extOf(a, 0)) / VTOP, airOf(a), layoutOf(a)].map((v) => Math.round(v * 100) / 100)) };
 
   // ---------- what each player does this tenth (GM-7) ----------
   function job(a) {

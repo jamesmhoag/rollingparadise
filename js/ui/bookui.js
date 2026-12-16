@@ -131,7 +131,10 @@ export function betTracker(run, keys, nowOf) {
 export function remoteEl(getRow, step, dev = false, o = {}) {
   const set = () => getRow()?.set, b = (txt, fn, tipKey, cls = '') => btn(txt, () => { const s0 = set(); if (s0) fn(s0, getRow()); upd(); }, () => tx(tipKey), `rm-b ${cls}`);
   const pp = b('❚❚', (s0) => (s0.remote.paused ? s0.remote.play() : s0.remote.pause()), 'book.rm.pause.tip', 'rm-round'), liveB = b(tx('book.rm.live'), (s0) => s0.remote.live(), 'book.rm.live.tip', 'rm-live');
-  const statB = b(tx('book.rm.stats'), (s0, r) => { if (s0.channel?.statNet) { if (r.live) s0.tune(...r.live); return; } r.statCh ??= sportnetChannel({ events: o.events || (() => [r.ev]) }, { game: r.ev }); s0.tune(r.statCh, () => (Date.now() / 1000) % 1e6); }, 'book.rm.stats.tip', 'rm-stats');
+  // (TV-25 on the network, the button takes the set back to the game it left, wherever the remote had it)
+  const statB = b(tx('book.rm.stats'), (s0, r) => { if (s0.channel?.statNet) { if (!s0.back() && r?.live) s0.tune(...r.live); o.left?.(); return; } if (!r?.ev) return; r.statCh ??= sportnetChannel({ events: o.events || (() => [r.ev]) }, { game: r.ev }); s0.tune(r.statCh, () => (Date.now() / 1000) % 1e6); }, 'book.rm.stats.tip', 'rm-stats');
+  // TV-25 the Book's own button: the big board on the game the set is showing, to bet on it or check a ticket
+  const bookB = o.book ? btn(tx('book.rm.book'), () => { o.book(getRow()); upd(); }, () => tx('book.rm.book.tip'), 'rm-b rm-book') : null;
   const pg = (dp, ds, txt, tipKey, cls) => b(txt, (s0) => s0.channel?.statNet && s0.channel.nav(dp, ds), tipKey, `rm-pad ${cls}`);
   const pad = h('div', { class: 'rm-dpad' }, pg(0, -1, '▲', 'book.rm.scroll.tip', 'up'), pg(-1, 0, '◀', 'book.rm.page.tip', 'lt'), h('span', { class: 'rm-ok', text: 'PG' }), pg(1, 0, '▶', 'book.rm.page.tip', 'rt'), pg(0, 1, '▼', 'book.rm.scroll.tip', 'dn'));
   const chans = h('div', { class: 'rm-chans' });
@@ -142,10 +145,10 @@ export function remoteEl(getRow, step, dev = false, o = {}) {
     h('div', { class: 'rm-row' }, b('⟲10', (s0) => s0.remote.back(10), 'book.rm.back.tip', 'rm-round'), pp,
       dev ? b('⏭', (s0) => { let to = s0.remote.shown(); try { to = cutAt(s0.channel, to + 0.05); } catch { /* none */ } s0.remote.skip(to + 0.01); }, 'book.rm.skip.tip', 'rm-round rm-dev') : null,
       dev ? ringsB : null),
-    statB, pad, h('div', { class: 'rm-brand', text: 'PARADISE' }));
+    statB, bookB, pad, h('div', { class: 'rm-brand', text: 'PARADISE' }));
   let chSig = '';
   const upd = () => { const r = getRow(), s0 = r?.set, onStats = !!s0?.channel?.statNet; pp.textContent = s0?.remote.paused ? '▶' : '❚❚'; liveB.classList.toggle('on', !!s0 && !s0.remote.behind);
-    const can = !!r?.ev?.match || onStats; statB.disabled = !can; statB.classList.toggle('off', !can); statB.textContent = onStats ? tx('book.rm.game') : tx('book.rm.stats');
+    const can = !!r?.ev || onStats; statB.disabled = !can; statB.classList.toggle('off', !can); statB.textContent = onStats ? tx('book.rm.game') : tx('book.rm.stats');
     pad.classList.toggle('off', !onStats); pad.querySelectorAll('button').forEach((x) => { x.disabled = !onStats; });
     const list = o.channels?.() || [], sig = list.map((c) => `${c.key}:${c.on}:${c.bet ? 1 : 0}:${c.locked ? 1 : 0}`).join('|');
     if (sig !== chSig) { chSig = sig; chans.replaceChildren(...list.map((c) => h('button', { class: `btn rm-ch${c.on ? ' on' : ''}${c.bet ? ' bet' : ''}${c.locked ? ' locked' : ''}${c.net ? ' net' : ''}`, ...(c.locked ? { 'aria-disabled': 'true' } : {}), onclick: () => { o.tune?.(c.key); upd(); }, tip: () => `<b>${c.num}. ${c.name}</b><p>${c.status || ''}</p>` }, h('i', { text: String(c.num) }), h('span', { text: c.name })))); } };
@@ -225,8 +228,11 @@ export function parlayChain(run, legs) {
 // game you hold a ticket on comes up with the ticket out beside it, in your other hand (BK-17): ticketOf() → an element
 // for it (or null), drawn again while it is held, so Check comes up on it once the game is over.
 let held = null;
-export function liftable(set, ticketOf = null, evOf = null) {
-  const el = set.el; el.classList.add('liftable'); el._ticketOf = ticketOf; el._set = set; el._evOf = evOf; // (evOf: its game, for the remote's Stat Network)
+// TV-25 remote: what the remote in your other hand does with the set held up (the same remote as the big board's: every
+// game's channel, live or still to start, the rocker, SportNet and back, the Book's board): { getRow, step, dev,
+// channels, tune, events, book } (remoteEl's), or null for the set's own transport only
+export function liftable(set, ticketOf = null, evOf = null, remote = null) {
+  const el = set.el; el.classList.add('liftable'); el._ticketOf = ticketOf; el._set = set; el._evOf = evOf; el._remote = remote; // (evOf: its game, for the remote's Stat Network)
   el.addEventListener('click', (e) => { if (e.target.closest('button, a')) return; e.stopPropagation(); if (held?.el !== el) lift(el); });
   return set;
 }
@@ -243,7 +249,8 @@ function heldTicket(el, W, H) {
 // own transport: back ten, pause and play, back to live, the Stat Network once a Grid Iron game is over)
 function heldRemote(el, W, H) {
   if (!el._set?.remote) return null; const vw = window.innerWidth, vh = window.innerHeight, left = (vw - W) / 2;
-  const rm = remoteEl(() => ({ set: el._set, ev: el._evOf?.() ?? null }), () => {}, false, {}); rm.el.classList.add('held-remote');
+  const R0 = typeof el._remote === 'function' ? el._remote() : el._remote, own = () => ({ set: el._set, ev: el._evOf?.() ?? null });
+  const rm = remoteEl(R0?.getRow ? () => R0.getRow(el._set) || own() : own, R0?.step || (() => {}), !!R0?.dev, R0 || {}); rm.el.classList.add('held-remote');
   if (left >= 140) Object.assign(rm.el.style, { left: `${Math.max(8, left - 128)}px`, top: `${(vh - H) / 2 + 24}px` }); else Object.assign(rm.el.style, { left: '12px', bottom: '12px' });
   document.body.append(rm.el); rm.update(); return rm;
 }
@@ -261,6 +268,10 @@ function lift(el) {
   const tk = heldTicket(el, W, H), rm = heldRemote(el, W, H);
   held = { el, place, veil, tk, rm, watch: setInterval(() => { if (held?.place === place && !place.isConnected) return putBack(); tk?.draw(); rm?.update(); }, 300) };
 }
+// TV-25 the set held up now (null for none), and a set held up as a click on it would (a channel changed from the remote
+// in your hand brings that game's set up in its place)
+export const heldSet = () => held?.el?._set ?? null;
+export function liftUp(set) { if (set?.el?.isConnected && held?.el !== set.el) lift(set.el); }
 export function putBack(now = false) {
   if (!held) return false; const { el, place, veil, watch, tk, rm } = held; held = null; clearInterval(watch); tk?.hand.remove(); rm?.el.remove();
   const r = place.isConnected ? place.getBoundingClientRect() : null;
@@ -287,7 +298,13 @@ export function loungeScreens(run, n = 3) {
   const games = gamesToShow(run), picks = games.slice(0, n).map((ev) => ev.key), slots = [];
   const root = h('div', { class: 'lounge-screens' });
   const mk = (k) => {
-    const r = { set: tv({ label: '' }), key: picks[k] }; liftable(r.set, () => ticketsOn(run, r.key, { nowOf: (k) => { const e2 = R.eventOf(run, k); return r.set.channel && e2?.bet ? gameNow(r.set.channel, e2) : null; } }), () => R.eventOf(run, r.key)); const sel = h('select', { onchange: (e) => { r.key = Number(e.target.value); r.pre = false; r.set.tune(null); draw(); } });
+    const r = { set: tv({ label: '' }), key: picks[k] }, pickGame = (key) => { if (r.set.channel?.statNet) r.set.back(); if (key === r.key) return; r.key = key; r.pre = false; r.set.tune(null); draw(); };
+    // (TV-25 the remote in your hand, as the Book's: every game on the wall a channel, the rocker, SportNet and back)
+    const remote = { getRow: () => ({ set: r.set, ev: R.eventOf(run, r.key), live: r.live }), events: () => run.fs?.book?.events || [],
+      channels: () => [{ key: 'net', num: 0, name: tx('book.rm.net'), net: true, on: !!r.set.channel?.statNet, status: tx('book.rm.net.tip') }, ...gamesToShow(run).map((e, n) => ({ key: e.key, num: n + 1, name: sportOf(e.sport).name, on: e.key === r.key && !r.set.channel?.statNet, bet: R.ticketsHeld(run).some((t2) => t2.legs.some((l) => l.key === e.key)), status: R.eventName(e, sportOf(e.sport)) }))],
+      tune: (key) => { if (key !== 'net') return pickGame(key); r.netCh ??= sportnetChannel({ events: () => run.fs?.book?.events || [] }); r.set.tune(r.netCh, () => (Date.now() / 1000) % 1e6); },
+      step: (d) => { const ks = gamesToShow(run).map((e) => e.key); if (ks.length) pickGame(ks[(ks.indexOf(r.key) + d + ks.length) % ks.length]); } };
+    liftable(r.set, () => ticketsOn(run, r.key, { nowOf: (k) => { const e2 = R.eventOf(run, k); return r.set.channel && e2?.bet ? gameNow(r.set.channel, e2) : null; } }), () => R.eventOf(run, r.key), remote); const sel = h('select', { onchange: (e) => pickGame(Number(e.target.value)) });
     r.el = h('div', { class: 'ls-slot' }, r.set.el, sel); r.sel = sel; return r;
   };
   for (let k = 0; k < Math.min(n, games.length); k++) slots.push(mk(k));

@@ -22,6 +22,7 @@ import { offName, DEF_NAMES, GAPS, RUN_TYPES, ROUTES, AREAS, OL_JOBS, BACK_JOBS,
 import { TUNING } from '../content/tuning.js';
 import { RNG } from '../util.js';
 import { GRID } from '../content/gridteams.js';
+import { openPlaySim } from './playsim.js';
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const MID = GI.MID, CALLS = ['pow', 'agi', 'spd', 'tec'], FAMS = ['box', 'zone', 'man', 'blitz', 'prevent'];
@@ -56,8 +57,9 @@ export function bookPlay(id, redraw, pickKey) {
   // (GK-29a the play drawn as it lines up, and tried against every defence as your own plays are)
   let pic = null; if (x.side !== 'st') { try { pic = h('div', { class: 'pb-side' }, field({ ...dz, side: x.side === 'def' ? 'def' : 'off' }, -1, () => {})); } catch { pic = null; } }
   const tryBox = h('div', { class: 'pb-tryBox' }), tryB = x.side === 'st' ? h('span') : btn(t('pb.try'), () => { tryBox.replaceChildren(tryIt({ ...dz, side: x.side === 'def' ? 'def' : 'off' })); }, () => t('pb.try.tip'), 'small go');
+  const simB = x.side === 'st' ? h('span') : btn(t('pb.sim'), () => openPlaySim(x.side === 'def' ? { dfn: `bd:${x.id}`, run: true } : { off: `bk:${x.id}`, run: true }), () => t('pb.sim.tip'), 'small go');
   return h('div', {}, h('h2', { text: x.name }), line('for', x.for || ''), line('pers', x.side === 'off' ? `${x.pers} · ${FORMATIONS[x.formation]?.name || x.form}` : x.side === 'st' ? x.unit : `${PACKAGES[x.pkg]?.name || x.pkg} · ${t(`pb.fam.${x.call}`)}`), line('beats', (x.beats || []).join(', ')), line('beatenBy', (x.beatenBy || []).join(', ')), line('tags', (x.tags || []).join(', ')), line('books', (x.books || []).join(' ')),
-    ...(x.grade != null ? [line('grade', `${x.grade} yds`)] : []), h('div', { class: 'row' }, copy, tryB), tryBox, pic);
+    ...(x.grade != null ? [line('grade', `${x.grade} yds`)] : []), h('div', { class: 'row' }, copy, tryB, simB), tryBox, pic);
 }
 // a new play: an offence (the gun, everyone in protection or on a hitch) or a defence (a cover 3 to start from)
 export function newPlay(side) {
@@ -178,7 +180,8 @@ export function playMaker(id, redraw) {
   const tryBox = h('div', { class: 'pb-tryBox' }, LAST_TRY?.id === id && LAST_TRY.v === JSON.stringify(z) ? LAST_TRY.el : null);
   const go = btn(t('pb.try'), () => { const el = tryIt(z); LAST_TRY = { id, v: JSON.stringify(z), el }; tryBox.replaceChildren(el); }, () => t('pb.try.tip'), 'small go');
   const del = btn(t('pb.delete'), () => { const used = B.removeEntry('DESIGNS', id); if (Array.isArray(used) && used.length) return; redraw(); }, () => t('pb.delete.tip'), 'small danger');
-  return h('div', { class: 'b-maker pb-maker' }, h('div', { class: 'b-fields' }, h('p', { class: 'sub', text: t('pb.about') }), ...top, ...man, h('div', { class: 'row' }, go, del), tryBox),
+  const simB = btn(t('pb.sim'), () => openPlaySim(off ? { off: `dz:${id}`, run: true } : { dfn: `dz:${id}`, run: true }), () => t('pb.sim.tip'), 'small go'); // (PS-1 run it in the play sim, watched)
+  return h('div', { class: 'b-maker pb-maker' }, h('div', { class: 'b-fields' }, h('p', { class: 'sub', text: t('pb.about') }), ...top, ...man, h('div', { class: 'row' }, go, simB, del), tryBox),
     h('div', { class: 'pb-side' }, field(z, sel, pickMan), h('small', { class: 'dim', text: t(off ? 'pb.clickOff' : 'pb.clickDef') })));
 }
 const playKeysOf = (side) => playKeys().filter((k) => (D.DESIGNS[k].side === 'def') === (side === 'def'));

@@ -3,7 +3,7 @@ import { h, syncList, openPanel, closePanel, toast, btn, tween, pulse, swapText,
 import { tv } from './tv.js';
 import { devShopRow, devOn } from './dev.js';
 import { sportnetChannel } from './channels/sportnet.js';
-import { follow, finishIfOver, startAtFor, gameNow, betTracker, remoteEl, ticketEl, draftEl, parlayChain, historyHtml, liftable, loungeScreens, ticketsOn, putBack, bookWallet, warmBook, openBook } from './bookui.js';
+import { follow, finishIfOver, startAtFor, gameNow, betTracker, remoteEl, ticketEl, draftEl, parlayChain, historyHtml, liftable, loungeScreens, ticketsOn, putBack, heldSet, liftUp, bookWallet, warmBook, openBook } from './bookui.js';
 import { holdUp } from './spin.js';
 import { sfx } from './sfx.js';
 import { openPack } from './foilpack.js';
@@ -448,7 +448,7 @@ function bookPanel() {
   // one set a game, made once; it moves between its place on the wall and the big board's frame (the same picture)
   const rows = [], rowOf = new Map();
   const mkRow = (ev, away = false) => { const sp = D.SPORTS.find((s) => s.id === ev.sport), status = h('small', { class: 'dim fade-t' });
-    const set = liftable(tv({ label: R.eventName(ev, sp) }), () => ticketsOn(run, ev.key, { check, nowOf }), () => ev); sets.set(ev.key, set);
+    const set = liftable(tv({ label: R.eventName(ev, sp) }), () => ticketsOn(run, ev.key, { check, nowOf }), () => ev, heldRemote); sets.set(ev.key, set);
     const frame = h('div', { class: 'book-frame' }, set.el);
     const r = { ev, sp, set, status, frame, away, board: null, el: h('div', { class: 'book-slot' }, frame, h('div', { class: 'row between' }, h('div', {}, h('h3', { text: R.eventName(ev, sp) }), h('small', { class: 'dim', text: `“${R.eventLine(ev, sp)}”` })), status)) };
     rows.push(r); rowOf.set(ev.key, r); follow(run, ev, r, () => done(), true); return r; };
@@ -477,15 +477,26 @@ function bookPanel() {
   // (TV-20a the remote's channels: a button for every game on the board, and (SL-4) the Stat Network as a channel of its
   // own; only the games you hold a ticket on and the network can be tuned, the rest are on the slate to bet on)
   const mine = (r) => R.ticketsHeld(run).some((tk) => tk.legs.some((l) => l.key === r.ev.key)) || !!r.ev.bet;
-  const chans = (list, big2) => [{ key: 'net', num: 0, name: tx('book.rm.net'), net: true, on: big2 && view === 'big' && netOn, bet: false, status: tx('book.rm.net.tip') },
-    ...list.map((r, n) => ({ key: r.ev.key, num: n + 1, name: r.sp.name, on: big2 && view === 'big' && !netOn && r.ev.key === focus, bet: mine(r), locked: !mine(r), status: mine(r) ? statusOf(r.ev) : tx('book.rm.locked') }))];
+  // (TV-25 every game on the board is a channel, live or still to start, whether or not a ticket rides on it: a game not
+  // bet on yet comes up with its board under it, to bet on; held up close, the lit channel is the set in your hand's)
+  const chans = (list, big2, inHand = null) => { const lit = (r) => (inHand ? r.set === inHand : big2 && view === 'big' && r.ev.key === focus);
+    return [{ key: 'net', num: 0, name: tx('book.rm.net'), net: true, on: inHand ? !!inHand.channel?.statNet : big2 && view === 'big' && netOn, bet: false, status: tx('book.rm.net.tip') },
+      ...list.map((r, n) => ({ key: r.ev.key, num: n + 1, name: r.sp.name, on: lit(r) && !r.set.channel?.statNet && !(netOn && !inHand), bet: mine(r), locked: false, status: statusOf(r.ev) }))]; };
   let netOn = false;
   // (TV-23 the network: SportNet's front page, on the set in view, or the first on the board)
   const bookEvents = () => run.fs?.book?.events || [];
   const tuneNet = () => { const r = rowOf.get(focus) || rows[0];
     if (!r) { toast(tx('book.rm.net.none'), 'warn'); return; } netOn = true; goView('big', r.ev.key); r.netCh ??= sportnetChannel({ events: bookEvents }); r.set.tune(r.netCh, () => (Date.now() / 1000) % 1e6); };
-  const tuneTo = (key) => { if (key === 'net') return tuneNet(); const r = rowOf.get(key); if (!r || !mine(r)) { toast(tx('book.rm.locked'), 'warn'); return; } if (netOn && r.live) r.set.tune(...r.live); netOn = false; goView('big', key); };
-  const remote = remoteEl(() => rowOf.get(focus), (d) => step(d), devOn(), { channels: () => chans(rows, true), tune: tuneTo, events: bookEvents });
+  // (TV-25 off the network: every set it was on goes back to the game it left, where the remote had it)
+  const offNet = () => { for (const x of rows) if (x.set.channel?.statNet && !x.set.back() && x.live) x.set.tune(...x.live); netOn = false; };
+  const tuneTo = (key) => { if (key === 'net') return tuneNet(); const r = rowOf.get(key); if (!r) return; offNet(); goView('big', key); };
+  const toBook = (r) => { putBack(true); goView('big', r?.ev?.key ?? focus); };
+  const remote = remoteEl(() => rowOf.get(focus), (d) => step(d), devOn(), { channels: () => chans(rows, true), tune: tuneTo, events: bookEvents, left: () => { netOn = false; render(); }, book: toBook });
+  // TV-25 the remote in your hand with a set held up: the same remote; a channel changed brings that game's set up instead
+  const rehold = (r) => { if (r) requestAnimationFrame(() => liftUp(r.set)); };
+  function heldRemote() { return { getRow: (s) => rows.find((x) => x.set === s), dev: devOn(), events: bookEvents, channels: () => chans(rows, true, heldSet()), left: () => { netOn = false; },
+    tune: (key) => { const s = heldSet(), r0 = rows.find((x) => x.set === s); if (key === 'net') { if (r0) { r0.netCh ??= sportnetChannel({ events: bookEvents }); r0.set.tune(r0.netCh, () => (Date.now() / 1000) % 1e6); } return; } const r = rowOf.get(key); if (!r || r === r0) { if (r0?.set.channel?.statNet && !r0.set.back() && r0.live) r0.set.tune(...r0.live); return; } tuneTo(key); rehold(r); },
+    step: (d) => { step(d); rehold(rowOf.get(focus)); }, book: toBook }; }
   // (BK-31 the big screen as tall as the window lets it be, top to bottom; the remote and the bet tracker down its left,
   // your receipts down its right; the board to bet on under it)
   void bbTrack; const big = h('div', { class: 'bigboard' }, bbPick, h('div', { class: 'bb-stage' }, h('div', { class: 'bb-side bb-left' }, remote.el), h('div', { class: 'bb-screen' }, bbFrame), h('div', { class: 'bb-side bb-right' }, bbWallet, bbTickets)),
@@ -507,9 +518,9 @@ function bookPanel() {
   // (BK-31 the set's height: what the panel has left under its head, so the picture runs top to bottom of it)
   const fitStage = () => { const st = big.querySelector('.bb-stage'), pn = root.closest('.panel'); if (!st || !pn || view !== 'big') return; const top = st.getBoundingClientRect().top - pn.getBoundingClientRect().top + pn.scrollTop, pad = parseFloat(getComputedStyle(pn).paddingBottom) || 0; st.style.setProperty('--tvh', `${Math.max(300, pn.clientHeight - top - pad - 24)}px`); };
   if (typeof window !== 'undefined') queueMicrotask(() => listenWhile(root, window, 'resize', () => fitStage())); // (taken off with the Book: core.js listenWhile; root is made below)
-  const step = (d) => { const list = rows.filter(mine).map((r) => r.ev.key); if (!list.length) return; const at = list.indexOf(focus); tuneTo(list[(at + d + list.length) % list.length]); }; // (the rocker: through your games only)
+  const step = (d) => { const list = rows.map((r) => r.ev.key); if (!list.length) return; const at = list.indexOf(focus); tuneTo(list[(at + d + list.length) % list.length]); }; // (TV-25 the rocker: through every game on the board)
   const viewBtn = btn(tx('book.big'), () => goView(view === 'big' ? 'wall' : 'big'), () => tx(view === 'big' ? 'book.wall.tip' : 'book.big.tip'), 'small book-view'); viewBtn.dataset.guide = 'btn:book-big';
-  const wallRemote = remoteEl(() => null, (d) => step(d), false, { channels: () => chans(rows.filter((r) => !r.away), false), tune: tuneTo });
+  const wallRemote = remoteEl(() => null, (d) => step(d), false, { channels: () => chans(rows.filter((r) => !r.away), false), tune: tuneTo, book: toBook });
   const wallBox = h('div', { class: 'book-wallbox' }, wall, rows.some((r) => !r.away) ? h('div', { class: 'wall-side' }, wallRemote.el, wallTrack) : null); /* (TV-20 the remote by the wall too: a channel picks that game's set up close) */
   const root = h('div', { class: 'book' }, head(tx('tuner.book'), tx('floor.are-you-here-to'), 'book'), h('div', { class: 'row book-top' }, viewBtn, packBtn()), wallBox, big);
   function render() {

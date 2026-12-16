@@ -21,6 +21,8 @@ import { IMMUNE } from '../content/chipmaker.js';
 import { classMaker, newClass, rollerMaker, newRoller, rollerLabel, rollerSub, rosterMaker, newOpponent, rosterLabel, rosterSub, sharedSign, SHARED_SIGNS } from './rostermaker.js';
 import { isMade } from '../trickmaker.js';
 import { fieldHelp } from '../build/help.js';
+import { openPlaySim } from './playsim.js';
+import { openMatchSim } from './matchsim.js';
 
 // the tables, grouped as the editor lists them
 const GROUPS = [
@@ -74,12 +76,13 @@ export function buildScene(root, opts = {}) {
   function drawStatus() { const n = B.count(); status.textContent = n ? t('build.status', { n }) : t('build.status.none'); }
   function drawTables() {
     const tool = (k, label) => h('button', { class: `b-item tool ${ui.tool === k ? 'on' : ''}`, text: label, onclick: () => { ui.tool = k; ui.key = null; ui.filter = ''; filter.value = ''; draw(); } });
-    tables.replaceChildren(h('span', { class: 'cap', text: t('build.group.makers') }), tool('tricks', t('maker.title')), tool('chips', t('chipmaker.title')), tool('classes', t('roster.class.title')), tool('rollers', t('roster.roller.title')), tool('logos', t('logo.title')), tool('kits', t('kit.title')), tool('plays', t('pb.title')), tool('roster', t('roster.title')), tool('shops', t('shops.title')), tool('cards', t('cards.title')), tool('gear', t('gear.title')), tool('tuner', t('tuner.title')), tool('test', t('test.title')), tool('anims', t('anim.title')),
+    tables.replaceChildren(h('span', { class: 'cap', text: t('build.group.makers') }), tool('tricks', t('maker.title')), tool('chips', t('chipmaker.title')), tool('classes', t('roster.class.title')), tool('rollers', t('roster.roller.title')), tool('logos', t('logo.title')), tool('kits', t('kit.title')), tool('plays', t('pb.title')), tool('roster', t('roster.title')), tool('shops', t('shops.title')), tool('cards', t('cards.title')), tool('gear', t('gear.title')), tool('tuner', t('tuner.title')), tool('test', t('test.title')), tool('anims', t('anim.title')), tool('playsim', t('ps.title')), tool('matchsim', t('ms.title')),
       ...GROUPS.flatMap(([g, list]) => [h('span', { class: 'cap', text: t(g) }),
       ...list.filter((tb) => D.TABLES[tb]).map((tb) => h('button', { class: `b-item ${ui.tool === 'tables' && ui.table === tb ? 'on' : ''} ${B.changed(tb) ? 'ch' : ''}`, text: t(`build.table.${tb}`), onclick: () => { ui.tool = 'tables'; ui.table = tb; ui.key = null; ui.filter = ''; filter.value = ''; draw(); } }))]));
   }
   function drawEntries() {
     if (ui.tool === 'test') { filter.style.display = 'none'; entries.replaceChildren(h('p', { class: 'sub', text: t('test.side') })); return; }
+    if (ui.tool === 'playsim' || ui.tool === 'matchsim') { filter.style.display = 'none'; entries.replaceChildren(h('p', { class: 'sub', text: t(ui.tool === 'playsim' ? 'ps.side.about' : 'ms.side.about') })); return; }
     if (ui.tool === 'anims') { filter.style.display = ''; if (!AV) { entries.replaceChildren(h('p', { class: 'sub', text: t('anim.loading') })); loadAnims(); return; }
       if (!ui.key || !AV.entryById(ui.key)) ui.key = AV.firstAnim(); entries.replaceChildren(...AV.animList(ui.key, (k) => { ui.key = k ?? AV.firstAnim(); draw(); }, ui.filter)); return; }
     if (ui.tool === 'cards') {
@@ -144,6 +147,9 @@ export function buildScene(root, opts = {}) {
   }
   function drawEditor() {
     if (ui.tool === 'test') { editor.replaceChildren(h('h2', { text: t('test.title') }), testTable(draw, (o) => app.nav.test(o))); return; }
+    // (PS-1 the sims open on a page of their own, over Build: they want the whole window)
+    if (ui.tool === 'playsim') { editor.replaceChildren(h('h2', { text: t('ps.title') }), h('p', { class: 'sub', text: t('ps.about') }), btn(t('ps.open'), () => openPlaySim(), null, 'go')); return; }
+    if (ui.tool === 'matchsim') { editor.replaceChildren(h('h2', { text: t('ms.title') }), h('p', { class: 'sub', text: t('ms.about') }), btn(t('ms.open'), () => openMatchSim(), null, 'go')); return; }
     if (ui.tool === 'anims') { editor.replaceChildren(AV ? AV.animViewer(ui.key, drawEditor) : h('p', { class: 'sub', text: t('anim.loading') })); return; }
     if (ui.tool === 'cards') { const nm = ui.key === CORNER ? t('cards.corner') : ui.key.startsWith('biz:') ? D.BOSS_TRAITS[ui.key.slice(4)].name : ui.key.startsWith('pass:') ? D.PASSES[ui.key.slice(5)]?.name || '' : D.CARDS[ui.key]?.name || '';
       editor.replaceChildren(h('h2', { text: nm }), h('p', { class: 'sub mono', text: ui.key === CORNER ? 'SHADY · CARDS.*.corner' : ui.key.startsWith('biz:') ? D.subPath('BOSS_TRAITS', ui.key.slice(4)) : D.subPath('CARDS', ui.key) }),
