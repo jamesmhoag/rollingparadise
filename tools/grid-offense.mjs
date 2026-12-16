@@ -10,7 +10,7 @@ const r1 = (x) => Math.round(x * 10) / 10;
 
 // ---------- a worker: its games → the plays, as rows ----------
 async function work(g0, n) {
-  const GI = await import('../js/sport/gridiron.js'), R = await import('../js/run.js'), { GRID } = await import('../js/content/gridteams.js'), { defenceBook } = await import('../js/content/gridbook.js');
+  const GI = await import('../js/sport/gridiron.js'), R = await import('../js/run.js'), { GRID } = await import('../js/content/gridteams.js'), { defenceBook, offenceBook } = await import('../js/content/gridbook.js'), OB = new Map(offenceBook().map((x) => [x.id, x]));
   const DB = new Map(defenceBook().map((d) => [d.id, d])), rows = [], games = [];
   for (let g = g0; g < g0 + n; g++) {
     const a = g % GRID.length, b = (a + 1 + (Math.floor(g / GRID.length) * 5 + g * 7) % (GRID.length - 1)) % GRID.length, p = R.gridPrice(GRID[a].name, GRID[b].name), m = GI.script(9000 + g, [{ team: a, p }, { team: b, p: 1 - p }]);
@@ -28,8 +28,9 @@ async function work(g0, n) {
         let gap = null, deepest = -99, rD = null; if (T && tg >= 0 && T[tg]) { const c = at(tg, k1); gap = 99; for (let i = 11; i < 22; i++) { const q = at(i, k1); gap = Math.min(gap, Math.hypot(q[0] - c[0], q[1] - c[1])); const q0 = at(i, k0); deepest = Math.max(deepest, q0[0]); } rD = at(tg, k0)[0]; }
         row.thr = { t: t.t, air: r1(t.to[0]), res: t.res, away: !!t.away || t.res === 'away', role: ROLE[tg] ?? 'OL', route: e.rn?.[tg] ?? null, read: t.read, gap: gap == null ? null : r1(gap), past: rD != null && rD >= deepest - 1, onMove: mv.some((x) => x.of === 0 && ['drill', 'tuck', 'escape'].includes(x.kind)) };
         row.yac = e.caught ? r1(row.yds - t.to[0]) : null; }
-      if (T?.[0] && e.kind !== 'run') { let deep = 0; for (let k = 0; k < Math.min(T[0].length / 2, 30); k++) deep = Math.min(deep, T[0][2 * k]); const k = t ? Math.round(t.t * 10) : T[0].length / 2 - 1, q = at(0, k), ol = [6, 7, 8, 9, 10].map((i) => at(i, k));
-        row.pocket = { deep: r1(deep), qbD: r1(q[0]), olD: r1(ol.reduce((s, x) => s + x[0], 0) / 5) }; }
+      if (T?.[0] && e.kind !== 'run') { let deep = 0; const kEnd = Math.min(T[0].length / 2, t ? Math.round(t.t * 10) + 1 : 99); for (let k = 0; k < kEnd; k++) deep = Math.min(deep, T[0][2 * k]); /* (before the ball is out) */ const k = t ? Math.round(t.t * 10) : T[0].length / 2 - 1, q = at(0, k), ol = [6, 7, 8, 9, 10].map((i) => at(i, k));
+        const ps = OB.get(e.pid)?.design?.pass, setK = (() => { for (let j = 1; j < kEnd; j++) if (T[0][2 * j] - T[0][2 * j - 2] >= -0.05) return j; return kEnd - 1; })(), gun = e.form === 'gun' || e.form === 'pistol', st = ps?.drop ?? null; let dk = 0; for (let k = 0; k < kEnd; k++) if (T[0][2 * k] <= deep) { dk = k; break; }
+        row.pocket = { deep: r1(deep), deepT: dk / 10, setD: r1(T[0][2 * setK]), setT: setK / 10, start: r1(T[0][0]), qbD: r1(q[0]), olD: r1(ol.reduce((s, x) => s + x[0], 0) / 5), steps: ps?.screen ? 'screen' : st == null ? '?' : `${gun ? 'gun' : 'under'} ${st}-step${ps?.boot ? ' ' + ps.boot : ps?.pa ? ' pa' : ''}`, aim: st == null || ps?.screen ? null : gun ? -(6 + Math.max(0, st - 1) * 0.75) : -(st + 2) }; }
       rows.push(row);
     }
   }
@@ -86,7 +87,9 @@ function report({ rows, games }) {
 
   say(`\n7. THE POCKET`);
   const K = DB.filter((p) => p.pocket), pk = (nm, S) => S.length && say(`  ${pad(nm, 14)} n ${lpad(S.length, 5)}  deepest drop ${mean(S.map((p) => p.pocket.deep)).toFixed(1)}  QB at the throw/end ${mean(S.map((p) => p.pocket.qbD)).toFixed(1)}  line ${mean(S.map((p) => p.pocket.olD)).toFixed(1)}  sacks ${pct(S.filter((p) => p.kind === 'sack').length, S.length)}`);
-  pk('all', K); for (const [d, S] of by(K, (p) => p.drop)) pk(`drop ${d}`, S); for (const [f, S] of by(K, (p) => p.form)) pk(`form ${f}`, S);
+  pk('all', K);
+  say(`  by the drop called (its steps; aim = the set depth the steps give, GM-33a):`);
+  for (const [k, S] of [...by(K, (p) => p.pocket.steps)].sort((a, b) => a[0] < b[0] ? -1 : 1)) say(`    ${pad(k, 22)} n ${lpad(S.length, 5)}  from ${mean(S.map((p) => p.pocket.start)).toFixed(1)}  aim ${S[0].pocket.aim == null ? '  -  ' : S[0].pocket.aim.toFixed(1)}  set ${mean(S.map((p) => p.pocket.setD)).toFixed(1)} at ${mean(S.map((p) => p.pocket.setT)).toFixed(2)}s  deepest before the throw ${mean(S.map((p) => p.pocket.deep)).toFixed(1)} at ${mean(S.map((p) => p.pocket.deepT)).toFixed(2)}s  at the throw/end ${mean(S.map((p) => p.pocket.qbD)).toFixed(1)}  time to throw ${mean(S.filter((p) => p.thr).map((p) => p.thr.t)).toFixed(2)}s  sacks ${pct(S.filter((p) => p.kind === 'sack').length, S.length)}`);
   say(`  sacks by: ${JSON.stringify(Object.fromEntries([...by(SK, (p) => p.sackBy)].sort((a, b) => b[1].length - a[1].length).map(([k, v]) => [k, v.length])))}; sack yards ${mean(SK.map((p) => p.yds)).toFixed(1)}`);
 
   say(`\n8. THE PASSER ON THE MOVE`);
