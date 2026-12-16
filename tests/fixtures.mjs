@@ -17,5 +17,5 @@ export function seasonDay(...sports) {
 // happens around a game (the Book, the shows, the records) plays short ones. A sport's own rules file checks its full
 // length against the tuning.
 import { TUNING } from '../js/content/tuning.js';
-export const SHORT = { globall: { half: 6, extra: 3 }, dribblehoops: { periodMins: 3, otMins: 1 }, gridiron: { quarterMins: 4, otMins: 2 }, kickball: { innings: 3 }, fastcar: { laps: 12 } };
+export const SHORT = { globall: { half: 6, extra: 3 }, dribblehoops: { periodMins: 3, otMins: 1 }, gridiron: { quarterMins: 4, otMins: 2 }, fastcar: { laps: 12 }, beast: { priceRaces: 12 } }; // (the Book prices a race card from a dozen runs of it, not a hundred; Kickball keeps its nine innings: its props and lines are priced for a whole game)
 export function shortGames(sports = Object.keys(SHORT)) { for (const sp of sports) Object.assign(TUNING[sp], SHORT[sp]); }
