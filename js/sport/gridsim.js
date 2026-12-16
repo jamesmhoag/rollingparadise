@@ -1063,7 +1063,10 @@ export function playSnap(ctx) {
         a.turned = true; a.job = 'climb'; a.target = null; return; }
       case 'drop': return qb(a);
       case 'route': return runRoute(a);
-      case 'scramble': { const back2 = T.scrambleBack; go(a, Math.max(QB.d + 2, a.d - back2), QB.w + (a.w > QB.w ? 4 : -4)); return; }
+      case 'scramble': { const back2 = T.scrambleBack;
+        if (a.drill === 'back') { go(a, Math.max(QB.d + 6, a.d - back2), clamp(a.w + (a.outSign || 1) * 1.5, 2, WID - 2)); return; } // (the comeback: down his stem, to the outside)
+        if (a.drill === 'across') { const qdir = Math.abs(QB.vw) > 1 ? Math.sign(QB.vw) : Math.sign(QB.w - a.home[1]) || 1; go(a, Math.max(a.d, QB.d + 3), clamp(a.w + qdir * 6, 2, WID - 2)); return; } // (the crosser: across at his depth, the way the passer goes)
+        go(a, Math.max(QB.d + 2, a.d - back2), QB.w + (a.w > QB.w ? 4 : -4)); return; }
       default: go(a, a.d, a.w); a.state = 's';
     }
   }
@@ -1181,7 +1184,7 @@ export function playSnap(ctx) {
       { let best = null, bs = -1e9; for (const [dd, dw] of [[5, -6], [5, -3], [5, 0], [5, 3], [5, 6], [-3, -6], [-3, 6], [-2, -4], [-2, 4]]) { const pt = { d: a.d + dd, w: clamp(a.w + dw, 1, WID - 1) }; let sc = -(Math.abs(dw) + Math.max(0, -dd)) * 0.15 * (2 - (a.p.el ?? 0.5));
           for (const x of A) if (x !== a && t >= x.downTo) { const l = hyp(x.d - pt.d, x.w - pt.w); sc -= (6 * (0.6 + 0.8 * (a.p.el ?? 0.5))) / (1 + l * l * 0.25); } if (sc > bs) { bs = sc; best = pt; } } /* (every body there fills a lane: the blocks and the men in them, his own men too) */
         a.state = 'r'; go(a, best.d, best.w); } // (GM-13f still looking to throw: not flat out, eyes down the field) // (escaped: he runs for it; a broken play in the pocket: he slides and resets)
-      for (const x of recv) if (x.job === 'route' && x.rt >= (x.pts?.length ?? 1) - 1) x.job = 'scramble';
+      drillOn();
       a.lookAt ??= t + rec(a) * (1 + Math.min(1, spdOf(a) / vmax(a))); /* (on the move, his first look down the field a beat after he gets going) */ const looks = t >= a.lookAt; if (looks) a.rStep = (a.rStep ?? 0) + 1; if (looks) a.lookAt = t + rec(a) * (1 + Math.min(1, spdOf(a) / vmax(a))); // (GM-13f on the move he looks down the field a beat at a time, the beat longer the faster he goes)
       const laneW = [0, -2, 2, -4, 4, -6, 6, -8, 8].map((dw) => clamp(a.w + dw, 1, WID - 1)).find((w) => laneTo(a, w)), room = laneW != null; /* (GM-13l his lanes: straight up, or on the angle to a gap either side) */
       const open = looks && recv.filter((x) => (x.job === 'route' || x.job === 'scramble') && openOf(x, true) && (!room || ahead(a, x) > 0 && x.d > 0)).sort((x, y) => dist(x, QB) - dist(y, QB) - (ctx.down >= 3 ? ((x.d >= ctx.togo) - (y.d >= ctx.togo)) * 6 : 0))[0]; // (on the move: the nearest man open, the safe throw; on third down one past the sticks) /* (GM-13n a lane to the line in front of him: he throws only to a man open past the line, else he takes the lane) */
@@ -1217,8 +1220,24 @@ export function playSnap(ctx) {
       const c = r && D.find((x) => (x.mark === r || x.zoneOn === r) && dist(x, r) < 4);
       if (c && !a.pumped) { a.pumped = true; a.state = 't'; const s2 = check(a, c, 'pump', 'cover'); if (s2.res === 'win') c.trail = Math.min(5, c.trail + T.gSpd * a.ef.tec * (0.6 + s2.by) * T.routeSep); return; }
       a.readN++; return; }
-    if (n >= 2) { a.loose = true; moves.push({ tt: t, kind: 'drill', of: a.i }); } // (both reads covered: the play breaks down, and he is on the move)
+    // GM-13q the end of his reads is not the end of the play: back to his first read and through them again, a beat a read,
+    // the receivers done with their routes into the scramble drill (GM-13r); in the pocket till the pressure moves him
+    // (the duress check: tuck it, a step away) or he escapes. Nothing is forced to the last read
+    // At the end of them his call, a check against the pocket as it stands (the duress check's own table and prop: how
+    // soon the nearest rusher is on him against how quickly he reacts; nobody near, nothing in it): power, tuck it and
+    // go; agility, out of the pocket on the move, still a passer; speed or technique, stay in it and back to his first
+    // read (speed at once, technique a beat on). Turned round on him, the call costs him a beat
+    if (n >= 2) { a.cycle = (a.cycle ?? 0) + 1; drillOn(); moves.push({ tt: t, kind: 'drill', of: a.i, n: a.cycle });
+      const du = D.filter((x) => t >= x.downTo && (x.job === 'rush' || x.job === 'free' || x.eng?.kind === 'passrush')).sort((p2, q2) => dist(p2, a) - dist(q2, a))[0];
+      const ttc = du ? Math.max(0, dist(du, a) - reachOf(du, a) - body(a)) / Math.max(0.1, closing(du, a)) : 99, s4 = situ(a, 'duress', clamp(react(a) / Math.max(1e-3, ttc), 0, 1)), m = s4.m, beat = s4.res === 'rev' ? rec(a) : 0;
+      moves.push({ tt: t, kind: 'endreads', of: a.i, res: s4.res, m });
+      if (m === 'pow' || m === 'agi') { a.loose = true; a.escaped = m === 'agi' ? false : a.escaped; a.outSd = du ? Math.sign(a.w - du.w) || 1 : (a.w > MID ? 1 : -1); a.lookAt = t + rec(a) + beat; moves.push({ tt: t, kind: m === 'pow' ? 'tuck' : 'outpocket', of: a.i, res: s4.res }); return; }
+      a.readN = 0; a.unsure = {}; a.rushBeat = null; const gap = Math.max(rec(a), (a.at[1] ?? 0) - (a.at[0] ?? 0)), first = t + (m === 'spd' ? react(a) : rec(a)) + beat; a.at = [first, first + gap]; }
   }
+  // GM-13r the scramble drill: every receiver done with his route has a second one built in: off a deep route (its last
+  // point ten yards or more down the field) he comes back down his stem toward the passer, outside; off a shorter one he
+  // crosses the field at his depth, the way the passer is moving (the far side, with the passer set). → each a new read
+  function drillOn() { for (const x of recv) if (x.job === 'route' && x.rt >= (x.pts?.length ?? 1) - 1) { x.job = 'scramble'; x.drill = (x.pts?.at(-1)?.[0] ?? 0) >= 10 ? 'back' : 'across'; } }
   function ready(a, r, hurry) { a.pend = { r, hurry, at: t + 0.3 * (1 - a.in('reading').pow) }; a.state = 't'; }
   // GM-12d the snap is the offence's: it knows the count, so it is off with the ball, and every defender moves when he
   // sees it move (his reaction: his PAST in reading). A man down at the line (and a rusher) can only be off with it by

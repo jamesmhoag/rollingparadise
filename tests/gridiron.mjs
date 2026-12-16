@@ -240,7 +240,8 @@ ok(B.filter((b, n) => b.kind === 'line' && b.e?.act === 'snap' && !(B[n + 1]?.ki
   ok(all.filter((e) => e.act === 'back').every((e) => e.who < 24), 'GR-20 a man off for a few snaps comes back');
   const withInj = Array.from({ length: 40 }, (_, n) => GI.broadcast(GI.script(n + 1, [{ team: n % 12, p: 0.5 }, { team: (n + 3) % 12, p: 0.5 }]))).find((x) => x.beats.some((b) => b.kind === 'injury'));
   if (withInj) { const BB = withInj.beats, n = BB.findIndex((b) => b.kind === 'injury'); ok(BB.slice(n, n + 3).map((b) => b.kind).join() === 'injury,ad,helped' || BB.slice(n, n + 2).map((b) => b.kind).join() === 'injury,helped', 'GR-20 the man down, a break, then helped off');
-    const h = BB[BB.findIndex((b) => b.kind === 'helped') + 1]; ok(h && h.lu[BB.find((b) => b.kind === 'helped').e.team].includes(BB.find((b) => b.kind === 'helped').e.sub), 'GR-20 from then on his backup is in the lineup'); } }
+    const hb = BB.find((b) => b.kind === 'helped'), h = BB[BB.indexOf(hb) + 1], lu0 = BB[BB.indexOf(hb) - 1]?.lu?.[hb.e.team] ?? hb.lu?.[hb.e.team]; // (the man hurt is off from then on; his place is his backup's, or another man's when the next call's personnel fills it from elsewhere)
+    ok(h && !h.lu[hb.e.team].includes(lu0?.[hb.e.who] ?? hb.e.who) && (h.lu[hb.e.team].includes(hb.e.sub) || h.lu[hb.e.team][hb.e.who] !== (lu0?.[hb.e.who] ?? hb.e.who)), 'GR-20 from then on the man hurt is off, his place filled'); } }
 // GB-3 the tackle seen: the tackler goes in off his feet and the two go down together
 ok(B.filter((b) => b.call).every((b) => named(b.call.key)), 'GB-8 every call has its words');
 { let sd = 11, mt; do mt = GI.script(sd++, [{ team: 2, p: 0.5 }, { team: 7, p: 0.5 }]); while (!mt.ev.some((e) => e.td) && sd < 40); // (a game with a touchdown in it: a 6-3 game has none)

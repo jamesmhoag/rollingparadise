@@ -1009,6 +1009,18 @@ and breakups by the backers and the strong safety sitting over him. Backs 30% of
 check-down is judged open by who can reach the spot before the ball, and the backers over him still get to it: 9% picked
 is far too many.
 
+## Stage 59 — The end of the reads is the next phase (15 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-13q | **Through his reads, not done**: at the end of his reads the passer checks the pocket as it stands (the duress check's table and prop: how soon the nearest rusher is on him against how quickly he reacts; nobody near, nothing in it): power, he tucks it and goes; agility, out of the pocket on the move, still a passer; speed or technique, he stays and goes back to his first read and through them again (speed at once, technique a beat on); turned round on him, the call costs a beat. Nothing is forced to the last read. | Report |
+| GM-13r | **The scramble drill**: every receiver done with his route has a second one built in, a new read: off a deep route (its last point ten yards or more down the field) he comes back down his stem toward the passer, outside; off a shorter one he crosses the field at his depth, the way the passer is moving (the far side with the passer set). | Report |
+
+**As built (Stage 59, 24 real games)**: time to throw 2.10 s (from 1.99), pressure on 9.2% of dropbacks, sacks 5.0%
+(2.8 a team a game), scrambles 1.5 a game at 4.7 yards (86% gain ground, 18% for 10 or more). The backs' share of
+targets 24% (from 30%). Before the check on the pocket was in, the passer going round his reads again with no way out
+of the pocket was sacked on 17% of dropbacks.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
