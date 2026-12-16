@@ -1021,6 +1021,21 @@ is far too many.
 targets 24% (from 30%). Before the check on the pocket was in, the passer going round his reads again with no way out
 of the pocket was sacked on 17% of dropbacks.
 
+## Stage 60 — Thrown where he can get to (15 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-13s | **On time only where he can still get**: GM-13b's on-time throw (to where the route should be when the ball gets there) goes there only if the receiver can still get to that spot in the ball's air (his ground on his sprinter's curve, his reach, body and leap); further behind his route than that (held up, bumped off it) the passer throws to where he really will be. And a receiver that far behind his route is not open on it: the timing is gone, the passer reads on. | Report (tools/grid-routes.mjs) |
+
+**Found (16 games, before)**: of on-target throws, the receiver was nowhere near the ball when it came on 56% of posts,
+42% of goes and 29% of digs; almost all of them were the on-time throw to a receiver bumped off his route at three
+yards and stood there (behind his route by a median 10.8 yards on the post, 14.6 on the go, 9.7 on the dig), the
+passer's read of him not catching it, so the ball went eleven yards past him. **As built**: on-target throws caught,
+post 37% to 74%, go 49% to 70%, dig 66% to 74%; in the full report (24 games) the post 65% caught (from 48%), the dig
+60% (from 43%), the go 61% (from 54%). Off-target throws are 15% of throws (a quarter hurried by a rusher, the rest the
+cover reading the placement), off by a median 0.4 yards, caught a quarter of the time. **Open**: runs fell to 8.3 a team
+a game (87% of plays passes): the caller rates the passes still higher now.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
