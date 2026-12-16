@@ -300,6 +300,17 @@ export function playSnap(ctx) {
     // (MX-6 an escape, held or slipped: nobody wins it, no ground changes hands; a holder squares up again; MX-11 but a
     // runner wrapped and still going keeps his legs driving: a little of his ground, as an escape's outcome in a tackle)
     else if (mu.kind === 'tackle') { W = 'E'; f = mu.sure ? 0.35 * clamp(E.ef.pow - holdOf(H, 'pow'), 0, 1) : 0.35; } /* (GM-10c in a sure tackle an escape stalls him: only his power over the tackler's moves it) */ /* (the runner whose goal line lies through the tackler: his legs keep going) */ /* (MX-23b a rusher's escape is not a step past: only weight leans, the pocket moving by their power) */
+    else if (mu.kind === 'passrush') {
+      // GM-12k an escape in the pass rush: nobody wins it, but a bit of ground goes to the better man in the move's stat:
+      // the other half of a won step (GM-3a) only, his number in it against the other's (no guaranteed half). The rusher's bit is to the side of
+      // his blocker (left or right, the way he works; an edge rusher round the outside), never through him: the blocker
+      // keeps his ground and must take up the angle he gave. The blocker's bit is the pass set's own aim (GM-12i): an
+      // edge run on round, an inside man held back off the pocket
+      const mm = s.m, es = mm === 'tec' ? E.ef.tec : E.ef[mm], hs = holdOf(H, mm), d = es - hs, hold = mm === 'pow' ? T.powHold : mm === 'spd' ? T.spdHold : mm === 'agi' ? T.agiHold : 0, x = 0.5 * (d > 0 ? E : H[0]).sh * 2 * clamp(d > 0 ? es * (1 - hold * hs) : hs * (1 - hold * es), 0, 1);
+      if (d > 0) { const sd = isEdge(E) ? Math.sign(g[0] * outOf(E)) || 1 : mu.side >= 0 ? 1 : -1; mu.side += sd * x; }
+      else if (isEdge(E)) { const out = outOf(E), ud = -sign() * 0.5, ul = hyp(ud, out); mu.c[0] += (ud / ul) * x; mu.c[1] = clamp(mu.c[1] + (out / ul) * x, 0.5, WID - 0.5); mu.drive -= x; }
+      else { mu.c[0] -= g[0] * x; mu.c[1] -= g[1] * x; mu.drive -= x; }
+      return; }
     else { const push = (E.ef.pow - holdOf(H, 'pow')) * T.gPow * 0.25 * (mu.kind === 'runblock' || mu.kind === 'climb' ? H.length : 1); /* (GM-9a an escape against a double still gives ground: two men's weight against his) */ mu.c[0] += g[0] * push; mu.c[1] += g[1] * push; if (eAgg && s.res === 'hold' && mu.kind !== 'passrush') { mu.along = Math.max(-0.8, mu.along - T.square); mu.side *= 1 - T.square; } return; } // (read and held: only weight leans, and a holder who read him squares up again)
     const ep = E.ef, hp = { pow: holdOf(H, 'pow'), spd: holdOf(H, 'spd'), agi: holdOf(H, 'agi'), tec: holdOf(H, 'tec') }, sg = mu.side >= 0 ? 1 : -1;
     // (GM-3b in a block, a rush and the rush on the passer a win is a step: the width of the winner's own shoulders, whatever
@@ -374,7 +385,6 @@ export function playSnap(ctx) {
     moves.push({ tt: t, kind: 'split', by: E.i, of: mu.H[0].i, m: 'agi' });
     return true;
   };
-  const splitOut = (mu, out) => { const g = axis(mu); mu.side = Math.abs(mu.side || 1) * (Math.sign(g[0] * out) || 1); return split(mu); }; // (GM-12j the edge's escape: round the outside of the block)
   const past = (mu) => { const H = mu.H[0], E = mu.E, r = reachOf(H, E) + body(E); return mu.along >= r || Math.abs(mu.side) >= r; }; // (GM-31 free when all of him is out of the holder's reach: along past it, or beside it)
   // GM-12h an edge rusher: one who lines up outside the tackle on his side; out: his way round (away from the ball)
   const isEdge = (x) => x.edge ??= Math.abs(x.home[1] - w0) > Math.max(...line.map((y) => Math.abs(y.home[1] - w0))) + 0.3, outOf = (x) => Math.sign(x.home[1] - w0) || 1;
@@ -1298,11 +1308,10 @@ export function playSnap(ctx) {
         return;
       }
       case 'passrush': { // the rusher against the protection: past them, he is free at the quarterback; reversed, stoned
-        // GM-12j a pass block is not an aggressive block: an escape (nothing in it either way) leaves the rusher in front of
-        // his man. Inside, only their weight leans (the pocket's middle gives by the power between them, GM-3); off the
-        // edge, he works round the outside of the block (his athleticism: a rip, a bend), parted from it but still
-        // outside it, so the pressure comes round from behind the passer. Only a counter gets a man through
-        const W = ground(mu, s), pro = mu.rs; if (!W && isEdge(a) && splitOut(mu, outOf(a))) return; // (MX-23 an escape disengages them: free if he then keeps clear of the blocker; formerly: only once the blocker is no longer between him and the passer: run past him, round the edge)
+        // GM-12j a pass block is not an aggressive block: an escape leaves the rusher in front of his man, a bit of ground
+        // to the better man in the move (GM-12k, in ground()); the rusher's bits go beside the blocker, and once all of him
+        // is beside the blocker's reach he is free. Only a counter (his win) gets him through
+        const W = ground(mu, s), pro = mu.rs; /* (GM-12k an escape's ground by the stat, ground() above; he goes free only once all of him is beside the blocker's reach, past()) */ if (!W && past(mu)) { const hold = flagHold(pro[0], a); if (hold) { mu.side *= 0.5; return; } release(mu); a.job = 'free'; tag('beat'); return; } /* (beside him by escapes: free, the blocker not turned round, only to take up his angle again) */ // (MX-23 an escape disengages them: free if he then keeps clear of the blocker; formerly: only once the blocker is no longer between him and the passer: run past him, round the edge)
         // GM-13e the passer in his reach from the block (pushed back into his lap, or the rusher working round to him): the
         // rusher goes for him from the block, his rush against the passer; got him, he is on him (the rush on the passer,
         // GM-13), the blocker still on his hip; missed, his play was not on the blocker, who has him for a step his own way

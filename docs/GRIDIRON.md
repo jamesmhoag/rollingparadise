@@ -965,7 +965,8 @@ line; the boot still makes nothing.
 | --- | --- | --- |
 | GM-12h | **The edge**: a rusher lined up outside the tackle on his side is an edge rusher. He rushes round the outside of the man set against him (outside where that blocker lined up, by their two bodies) to the passer's depth, then in. | Report |
 | GM-12i | **A won pass set** (the matchup's four outcomes, no numbers changed): against an edge rusher the blocker runs him on round the arc, wide and on past the passer's depth; against an inside rusher he holds him and gives back no ground (the middle is not collapsed). A tackle on an edge rusher rides him as deep as the passer. | Report |
-| GM-12j | **An escape leaves the rusher in front of his blocker**: inside, only their weight leans (the pocket's middle gives by the power between them); off the edge, he works round the outside of the block, parted from it and still outside it, so the pressure comes round from behind the passer. Only the rusher's counter (his win) gets him through. Replaces, in pass protection, the escape that parted every block (MX-23). | Report |
+| GM-12j | **An escape leaves the rusher in front of his blocker** (revised the same day): nobody wins it and nobody is parted; a bit of ground goes to the better man in the move (GM-12k). Once all of the rusher is beside the blocker's reach by those bits he is free, the blocker not turned round, only to take up his angle again. Only the rusher's counter (his win) gets him through the blocker. Replaces, in pass protection, the escape that parted every block (MX-23). | Report |
+| GM-12k | **An escape's bit of ground, by the stat**: the man better in the move's stat gets the other half of a won step only (GM-3a: his number in it against the other's, no guaranteed half). The rusher's bit goes to the side of his blocker, left or right the way he works (an edge rusher round the outside), never through him: the blocker keeps his ground and must take up the angle he gave. The blocker's bit is the pass set's aim (GM-12i): an edge run on round, an inside man held back off the pocket. | Report |
 | GM-13p | **The pocket**: set, the passer never gives ground back from his depth. Pressure round the edge (level with him, or no further up the field than the rusher's reach) moves him up into the cup away from it; pressure in front moves him along the pocket away from it. | Report |
 | GM-33d | **The plant stops him**: the drop's last step pulls him up at his depth (no faster than he can stop in what is left), and he is set only when planted, not while still going back. | Report (pocket by drop) |
 
@@ -976,6 +977,11 @@ game (3.7% of dropbacks, from 10.3%), pressure on 7.9% of dropbacks; the sacks n
 blitzes, the middle rarely. Scrambles 2.6 a game at 2.7 yards (78% gain ground). **Open**: pressure is now low; the
 ball is out in 1.85 s on average, before a rusher has rolled enough wins to get through, so how often the rush gets
 home is tied to the passer's reads and how long he holds it.
+
+**Stage 56b (the escape's bit, 24 real games)**: about 0.17 yards an escape on average (inside the blockers are the
+better man more often, off the edge the rushers). Sacks 1.4 a team a game (2.8% of dropbacks), pressure on 6.6%: not
+the opposite direction; the rush still rarely gets home before the ball is out (1.9 s on average, four or five rolls of
+the matchup).
 
 ## Interpretations to confirm
 
