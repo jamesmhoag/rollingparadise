@@ -226,10 +226,10 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     if (S.protect) return run || (p.o === 'quick' && S.down >= 3); // (ahead late: the clock has to run)
     return true; };
   const offRead = (S, k) => { const dk = 1 - k, plan = planOf(teams[k], teams[dk]), rd = plan?.read, cls = sitClass(S), says = downSays(S), fams = SR.FAMS.filter((f) => defFits(f, S));
-    return { cls, db: SR.dbOf(S.down, S.togo), P: SR.expected(rd?.film?.def, today.def[dk], SR.famPrior(says, fams), cls), ov: rd?.ov, tov: today.ovs[k], ob: rd?.ob, tob: today.obs[k], plan }; };
+    return { cls, db: SR.dbOf(S.down, S.togo), P: SR.expected(rd?.film?.def, today.def[dk], SR.famPrior(says, fams), cls), ov: rd?.ov, tov: today.ovs[k], toc: today.ocs[k], ob: rd?.ob, tob: today.obs[k], plan }; };
   const playWorth = (p, R, k) => { // (its worth against the defence expected: each family's chance times its worth against it, at this down and distance)
     const kind = SR.kindAt(R.ob, R.tob, `${p.o}|${R.db}`), base = (kind ?? 0.55) + 0.6 * (ability(k, p) - 0.5) + (R.plan?.off?.[p.id] ?? 0) * 0.5, key = p.concept || p.sim; // (the kind of play's own record here, the men it is for, the week's grade of it)
-    let v = 0; for (const [f, pr] of Object.entries(R.P)) v += pr * SR.worth(R.ov, R.tov, `${key}|${f}|${R.db}`, base + SR.PRIOR_EDGE * SR.edgeOf(p.call, f)); return v; };
+    let v = 0; for (const [f, pr] of Object.entries(R.P)) v += pr * SR.worthToday(R.ov, R.tov, `${key}|${f}|${R.db}`, R.toc?.[key], base + SR.PRIOR_EDGE * SR.edgeOf(p.call, f)); return v; }; /* (GK-42b and the call's own snaps today, on any down against anything) */
   const sheets = [null, null], reads = [null, null];
   const offCall = (S) => {
     const k = off, own = teamBook(teams[k]).off, R = offRead(S, k), L = learnOf(teams[k]), cls = R.cls;
@@ -261,7 +261,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     const ok = (x) => SR.FAMS.includes(x.call) && (x.call !== 'prevent' || defFits('prevent', S)) && !(S.last && 100 - S.yl > 25 && x.call !== 'prevent'); // (prevent for the clock and the heave; the heave only prevent)
     const ownD = teamBook(teams[dk]).def, all0 = defenceBook().filter((x) => dps.includes(x.pkg) && ok(x)), own0 = all0.filter((x) => ownD.has(x.id)), drawn = SR.FAMS.flatMap((f) => defDesigns(f)).filter(ok).map((x) => ({ ...x, pkg: 'base43', pers: 'base43' }));
     const mine = [...(own0.length >= 4 ? own0 : all0), ...drawn];
-    const db = SR.dbOf(S.down, S.togo), callWorth = (x) => { const g = (plan?.def?.[x.id] ?? 0) * 0.5; let v = 0; for (const [o, pr] of Object.entries(P)) { const kind = SR.kindAt(rd?.dob, today.obs[k], `${o}|${db}`) ?? 0.55; v += pr * SR.worth(rd?.dv, today.dvs[dk], `${x.cover || x.call}|${o}|${db}`, g - kind - SR.PRIOR_EDGE * SR.edgeOf(SR.O_TRAIT[o], x.call)); } return v; }; // (the defence's worth: what it takes off the offence's at this down and distance)
+    const db = SR.dbOf(S.down, S.togo), callWorth = (x) => { const g = (plan?.def?.[x.id] ?? 0) * 0.5; let v = 0; for (const [o, pr] of Object.entries(P)) { const kind = SR.kindAt(rd?.dob, today.obs[k], `${o}|${db}`) ?? 0.55; v += pr * SR.worthToday(rd?.dv, today.dvs[dk], `${x.cover || x.call}|${o}|${db}`, today.dcs[dk]?.[x.cover || x.call], g - kind - SR.PRIOR_EDGE * SR.edgeOf(SR.O_TRAIT[o], x.call)); } return v; }; // (the defence's worth: what it takes off the offence's at this down and distance)
     const top = SR.bestFour(mine.map((x) => [x, callWorth(x), `${x.front}/${x.cover}`])), pickD = top.length ? top[rng.int(top.length)][0] : null;
     sheets[dk] = top.map((x) => x[0]); reads[dk] = { P, vals: top.map((x) => [x[0].id, Math.round(x[1] * 100) / 100]) };
     if (pickD) sheets[dk] = [pickD, ...sheets[dk].filter((x) => x !== pickD)]; // (the one called first, so it is the one played: defDesignFor takes the sheet's own of the family)

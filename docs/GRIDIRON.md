@@ -983,6 +983,17 @@ better man more often, off the edge the rushers). Sacks 1.4 a team a game (2.8% 
 the opposite direction; the rush still rarely gets home before the ball is out (1.9 s on average, four or five rolls of
 the matchup).
 
+## Stage 57 — The caller learns inside the game (15 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GK-42b | **A call that fails is seen to fail**: every snap of a play today counts in its worth on every down and against whatever the defence called (the call itself, called and seen to work or not), double as GK-40's today, beside the practice reps and today's snaps against this family at this down and distance (GK-42). The defence's cover the same way. A play stuffed or sacked on first down is worth less on second. | Report (tools/grid-season-calls.mjs) |
+
+**As built (Stage 57, a season as the browser plays it: camp, preseason, each week's practice; 3 weeks, 36 games)**:
+after a sack on a five- or seven-step drop the next call in the drive was one again 3 times in 30 (10%; before, 9 in 28,
+32%); a play that failed (no gain or a sack) was called again later in the same drive 16% of the time (before 20%).
+Five- and seven-step drops 14% of snaps (before 16%). Sacks 131 in 36 games (before 99 in the same season and seeds).
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

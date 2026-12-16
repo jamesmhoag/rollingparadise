@@ -58,10 +58,18 @@ export function bestFour(cands) { const seen = new Set(), top = []; for (const c
 // its calls did against what it met (the offence: concept against family; the defence: cover against play family) ----
 // (the down and the distance band an outcome belongs to: a run's worth on 1st and 10 says little of 3rd and 9)
 export const dbOf = (down, togo) => `${Math.min(3, down ?? 1)}${(togo ?? 10) <= 3 ? 's' : (togo ?? 10) <= 7 ? 'm' : 'l'}`;
-export const newToday = () => ({ off: [{}, {}], def: [{}, {}], ovs: [{}, {}], dvs: [{}, {}], obs: [{}, {}], pers: [{}, {}] });
+export const newToday = () => ({ off: [{}, {}], def: [{}, {}], ovs: [{}, {}], dvs: [{}, {}], obs: [{}, {}], pers: [{}, {}], ocs: [{}, {}], dcs: [{}, {}] });
 export function noteSnap(td, k, cls, p, dcall, yds, down, togo) {
   if (!p || !dcall) return; const dk = 1 - k, o = p.o, fam = dcall.call, w = worthOf(yds, down, togo), db = dbOf(down, togo), add = (M, key, v) => { const x = (M[key] ||= [0, 0]); x[0] += v; x[1]++; };
   ((td.off[k][cls] ||= {})[o] = (td.off[k][cls][o] || 0) + 1); ((td.pers[k][`${cls}|${p.pers}`] ||= {})[o] = (td.pers[k][`${cls}|${p.pers}`][o] || 0) + 1);
   ((td.def[dk][cls] ||= {})[fam] = (td.def[dk][cls][fam] || 0) + 1);
   add(td.ovs[k], `${p.concept || p.sim}|${fam}|${db}`, w); add(td.dvs[dk], `${dcall.cover || fam}|${o}|${db}`, -w); add(td.obs[k], `${o}|${db}`, w); add(td.obs[dk], `${o}|${db}`, w);
+  // GK-42b the call itself today, whatever the down and whatever it met: the concept's own snaps (the offence), the
+  // cover's own (the defence)
+  add(td.ocs[k], p.concept || p.sim, w); add(td.dcs[dk], dcall.cover || fam, -w);
 }
+// GK-42b a call's worth with today in it: the practice reps against this family at this down and distance (vs), the
+// game's own snaps of it against this family here (today), and every snap of it today on any down against anything
+// (own: the call itself, called and seen to work or not), each of today's counting double (this staff, this game, as
+// GK-40's today), over the prior
+export function worthToday(vs, today, key, own, prior) { const [m = 0, n = 0] = vs?.[key] || [], [s2 = 0, n2 = 0] = today?.[key] || [], [s3 = 0, n3 = 0] = own || []; return (m * n + 2 * (s2 + s3) + prior * PRIOR_REPS) / (n + 2 * (n2 + n3) + PRIOR_REPS); }
