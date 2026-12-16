@@ -7,7 +7,7 @@
 //         (a joint too fast, a fold too quick, a jitter, that neither animation it joins does on its own), no more than
 //         the fix list had when this was written (LEFT: lower it as they are fixed, never raise it)
 // What the moves themselves still do against the principles is listed (tools/anim-principles.mjs), not failed here.
-const LEFT = { speed: 20, jitter: 136 }; // (15 December 2026)
+const LEFT = { speed: 20, jitter: 74 }; // (15 December 2026: 136 → 71 once Packing's steps stopped holding a frame by rounding; 74 with the spine alive in the runs and the falls landing, AN-46, AN-47: the hips of a drop blended into a throw or a stand)
 import { library, transition, canBlend, blendInfo, FPS } from '../js/ui/animlib.js';
 import { judge } from '../js/ui/animqa.js';
 
@@ -24,6 +24,6 @@ for (const e of L.entries) {
   const bi = blendInfo(e, b); if (!bi.fixed && tr.blend + 1e-6 < bi.need) fails.push(`AN-43 ${e.id} into ${b.id}: blended in ${tr.blend} s, a body needs ${bi.need}`);
   for (const k of ['fast', 'turns', 'jitter']) { if (own(k)) continue; const bad = r[k].filter(inBlend); if (bad.length) left[k === 'jitter' ? 'jitter' : 'speed'].push(`${e.id} into ${b.id}: ${k} (${bad.slice(0, 2).map((x) => `${x.what} at frame ${x.frame + 1}${x.value ? ` ${x.value}` : ''}`).join('; ')})`); }
 }
-for (const k of ['speed', 'jitter']) if (left[k].length > LEFT[k]) fails.push(`AN-43 ${left[k].length} transitions with ${k === 'speed' ? 'a joint too fast or a fold too quick' : 'jitter'} in the blend (was ${LEFT[k]}): ${left[k].slice(0, 3).join(' | ')}`);
+for (const k of ['speed', 'jitter']) if (left[k].length > LEFT[k]) fails.push(`AN-43 ${left[k].length} transitions with ${k === 'speed' ? 'a joint too fast or a fold too quick' : 'jitter'} in the blend (was ${LEFT[k]}): ${left[k].slice(0, +(process.env.SHOW || 3)).join(' | ')}`);
 if (fails.length) { console.log(`FAIL the animation principles (${fails.length}):\n  ${fails.slice(0, +(process.env.SHOW || 40)).join('\n  ')}`); process.exit(1); }
 console.log(`ok, the animation principles: one frame rate; ${loops} loops and idles every frame their own; ${tried} transitions never blended faster than a body can (left to fix: ${left.speed.length} too fast, ${left.jitter.length} jitter; tools/anim-principles.mjs)`);

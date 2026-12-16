@@ -6,6 +6,7 @@ import { emblem, logo, lockupSize, stinger, stingerAt, replayEdges } from '../st
 import { stopPlan, shotIn } from '../cutaway.js';
 import { W, E, S, K, H, M, darker, shadeOf, TV_W as SW, TV_H as SH, place, mix, snap, figure, HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF, textWidth, screen, SAFE_X, SAFE_Y } from '../pix.js';
 import { athlete, unplace, BUILDS } from '../athlete.js';
+import { landed, dust } from '../impact.js';
 import { head3, roundHeight, roundVolume } from '../heads3d.js';
 import { frame, AD_SECS, ADS, script, broadcast, highlights, PARTS, OVER_SHOULDER, PAST } from '../../sport/packing.js';
 import { ANIMALS, PACKERS, classOf, rivalsOf } from '../../content/packers.js';
@@ -455,7 +456,7 @@ export function placePair(key, att, cx, swap = false) {
 const STEP = 24;
 const ease = (t) => t * t * (3 - 2 * t);
 // (the steps stay low-res, but are taken along an eased curve: slow out of the old pose, quick through the middle, slow into the new: AN-2)
-const stepped = (k, dur) => ease(Math.min(1, Math.floor(k * dur * STEP) / Math.max(1, dur * STEP - 1)));
+const stepped = (k, dur) => ease(Math.min(1, Math.floor(k * dur * STEP + 1e-6) / Math.max(1, dur * STEP - 1))); // (AN-41 the 1e-6: a frame landing a hair under its step by rounding held the last frame, then jumped two)
 // A figure turning round (AN-5): never mirrored in a frame. The first half it turns from facing one way to square on to
 // us, the pose blending toward the new one in its own body; at square on it is handed to the new facing; the second half
 // it turns on round into it. j0, j1: the figure's joints before and after, d0, d1 their facings; u how far through.
@@ -1335,6 +1336,10 @@ export function packingChannel(bc, who, { replay = false, cams = replay } = {}) 
     const into = [0, 1].map((i) => { if (was[i] === now[i]) return 1; let lo = sec - FADE, hi = sec; for (let n = 0; n < 5; n++) { const m = (lo + hi) / 2; if (wigAt(m)[i] === now[i]) hi = m; else lo = m; } return (sec - hi) / FADE; });
     return [was, into];
   };
+  // (impact.js: each packer's hips frame by frame, remembered, to find when one came down onto the mat from up off it, a
+  // takedown or a slam: how long ago and how hard. The heights of the last frames only, worked out once each)
+  const HIPS = new Map(), hipsAt = (f) => { let h = HIPS.get(f); if (!h) { const t = f / 24, fr = frame(bc, t), P = packers(fr.b, fr.k, t); h = [0, 1].map((i) => GROUND - P.j[i][HIP][1]); if (HIPS.size > 400) HIPS.delete(HIPS.keys().next().value); HIPS.set(f, h); } return h; };
+  const landing = (sec, i) => { const f0 = Math.floor(sec * 24 + 1e-6); for (let d = 0; d < 19; d++) { const f = f0 - d, h = hipsAt(f)[i], hp = hipsAt(f - 1)[i]; if (!(h < 5 * Z && hp >= 5 * Z)) continue; let hi = hp, n = 1; for (let q = 2; q <= 10; q++) { const x = hipsAt(f - q)[i]; if (x > hi) { hi = x; n = q; } } if (hi < 8 * Z) return null; return { t: (f0 - f) / 24 + (sec * 24 - f0) / 24, v: Math.min(9, ((hi - h) / Z) * (1.8 / 19) / (n / 24) * 1.4) }; } return null; };
   // the mat at `sec` (rep: seen again, marked Replay; far: from the replay's cameras)
   const matAt = (scr, sec, rep, far = rep) => {
     const f = frame(bc, sec), b = f.b, k = f.k; f.callT = callStart(bc, f.i);
@@ -1342,6 +1347,7 @@ export function packingChannel(bc, who, { replay = false, cams = replay } = {}) 
     const P = packers(b, k, sec); P.wig = variedWigs(b, k, P);
     const order = P.front === 1 ? [0, 1] : [1, 0];
     const J = gripped(P, bodies(b, P, sec, hype, wigFade(sec, P.wig)));
+    const lands = [0, 1].map((i) => landing(sec, i)); lands.forEach((L, i) => { if (L) J[i] = landed(J[i], L.t, L.v, 0.5, Z, GROUND); }); // (down on the mat with their weight: squashed, rebounding, the limbs flung on and back)
     const mood = moodsOf(b, k), V = VARIED.get(b), tapping = b.kind === 'end' && b.ref === 'stop' && V?.tap != null;
     if (b.kind === 'endfight' || (b.kind === 'end' && k < 0.6 && !tapping)) { // (the held one struggling under it: hands and feet thrashing, a beat apart)
       const d = 1 - b.att; J[d] = J[d].map((p, n) => ([HB, HF, FB, FF].includes(n) ? [p[0] + 1.1 * Math.sin(sec * 13 + n * 1.7), p[1] - 0.9 * Math.max(0, Math.sin(sec * 10.5 + n * 2.3))] : p)); // (AN-41 thrashing on smooth curves of its own, each limb out of step, not a pixel flicked back and forth)
@@ -1368,6 +1374,7 @@ export function packingChannel(bc, who, { replay = false, cams = replay } = {}) 
     const sway = (i) => (b.kind === 'entrance' ? Math.max(-3 * zs, Math.min(3 * zs, lagOf(hipX(i), sec, 1.3) * 3 * (zs / Z) * (cam?.far ? -1 : 1))) : 0);
     if (robe) for (const i of order) { robeOver(scr, shown[i], i, zs, sway(i)); person(scr, J[i], M.gy[i], P.dir[i], look(i), who.animals[i], P.fig[i], sec, cam, { only: [24, 25], turn: P.turn?.[i] || 0, spin: M.spin[i] }); } // (the robe's skirt, then the near arm over it) // (each the way its body faces: in a stance, each other; the two drawn as one, so where they hold each other their limbs pass in front of and behind each other as bodies do: AN-30, AN-31)
     if (P.wrap != null) { const a = P.wrap; person(scr, J[a], M.gy[a], P.dir[a], LOOKS[a], who.animals[a], P.fig[a], sec, cam, { near: -0.9, only: [24, 25], spin: M.spin[a] }); } // (holding from behind: the near arm round the front)
+    if (!cam?.house) lands.forEach((L, i) => { if (L) dust(scr, Math.round(sx(J[i][HIP][0])), Math.round(cam ? cam.gy + (M.gy[i] - GROUND) * cam.zoom : M.gy[i]), L.t, L.v, zs, 'mat', i + Math.round(b.t)); }); // (the mat slapped where they came down)
     if (!cam) frontCrowd(scr, sec, hype, hall, hypeAt, (J[0][HIP][0] + J[1][HIP][0]) / 2);
     if (b.scene === 'pre') titleCard(scr, who);
     if (b.kind === 'entrance') packerCard(scr, who, b.w, b.w ? SAFE_X : SW - SAFE_X - cardWidth(who, b.w), 14); // (their card, on the side they are not walking in)

@@ -20,7 +20,9 @@ import { head3, GEAR } from './heads3d.js';
 import { camera, outline } from './pix3d.js';
 import { ANIMALS } from '../content/packers.js';
 import { F as GF, flow, swing, BACKPEDAL, runAlong, fromRest, runTo, HEADWALK, aliveOf } from './channels/globall.js';
-import { poseOf as trackPose, DIVE, WINDUPS } from './animstate.js';
+import { poseOf as trackPose, DIVE as DIVE0, WINDUPS } from './animstate.js';
+import { divePose } from './kbmoves.js';
+const DIVE = Object.fromEntries(['launch', 'flight', 'chest'].map((k) => { const q = DIVE0[k].slice(); q.rig = divePose(k); return [k, q]; })); // (as the close-ups draw it: globall.js)
 import * as KB from './kbmoves.js';
 import * as GM from './gridmoves.js';
 import { gridPoseOf } from './channels/gridiron.js';
@@ -32,6 +34,7 @@ import { steed, draw as drawSteed } from './steed.js';
 import { KIND_IDS } from '../content/beasts.js';
 import { SILKS } from '../content/jockeys.js';
 import { miniPose, drawMini } from './kbmini.js';
+import { dust } from './impact.js';
 import { stepRate, PX_M } from './runcycle.js';
 import { joints as qaJoints, minBlend, pathBlend, paceRatio } from './animqa.js';
 import { pairJoints } from './channels/packing.js';
@@ -172,7 +175,7 @@ function gridiron(add) {
       at: (t) => { const u = clamp(t / secs, 0, 1), [key, o, v] = f(u); return one(gridPoseOf(key, o, v, u * 3), { prop: o.ball ? ball : undefined }); }, idAt: (t) => `u ${round2(clamp(t / secs, 0, 1))}` }); }
   // the run with the ball, by speed
   for (const v of [3, 6, 9]) { const ms = v * 0.9144, stride = 2 / stepRate(ms) ;
-    add({ id: `gi/run/${v}`, sport, group: 'Runs', name: `Carrying it at ${v} yd/s`, secs: stride, family: 'fig', note: 'The run from reference by the ground covered, the ball tucked high and tight.', src: 'js/ui/channels/gridiron.js poseOf(\'run\')', at: (t) => one(gridPoseOf('run', { ball: true }, v, (v * (t + stride * 3)) ), { prop: ball }), idAt: (t) => `stride ${Math.round((wrap(t, stride) / stride) * 100)}%` }); }
+    add({ id: `gi/run/${v}`, sport, group: 'Runs', name: `Carrying it at ${v} yd/s`, secs: stride, runMs: ms, family: 'fig', note: 'The run from reference by the ground covered, the ball tucked high and tight.', src: 'js/ui/channels/gridiron.js poseOf(\'run\')', at: (t) => one(gridPoseOf('run', { ball: true }, v, (v * (t + stride * 3)) ), { prop: ball }), idAt: (t) => `stride ${Math.round((wrap(t, stride) / stride) * 100)}%` }); }
   // tackles: two men, posed together by how the tackle came (GM-36), placed by the viewer (in a game the play places them)
   const TACKLES = [['back', 'high', 'Head on: driven back over', 2.6, -1], ['fwd', 'behind', 'From behind: pitched forward', -2.2, 1], ['over', 'low', 'Legs taken low: over the top', 2.4, -1], ['side', 'high', 'From the side: rolled onto his side', 2.6, -1], ['spin', 'high', 'Spun down', 2.6, -1], ['trip', 'trip', 'Tripped', -2.6, 1], ['bounce', 'bounce', 'Even pads: bounced off', 2.8, -1]];
   for (const [rk, tk, name, tx, tdir] of TACKLES) {
@@ -270,17 +273,34 @@ function minis(add) {
 // ---------- drawing a cast ----------
 // the weight the game puts under a figure as it draws it (weight.js): Grid Iron's every man, his heft and his moving
 // hold; the close-ups' moving hold (AN-42, channels/globall.js aliveOf)
-const wtOf = (e, build, t, n) => (build === 'gridiron' ? { m: 0.5, breath: t + n * 1.37, run: e.id.includes('/run/') } : aliveOf(ANIMALS[2 + n], t, e.id));
+const landWt = (w, pose) => (pose?.land ? { ...w, land: pose.land } : w); // (impact.js: down with its weight)
+const wtOf = (e, build, t, n) => (build === 'gridiron' ? { m: 0.5, breath: t + n * 1.37, run: e.id.includes('/run/'), v: e.runMs ?? 0, dist: ((e.runMs ?? 0) / 0.9144) * (t + 3) } : aliveOf(ANIMALS[2 + n], t, e.id));
 // the figures' joints as drawn, not rounded to the pixel, in pose units (y up negative, the ground at 0): what the
 // animation checks judge (animqa.js), the moving hold and the rig's own mixing in them
 const QA_Z = 8, QA_SCR = { w: 1, h: 1, note: () => false };
 export function castJoints(e, cast, t) {
-  return cast.map((it, n) => { const build = it.build || 'globall', P = drawSport(QA_SCR, it.pose, LOOKS[0], { x: 0, y: 0, z: QA_Z, dir: 1, build: BUILDS[build], dry: true, exact: true, wt: wtOf(e, build, t, n) });
+  return cast.map((it, n) => { const build = it.build || 'globall', P = drawSport(QA_SCR, it.pose, LOOKS[0], { x: 0, y: 0, z: QA_Z, dir: 1, build: BUILDS[build], dry: true, exact: true, wt: landWt(wtOf(e, build, t, n), it.pose) });
     return P.map(([x, y]) => [(x / QA_Z) * it.dir + it.dx, y / QA_Z - (it.lift || 0)]); });
 }
 // view: { builds: [key …] (the bodies to show a 'fig' animation on, side by side: null keeps each one's own),
 // animal, yaw (0 side on), zoom (× the game's size), follow (the camera on the body), ground, ghost }
 const GAME_Z = { fig: 3.1, pair: 1.8, hoop: 10.5, mini: 0.5 }; // (pixels a unit as the close-ups, the mat, the court, the high camera draw them)
+// The cameras an animation can be seen through, at the size and with the drawing each game camera uses (measured off the
+// broadcasts: a figure's height on the picture, median over a match): the close-ups' bodies on the rig; the far cameras'
+// small figures posed afresh every frame (kbmini.js); Grid Iron's field cameras, the rig drawn small.
+export const CAMERAS = {
+  close: { name: 'Close-up (the close cameras)' },
+  glpitch: { name: 'Globall pitch camera (9 px tall)', mini: 9 / 19 },
+  kbhigh: { name: 'Kickball high camera (10 px tall)', mini: 0.5 },
+  gimain: { name: 'Grid Iron main camera (6 px tall)', z: 6.1 / 19 },
+  giend: { name: 'Grid Iron end zone camera (13 px tall)', z: 13.3 / 19 },
+  gilow: { name: 'Grid Iron low sideline camera (16 px tall)', z: 15.9 / 19 },
+};
+export function camerasFor(e) {
+  if (e.family === 'mini') return ['kbhigh', 'close'];
+  if (e.family !== 'fig') return ['close'];
+  return e.sport === 'Grid Iron' ? ['close', 'gimain', 'giend', 'gilow'] : e.sport === 'Kickball' ? ['close', 'kbhigh'] : ['close', 'glpitch', 'kbhigh'];
+}
 export function drawCast(scr, e, cast, t, view = {}) {
   const zoom = view.zoom ?? 1, gy = GROUND_Y;
   if (e.family === 'steed') return drawSteedCast(scr, cast[0], zoom, view);
@@ -288,7 +308,12 @@ export function drawCast(scr, e, cast, t, view = {}) {
   if (e.family === 'hoop') return drawHoopCast(scr, cast, zoom, view);
   if (e.family === 'mini') return drawMiniCast(scr, cast, zoom, view);
   // fig: every figure, on each body asked for (several bodies: side by side, the first figure's)
-  const builds = view.builds?.length ? view.builds : [null], z = GAME_Z.fig * zoom * (builds.length > 1 ? 0.75 : 1), lanes = builds.length;
+  const cam = CAMERAS[view.cam] || CAMERAS.close, builds = cam.mini || !view.builds?.length ? [null] : view.builds, z = (cam.z ?? GAME_Z.fig) * zoom * (builds.length > 1 ? 0.75 : 1), lanes = builds.length;
+  if (cam.mini) { // (the far cameras' small figures: the same animation, posed as they pose theirs, at their size)
+    const k = cam.mini * zoom, hip0 = cast[0].pose[HIP][0] * cast[0].dir + cast[0].dx, shift = view.follow !== false ? -hip0 * k : 0;
+    for (const [n, it] of cast.entries()) drawMini(scr, it.pose, Math.round(scr.w / 2 + shift + it.dx * k), gy - Math.round((it.lift || 0) * k), it.dir, n ? { legs: S, suit: K, head: H, hand: H } : { legs: S, suit: W, head: H, hand: H }, k, view.yaw ? Math.cos(view.yaw) : 1, 0);
+    return { shift, z: k };
+  }
   const hip0 = cast[0].pose[HIP][0] * cast[0].dir + cast[0].dx, follow = view.follow !== false, out = [];
   builds.forEach((bk, li) => {
     const cx = (scr.w * (li + 0.5)) / lanes, shift = follow ? -hip0 * z : 0;
@@ -296,7 +321,8 @@ export function drawCast(scr, e, cast, t, view = {}) {
     for (const [n, it] of cast.entries()) {
       const build = bk || it.build || 'globall', B = BUILDS[build], animal = view.animal || ANIMALS[2], gear = build === 'gridiron' ? GEAR.helmet(n ? K : S, W) : null;
       const x = Math.round(cx + shift + it.dx * z);
-      out.push(drawSport(scr, it.pose, LOOKS[it.look ?? n % LOOKS.length], { x, y: gy - Math.round((it.lift || 0) * z), z, dir: it.dir, yaw: view.yaw ? view.yaw * it.dir : undefined, build: B, head3: head3(n ? ANIMALS[(ANIMALS.indexOf(animal) + 5) % ANIMALS.length] : animal, { size: roundSize(animal), gear }), prop: it.prop, wt: wtOf(e, build, t, n) }));
+      out.push(drawSport(scr, it.pose, LOOKS[it.look ?? n % LOOKS.length], { x, y: gy - Math.round((it.lift || 0) * z), z, dir: it.dir, yaw: view.yaw ? view.yaw * it.dir : undefined, build: B, head3: head3(n ? ANIMALS[(ANIMALS.indexOf(animal) + 5) % ANIMALS.length] : animal, { size: roundSize(animal), gear }), prop: it.prop, wt: landWt(wtOf(e, build, t, n), it.pose) }));
+      if (it.pose.land) dust(scr, Math.round(x + it.pose[HIP][0] * z * it.dir), gy, it.pose.land.t, it.pose.land.v, z, build === 'kickball' ? 'dirt' : 'grass', n);
     }
   });
   return { shift: follow ? -hip0 * z : 0, z };
@@ -318,7 +344,7 @@ function drawSteedCast(scr, it, zoom, view) {
   return { shift: 0, z: 0 };
 }
 function drawMiniCast(scr, cast, zoom, view) {
-  const k = GAME_Z.mini * zoom * 4, out = { shift: 0, z: k };
+  const k = GAME_Z.mini * zoom * (view.cam === 'close' ? 4 : 1), out = { shift: 0, z: k };
   for (const { m } of cast) { const { Pz, lift } = miniPose(m); drawMini(scr, Pz, scr.w / 2, GROUND_Y, 1, { legs: S, suit: W, head: H, hand: H }, k, view.yaw ? Math.cos(view.yaw) : 1, lift); }
   return out;
 }

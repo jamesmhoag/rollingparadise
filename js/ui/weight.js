@@ -69,6 +69,15 @@ export function weighted(P, w = {}, body = null) {
     if (legs && af < 0) { both(Q, 'knee', 'flex', clamp(-af * 2.2 * k, 0, 22)); both(Q, 'hip', 'flex', clamp(-af * 1.6 * k, 0, 16)); } // (stopping: sat down into it)
     if (legs && Math.abs(as) > 0.5) { const o = as > 0 ? 'R' : 'L', i = as > 0 ? 'L' : 'R', a = clamp(Math.abs(as) * 2.4 * k, 0, 20); add(Q, `knee${o}`, 'flex', a); add(Q, `hip${o}`, 'flex', a * 0.6); add(Q, `hip${i}`, 'abd', a * 0.5); add(Q, 'root', 'roll', (as > 0 ? 1 : -1) * a * 0.3); } // (the outside leg loaded, the inside reaching)
   }
+  // 2b. THE LEAN OF SPEED (exaggeration; 15 December, the owner: "runs have little to no lean"): running, the whole trunk
+  // tipped into the run with the pace, a sprinter's well past life (about 26° at 9 m/s, on top of the run's own), the
+  // head carried with it more than held level; and the trunk alive in the stride, curling over each landing and opening
+  // out of each push (twice a stride, by the ground he has covered). A big man leans a touch less, and further when small.
+  if (w.run && (w.v ?? 0) > 1.2) {
+    const v = w.v, lean = clamp((v - 1.2) * 3.4, 0, 28) * (1 - 0.15 * m) * X, ph = ((w.dist ?? 0) * 0.9144) / Math.max(1.4, 0.36 * v + 0.9);
+    add(Q, 'lumbar', 'flex', lean * 0.45); add(Q, 'chest', 'flex', lean * 0.55); add(Q, 'neck', 'flex', -lean * 0.3); add(Q, 'head', 'flex', -lean * 0.1);
+    const curl = Math.cos(ph * 4 * Math.PI) * clamp(v / 9, 0.3, 1) * 3.5 * X; add(Q, 'lumbar', 'flex', curl); add(Q, 'chest', 'flex', curl * 0.6); add(Q, 'neck', 'flex', -curl * 0.5);
+  }
   // 3. IN CONTACT: never one height or one direction. Each man's own rhythm (two swells at his own rates), the weight
   // going foot to foot (one knee loaded, the other light, the hips rolling over), the hips rising and sinking; driving,
   // the chest down and through and the back leg long; losing ground, sat back, the knees deep, the chest up
@@ -101,8 +110,11 @@ export function weighted(P, w = {}, body = null) {
     stretch(Q, 'lumbar', 1 - 0.3 * sq); stretch(Q, 'chest', 1 - 0.18 * sq); add(Q, 'lumbar', 'flex', 16 * sq); add(Q, 'chest', 'flex', 10 * sq);
     const lag = (d) => A * spring(Math.max(0, t - d), tau * 1.6, f) * (t >= d ? 1 : 0); // (each part a beat later than the trunk)
     add(Q, 'neck', 'flex', 30 * lag(0.03)); add(Q, 'head', 'flex', 20 * lag(0.06)); // (the head snapped on past the hit, and back)
-    both(Q, 'shoulder', 'flex', 48 * lag(0.05)); both(Q, 'elbow', 'flex', -36 * lag(0.08)); both(Q, 'shoulder', 'abd', 28 * lag(0.06)); // (the arms flung on and falling back)
-    add(Q, 'hipL', 'flex', 26 * lag(0.07)); add(Q, 'hipR', 'flex', 20 * lag(0.1)); add(Q, 'kneeL', 'flex', 52 * lag(0.09)); add(Q, 'kneeR', 'flex', 44 * lag(0.13)); // (the legs whipped on over, the heels up, one after the other, and down)
+    // (face down (the pelvis tipped past 45°, a dive or a body pitched forward): the arms come down onto the ground and the
+    // legs lift behind; on the back or the side: the arms fling up and on, the thighs come up)
+    const prone = (P.root?.tilt ?? 0) > 45 ? -1 : 1, kA = prone < 0 ? -0.5 : 1, kH = prone < 0 ? -0.6 : 1;
+    both(Q, 'shoulder', 'flex', 48 * kA * lag(0.05)); both(Q, 'elbow', 'flex', (prone < 0 ? 20 : -36) * lag(0.08)); both(Q, 'shoulder', 'abd', 28 * lag(0.06)); // (the arms flung on and falling back)
+    add(Q, 'hipL', 'flex', 26 * kH * lag(0.07)); add(Q, 'hipR', 'flex', 20 * kH * lag(0.1)); add(Q, 'kneeL', 'flex', 52 * lag(0.09)); add(Q, 'kneeR', 'flex', 44 * lag(0.13)); // (the legs whipped on over, the heels up, one after the other, and down)
     Q.lift = 2.2 * A * Math.max(0, Math.sin(Math.PI * clamp((t - 0.04) / (0.22 - 0.06 * m), 0, 1))) * (1 - m * 0.5); // (the rebound off the grass: set down on its lowest point first, then lifted by this)
   }
   // 6. ANTICIPATION (the animation before the animation; the play is already known, so each man winds up before his

@@ -38,13 +38,22 @@ export const GAITS = {
 //   stretch  the push leg lengthened at the toe-off and the reaching leg in the flight, the stance leg gathered at
 //            mid-stance (squash and stretch scaled with speed);
 //   arms     the arms' swing wider from the shoulder.
-export const EXAGGERATE = { lean: 7, tilt: 4, toeOff: 7, flight: 8, fold: 10, push: 0.05, reach: 0.05, gather: 0, arms: 0.35, armsFwd: 0.1, cross: 10 };
+//   spine    (15 December, the owner: "the back is stiff, runs have little to no lean, exaggeration feels ignored") the
+//            trunk alive through the stride: curled over the load at mid-stance and opened out on the drive at the
+//            toe-off, bent over toward the stance leg, the shoulders turned against the hips; and the lean doubled, the
+//            head carried with the body more than held level against it.
+export const EXAGGERATE = { lean: 21, tilt: 8, headLevel: 0.35, toeOff: 7, flight: 8, fold: 10, push: 0.05, reach: 0.05, gather: 0, arms: 0.35, armsFwd: 0.1, cross: 10, curl: 7, open: 5, bend: 6, counter: 12 };
 const E_OF = { walk: 0, jog: 0.35, run: 0.65, sprint: 1 };
 function exaggerate(P, w, e, X = EXAGGERATE) {
-  if (!e) return P;
   const Q = JSON.parse(JSON.stringify(P)), add = (j, k, v) => { Q[j] = { ...Q[j], [k]: (Q[j]?.[k] ?? 0) + v }; };
   const tilt = X.tilt * e; add('root', 'tilt', tilt); add('hipL', 'flex', tilt); add('hipR', 'flex', tilt); // (the thighs kept where they were)
-  add('lumbar', 'flex', X.lean * e * 0.35); add('chest', 'flex', X.lean * e * 0.65 - tilt * 0); add('neck', 'flex', -X.lean * e * 0.4); add('head', 'flex', -X.lean * e * 0.4);
+  add('lumbar', 'flex', X.lean * e * 0.35); add('chest', 'flex', X.lean * e * 0.65 - tilt * 0); add('neck', 'flex', -X.lean * e * X.headLevel * 0.5); add('head', 'flex', -X.lean * e * X.headLevel * 0.5);
+  // (the spine through the stride: e at least a little for the walk, which still curls and turns)
+  const sp = Math.max(e, 0.3);
+  if (w === 'mid') { add('lumbar', 'flex', X.curl * sp * 0.5); add('chest', 'flex', X.curl * sp * 0.5); add('lumbar', 'side', X.bend * sp * 0.6); add('chest', 'side', X.bend * sp * 0.4); add('neck', 'side', -X.bend * sp * 0.5); add('neck', 'flex', -X.curl * sp * 0.4); }
+  if (w === 'off') { add('lumbar', 'flex', -X.open * sp * 0.6); add('chest', 'flex', -X.open * sp * 0.4); add('chest', 'twist', -X.counter * sp); add('lumbar', 'twist', -X.counter * sp * 0.4); add('neck', 'twist', X.counter * sp * 0.5); }
+  if (w === 'fly') { add('chest', 'twist', -X.counter * sp * 0.6); add('neck', 'twist', X.counter * sp * 0.35); add('lumbar', 'flex', X.curl * sp * 0.2); }
+  if (w === 'td') { add('chest', 'twist', X.counter * sp * 0.3); add('neck', 'twist', -X.counter * sp * 0.25); add('lumbar', 'flex', X.lean * e * 0.25); add('chest', 'flex', X.lean * e * 0.3); add('neck', 'flex', -X.lean * e * 0.2); } // (the lean held through the touchdown too: it was the moment it read least)
   if (w === 'off') { add('hipR', 'flex', -X.toeOff * e); add('hipL', 'flex', X.flight * e * 0.5); }
   if (w === 'fly') { add('hipL', 'flex', X.flight * e); add('hipR', 'flex', -X.toeOff * e * 0.7); }
   if (w === 'mid') Q.kneeL = { ...Q.kneeL, flex: Math.min(150, Q.kneeL.flex + X.fold * e) }; /* (the heel under the seat, short of the knee's last 5°) */
