@@ -53,6 +53,13 @@ export const GRID_MATCH = {
     [['Tuck it', 'out of the pocket a little way, still looking to throw'], ['Away from it', 'a step away from it for his next read'], ['Spooked', 'throws to the read he is on, whatever is there'], ['Stay in it', 'keeps reading (through his reads: throws it away)']],
     [['Bears down', 'it comes straight on'], ['Wraps round', 'it comes round the edge of the pocket'], ['Gets there', 'it is on him sooner than it looked'], ['Hangs', 'it sits there, in his eyes']], 1,
     { pow: 'LCLE', agi: 'CLEL', spd: 'LELC', tec: 'ELCL' }), // (with even men: a half done well, a quarter turned on him, a quarter nothing in it)
+  // GM-13m a man in coverage and the passer on the move (against the situation, the passer a prop: where he is and how he
+  // is going): his number how far out of the man's look the passer is (a zone man faces the passer, a man-to-man one his
+  // receiver). Seen, he comes off his job for him; nothing in it, not till the passer is over the line; turned, he stays
+  // with his job and sees it only a full recovery after that. Nothing he does changes the passer
+  qbeye: mk('A man in coverage seeing the passer take off (against the situation)', 'defending', 'reading',
+    [['Eyes in', 'sees him go and comes'], ['Peek', 'a look back from his man'], ['Feel', 'hears the crowd, turns'], ['Squeeze', 'sinks under his man toward the passer']],
+    [['Out of sight', 'behind him'], ['Late break', 'goes once he is gone'], ['Throw look', 'still looking to throw'], ['Lost', 'in the bodies']]),
   // GM-47 staggered in a block: his balance against gravity, the prop's number his tiredness (1 − his legs): fresh he
   // always keeps his feet; the more spent, the more often he is flattened (won or nothing in it, he stays up; turned, down)
   balance: mk('A man staggered in a block keeping his feet (against his own tiredness)', 'defending', 'defending',

@@ -940,6 +940,25 @@ team-games): its worth for a play nobody has run yet comes from the run family's
 inside runs' record there is poor; the boot still loses its yards (its two reads are the drag and the back's flat,
 short and behind the line).
 
+## Stage 55 — Who is after the passer when he gets out, his lanes, and one offence report (15 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-13m | **Coverage keeps its job until it sees him go**: when the passer is out of the pocket (or has tucked it), each man in coverage (man or zone; not the spy, not a rusher) gets one check against the situation, the passer as a prop: its number how far out of the man's look the passer is (a zone man faces the passer, a man-to-man one faces his receiver, back to the passer). Seen: he comes off his man or zone for the passer after his reaction. Nothing in it: he stays with his job until the passer is over the line, then comes after his reaction. Turned round: the same, a full recovery late. Only the rush (blocked or not), the spy and the men who have seen him are after him; the rest stay on their men and zones, so four rushing leaves seven on coverage and an all-out blitz leaves three. | Report |
+| GM-13l (revised) | **His lanes are a race to the line**: straight up from where he stands or on the angle to a gap either side; no body of his own side in it and out of the reach of a man in a block; no man after him (GM-13m) who can be at any yard of it, his own spot included, by the time he is. A rusher in a block, or one on the ground or turned round, counts from when he can be going again. The race is run as it will be: him with the ball (his carrying PAST's speed), them chasing (their chasing PAST's). | Report |
+| GM-13n | **A lane or a throw**: with a lane in front of him he throws only to a man open past the line; otherwise he takes the lane, flat out through it to the line and over it. | Report |
+| GM-13o | **The slide**: a passer on the run goes down when the man about to hit him will be on him within his reaction (was: within two). On his own designed run he runs for the yards he needs first (GK-38). | Report |
+| GO-1 | **One offence report, the same every time** (tools/grid-offense.mjs, real full games in parallel): 1 overview, 2 passing (clean, pressured, on the move, air-yard bands), 3 against each coverage and rush count, 4 the deep ball and the go route by coverage (open at the catch, over the top at the throw), 5 routes, 6 receivers and the catch point, 7 the pocket, 8 the passer on the move (out of the pocket, coverage's eyes, scrambles, his own runs), 9 concepts, 10 the run game, 11 short yardage. | Tool |
+
+**As built (Stage 55, 24 real games, tools/grid-offense.mjs)**: a team a game 22.7 points, 273 yards, 44.2 dropbacks,
+39.0 attempts at 70.4% and 6.2 yards, 1.65 TD passes, 1.25 interceptions, 4.5 sacks (10.3%); 0.65 scrambles at 1.5
+yards (from 0.1 at −1.8; 68% gain ground). The passer gets out of the pocket about 17 times a game (his two reads
+covered 13, escaped a rush 8): 72% of those are thrown, at under a yard a throw (a dump-off behind the line), 21%
+sacked. The go route: 60% caught, 12.4 yards a target, open at the catch 20% (the rest won in the contest), over the
+top only against cover 0. **Open**: scrambles stop short (a slide or a tackle a yard or two past the line, the
+coverage converging once he is over it); on the move the throw is the nearest man open, mostly the back behind the
+line; the boot still makes nothing.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
