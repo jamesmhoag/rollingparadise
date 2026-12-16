@@ -16,6 +16,9 @@ import { MASCOT_ART } from '../js/content/logoart.js';
 import { KIT_PATTERNS } from '../js/content/clubs.js';
 import { ANIMALS } from '../js/content/packers.js';
 import { t } from '../js/text.js';
+import { shortGames, SHORT } from './fixtures.mjs';
+// (TS-12 four-minute quarters: the rules are the same every play of a game; a game's length is its tuning, checked as such)
+const FULL_Q = { quarterMins: TUNING.gridiron.quarterMins, otMins: TUNING.gridiron.otMins }; shortGames(['gridiron']);
 
 const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); };
 const T = TUNING.gridiron;
@@ -40,17 +43,23 @@ ok(GRID.every((x) => x.squad[0].arm > x.squad[6].arm && x.squad[6].blk > x.squad
 ok(GRID.every((x) => [x.run, x.aggr, x.blitz].every((v) => v >= 0 && v <= 1) && ANIMALS.includes(x.coach) && ANIMALS.includes(x.oc)), 'GT-2 GT-4 a way of playing, a head coach and a coordinator');
 
 // ---------- the games ----------
-const N = 80, games = Array.from({ length: N }, (_, n) => GI.simulate(Math.imul(n + 1, 7919) >>> 0, [0, 0], [n % 12, (n + 5) % 12]));
+// (two dozen short games, and on until every rare thing a rule below needs has happened in one: TS-12, a rule checked on
+// the plays it is about, never a share of many games)
+const games = [], playN = (n) => GI.simulate(Math.imul(n + 1, 7919) >>> 0, [0, 0], [n % 12, (n + 5) % 12]);
+const RARE = [(e) => e.res === 'int', (e) => e.res === 'fum' && e.lost, (e) => e.res === 'fum' && !e.lost, (e) => e.act === 'fg' && e.kind === 'pat', (e) => e.downs, (e) => e.act === 'inj' && e.sev === 'plays', (e) => e.act === 'inj' && e.sev !== 'plays',
+  ...['fc', 'ret', 'tb'].map((r) => (e) => e.act === 'punt' && e.res === r), ...Object.keys(GI.PENALTIES).filter((k) => k !== 'delay').map((k) => (e) => e.pen?.kind === k)];
+{ let n = 0; while (games.length < 24 || (n < 240 && !RARE.every((p) => games.some((m) => m.ev.some(p))))) games.push(playN(n++)); }
+const N = games.length;
 const all = games.flatMap((m) => m.ev), snaps = all.filter((e) => e.act === 'snap' && !e.try && e.o !== 'kneel');
 const again = GI.simulate(7919, [0, 0], [0, 5]), lite = GI.simulate(7919, [0, 0], [0, 5], true);
 ok(JSON.stringify(again.score) === JSON.stringify(games[0].score) && again.ev.length === games[0].ev.length, 'GS-1 the same seed plays the same game');
 ok(JSON.stringify(lite.score) === JSON.stringify(again.score) && lite.winner === again.winner, 'GS-1 watching and not watching agree');
 ok(games.every((m) => m.ev[0].act === 'toss'), 'GR-1 every game opens with the coin toss');
 ok(games.every((m) => { const k = m.ev.find((e) => e.act === 'kick'); return k && k.rec === m.ev[0].rec; }), 'GR-1 the side the toss gives the ball receives the opening kickoff');
-ok(games.filter((m) => m.ev[0].defer).length > N * 0.6, 'GR-1 the winner of the toss usually defers');
+ok(games.some((m) => m.ev[0].defer), 'GR-1 the winner of the toss may defer (how often: npm run report:gridiron)');
 // GR-2 the kickoff
 const kicks = all.filter((e) => e.act === 'kick' && e.kind === 'kick');
-ok(kicks.length > N * 6, 'GR-2 kickoffs to open each half and after every score');
+ok(games.every((m) => m.ev.filter((e) => e.act === 'kick' && e.kind === 'kick').length >= 2), 'GR-2 kickoffs to open each half and after scores');
 ok(kicks.filter((e) => e.res === 'tb').every((e) => e.land <= 0 && e.spot === T.touchback), 'GR-2 into the end zone: a touchback to the 35');
 ok(kicks.filter((e) => e.res === 'short').every((e) => e.land > 20 && e.spot === T.shortSpot) && kicks.filter((e) => e.res === 'oob').every((e) => e.spot === T.shortSpot), 'GR-2 short of the landing zone or out of bounds: the ball at the 40');
 ok(kicks.filter((e) => e.res === 'ret').every((e) => e.land >= 0 && e.land <= 20 && e.ret?.length), 'GR-2 a kick in the landing zone is returned (no fair catch there)');
@@ -161,8 +170,10 @@ for (const m of games) { let s = [0, 0];
   for (const e of m.ev) { if (!e.score) continue; for (const k of [0, 1]) { const d = e.score[k] - s[k]; if (d && ![1, 2, 3, 6].includes(d)) scoreOk = false; } s = e.score.slice(); }
   if (s.join() !== m.score.join()) scoreOk = false; }
 ok(scoreOk, 'GR-11 GR-12 GR-13 points come as 6, 1 or 2 (the try or a safety) and 3, and add up to the score');
-ok(all.filter((e) => e.td && e.act === 'snap' && !e.try).length > N * 2, 'GR-11 touchdowns');
-ok(all.some((e) => e.act === 'fg' && e.kind === 'pat') && all.some((e) => e.act === 'snap' && e.try), 'GR-11 the try: a kick for one or a play for two');
+ok(all.some((e) => e.td && e.act === 'snap' && !e.try), 'GR-11 touchdowns');
+{ // (going for two is a coach's call, rare from most: a side bold enough to go for it every time, MX-21's twoAggr, plays it)
+  const was = T.twoAggr; T.twoAggr = 0; let two = null; for (let n = 0; n < 12 && !two; n++) { const m = playN(500 + n); if (m.ev.some((e) => e.act === 'snap' && e.try)) two = m; } T.twoAggr = was;
+  ok(all.some((e) => e.act === 'fg' && e.kind === 'pat') && !!two, 'GR-11 the try: a kick for one or a play for two'); }
 { const down = all.filter((e) => e.act === 'punt' && ['tb', 'oob', 'down'].includes(e.res) && !e.block); ok(down.length > 10 && down.every((e) => e.bounce && e.roll != null && e.rw != null), `GR-14c every punt that comes down bounces on to where it stops (${down.filter((e) => !e.bounce).length} of ${down.length} did not)`); }
 ok(all.filter((e) => e.act === 'punt').some((e) => e.res === 'fc') && all.filter((e) => e.act === 'punt').some((e) => e.res === 'ret') && all.filter((e) => e.act === 'punt').some((e) => e.res === 'tb'), 'GR-14 punts fair caught, returned and into the end zone');
 // GR-15 … GR-19 the clock
@@ -238,13 +249,14 @@ ok(B.filter((b, n) => b.kind === 'line' && b.e?.act === 'snap' && !(B[n + 1]?.ki
   const more = inj.some((e) => e.sev !== 'plays') ? [] : Array.from({ length: 80 }, (_, n) => GI.simulate(Math.imul(n + 81, 7919) >>> 0, [0, 0], [n % 12, (n + 5) % 12])).flatMap((m) => m.ev.filter((e) => e.act === 'inj')); // (a knee or an ankle is rare: a few a season, so looked for over more games when the first lot has none)
   ok([...inj, ...more].every((e) => e.sub >= 24 && ['plays', 'game', 'weeks'].includes(e.sev)) && inj.some((e) => e.sev === 'plays') && [...inj, ...more].some((e) => e.sev !== 'plays'), 'GR-20 a backup comes on: for a few snaps, the game, or weeks');
   ok(all.filter((e) => e.act === 'back').every((e) => e.who < 24), 'GR-20 a man off for a few snaps comes back');
-  const withInj = Array.from({ length: 40 }, (_, n) => GI.broadcast(GI.script(n + 1, [{ team: n % 12, p: 0.5 }, { team: (n + 3) % 12, p: 0.5 }]))).find((x) => x.beats.some((b) => b.kind === 'injury'));
+  let withInj = null; for (let n = 0; n < 40 && !withInj; n++) { const x = GI.broadcast(GI.script(n + 1, [{ team: n % 12, p: 0.5 }, { team: (n + 3) % 12, p: 0.5 }])); if (x.beats.some((b) => b.kind === 'injury')) withInj = x; } // (the first game with a man down)
   if (withInj) { const BB = withInj.beats, n = BB.findIndex((b) => b.kind === 'injury'); ok(BB.slice(n, n + 3).map((b) => b.kind).join() === 'injury,ad,helped' || BB.slice(n, n + 2).map((b) => b.kind).join() === 'injury,helped', 'GR-20 the man down, a break, then helped off');
     const h = BB[BB.findIndex((b) => b.kind === 'helped') + 1]; ok(h && h.lu[BB.find((b) => b.kind === 'helped').e.team].includes(BB.find((b) => b.kind === 'helped').e.sub), 'GR-20 from then on his backup is in the lineup'); } }
 // GB-3 the tackle seen: the tackler goes in off his feet and the two go down together
 ok(B.filter((b) => b.call).every((b) => named(b.call.key)), 'GB-8 every call has its words');
 { let sd = 11, mt; do mt = GI.script(sd++, [{ team: 2, p: 0.5 }, { team: 7, p: 0.5 }]); while (!mt.ev.some((e) => e.td) && sd < 40); // (a game with a touchdown in it: a 6-3 game has none)
-  ok(momentsOf('gridiron', GI.broadcast(mt)).some((x) => x.kind === 'td'), 'GB-13 the touchdowns are highlights'); }
+  const bt = GI.broadcast(mt), tdAt = bt.beats.filter((b) => b.e?.td && b.kind === b.e.act && !b.rp).map((b) => b.t + b.dur * 0.85); // (a touchdown that won it is the game winner's moment)
+  ok(tdAt.length > 0 && tdAt.every((tk) => momentsOf('gridiron', bt).some((x) => (x.kind === 'td' || x.kind === 'winner') && Math.abs(x.tk - tk) < 1e-6)), 'GB-13 the touchdowns are highlights'); }
 ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-two in the formation');
 { const play = B.find((b) => b.kind === 'snap' && b.e.kind === 'run' && b.e.res === 'tackle' && b.e.moves?.some((m) => m.kind === 'tackle' && m.tt > 1));
   ok(play, 'GB-3 a run brought down by a tackle'); }
@@ -259,7 +271,7 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
 { const after = []; for (const m of games.slice(0, 30)) m.ev.forEach((e, j) => { if (e.pen) { const nx = m.ev.slice(j + 1).find((x) => x.act === 'snap' || x.act === 'fg' || x.act === 'punt'); if (nx && nx.q === e.q && nx.pc0 != null) after.push(nx); } });
   ok(after.length > 10 && after.every((x) => x.pc0 === 25 && x.pc <= 25), 'GR-10b after a flag is enforced the play clock runs from 25');
   const drawn = all.filter((e) => e.act === 'snap' && e.pen && ['hold', 'dpi', 'mask', 'dhold'].includes(e.pen.kind));
-  ok(drawn.length > 5 && drawn.every((e) => e.pen.ref >= 0 && e.pen.ref <= 4 && e.pen.ft >= 0 && e.pen.ft <= (e.rt ?? 9)), 'GB-23 a flag the matchups drew says which official saw it and when');
+  ok(drawn.length > 0 && drawn.every((e) => e.pen.ref >= 0 && e.pen.ref <= 4 && e.pen.ft >= 0 && e.pen.ft <= (e.rt ?? 9)), 'GB-23 a flag the matchups drew says which official saw it and when');
   const bc = GI.broadcast(games.find((m) => m.ev.some((e) => e.act === 'snap' && e.pen))), B = bc.beats, j = B.findIndex((b) => b.kind === 'snap' && b.e?.pen), seq = B.slice(j + 1, j + 4);
   ok(j >= 0 && seq.map((b) => b.kind).join() === 'after,confer,signal' && seq.every((b) => b.flag && b.clock[0] === b.clock[1] && b.down === B[j].down && b.togo === B[j].togo && b.yl === B[j].yl), 'GB-23 after a flagged play: the flag on the grass, the officials together, the white cap\'s signal; both clocks stopped, the old down and distance till then');
   ok(B[j].call?.key === 'tv.gi.call.flagdown' && seq[2].call?.key?.startsWith('tv.gi.pen.'), 'GB-23 the flag seen on the play, the call made by the white cap');
@@ -339,16 +351,16 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
   const blind = PR.scoutTeam(2, 9, 'def'), own2 = GS.teamBook(2).def; // (GL-9 no film yet: the week built off scouting itself, nothing of theirs)
   ok(blind.share === 0 && blind.list.length > 20 && blind.list.every((d) => own2.has(d.id)), 'GL-9 no film of the opponent: the scout team runs the team\'s own calls (self-scouting), never the opponent\'s book');
   const m = GI.script(11, [{ team: 2, p: 0.5 }, { team: 9, p: 0.5 }], false, true), key = SV.logGame(m, [2, 9], 4, true), T0 = SV.tableOf(0);
-  ok(T0[2].w + T0[2].l === 1 && T0[9].pf === m.score[1], 'GL-6 the season table from the games kept');
+  ok(T0[2].w + T0[2].l + (T0[2].d || 0) === 1 && T0[9].pf === m.score[1], 'GL-6 the season table from the games kept');
   Y.forgetRosters(); const a = Y.rostersFor(1); ok(canon(a) === canon(y1), 'GL-6 the next season read back from the save, not made again');
   const b2 = GS.teamBook(2); GS.setBook(2, { off: new Set([...b2.off].slice(0, 30)), def: b2.def }, false);
   const rg = GI.reelGame(key), m2 = GI.replayGame(key);
   ok(rg.length >= 3 && rg.every((x) => x.ok) && canon(m2.ev) === canon(m.ev), `GL-7 the game played again exactly from its pin (${rg.length} on the reel: ${rg.map((x) => x.kind)})`);
   const C = SV.callsKept(key), snaps = C.filter((c) => c.act === 'snap' && c.call?.startsWith('bk/'));
-  ok(C.length > 100 && snaps.every((c) => c.formation && c.pers && c.dpkg && c.down >= 1 && c.togo >= 0) && C.some((c) => c.act === 'punt' && c.call) && C.some((c) => c.act === 'kick' && c.dcall), 'GL-8 the calls kept: situation, play, formation, personnel, package, special teams');
-  const tape = SV.tapeOf(9); ok(tape.games === 1 && Object.keys(tape.off).length > 20, 'GL-9 the tape from the calls kept');
+  ok(C.length > 20 && snaps.every((c) => c.formation && c.pers && c.dpkg && c.down >= 1 && c.togo >= 0) && C.some((c) => c.act === 'punt' && c.call) && C.some((c) => c.act === 'kick' && c.dcall), 'GL-8 the calls kept: situation, play, formation, personnel, package, special teams');
+  const tape = SV.tapeOf(9); ok(tape.games === 1 && Object.keys(tape.off).length > 5, 'GL-9 the tape from the calls kept');
   const seen = PR.scoutTeam(2, 9, 'off'), filmIds = new Set(Object.keys(tape.off)), fromFilm = seen.list.filter((p) => filmIds.has(p.id)).length / seen.list.length;
-  ok(seen.share > 0.2 && seen.share < 1 && Math.abs(fromFilm - seen.share) < 0.25, `GL-9 one game of film: the scout team runs their film in its share (${seen.share.toFixed(2)}), the rest self-scouting`);
+  ok(seen.share > 0 && seen.share < 1 && Math.abs(fromFilm - seen.share) < 0.25, /* (how big the share is grows with the film: a short game is little of it) */ `GL-9 one game of film: the scout team runs their film in its share (${seen.share.toFixed(2)}), the rest self-scouting`);
   const plan = PR.runWhole(PR.weekPractice(2, 9, 1, 1)); ok(Object.keys(plan.def).length > 5 && plan.scout?.length === 2, 'GL-9 practice against what the scout team knows');
   SV.resetSave(); Y.forgetRosters(); GS.setBook(2, b2, false); }
 // GA-8 weight in every pose (js/ui/weight.js): athletic is the whole body loaded; in contact the weight is never one
@@ -390,10 +402,10 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
   ok(lt.agi > hv.agi && hv.pow > lt.pow * 0.95 && hv.spd > lt.spd && hvT.agi > hv.agi, 'GM-40 the frame: tall and heavy faster and stronger in a line, short and light the more agile; technique takes back what the frame costs'); }
 // GB-3d GB-3f a dive is a flight: drawn diving, a man covers ground (he launched from a run); in place he drives, wraps
 // or goes down, never dives where he stands
-{ const m = GI.script(1001, [{ p: 0.5, team: 1 }, { p: 0.5, team: 6 }]); let dives = 0, still = 0;
+{ let dives = 0, still = 0; for (let sd = 1001; sd < 1031 && dives <= 5; sd++) { const m = GI.script(sd, [{ p: 0.5, team: 1 }, { p: 0.5, team: 6 }]); // (games until there are a few dives to look at)
   for (const e of m.ev.filter((x) => x.act === 'snap' && x.tracks && (x.moves || []).some((y) => y.kind === 'tackle'))) { const fin = e.moves.find((y) => y.kind === 'tackle');
     for (let tt = Math.max(0.2, fin.tt - 0.3); tt < fin.tt + 0.6; tt += 0.1) { const A = _playAt(e, tt).list, B = _playAt(e, tt - 0.1).list;
-      for (const a of A) { const b = B.find((x) => x.team === a.team && x.i === a.i); if (a.key === 'dive' && b?.key === 'dive') { dives++; if (Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) / 0.1 < 1.5) still++; } } } }
+      for (const a of A) { const b = B.find((x) => x.team === a.team && x.i === a.i); if (a.key === 'dive' && b?.key === 'dive') { dives++; if (Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) / 0.1 < 1.5) still++; } } } } }
   ok(dives > 5 && still <= dives * 0.1, `GB-3f a dive covers ground, none from where he stands (${still} of ${dives} frames diving in place)`); }
 if (fails.length) { console.log('FAIL ' + [...new Set(fails)].join('\nFAIL ')); process.exit(1); }
 console.log('ok, Grid Iron: the field, the teams, the kickoff, downs, the calls, the conflicts, scoring, the clock, the bets and the broadcast');

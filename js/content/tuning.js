@@ -808,6 +808,8 @@ export const TUNING = {
     refLook: 30, // the officials: how far an official reads a foul (yards, by his sharpness)
     refSpan: 0.45, // … and how wide he looks either side of where he faces (radians)
     tiredFlags: 1.2, // tired players draw more flags
+    tirePlay: 0.008, // legs everyone on the field loses a play
+    tireHit: 0.012, // … and more for each man in a block or a tackle
     twoAggr: 0.85, // MX-21 a side this bold (its aggression) goes for two whenever it scores, not only by the chart
     goAggr: 0.55, // MX-21 … and goes for it on fourth and short past midfield
     moodFlags: 1.5, // frustrated sides draw more flags
