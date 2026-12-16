@@ -26,8 +26,9 @@ let SPEC = { off: 'base:smash/11/gun', side: 'call', dfn: 'fam:zone', offTeam: 0
 export function openPlaySim(pre = {}) {
   const { run: autorun, ...given } = pre; Object.assign(SPEC, given);
   const page = labPage(t('ps.title'), [btn(t('ps.save'), () => save(), () => t('ps.save.tip'), 'small go'), btn(t('ps.dump'), () => { L.dump(); sim = null; drawAll(); toast(t('ps.dumped')); }, () => t('ps.dump.tip'), 'small danger')]);
-  let sim = L.current(), sel = -1, hover = null, liveCh = null, liveCam = 'sky', liveKey = '';
-  const opts = { zoom: 1, bodies: false, trails: true, aims: false, links: true, marks: true, rings: 0, live: true, bar: false };
+  let sim = L.current(), hover = null, liveCh = null, liveCam = 'sky', liveKey = '';
+  const picks = new Set(), aoe = { body: true, reach: true, dive: false, look: true, read: true, turn: false, touch: true }; // (PS-11 the men picked; which of their rings are shown)
+  const opts = { zoom: 1, bodies: false, trails: true, aims: false, links: true, marks: true, live: true, bar: false };
   const clock = labClock(page.root, { step: 0.1 });
 
   // ---------- the controls ----------
@@ -72,17 +73,17 @@ export function openPlaySim(pre = {}) {
   const tp = transport(clock);
   const jumps = h('div', { class: 'row' }, btn(t('ps.prevRoll'), () => jumpRoll(-1), () => t('ps.prevRoll.tip'), 'small'), btn(t('ps.nextRoll'), () => jumpRoll(1), () => t('ps.nextRoll.tip'), 'small'), h('label', { class: 'ps-tog' }, h('input', { type: 'checkbox', onchange: (e) => { clock.loop = e.target.checked; } }), h('span', { text: t('ps.loop') })));
   const zoomSel = h('label', { class: 'ps-tog', tip: () => t('ps.zoom.tip') }, h('span', { text: t('ps.zoom') }), sel1([[1, t('ps.zoom.fit')], [2, '2×'], [3, '3×'], [5, '5×']], opts.zoom, (v) => { opts.zoom = +v; }));
-  const ringSel = h('label', { class: 'ps-tog', tip: () => t('ps.rings.tip') }, h('span', { text: t('ps.rings') }), sel1([[0, t('ps.rings.0')], [1, t('ps.rings.1')], [2, t('ps.rings.2')]], opts.rings, (v) => { opts.rings = +v; liveKey = ''; }));
-  const toggles = h('div', { class: 'row wrap ps-togs' }, zoomSel, ...['bodies', 'trails', 'links', 'aims', 'marks', 'live'].map(toggle), ringSel);
+  const ringSel = h('span', { class: 'row wrap ps-aoes', tip: () => t('ps.rings.tip') }, h('b', { text: t('ps.rings') }), ...Object.keys(aoe).map((k) => h('label', { class: 'ps-tog' }, h('input', { type: 'checkbox', ...(aoe[k] ? { checked: 'checked' } : {}), onchange: (e) => { aoe[k] = e.target.checked; liveKey = ''; } }), h('span', { text: t(`ps.aoe.${k}`) }))), btn(t('ps.picks.clear'), () => { picks.clear(); liveKey = ''; drawLog(); }, () => t('ps.picks.clear.tip'), 'small'));
+  const toggles = h('div', { class: 'row wrap ps-togs' }, zoomSel, ...['bodies', 'trails', 'links', 'aims', 'marks', 'live'].map(toggle));
   const summary = h('div', { class: 'ps-summary' }), log = h('div', { class: 'ps-log' }), tabs = h('div', { class: 'row seg' });
   let tab = 'rolls';
   const views = h('div', { class: 'ps-views' }, h('div', { class: 'ps-xobox' }, xo), liveBox);
-  page.body.append(h('div', { class: 'ps-grid' }, controls, h('div', { class: 'ps-main' }, summary, views, tp.el, h('div', { class: 'row between wrap' }, jumps, toggles), tabs, log)), card);
+  page.body.append(h('div', { class: 'ps-grid' }, controls, h('div', { class: 'ps-main' }, summary, views, tp.el, h('div', { class: 'row between wrap' }, jumps, toggles), ringSel, tabs, log)), card);
 
   function run() {
     if (!SPEC.lock) SPEC.seed = null; else if (SPEC.seed == null && sim) SPEC.seed = sim.seed;
     try { sim = L.runPlay(SPEC); } catch (e) { console.error(e); toast(t('ps.failed', { why: e.message }), 'warn'); return; }
-    if (SPEC.lock) SPEC.seed = sim.seed; seedIn.value = String(sim.seed); sel = -1; liveCh = null; liveKey = ''; clock.end = sim.e.rt + 2; clock.seek(0); clock.playing = true; fitXo(); drawAll();
+    if (SPEC.lock) SPEC.seed = sim.seed; seedIn.value = String(sim.seed); for (const n of [...picks]) if (sim.absent.has(n)) picks.delete(n); liveCh = null; liveKey = ''; clock.end = sim.e.rt + 2; clock.seek(0); clock.playing = true; fitXo(); drawAll();
   }
   function save() { if (!sim) return toast(t('ps.none'), 'warn'); download(`play-sim-${sim.seed}.json`, L.saveFile(sim)); toast(t('ps.saved')); }
 
@@ -114,7 +115,7 @@ export function openPlaySim(pre = {}) {
     // (the throw: its line once it is in the air)
     if (r.thr && tm >= r.thr.t) { const f = r.thr.from, to = r.thr.to; line(X(f[1]), Y(f[0]), X(to[1]), Y(to[0]), 'rgba(255,240,170,.55)', 1.5, [6, 5]); }
     // (each man's path so far)
-    if (opts.trails) for (let n = 0; n < 22; n++) { if (!now[n]) continue; const tr = r.tracks[n], k = Math.min(tr.length / 2 - 1, Math.floor(tm / 0.1)); g.strokeStyle = n < 11 ? 'rgba(244,233,200,.33)' : 'rgba(255,154,138,.33)'; if (n === sel) g.strokeStyle = '#fff'; g.lineWidth = (n === sel ? 2 : 1.2) * dpr; g.setLineDash([]); g.beginPath(); g.moveTo(X(tr[1]), Y(tr[0])); for (let i = 1; i <= k; i++) g.lineTo(X(tr[i * 2 + 1]), Y(tr[i * 2])); g.lineTo(X(now[n].w), Y(now[n].d)); g.stroke(); }
+    if (opts.trails) for (let n = 0; n < 22; n++) { if (!now[n]) continue; const tr = r.tracks[n], k = Math.min(tr.length / 2 - 1, Math.floor(tm / 0.1)); g.strokeStyle = n < 11 ? 'rgba(244,233,200,.33)' : 'rgba(255,154,138,.33)'; if (picks.has(n)) g.strokeStyle = '#fff'; g.lineWidth = (picks.has(n) ? 2 : 1.2) * dpr; g.setLineDash([]); g.beginPath(); g.moveTo(X(tr[1]), Y(tr[0])); for (let i = 1; i <= k; i++) g.lineTo(X(tr[i * 2 + 1]), Y(tr[i * 2])); g.lineTo(X(now[n].w), Y(now[n].d)); g.stroke(); }
     if (opts.aims) for (let n = 0; n < 22; n++) { const m = now[n]; if (m && m.aim[0] != null && Math.hypot(m.aim[0] - m.d, m.aim[1] - m.w) > 0.4) line(X(m.w), Y(m.d), X(m.aim[1]), Y(m.aim[0]), n < 11 ? 'rgba(244,233,200,.5)' : 'rgba(255,154,138,.5)', 1, [2, 4]); }
     if (opts.links) for (let n = 0; n < 22; n++) { const m = now[n]; if (m && m.link >= 0 && now[m.link] && n < m.link) line(X(m.w), Y(m.d), X(now[m.link].w), Y(now[m.link].d), 'rgba(255,255,255,.85)', 3); }
     // (where the rolls happened: every one so far faint, the last moment's ringed in its result's colour)
@@ -130,29 +131,29 @@ export function openPlaySim(pre = {}) {
       else { g.beginPath(); g.ellipse(0, 0, sh * 0.55 * sc, sh * sc, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = n < 11 ? '#e8d7a8' : '#d7d7d7'; g.beginPath(); g.arc(0.06 * sc, 0, 0.17 * sc, 0, 7); g.fill(); g.stroke(); // (shoulders and helmet)
         g.strokeStyle = n < 11 ? 'rgba(236,224,190,.9)' : 'rgba(200,70,60,.9)'; g.lineWidth = 0.14 * sc; g.beginPath(); g.moveTo(0, -sh * 0.8 * sc); g.lineTo(0.35 * sc, -sh * 0.55 * sc); g.moveTo(0, sh * 0.8 * sc); g.lineTo(0.35 * sc, sh * 0.55 * sc); g.stroke(); } // (arms out in front)
       g.restore(); }
-    // PS-10 each man's rings as the engine had them this tenth: his body (the collision radius), his reach at his pace,
-    // his dive (dashed), his look (dotted: a range all round him; the engine has no field of view), how far through his read
-    // (the arc round his body, white once read), how far round he can turn in half a second (the spokes); and where they
-    // meet: bodies touching (red), a man's reach on another's body (amber). 1: the man under the pointer or picked and the
-    // men his look takes in; 2: everyone
-    if (opts.rings) { const focus = hover?.n ?? (sel >= 0 ? sel : -1), around = focus >= 0 ? L.aroundAt(S, focus, tm) : [], show = new Set(opts.rings === 2 ? now.map((m, n) => (m ? n : -1)).filter((n) => n >= 0) : focus >= 0 ? [focus, ...around.filter((x) => x.sees).map((x) => x.m)] : []);
-      const ring = (x, y, rad, col, w = 1, dash = null, a0 = 0, a1 = 7) => { g.strokeStyle = col; g.lineWidth = w * dpr; g.setLineDash(dash ? dash.map((q) => q * dpr) : []); g.beginPath(); g.arc(x, y, Math.max(0.5, rad * sc), a0, a1); g.stroke(); g.setLineDash([]); };
-      for (const n of show) { const m = now[n], q = L.ringsAt(S, n, tm); if (!m || !q) continue; const x = X(m.w), y = Y(m.d), whole = opts.rings === 2 || n === focus;
-        if (whole) { if (n === focus) { g.fillStyle = 'rgba(160,220,255,.06)'; g.beginPath(); g.arc(x, y, q.look * sc, 0, 7); g.fill(); } ring(x, y, q.look, 'rgba(160,220,255,.45)', 1, [1, 4]); }
-        ring(x, y, q.body, n < 11 ? '#000' : '#300', 2); ring(x, y, q.reach, 'rgba(255,255,255,.8)', 1.2); if (n >= 11 && q.dive > q.reach + 0.15) ring(x, y, q.dive, 'rgba(255,255,255,.45)', 1, [4, 4]);
-        ring(x, y, q.body + 0.12, q.read >= 0.99 ? '#fff' : '#7fc4ff', 2.5, null, -Math.PI / 2, -Math.PI / 2 + q.read * 2 * Math.PI);
-        if (whole) { const [hd, hw] = heading(n, m), a = Math.atan2(-hd, hw); for (const sg of [-1, 1]) line(x, y, x + Math.cos(a + sg * q.turn) * q.reach * 1.6 * sc, y + Math.sin(a + sg * q.turn) * q.reach * 1.6 * sc, 'rgba(0,0,0,.6)', 1.2); } }
-      const pairs = opts.rings === 2 ? [...show].flatMap((n) => L.aroundAt(S, n, tm).filter((x) => x.m > n).map((x) => [n, x])) : around.map((x) => [focus, x]);
-      for (const [n, x] of pairs) { const a = now[n], b = now[x.m]; if (!a || !b) continue; if (x.touch) line(X(a.w), Y(a.d), X(b.w), Y(b.d), '#ff4d4d', 2.5); else if (x.foe && (x.reaches || x.reached)) line(X(a.w), Y(a.d), X(b.w), Y(b.d), '#ffb347', 1.5, [3, 3]); } }
-    // (the X's and O's: the offence O, the defence X; the man with the ball gold; down struck through; in contact ringed)
+    // (PS-11 the X's and O's solid: the offence a filled circle, the defence a filled square; the man with the ball gold,
+    // a man down grey, beaten faded; a picked man ringed white; in contact a thin ring round him)
     const carrier = (() => { let best = -1, bl = 1.3; if (ball[2] <= 1.4 && tm > 0.05) now.forEach((m, n) => { if (m) { const l = Math.hypot(m.d - ball[0], m.w - ball[1]); if (l < bl) { bl = l; best = n; } } }); return best; })();
-    const R = opts.bodies ? Math.max(3 * dpr, 0.4 * sc) : Math.max(6 * dpr, 0.75 * sc);
-    for (let n = 0; n < 22; n++) { const m = now[n]; if (!m) continue; const x = X(m.w), y = Y(m.d), col = n === carrier ? '#ffd34d' : n < 11 ? OFF_C : DEF_C;
-      g.globalAlpha = m.state === 'k' ? 0.55 : 1; g.strokeStyle = col; g.lineWidth = (n === sel || n === hover?.n ? 3.2 : opts.bodies ? 1.4 : 2.2) * dpr; g.setLineDash([]);
-      if (n < 11) { g.beginPath(); g.arc(x, y, R, 0, 7); g.stroke(); } else { g.beginPath(); g.moveTo(x - R, y - R); g.lineTo(x + R, y + R); g.moveTo(x + R, y - R); g.lineTo(x - R, y + R); g.stroke(); }
-      if (m.state === 'd') line(x - R * 1.2, y + R * 1.2, x + R * 1.2, y - R * 1.2, '#bbb', 2);
+    const R = (opts.bodies ? 4 : 7) * dpr; // (a fixed size on the screen at any zoom, so the rings round him read)
+    for (let n = 0; n < 22; n++) { const m = now[n]; if (!m) continue; const x = X(m.w), y = Y(m.d), col = m.state === 'd' ? '#9a9a9a' : n === carrier ? '#ffd34d' : n < 11 ? OFF_C : DEF_C, on = picks.has(n);
+      g.globalAlpha = m.state === 'k' ? 0.55 : 1; g.fillStyle = col; g.strokeStyle = on ? '#fff' : n === hover?.n ? '#ddd' : '#111'; g.lineWidth = (on ? 2.6 : n === hover?.n ? 2 : 1.2) * dpr; g.setLineDash([]); g.beginPath();
+      if (n < 11) g.arc(x, y, R, 0, 7); else g.rect(x - R * 0.9, y - R * 0.9, R * 1.8, R * 1.8); g.fill(); g.stroke();
       if (m.state === 'b' || m.state === 'w') { g.strokeStyle = m.state === 'w' ? '#ff6b6b' : '#8fd0ff'; g.lineWidth = 1.2 * dpr; g.beginPath(); g.arc(x, y, R + 3 * dpr, 0, 7); g.stroke(); }
-      g.globalAlpha = 1; g.fillStyle = col; g.font = `700 ${9 * dpr}px system-ui`; g.fillText(labelOf(n), x, y + R + 10 * dpr); }
+      g.globalAlpha = 1; g.fillStyle = on ? '#fff' : col; g.font = `700 ${9 * dpr}px system-ui`; g.fillText(labelOf(n), x, y + R + 10 * dpr); }
+    // PS-10, PS-11 the engine's rings, on top, for the men picked only (click to add a man, click him again to drop him),
+    // each kind shown or not: his body (the collision radius), his reach at his pace, a tackler's dive (dashed), his look
+    // (dotted: a range all round him; the engine has no field of view), how far through his read (the arc, white once
+    // read), how far round he can turn in half a second (the spokes); and where his rings meet another man's: bodies
+    // touching (red), a reach on a body (amber)
+    if (picks.size) { const ring = (x, y, rad, col, w = 1, dash = null, a0 = 0, a1 = 7) => { g.strokeStyle = col; g.lineWidth = w * dpr; g.setLineDash(dash ? dash.map((q) => q * dpr) : []); g.beginPath(); g.arc(x, y, Math.max(0.5, rad * sc), a0, a1); g.stroke(); g.setLineDash([]); };
+      for (const n of picks) { const m = now[n], q = L.ringsAt(S, n, tm); if (!m || !q) continue; const x = X(m.w), y = Y(m.d);
+        if (aoe.look) { g.fillStyle = 'rgba(160,220,255,.06)'; g.beginPath(); g.arc(x, y, q.look * sc, 0, 7); g.fill(); ring(x, y, q.look, 'rgba(160,220,255,.6)', 1.2, [1, 4]); }
+        if (aoe.dive && n >= 11 && q.dive > q.reach + 0.15) ring(x, y, q.dive, 'rgba(255,255,255,.55)', 1.2, [4, 4]);
+        if (aoe.reach) ring(x, y, q.reach, '#ffffff', 1.6);
+        if (aoe.body) ring(x, y, q.body, '#000', 2.4);
+        if (aoe.read) ring(x, y, q.body + 0.15, q.read >= 0.99 ? '#fff' : '#38a8ff', 3, null, -Math.PI / 2, -Math.PI / 2 + q.read * 2 * Math.PI);
+        if (aoe.turn) { const [hd, hw] = heading(n, m), a = Math.atan2(-hd, hw); for (const sg of [-1, 1]) line(x, y, x + Math.cos(a + sg * q.turn) * q.reach * 1.6 * sc, y + Math.sin(a + sg * q.turn) * q.reach * 1.6 * sc, 'rgba(255,255,255,.75)', 1.4); }
+        if (aoe.touch) for (const o of L.aroundAt(S, n, tm)) { const b = now[o.m]; if (!b) continue; if (o.touch) line(x, y, X(b.w), Y(b.d), '#ff4d4d', 2.5); else if (o.foe && (o.reaches || o.reached)) line(x, y, X(b.w), Y(b.d), '#ffb347', 1.6, [3, 3]); } } }
     // (the ball, its shadow on the grass and itself raised by its height)
     g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.ellipse(X(ball[1]), Y(ball[0]), 4 * dpr, 2.5 * dpr, 0, 0, 7); g.fill();
     g.fillStyle = '#8a4b22'; g.strokeStyle = '#fff'; g.lineWidth = 1 * dpr; g.beginPath(); g.ellipse(X(ball[1]), Y(ball[0]) - ball[2] * sc * 0.35, 4.5 * dpr + ball[2] * 0.4 * dpr, 3 * dpr + ball[2] * 0.25 * dpr, -0.5, 0, 7); g.fill(); g.stroke();
@@ -162,9 +163,9 @@ export function openPlaySim(pre = {}) {
   // ---------- the broadcast's renderer, the same snap ----------
   const scr = screen(TV_W, TV_H), img = live.getContext('2d').createImageData(TV_W, TV_H);
   function drawLive(tm) {
-    if (!sim || !opts.live) return; const key = `${sim.seed}:${sim.made}:${liveCam}:${tm.toFixed(3)}:${opts.bar}:${opts.rings}`; if (key === liveKey) return; liveKey = key;
+    if (!sim || !opts.live) return; const key = `${sim.seed}:${sim.made}:${liveCam}:${tm.toFixed(3)}:${opts.bar}:${[...picks].join('.')}:${Object.values(aoe).map(Number).join('')}`; if (key === liveKey) return; liveKey = key;
     try { if (!liveCh) { const s = L.snapShow(sim, liveCam); liveCh = gridironChannel(s.bc, s.who, s.opts); }
-      scr.notes = []; scr.noteN = 0; scr.clean = !opts.bar; const was = DEBUG.rings; DEBUG.rings = opts.rings; try { liveCh.draw(scr, tm); } finally { DEBUG.rings = was; } scr.toImage(img); live.getContext('2d').putImageData(img, 0, 0); live._notes = scr.notes.filter((x) => x.kind === 'actor' && (x.side === 0 || x.side === 1) && !x.bench); }
+      scr.notes = []; scr.noteN = 0; scr.clean = !opts.bar; const was = [DEBUG.rings, DEBUG.pick]; if (picks.size) { DEBUG.rings = 1; DEBUG.pick = { men: picks, show: aoe }; } /* (PS-11 the same picks' rings drawn by the broadcast on the picture, from the same record) */ try { liveCh.draw(scr, tm); } finally { [DEBUG.rings, DEBUG.pick] = was; } scr.toImage(img); live.getContext('2d').putImageData(img, 0, 0); live._notes = scr.notes.filter((x) => x.kind === 'actor' && (x.side === 0 || x.side === 1) && !x.bench); }
     catch (e) { console.error(e); liveKey = key; }
   }
 
@@ -192,21 +193,21 @@ export function openPlaySim(pre = {}) {
       + (ar.length ? `<table class="ps-rings"><tr><th>${t('ps.r.near')}</th><th>${t('ps.r.dist')}</th><th>${t('ps.r.meets')}</th></tr>${ar.slice(0, 8).map((x) => `<tr><td>${labelOf(x.m)} ${sim.men[x.m]?.name ?? ''}</td><td>${yd(x.dist)}</td><td>${meets(x)}</td></tr>`).join('')}</table>` : '');
   }
   const showCard = (n, ev) => { if (n == null || !sim) { card.style.display = 'none'; return; } card.innerHTML = manCard(n, clock.t); card.style.display = 'block'; const x = Math.min(window.innerWidth - card.offsetWidth - 10, ev.clientX + 16), y = Math.min(window.innerHeight - card.offsetHeight - 10, ev.clientY + 12); card.style.left = `${Math.max(6, x)}px`; card.style.top = `${Math.max(6, y)}px`; };
-  const nearXo = (ev) => { if (!sim || !V) return null; const r = xo.getBoundingClientRect(), px = (ev.clientX - r.left) * V.dpr, py = (ev.clientY - r.top) * V.dpr; let best = null, bl = 16 * V.dpr; for (let n = 0; n < 22; n++) { if (sim.absent.has(n)) continue; const m = L.manAt(sim, n, clock.t), l = Math.hypot(X(m.w) - px, Y(m.d) - py); if (l < bl) { bl = l; best = n; } } /* (PS-10 rings on: anywhere inside a man's reach is him) */ if (best == null && opts.rings) for (let n = 0; n < 22; n++) { if (sim.absent.has(n)) continue; const m = L.manAt(sim, n, clock.t), q = L.ringsAt(sim, n, clock.t), l = Math.hypot(X(m.w) - px, Y(m.d) - py) / V.sc; if (q && l <= q.reach && l < (bl / V.sc)) { bl = l * V.sc; best = n; } } return best; };
+  const nearXo = (ev) => { if (!sim || !V) return null; const r = xo.getBoundingClientRect(), px = (ev.clientX - r.left) * V.dpr, py = (ev.clientY - r.top) * V.dpr; let best = null, bl = 16 * V.dpr; for (let n = 0; n < 22; n++) { if (sim.absent.has(n)) continue; const m = L.manAt(sim, n, clock.t), l = Math.hypot(X(m.w) - px, Y(m.d) - py); if (l < bl) { bl = l; best = n; } } /* (PS-10 rings on: anywhere inside a man's reach is him) */ if (best == null) for (const n of picks) { if (sim.absent.has(n)) continue; const m = L.manAt(sim, n, clock.t), q = L.ringsAt(sim, n, clock.t), l = Math.hypot(X(m.w) - px, Y(m.d) - py) / V.sc; if (q && l <= q.reach && l < (bl / V.sc)) { bl = l * V.sc; best = n; } } return best; };
   const nearLive = (ev) => { const ns = live._notes; if (!ns?.length) return null; const r = live.getBoundingClientRect(), px = ((ev.clientX - r.left) / r.width) * TV_W, py = ((ev.clientY - r.top) / r.height) * TV_H; let best = null, bl = 9; for (const x of ns) { const cy = x.y - Math.min(x.h || 6, 30) * 0.45, l = Math.hypot(x.x - px, cy - py); if (l < bl) { bl = l; best = x.side === 1 && x.id < 11 ? x.id + 11 : x.id; } } return best != null && best < 22 && !sim.absent.has(best) ? best : null; };
   for (const [el, near] of [[xo, nearXo], [live, nearLive]]) {
     el.addEventListener('pointermove', (ev) => { const n = near(ev); hover = n == null ? null : { n, ev }; showCard(n, ev); });
     el.addEventListener('pointerleave', () => { hover = null; showCard(null); });
-    el.addEventListener('click', (ev) => { const n = near(ev); sel = n === sel ? -1 : n ?? -1; drawLog(); });
+    el.addEventListener('click', (ev) => { const n = near(ev); if (n == null) return; picks.has(n) ? picks.delete(n) : picks.add(n); liveKey = ''; drawLog(); }); // (PS-11 a click adds him to the picks, another drops him)
   }
 
   // ---------- the rolls and the events ----------
   const nm = (list) => list.map((n) => `${labelOf(n)} ${sim.men[n]?.name ?? ''}`).join(' + ');
   function jumpRoll(d) { if (!sim?.log.length) return; const ts = [...new Set(sim.log.map((x) => x.t))]; const tm = clock.t; const to = d > 0 ? ts.find((x) => x > tm + 1e-3) : [...ts].reverse().find((x) => x < tm - 1e-3); if (to != null) { clock.playing = false; clock.seek(to); } }
   function drawLog() {
-    tabs.replaceChildren(...['rolls', 'events'].map((k) => btn(t(`ps.tab.${k}`, { n: k === 'rolls' ? sim?.log.length ?? 0 : sim?.r.moves.length ?? 0 }), () => { tab = k; drawLog(); }, null, `small${tab === k ? ' on' : ''}`)), ...(sel >= 0 ? [btn(t('ps.only', { who: labelOf(sel) }), () => { sel = -1; drawLog(); }, () => t('ps.only.tip'), 'small')] : []));
+    tabs.replaceChildren(...['rolls', 'events'].map((k) => btn(t(`ps.tab.${k}`, { n: k === 'rolls' ? sim?.log.length ?? 0 : sim?.r.moves.length ?? 0 }), () => { tab = k; drawLog(); }, null, `small${tab === k ? ' on' : ''}`)), ...(picks.size ? [btn(t('ps.only', { who: [...picks].map((n) => labelOf(n)).join(', ') }), () => { picks.clear(); liveKey = ''; drawLog(); }, () => t('ps.only.tip'), 'small')] : []));
     if (!sim) { log.replaceChildren(h('p', { class: 'sub', text: t('ps.none') })); return; }
-    const mine = (x) => sel < 0 || (x.a ? x.a.includes(sel) || x.b.includes(sel) : x.by === sel || x.of === sel);
+    const mine = (x) => !picks.size || (x.a ? [...x.a, ...x.b].some((n) => picks.has(n)) : picks.has(x.by) || picks.has(x.of));
     const seek = (tm) => () => { clock.playing = false; clock.seek(tm); };
     if (tab === 'rolls') log.replaceChildren(h('table', { class: 'ps-rolls' }, h('tr', {}, ...['t', 'kind', 'a', 'brings', 'b', 'brings', 'res', 'by', 'where'].map((k) => h('th', { text: t(`ps.col.${k}`) }))),
       ...sim.log.filter(mine).map((x) => h('tr', { class: `res-${x.res}`, onclick: seek(x.t) }, h('td', { class: 'num', text: x.t.toFixed(1) }), h('td', { text: x.kind }), h('td', { text: nm(x.a) }), h('td', { class: 'dim', text: `${x.ka ?? ''} ${x.m ?? ''}` }), h('td', { text: nm(x.b) }), h('td', { class: 'dim', text: `${x.kb ?? ''} ${x.c ?? ''}` }),
