@@ -87,7 +87,7 @@ function eventOf(r, c) {
   const fum = r.moves.find((m) => m.kind === 'fumble'), lost = r.poss === 1 ? (r.thr?.res === 'int' ? 0 : fum ? fum.of : 0) : r.car, yds = Math.round(r.d);
   return { act: 'snap', q: 1, t: 300, dt: 0, rt: Math.round((r.tt + 0.6) * 100) / 100, off: 0, down: c.down, togo: c.togo, yl: c.yl, w: c.w0, o: c.name, def: c.def, form: c.form, play: r.play, pers: c.pers,
     kind: r.kind, res: r.res, d: r.d, tt: r.tt, car: lost, carSide: r.carSide, runner: r.car, poss: r.poss, tk: fum && r.res === 'fum' ? fum.by : r.tk, thr: r.thr, moves: r.moves, picked: r.picked, caught: r.caught,
-    tracks: r.tracks, states: r.states.map((x) => x.join('')), links: r.links, ball: r.ball, aims: r.aims, reads: r.reads, rings: r.rings, yds, td: r.res === 'td',
+    tracks: r.tracks, states: r.states.map((x) => x.join('')), links: r.links, ball: r.ball, aims: r.aims, reads: r.reads, rings: r.rings, ringT: r.ringT, yds, td: r.res === 'td',
     score: [r.res === 'td' && r.poss === 0 ? 6 : 0, r.res === 'td' && r.poss === 1 ? 6 : 0], tos: [3, 3], spot: c.yl + Math.max(0, yds), next: r.poss, nw: r.w, down1: yds >= c.togo ? 1 : Math.min(4, c.down + 1), togo1: yds >= c.togo ? 10 : c.togo - yds, lu: c.lu };
 }
 // the cameras the snap can be seen from (the broadcast's own): main (the game's camera), the end zone's, the replays'

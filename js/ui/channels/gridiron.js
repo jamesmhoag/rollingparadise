@@ -493,11 +493,14 @@ function ringsAt(e, tt, i, k, q) {
   const vx = (p1[0] - p0[0]) / ((j1 - j0 || 1) * 0.1), vz = (p1[1] - p0[1]) / ((j1 - j0 || 1) * 0.1), v = Math.hypot(vx, vz);
   const am = e.aims?.[i], aim = am ? at(k, q, e.yl + am[j * 2], am[j * 2 + 1]) : null, ah = aim ? [aim[0] - p[0], aim[1] - p[1]] : [0, 0], al = Math.hypot(ah[0], ah[1]);
   const head = v > 0.4 ? [vx / v, vz / v] : al > 0.3 ? [ah[0] / al, ah[1] / al] : [k === 0 ? 1 : -1, 0];
+  // (PS-11 a play sim's snap carries the engine's own rings every tenth: those, not worked out again from the rings' makings)
+  const X5 = e.ringT?.[i]; if (X5) { const x = Math.min(j, X5.length / 5 - 1) * 5; return { at: p, body: R[0], reach: X5[x], dive: X5[x + 2], look: X5[x + 1], aim, read: X5[x + 4], head, turn: X5[x + 3] }; }
   return { at: p, body: R[0], reach: R[1] + (R[5] ?? 0.06) * v, dive: R[7] != null ? Math.max(R[1] + (R[5] ?? 0.06) * v, R[7] + R[6] * v) : R[1] + (R[5] ?? 0.06) * v + (R[6] ?? 0) * v, /* (GM-45d the layout past his centre and his flight's ground) */ look: R[2] * (1 - 0.6 * clamp(v / R[3], 0, 1)), aim, read: e.reads ? +e.reads[i][j] / 9 : null, head, turn: Math.min(Math.PI, (v > 0.5 ? R[4] / v : R[4] / 0.5) * 0.5) };
 }
 function drawRings(scr, c, A, ball) {
   const Y = 0.04, ring = (o, r, col, a0 = 0, a1 = 2 * Math.PI, n = 28) => { let pv = null; for (let s2 = 0; s2 <= n; s2++) { const a = a0 + ((a1 - a0) * s2) / n, pt = [o[0] + Math.cos(a) * r, Y, o[1] + Math.sin(a) * r]; if (pv) line3(scr, c, pv, pt, col); pv = pt; } };
   // (1: the man with the ball (nearest it) whole, and the bodies and reaches round him; 2: everyone whole)
+  if (DEBUG.pick) return pickedRings(scr, c, A.filter((a) => a.dbg), ring, Y);
   const men = A.filter((a) => a.dbg); if (!men.length) return; const near = (a) => (ball ? Math.hypot(a.dbg.at[0] - ball[0], a.dbg.at[1] - ball[1]) : 0), me = men.reduce((p, q) => (near(q) < near(p) ? q : p));
   for (const a of men) { const g = a.dbg, o = g.at, hd = Math.atan2(g.head[1], g.head[0]), whole = DEBUG.rings === 2 || a === me;
     if (!whole && Math.hypot(o[0] - me.dbg.at[0], o[1] - me.dbg.at[1]) > 7) continue;
@@ -507,6 +510,19 @@ function drawRings(scr, c, A, ball) {
     ring(o, g.look, H, hd - 1.05, hd + 1.05, 20); line3(scr, c, [o[0], Y, o[1]], [o[0] + Math.cos(hd - 1.05) * g.look, Y, o[1] + Math.sin(hd - 1.05) * g.look], H); line3(scr, c, [o[0], Y, o[1]], [o[0] + Math.cos(hd + 1.05) * g.look, Y, o[1] + Math.sin(hd + 1.05) * g.look], H); // (his look, the span ahead of him)
     for (const sg of [-1, 1]) line3(scr, c, [o[0], Y, o[1]], [o[0] + Math.cos(hd + sg * g.turn) * g.reach * 1.6, Y, o[1] + Math.sin(hd + sg * g.turn) * g.reach * 1.6], S); // (how far round he can turn in half a second)
     if (g.aim) { line3(scr, c, [o[0], Y, o[1]], [g.aim[0], Y, g.aim[1]], S); if (g.read != null) { const u = g.read, s2 = onScreen(c, [o[0] + (g.aim[0] - o[0]) * u, Y, o[1] + (g.aim[1] - o[1]) * u]); if (s2) scr.rect(Math.round(s2[0]) - 1, Math.round(s2[1]) - 1, 3, 3, u >= 0.99 ? W : K); } } } // (where he steers; the dot: how far through his read)
+}
+// PS-11 the play sim's picked men's rings, each kind shown or not (DEBUG.pick: { men: places 0 … 21, show: { body,
+// reach, dive, look, read, turn, touch } }): the look a range all round him, as the engine has it; where his rings meet
+// another man's, bodies touching (a solid line), a reach on a body (dashed)
+function pickedRings(scr, c, men, ring, Y) {
+  const { men: on, show } = DEBUG.pick, seg = (p, q, col, dash = false) => { if (!dash) return line3(scr, c, [p[0], Y, p[1]], [q[0], Y, q[1]], col); for (let k = 0; k < 8; k += 2) line3(scr, c, [p[0] + (q[0] - p[0]) * k / 8, Y, p[1] + (q[1] - p[1]) * k / 8], [p[0] + (q[0] - p[0]) * (k + 1) / 8, Y, p[1] + (q[1] - p[1]) * (k + 1) / 8], col); };
+  for (const a of men) { if (!on.has(a.i)) continue; const g = a.dbg, o = g.at, hd = Math.atan2(g.head[1], g.head[0]);
+    if (show.look) for (let d2 = 0; d2 < 30; d2++) ring(o, g.look, H, (d2 * 2 * Math.PI) / 30, ((d2 + 0.3) * 2 * Math.PI) / 30, 1);
+    if (show.dive && a.i >= 11 && g.dive > g.reach + 0.15) for (let d2 = 0; d2 < 18; d2++) ring(o, g.dive, H, (d2 * 2 * Math.PI) / 18, ((d2 + 0.5) * 2 * Math.PI) / 18, 2);
+    if (show.reach) ring(o, g.reach, W); if (show.body) ring(o, g.body, K);
+    if (show.read && g.read != null) ring(o, g.body + 0.15, g.read >= 0.99 ? W : E, -Math.PI / 2, -Math.PI / 2 + g.read * 2 * Math.PI, 16);
+    if (show.turn) for (const sg of [-1, 1]) seg(o, [o[0] + Math.cos(hd + sg * g.turn) * g.reach * 1.6, o[1] + Math.sin(hd + sg * g.turn) * g.reach * 1.6], S);
+    if (show.touch) for (const b of men) { if (b === a) continue; const q = b.dbg.at, dist = Math.hypot(q[0] - o[0], q[1] - o[1]); if (dist <= g.body + b.dbg.body) seg(o, q, W); else if ((a.i < 11) !== (b.i < 11) && (dist <= g.reach + b.dbg.body || dist <= b.dbg.reach + g.body)) seg(o, q, H, true); } }
 }
 // where the play stands at tt (any kind): the twenty-two in the world, their poses and headings, and the ball
 function playAt(e, tt, q) {
