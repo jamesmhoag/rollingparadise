@@ -1265,6 +1265,34 @@ the trapper first steps back a yard to his lane, then turns up, reaching 5 yards
 reach the line at 1.5–1.9 s on the inside runs (2.5 on the counter) from 5–6 yards deep. The trapped man, untouched by
 design, is two yards into the backfield by 1.2 s.
 
+## Stage 71 — Big men's acceleration measured; the pull flat and with his blocking feet (17 December)
+
+The owner's direction: in PAST, power is acceleration (and holding against another's); agility keeps speed through a
+change of direction; big men, with their power, should get up to speed quickly and not be victims of their size in
+tight spaces. And the trap's path looked wrong.
+
+Measured (`tools/grid-motion.mjs`: each position's PAST in each skill, after his frame, and the motion it gives, with the
+first 5 yards from a standstill, the 40 and the three-cone run in the engine's steering): acceleration is already power's
+(GM-40). A lineman in his **blocking** PAST has the most acceleration on the field (25.8 yards a second each second, 5
+yards in 0.90 s, as quick as a back with the ball); in his **running** PAST 19.8 (5 yards in 1.00 s). The turn is
+agility's: linemen 26–29 against backs' 33. **What was wrong: a pulling lineman moved on his running PAST** (the pull was
+missing from the jobs that move a man on his blocking numbers; the climb, the stalk and the block were in it).
+**The trap's path**: the puller first stepped back a yard to a lane behind the line, then turned up (a plant), and
+reached 5 yards a second only after 0.8 s.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-9s | **A pull is a block on its way**: the puller moves on his blocking PAST, as on his block and on a climb. | Motion tool |
+| GM-9t | **The pull is flat**: the trap and the kick go along the heels of the line, a body behind where he stood, not a step back first; the lead behind a kick two bodies deeper than that (behind the kicker, wrapping up inside him). | Pull read-out |
+| GS-7i | **The ball carrier's speed** (`tools/grid-runspeed.mjs`): past the line, his speed and how much he turns each tenth against the nearest free defender in front of him. | Report |
+
+**As measured (Stage 71, 36 games)**: the trapper meets his man at 1.19 s (1.58), first to him 24 of 80 (12 of 95); the
+trapped man first to the runner 21% (30%). Power's kick 1.38 s, the counter's 1.56. The run report: 4.3 yards a carry
+(3.7), losses 19% (21%); counter 4.9, power 3.2, trap 2.0. **The ball carrier past the line**: 7.9 yards a second with
+nobody within 10 yards in front of him, 6.5–6.9 with a free man 2–10 yards in front, 5.9 within 2; turning 12 degrees a
+tenth on average at 4–10 yards (5 in the open), 12% of tenths turning 20 degrees or more: he keeps re-picking his lane
+(GM-9b's lanes, read every tenth against every free man in front) and pays for each turn in speed.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
