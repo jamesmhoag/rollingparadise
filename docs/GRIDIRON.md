@@ -1431,6 +1431,22 @@ with no roll: the release is gone, so these are other causes, for the next read)
 after a roll. Left free by the play on the line: a third of the remaining losses. No gain: 60% are met at or past the line
 with no ground after the hit.
 
+## Stage 78 — The double team waits for the roll (17 December)
+
+The owner's call: a second blocker arriving on a block already under way is the next block, not a hand in the roll
+already going; the double at the snap, both men already able to engage, is the first roll; after a counter the second
+man may make it a double or a pass-off; a double can come on a later roll, or fall apart if the man is turned so the
+blockers can no longer get in his way.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-49d | **A second blocker waits for the roll**: a roll once started is finished before another. A second blocker (a designed double, a man whose own was taken, a chip) on a run block, climb or stalk: before the block's first roll and in the man's way to the ball, he is in it, the first roll a double (an elusive man may slip a designed double, as before). After it, he waits on the man, on his ball side at his body, till the roll is through; then: the block still on, he in reach and in the man's way, the next roll is the double (three at most); the block gone (shed, escaped), the man free and he in reach and in his way, he takes the man himself (the block passed off); out of reach or not in his way, no double (he goes on with his job, and may wait on a later roll). | Play sim · Report |
+
+**As measured (Stage 78)**: play sim, 180 inside runs against three fronts: offensive doubles 441 → 195 (at the snap 86
+→ 74; on a later roll 355 → 121), passed off 19. Real games (36): losses 12%, no gain 18%; offence report (24 games)
+4.1 yards a carry (median 2), loss 10.9%. The losses now: a third a man the play left free on the line, a fifth a man
+his blocker reached with no roll yet.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
