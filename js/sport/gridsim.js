@@ -635,7 +635,7 @@ export function playSnap(ctx) {
   // GM-49b a blocker in the way: on the ball's side of the defender and across his way to it (his body and the
   // defender's within the line from the defender to the ball). Not in the way, a block from there is one in the back:
   // never tried, and a man already on him lets him go
-  const inWay = (o, d) => { const [bd, bw] = ballAt(), l = hyp(bd - d.d, bw - d.w) || 1, ud = (bd - d.d) / l, uw = (bw - d.w) / l, al = (o.d - d.d) * ud + (o.w - d.w) * uw, pp = -(o.d - d.d) * uw + (o.w - d.w) * ud; return al > 0 && Math.abs(pp) < body(o) + body(d) + reachOf(o, d); };
+  const inWay = (o, d, op = [o.d, o.w]) => { const [bd, bw] = ballAt(), l = hyp(bd - d.d, bw - d.w) || 1, ud = (bd - d.d) / l, uw = (bw - d.w) / l, al = (op[0] - d.d) * ud + (op[1] - d.w) * uw, pp = -(op[0] - d.d) * uw + (op[1] - d.w) * ud; /* (op: where the blocker is judged, his place in the block, GM-49b) */ return al > 0 && Math.abs(pp) < body(o) + body(d) + reachOf(o, d); };
   // (GM-49c can x get a hand to where a throw comes down before it does: his ground from how he is moving, his reach and
   // leap, in the time left after he sees it out)
   const canContest = (x, f, now) => { const left = f.t0 + f.air - now - Math.max(0, f.t0 + (x.brk ?? react(x)) - now); return hyp(x.d - f.to[0], x.w - f.to[1]) <= groundTo(x, f.to, Math.max(0, left)) + reachOf(x) + leap(x, f.to); };
@@ -998,7 +998,7 @@ export function playSnap(ctx) {
     // everyone's job
     // GM-49b a defender on a block that is not in his way to the ball (the ball gone the other way, the man behind him):
     // he is off it, the way he wants to go; a blocker cannot hold him there
-    if (car && car !== QB) for (const mu of [...live]) if ((mu.kind === 'runblock' || mu.kind === 'climb' || mu.kind === 'stalk') && mu.rs[0]?.side === 1 && !mu.as.some((o) => inWay(o, mu.rs[0]))) { const d = mu.rs[0]; release(mu); d.free = true; moves.push({ tt: t, kind: 'offblock', by: d.i, of: mu.as[0].i }); }
+    /* (GM-49b no longer judged every tenth on where the men stand: a block runs to its roll, and after an escape his blocker's place in the block says whether he is still in the way, in settle) */
     for (const a of A) if (!over) job(a);
     stepMove();
     // the ball
@@ -1422,7 +1422,7 @@ export function playSnap(ctx) {
         // is securing, by the move the blocker was making, as far as the blocker's number in it moves him against his
         // own (their PAST, as every ground is), and he needs his reaction (his own) to get going again; the blocker free to find the next man)
         if (!W && mu.as.length === 1 && (s.res === 'nil' || s.res === 'hold') && d0.side === 1) { /* (GM-47 an escape parts them, whatever the block) */ /* (MX-23b off a man who is not between him and the ball: one in the way takes wins to get through) */ /* (a double he only holds stays on him: GM-9h) */ const away = Math.sign(d0.w - holeW()) || (mu.side >= 0 ? 1 : -1), hb = holdOf(mu.as, s.m), x = (s.m === 'pow' ? T.gPow : s.m === 'spd' ? T.gSpd : T.gAgi) * hb * (1 - (s.m === 'pow' ? T.powHold : s.m === 'spd' ? T.spdHold : T.agiHold) * (d0.ef[s.m] ?? 0.5)); /* (by their PAST in the blocker's move: his number moving the man, the man's own holding his ground, as every ground is) */
-          release(mu); if (s.m === 'pow') d0.d += sign() * x; else d0.w = clamp(d0.w + away * x, 0.5, WID - 0.5); d0.free = true; d0.beatTo = t + react(d0) * (s.res === 'nil' ? 1.2 : 0.8); for (const x2 of mu.as) { (x2.bumped ??= new Map()).set(d0, t); (d0.bumped ??= new Map()).set(x2, t); } tag('escape'); return; }
+          const fit = spotIn(mu, a); release(mu); if (s.m === 'pow') d0.d += sign() * x; else d0.w = clamp(d0.w + away * x, 0.5, WID - 0.5); d0.free = true; d0.beatTo = t + react(d0) * (s.res === 'nil' ? 1.2 : 0.8); tag('escape'); /* (GM-49b after the escape and its ground: is his blocker, where the block had him, still between him and the ball? Then going to the ball he must get round him or through him: they meet again, a new block. If not, he is off it, his way to the ball open) */ if (inWay(a, d0, fit)) { a.bumped?.delete(d0); d0.bumped?.delete(a); } else { for (const x2 of mu.as) { (x2.bumped ??= new Map()).set(d0, t); (d0.bumped ??= new Map()).set(x2, t); } moves.push({ tt: t, kind: 'offblock', by: d0.i, of: a.i }); } return; }
         { const up = ladder(mu, s); /* (GM-47 the wrestle: staggered on the second rung, flattened only on tired legs; the defender with the upper hand and the ball in his reach gets his arm on him from the block) */
           if (up?.who === 'a' && up.tier >= 2) { tag('stagger'); if (flattened(d0)) { release(mu); d0.downTo = t + rec(d0) * 2; d0.beatTo = t + rec(d0) * 2.6; d0.state = 'd'; if (a.side === 0) a.job = 'climb'; tag('pancake'); return; } }
           if (up?.who === 'b' && car && car !== QB && !car.eng && car.side !== d0.side && dist(d0, car) < meetAt(d0, car)) { release(mu); d0.offBlock = t; tackleOn(d0, null); moves.push({ tt: t, kind: 'armtackle', by: d0.i, of: car.i }); return; } }

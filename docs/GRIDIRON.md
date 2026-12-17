@@ -871,7 +871,7 @@ Points 53.6 a game for both sides: the passing game is the next look.
 | ID | Requirement | Check |
 | --- | --- | --- |
 | GM-49a | **Where the ball is, for a defender**: the carrier; a throw in the air, where it comes down; else the passer. | — |
-| GM-49b | **No block in the back**: a blocker can start a block only from in the defender's way (on the ball's side of him and across his line to it, within the two bodies and the blocker's reach); run into from anywhere else, it is a collision (GM-34), not a block. A defender on a run block, a climb or a stalk whose blocker is no longer in his way to the ball (the ball gone the other way, the man behind him) is off it the way he wants to go: a blocker cannot hold him there. | Report |
+| GM-49b | **No block in the back**: a blocker can start a block only from in the defender's way (on the ball's side of him and across his line to it, within the two bodies and the blocker's reach); run into from anywhere else, it is a collision (GM-34), not a block. ~~A defender on a run block, a climb or a stalk whose blocker is no longer in his way to the ball (the ball gone the other way, the man behind him) is off it the way he wants to go: a blocker cannot hold him there.~~ (Stage 77: judged after an escape, from the blocker's place in the block) | Report |
 | GM-49c | **Everyone goes for the ball in the air**: every defender not in a block who sees it out (his reaction, or the break his eyes give him) goes for where it comes down: to the spot if he can get a hand there before it does (his ground from how he is moving, his reach and leap, in the time left after he sees it), else on to where the catch will be, to tackle him. Replaces the coverage-only break with its two spare yards. At the catch he is there or he is not (the flight was his time to get there): replaces GM-14's closing duel. **Open** (the passer's read of it, GM-31) is the same reckoning: nobody who could get a hand to the spot before the ball, with his reach and leap, once he sees it out. | Auto (GM-14), Report |
 | GM-49d | **Set under it, or arriving with it**: when each defender got within reach of where it comes down is kept. At the catch point a cover who wins the ball matchup having been set under it a reaction or more before it came has the ball in his hands (the pick); arriving with it, his win is a hand to it, and the receiver's stronger hands may still take it off him (GM-32), else it is knocked away. Replaces the second pick shoot on a win. | Report |
 | GM-49e | **A back in run support keeps his leverage**: a corner or safety coming to a runner (a run, or a catch) comes on the side he is on: outside him, he turns him in to the help; inside him, he comes inside out; never across his face. | Report |
@@ -1411,6 +1411,25 @@ blocker no longer in his way to the ball) fires 4–8 times a run, three in four
 release judges where they actually stand on the way to it). Left free by the play on the line: 24% of losses (6% more
 where the line call missed). No gain: half are met at or past the line with no ground after the hit (0.3 yards after
 contact on average; the first tackle roll is an escape 70% of the time, about three tackle rolls a run).
+
+## Stage 77 — Off a block only after its roll (17 December)
+
+Stage 76 found the man who hit the runner in a third of the losses had been blocked and let go before the block had a
+roll: GM-49b judged every tenth whether the blocker stood in his way to the ball, and with the two still getting into
+the fit the meeting set them (at arm's reach, to one side) it let him go 0.1–0.2 s after they met, 4–8 times a run. The
+owner's call: block quality comes from where the roll moves the defender and where the blocker is against the runner; a
+roll once started is finished before another; whether he is off it is a check after the escape, judged from where the
+block puts the blocker, not where he happens to be standing.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-49b | (more) **Off a block, after the roll**: a run block, climb or stalk runs to its roll; nothing parts them on the way. After an escape and its ground (GM-9i), the blocker is judged at his place in the block (between the man and the ball, as the contact sets it): still between the man and the ball, going to the ball the man must get round him or through him (they meet again: a new block, with its own roll); not between them, he is off it, his way to the ball open. Turned round (GM-8a), a shed, a pancake, the play past them: as before. | Report · Play sim |
+
+**As measured (Stage 77, the same 36 games)**: losses 20% → 12%, no gain 20% → 17%; 4.9 yards a carry (24-game
+offence report, median 2), first hit behind the line in 91% of losses (now a fifth of them a man the blocker reached
+with no roll: the release is gone, so these are other causes, for the next read). Off-block releases 0.05–0.4 a run, all
+after a roll. Left free by the play on the line: a third of the remaining losses. No gain: 60% are met at or past the line
+with no ground after the hit.
 
 ## Interpretations to confirm
 
