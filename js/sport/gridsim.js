@@ -501,6 +501,10 @@ export function playSnap(ctx) {
   if (DZ && !kick) { const pdir = ctx.dir ?? (w0 > MID ? -1 : 1), holeW = w0 + pdir * (P.hole ?? 0), front = [...dl, ...(box ? [lbs[0]] : [])].filter((x) => x.job === 'rush' || isRun);
     const near = (x, ok) => front.filter(ok).sort((p2, q) => dist(p2, x) - dist(q, x))[0], poa = front.slice().sort((p2, q) => Math.abs(p2.w - holeW) - Math.abs(q.w - holeW))[0];
     const endMan = front.slice().sort((p2, q) => (q.w - p2.w) * pdir)[0], trapped = front.slice().sort((p2, q) => Math.abs(p2.w - (w0 + pdir * 1.5)) - Math.abs(q.w - (w0 + pdir * 1.5)))[0], taken = new Set();
+    // GM-9q the men the play leaves for its pullers are theirs: the trapped man for the trapper, the end man for the kick
+    // (a guard's, a tackle's, the fullback's or an end's): nobody else is given them (before, the man drawn to be trapped
+    // was given to the tackle or the centre too on 97% of traps, the kicked end on half the counters)
+    { const js = Object.values(ctx.design.jobs || {}).map((x) => x?.job); if (js.includes('pull-trap') && trapped) taken.add(trapped); if ((js.includes('pull-kick') || js.includes('kick')) && endMan) taken.add(endMan); }
     // GM-9n the end man on the line on each side is within reach of the outermost blocker on that side (the end in tight,
     // else the tackle) however wide he sets: his man to block, or to reach, not a man nobody can get to
     const teZ = O[5] !== BC && O[5].home[0] > -2 && Math.min(...line.map((x) => Math.abs(x.home[1] - O[5].home[1]))) < 3 ? O[5] : null, sideZ = (x) => Math.sign(x.home[1] - w0);
@@ -757,7 +761,8 @@ export function playSnap(ctx) {
     o.bumped.set(d2, t);
     const inMu = o.eng || d2.eng, x = o.eng ? d2 : o;
     if (inMu) { if (!CONTACT.has(inMu.kind) || inMu.kind === 'sack' || t < x.downTo) return; const mine = inMu.as.some((y) => y.side === x.side) ? inMu.as : inMu.rs; if (mine.length < 3 && (inMu.kind !== 'tackle' || x.side !== poss || mine !== inMu.as)) { (mine === inMu.as ? join(inMu, x) : join(inMu, x, true)); moves.push({ tt: t, kind: 'joins', by: x.i, n: mine.length, kn: inMu.kind, sd: x.side }); } return; } // (a double team, a man on the pile: his own side of it)
-    if (unmeant(o, d2) && !BLOCKS.has(o.job) && o !== car && d2 !== car && dist(o, d2) < body(o) + body(d2)) { collide(o, d2); return; } // (GM-34 neither meant it: a collision, not a matchup)
+    if (unmeant(o, d2) && !BLOCKS.has(o.job) && o !== car && d2 !== car && dist(o, d2) < body(o) + body(d2)) { collide(o, d2); return; }
+    if (BLOCKS.has(o.job) && o.target !== d2 && o !== car && O.some((y) => y.job === 'pull' && y.pullOn === d2) && dist(o, d2) < body(o) + body(d2)) { collide(o, d2); return; } // (GM-9q the man left for a puller: the blocker going by him does not mean to block him; they meet as a collision, GM-34, and he is still the puller's) // (GM-34 neither meant it: a collision, not a matchup)
     const ram = rams(o, d2); // (two rams: both going at each other, hard)
     const ramMove = () => moves.push({ tt: t, kind: 'ram', by: d2.i, of: o.i, v: Math.round((spdOf(o) + spdOf(d2)) * 10) / 10 });
     if (!BLOCKS.has(o.job) || o.job === 'route') { if (ram && car !== o) ramMove(); jam(o, d2); return; }
@@ -1096,7 +1101,7 @@ export function playSnap(ctx) {
     if (a.adjust && ball.flight && (ball.flight.r === a || P.hail)) { go(a, a.adjust[0], a.adjust[1]); return; } // (GM-25 the ball his: he goes to where it is coming down, whatever he was doing)
     switch (a.job) {
       case 'hand': // the handoff, then the fake the other way (a bootleg)
-        if (t < BC.handAt) go(a, a.home[0] - 1, a.home[1]); else { a.state = 'r'; go(a, a.home[0] - 3, a.home[1] + a.boot * 6, 0.7); } return;
+        if (t < BC.handAt) { const pl = O.filter((y) => y.job === 'pull' && y.pullTo && !y.turned); go(a, Math.min(a.home[0] - 1, ...pl.map((y) => y.pullTo[0] - body(y) - body(a))), a.home[1]); } /* (GM-9r with men pulling behind the line he opens and gets his depth, behind their lane, to hand it on: out of their way) */ else { a.state = 'r'; go(a, a.home[0] - 3, a.home[1] + a.boot * 6, 0.7); } return;
       case 'carry': // the back to the mesh point (a counter steps the other way first)
         if (a.mesh && t < a.handAt) go(a, a.mesh[0], a.mesh[1]); else if (t < 0.35 && a.fake) go(a, a.home[0], a.home[1] + a.fake, 1, true); /* (GM-9l the counter step: one step the other way, planted, not a run that way: GM-33d's stop) */ else go(a, -3, a.hole); return; // (an end around or the fullback's dive: to the mesh first, the handoff there)
       case 'runblock': case 'pro': {
@@ -1119,7 +1124,7 @@ export function playSnap(ctx) {
       case 'climb': // to the second level: the nearest linebacker or safety in front of the ball, not yet blocked (GM-15)
       case 'stalk': { if (P?.screen && !car && t < 1.1) { go(a, a.home[0] + 6, a.home[1]); return; } // (on a screen the receivers first run their men off, upfield, then turn and block)
         const ref = car || BC, taken = (x) => O.some((y) => y !== a && y.ctg === x && !y.eng), keep = a.ctg && !a.ctg.eng && t < a.ctgAt && t >= a.ctg.downTo; // (he looks again every few tenths)
-        const tg = keep ? a.ctg : D.filter((x) => !x.eng && t >= x.downTo && (x.d > a.d - 1 || (car && dist(x, car) < 8)) && !taken(x) && (a.job !== 'stalk' || car !== RB || cbs.includes(x) || sfs.includes(x))).sort((x, y) => dist(x, ref) + dist(a, x) * 0.7 - dist(y, ref) - dist(a, y) * 0.7)[0]; if (!keep) { a.ctg = tg; a.ctgAt = t + 0.3; } if (tg && (a.job === 'climb' || t > 0.6)) block(a, tg, a.job); else go(a, a.d + 1, a.w); return; }
+        const tg = keep ? a.ctg : D.filter((x) => !x.eng && t >= x.downTo && (x.d > a.d - 1 || (car && dist(x, car) < 8)) && !taken(x) && !O.some((y) => y.job === 'pull' && y.pullOn === x) /* (GM-9q a man a puller is on his way to trap or kick is his: the man over him goes by him, up to the next level) */ && (a.job !== 'stalk' || car !== RB || cbs.includes(x) || sfs.includes(x))).sort((x, y) => dist(x, ref) + dist(a, x) * 0.7 - dist(y, ref) - dist(a, y) * 0.7)[0]; if (!keep) { a.ctg = tg; a.ctgAt = t + 0.3; } if (tg && (a.job === 'climb' || t > 0.6)) block(a, tg, a.job); else go(a, a.d + 1, a.w); return; }
       case 'screen': { const sw = RB.home[1] + (RB.outSign || 1) * 7; if (t < T.screenOff + 0.6 || !threw) go(a, -0.5, sw + (a.i - 8) * 1.3 * (RB.outSign || 1)); else a.job = 'climb'; return; } // (a wall in front of the back's spot; GK-45 no lineman more than a yard down the field till the ball is out: then up to block)
       case 'fake': if (t < 0.9) go(a, a.fakeTo[0], a.fakeTo[1]); else { a.job = 'pro'; a.target = null; } return;
       case 'pull': { // GM-9c a puller (or the fullback): round behind the line, then out on his man (kick, trap) or up through the hole on the first backer (lead)

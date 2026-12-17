@@ -1238,6 +1238,33 @@ play-side inside lineman's hits, 46% of the back-side end's). 4.0 yards a carry,
 offence report 21.2 points a team a game, 3.9 a carry. **Open**: power's kick from the backfield; the trap (1.5 a carry
 in this sample).
 
+## Stage 70 — Why the pulls still lose: the men left for the pullers, and when everyone gets there (17 December)
+
+Diagnosed with the engine's plan kept per run (`globalThis.RUNPLAN`), the first-hit tool, and play-sim traces of each
+puller's path, speed, the room in front of him (GM-45b) and who was in his way.
+
+- **The man the play leaves for a puller was given to somebody else too.** In the designs' assignments nothing kept the
+  trapped man or the kicked end for the puller: on 97% of traps the trapped man was also given to a tackle or the
+  centre; the kicked end on 52% of counters (the tight end, the fullback) and 29% of power. And the man over him on his
+  way up (the guard on a trap, going to the backer) picked him as his climb target, or ran into him and so blocked him.
+  The trapper then found his man taken and turned up as a lead (Stage 69's second job): the trap was never thrown.
+- **The puller ran into the passer.** Handing off, the passer came straight back a yard, into the pullers' lane: the
+  trapper stopped dead behind him (the room in front of him, 1 yard a second).
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-9q | **The men left for the pullers are theirs**: in a design's assignments the trapped man and the kicked end man are given to nobody else; a climber does not pick him; a blocker going by him does not mean to block him (they meet as a collision, GM-34, and he is still the puller's). | Pull read-out |
+| GM-9r | **The passer gets out of the pullers' way**: with men pulling behind the line he opens and takes his depth behind their lane to hand the ball on. | Play sim |
+
+**As measured (Stage 70)**: the trapped man, the kicked end given to anybody else by the play: 0% (97%, 52%, 29%).
+The puller first to his own man: counter 56 of 113 (15 of 73), power 29 of 55 (15 of 58), trap 12 of 95 (3 of 99). The
+run report, 36 games: 3.7 yards a carry (4.0), losses 21% (18%): the plays now run as drawn, and the trapped and kicked
+men, left alone as the play means, get into the backfield before their pullers do. **Where the sim still differs from
+the play: when everyone gets there.** The pullers meet their men at 1.3–1.6 s (a trap's pull is three to four yards);
+the trapper first steps back a yard to his lane, then turns up, reaching 5 yards a second only after 0.8 s. The backs
+reach the line at 1.5–1.9 s on the inside runs (2.5 on the counter) from 5–6 yards deep. The trapped man, untouched by
+design, is two yards into the backfield by 1.2 s.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
