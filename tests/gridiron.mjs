@@ -72,7 +72,7 @@ const passShare = (f) => { const x = snaps.filter(f); return x.filter((e) => !GI
     const P0 = SR.expected(null, null, prior, cls), P1 = SR.expected({ [cls]: { zone: 12 } }, { [cls]: { blitz: 3 } }, prior, cls), top = SR.bestFour([['a', 0.9, 'x'], ['b', 0.8, 'x'], ['c', 0.7, 'y'], ['d', 0.6, 'z'], ['e', 0.5, 'w'], ['f', 0.4, 'v']]);
     ok(Math.abs(P0.zone - 0.25) < 1e-9 && P0.prevent === undefined && P1.zone > 0.5 && P1.blitz > P1.man && top.map((x) => x[0]).join('') === 'acde', 'GK-40 GK-43 the expected calls follow their film and today\'s over the situation, and the sheet is the four best, each its own concept'); }
   const deepOf = (f) => { const x = snaps.filter((e) => f(e) && !GI.RUNS.has(e.o)); return x.filter((e) => e.o === 'deep').length / Math.max(1, x.length); };
-  ok(deepOf((e) => e.yl >= 80) < deepOf((e) => e.yl >= 10 && e.yl < 40), 'GK-3 GK-44 the red zone no deep shots (no room behind the defence); the rest of the field is the calls\' own (GK-40)');
+  { const { playOf: PO } = await import('../js/content/gridplaybook.js'), rz = snaps.filter((e) => e.yl >= 80 && e.o === 'deep' && e.pid && !e.hail); ok(rz.every((e) => (PO(e.pid)?.room ?? 0) <= 100 - e.yl + 8) && deepOf((e) => e.yl >= 10 && e.yl < 40) > 0, `GK-3 GK-44 the red zone: no deep route needing more room than there is behind the defence (${rz.length} deep calls there, all with room); the rest of the field is the calls' own (GK-40)`); }
   ok(snaps.some((e) => e.play === 'draw') && snaps.filter((e) => e.play === 'draw').every((e) => e.o === 'in'), 'GK-1 a draw on a passing down'); }
 // GR-6 the conflicts
 const moves = snaps.flatMap((e) => e.moves || []);

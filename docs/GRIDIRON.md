@@ -1142,6 +1142,27 @@ personnel: against 10 personnel (four wide) its base 4-3 is on 44% of the time, 
 Offence report: 22.4 points a team a game, 22.6 runs, passing 63% of plays, 3.9 yards a carry (the middle carry 1,
 losses 21%). **Open**: the run game, and the defence's personnel guess (one personnel group's prior is what it has on now).
 
+## Stage 66 — The real timeline: the offence's men, the defence matches, the offence settles its call (16 December)
+
+The owner's correction to Stage 65: defences generally match an offence's personnel; what the offence gets is to settle
+its call once it sees how the defence matched it. The timeline: the offence sends its men on, the defence matches them,
+the offence calls its play, the defence calls its play, both set, the audibles at the line after the reads, the snap.
+And the defence's crossing out is for the game, with the same way back as the offence's.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GK-47 | **The timeline** (replaces Stage 65's GK-47): the offence sends on the personnel of the play it would call (GK-46); the defence sees it and sends the package that answers it (GK-27/GK-32: the package whose best call is worth most against what that personnel runs here); the offence, seeing the package, settles its call from its own men, its guess at the defence groomed to the families that package can call (a nickel cannot stack the box); the defence calls from its package, its guess groomed to what that personnel runs (GK-41); both set; the audibles (GK-7, GK-28). No huddle and the hurry-up keep both sides' men on (GK-27). | Report (calls tool) |
+| GK-48 | (clarified) **The defence's crossing out is for the game**: a call that gave up a big play is crossed out for the rest of the game; with every call it could make crossed out, the crossed-out calls come back, as the offence's do. | Auto · Report |
+
+**As built (Stage 66, 24 real games)**: the defence matches the personnel: against four wide a nickel or dime 94% of
+the time (base 2%), against 21 personnel its base 93%, against 12 its base or a heavy front 89%; against three wide
+(11, 20) the base 58–60% on running downs, nickel otherwise. 1st and 10: runs 47%, play action 9%; 2nd and 1–3: runs
+84%; 3rd/4th and 1–2: 82%; inside the 5: 85%; backed up: 67%; the first snap: 75%. Calls from an untouched play of the
+first kind the situation allows: 92–100% in every situation; a team runs about 60 plays a game, 55 of them different.
+The defence makes about 60 calls a game, 42 of them different, crossing out about 5. Offence report: 23.2 points a team
+a game, 20.9 runs, passing 65% of plays, 4.0 yards a carry (the middle carry 1, losses 20%). GK-3/GK-44's red-zone test
+now checks the rule itself (every deep call there has room behind the defence) rather than comparing two rates.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

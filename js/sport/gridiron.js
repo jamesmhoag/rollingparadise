@@ -314,14 +314,10 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     if (pickD) sheets[dk] = [pickD, ...sheets[dk].filter((x) => x !== pickD)]; // (the one called first, so it is the one played: defDesignFor takes the sheet's own of the family)
     dpkgs[dk] = dps; lastDPers[dk] = pickD?.pkg || dps[0]; return pickD?.call || 'zone';
   };
-  // GK-47 the men each side sends on as the last play ends, at the same time, neither seeing the other's: the defence by
-  // the personnel it expects (the offence's on film and today in this kind of situation, over the men it has on now),
-  // the package whose best call is worth most against what that personnel runs here
-  const defPkg = (S, canSub) => { const dk = 1 - off, k = off; if (!canSub && lastDPers[dk]) return lastDPers[dk];
-    const rd = planOf(teams[dk], teams[k])?.read, cls = sitClass(S), n = {}, add = (M, w) => { for (const [key, v] of Object.entries(M || {})) { const [c, pers] = key.split('|'); if (c === cls) n[pers] = (n[pers] || 0) + w * Object.values(v).reduce((a, x) => a + x, 0); } };
-    add(rd?.film?.offP, 1); add(today.pers[k], 2); const now = lastPers[k] || '11'; n[now] = (n[now] || 0) + SR.PRIOR_FILM;
-    const pers = Object.entries(n).sort((x, y) => y[1] - x[1])[0][0]; defCall(S, pers, true); return lastDPers[dk];
-  };
+  // GK-47 the timeline: the offence sends its men on; the defence sees them and matches them (the package whose best call
+  // is worth most against what that personnel runs here, GK-27/GK-32); the offence, seeing the package, settles its
+  // call from its own men; the defence calls from its package; both set, the audibles, the snap
+  const defPkg = (S, opers, canSub) => { const dk = 1 - off; if (!canSub && lastDPers[dk]) return lastDPers[dk]; defCall(S, opers, true); return lastDPers[dk]; };
   // the call the defence plays once the line is done: the sheet's own of that family, else the book's in its personnel
   const defDesignFor = (dk, fam) => { const sh = sheets[dk] || [], dps = dpkgs[dk]; if (sh.some((x) => x.call === fam)) return sh.find((x) => x.call === fam); const ok = defenceBook().filter((x) => x.call === fam && dps.includes(x.pkg)); return ok.length ? rng.pick(ok) : rng.pick(defenceBook().filter((x) => x.call === fam && fillDef(dk, x.pkg))) || null; }; // (none of that family in the package: the call is the family's, whatever comes on for it) // (a check at the line stays in the package on the field)
   const DEF_BOOK_KEYS = Object.keys(DEF_BOOK);
@@ -652,9 +648,9 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     const S = situ(); S.hail = hail; S.last = hail; if ((tempo === 'nohuddle' || tempo === 'hurry') && lastPers[k]) S.pers = lastPers[k];
     if (!S.pers && lastPers[k] && S.chase && running && left() < 150) S.pers = lastPers[k]; // (GK-27 the two-minute drill: no time to change the men on the field)
     const fk = forcePlay?.play ? forcePlay : null; forcePlay = null; // (GK-35 a fake: the play is the fake's)
-    // GK-47 both send their men on at once (the offence the personnel of the play it would call, the defence its package
-    // for the personnel it expects), then each sees the other's and calls from its own men
-    let dpkg = null; if (!fk && !hail) { const pers0 = S.pers || offCall(S).pers; dpkg = defPkg(S, !S.pers); S.persOn = pers0; S.dpkg = dpkg; }
+    // GK-47 the offence's men on (the personnel of the play it would call), the defence's to match them, then the offence
+    // settles its call against the package it sees, and the defence calls from its package
+    let dpkg = null; if (!fk && !hail) { const pers0 = S.pers || offCall(S).pers; dpkg = defPkg(S, pers0, !S.pers); S.persOn = pers0; S.dpkg = dpkg; }
     const p0 = fk ? fk.play : hail ? PLAYBOOK.find((x) => x.hail && persOk(k, x.pers)) || PLAYBOOK.find((x) => x.sim === 'verticals') : offCall(S);
     // GK-27 new men on costs the huddle: the clock runs on a little and they are set later, with less time at the line
     const newPers = !hail && !!lastPers[k] && p0.pers !== lastPers[k]; if (newPers) { if (ran && left() > 3) tick(3); pc = Math.max(1, pc - 3); setPc = Math.max(pc, setPc - 6); }
