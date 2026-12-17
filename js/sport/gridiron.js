@@ -254,6 +254,23 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     let pool = playsFor(S).length ? playbook().filter((p) => (own.has(p.id) || !p.gen || p.every) && allowedOff(p, S) && (!p.qbRun || ['runner', 'mobile'].includes(pl(k, QB).legs)) && (!S.pers || p.pers === S.pers) && persOk(k, p.pers, p)) : []; /* (GK-38 the passer's own runs only for a passer who can run) */
     if (!pool.length) pool = callable(S, k, S.pers); if (!pool.length) pool = callable(S, k);
     { const ok = (p) => !L?.bad?.[p.id]?.includes(cls); if (L && pool.some(ok)) pool = pool.filter(ok); } // (GK-37 not a play the staff has seen lose ground here, if it has others)
+    // GK-46 the kind of play the situation wants: its kinds in order; a kind with nothing allowed, or whose every play is
+    // beaten by what the defence is expected to call (the call table's word, weighed by how likely each family is), is
+    // passed over, and so is one that is failing today at this down and distance (its snaps' worth, over the prior every
+    // kind starts from, under that prior: doing worse than a play is expected to); the first that is neither is called
+    // (the run, and with nothing there play action, and if that is working, more of it); all failing, the one doing best. With the run or the blitz expected (the likeliest family),
+    // a plain drop-back is the quick game (three steps at most): play action and the screen are the ways to throw on it
+    { const press = Object.entries(R.P).sort((x, y) => y[1] - x[1])[0]?.[0], hot = press === 'box' || press === 'blitz';
+      const stepsOf = (p) => { const ps = p.design?.pass; return ps ? (p.form === 'gun' || p.form === 'pistol' ? ps.drop + 2 : ps.drop) : 0; };
+      const okP = (p) => !(hot && (p.o === 'quick' || p.o === 'deep') && stepsOf(p) > 3);
+      const edgeP = (p) => SR.edgeOf(p.call, press); /* (beaten: the call table's word against the family they are likeliest to call) */
+      const ev = (kd) => { let s2 = 0, n2 = 0; for (const o of SR.KIND_OS[kd]) { const x = today.obs[k]?.[`${o}|${R.db}`]; if (x) { s2 += x[0]; n2 += x[1]; } } return (s2 + 0.55 * SR.PRIOR_REPS) / (n2 + SR.PRIOR_REPS); };
+      // (failing: its snaps today here under what a play is expected to give by more than the spread of this offence's
+      // snaps today allows for that many (one standard error): one bad play is one play; a run of them is a trend)
+      const all = Object.values(today.obs[k] || {}).reduce((a, x) => [a[0] + x[0], a[1] + x[1], a[2] + (x[2] ?? 0)], [0, 0, 0]), sd = all[1] >= 2 ? Math.sqrt(Math.max(0, all[2] / all[1] - (all[0] / all[1]) ** 2)) : Infinity;
+      const failing = (kd) => { let s2 = 0, n2 = 0; for (const o of SR.KIND_OS[kd]) { const x = today.obs[k]?.[`${o}|${R.db}`]; if (x) { s2 += x[0]; n2 += x[1]; } } return n2 > 0 && (s2 / n2 - 0.55) * Math.sqrt(n2) < -sd; };
+      const live = SR.intent(S).map((kd) => { const L = pool.filter((p) => SR.kindOf(p) === kd && okP(p)), Lok = L.filter((p) => edgeP(p) >= 0); return { kd, L: Lok.length ? Lok : L, beaten: L.length > 0 && !Lok.length }; }).filter((x) => x.L.length && !x.beaten);
+      if (live.length) { const pick = live.find((x) => !failing(x.kd)) || live.slice().sort((x, y) => ev(y.kd) - ev(x.kd))[0]; pool = pick.L; S.kindWas = pick.kd; } }
     // (each personnel group's best four, the group with the best four on; all four from it: one personnel on for the snap)
     const val = new Map(pool.map((p) => [p, playWorth(p, R, k)])), by = new Map(); for (const p of pool) { const g = p.pers || '11'; if (!by.has(g)) by.set(g, []); by.get(g).push([p, val.get(p), p.concept || p.sim]); }
     let best = null; for (const [g, list] of by) { const top = SR.bestFour(list), score = top.reduce((a, x) => a + x[1], 0) / Math.max(1, top.length) - (top.length < 4 ? 0.02 * (4 - top.length) : 0); if (!best || score > best.score) best = { g, top, score }; }
@@ -269,8 +286,13 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // today's snaps, the call table until there are reps); the best four (each its own front and cover) of the packages
   // that answer the personnel, one of them called ----
   const OS_PRIOR = new Map();
-  const offPrior = (S, pers) => { const key = `${sitKey(S)}|${pers}`; let o = OS_PRIOR.get(key); if (o) return o; o = Object.fromEntries(SR.OS.map((x) => [x, 0]));
-    const L = playsFor(S).filter((p) => p.pers === pers), M = L.length ? L : playsFor(S); for (const p of M) o[p.o] = (o[p.o] || 0) + 1; if (!M.length) for (const x of SR.OS) o[x] = 1; OS_PRIOR.set(key, o); return o; };
+  const offPrior = (S, pers) => { const key = `${sitKey(S)}|${pers}|${SR.intent(S).join()}`; let o = OS_PRIOR.get(key); if (o) return o; o = Object.fromEntries(SR.OS.map((x) => [x, 0]));
+    const L = playsFor(S).filter((p) => p.pers === pers), M = L.length ? L : playsFor(S), has = {}; for (const p of M) has[p.o] = (has[p.o] || 0) + 1;
+    // (GK-46 the defence reads the situation as the offence does, and knows the offence calls the first kind the
+    // situation wants unless something stops it: that kind, across its families by what that personnel has of them;
+    // what the offence has really called, on film and today, moves it from there)
+    for (const kd of SR.intent(S).slice(0, 1)) { const os = SR.KIND_OS[kd].filter((x) => has[x]), tot = os.reduce((a, x) => a + has[x], 0); for (const x of os) o[x] += has[x] / tot; }
+    if (!Object.values(o).some((v) => v > 0)) { for (const p of M) o[p.o] = (o[p.o] || 0) + 1; if (!M.length) for (const x of SR.OS) o[x] = 1; } OS_PRIOR.set(key, o); return o; };
   const defCall = (S, opers = '11', canSub = true) => {
     const dk = 1 - off, k = off, pks = (canSub || !lastDPers[dk] ? packagesFor(opers, S) : [lastDPers[dk]]).filter((pk) => fillDef(dk, pk)), dps = pks.length ? pks : ['base43'];
     const plan = planOf(teams[dk], teams[k]), rd = plan?.read, cls = sitClass(S), pers = String(opers);

@@ -32,6 +32,21 @@ export const kindAt = (ob, tob, key) => { const [m = 0, n = 0] = ob?.[key] || []
 export const worthOf = (yds, down, togo) => ((yds ?? 0) >= (down === 1 ? 0.4 * togo : down === 2 ? 0.6 * togo : togo) ? 1 : 0) + Math.max(-0.5, Math.min(1.25, (yds ?? 0) / 20));
 export const PRIOR_REPS = 3, PRIOR_EDGE = 0.25, PRIOR_FILM = 4; // (how many reps the call table's word counts for; how far it moves a worth; how many snaps the situation's own say counts for)
 
+// ---- GK-46 the kind of play the situation wants, in order (both staffs read it the same way): the coordinator's own
+// order of preference, a rule of thumb like going for it or the field goal, not a chance; the call is the first kind
+// that is not beaten by what the defence is expected to call, and that has not been out-done today by one below it ----
+export const KINDS = ['run', 'draw', 'pa', 'quick', 'deep', 'screen'];
+export const kindOf = (p) => (p.o === 'pa' ? 'pa' : p.o === 'screen' ? 'screen' : p.o === 'in' || p.o === 'out' ? (p.passLook ? 'draw' : 'run') : p.o);
+export function intent(S) {
+  const toGoal = 100 - (S.yl ?? 25), d = S.down ?? 1, g = S.togo ?? 10;
+  if (toGoal <= 5 || (S.yl ?? 25) <= 10) return ['run', 'pa', 'quick']; // (the goal line, either end)
+  if (d === 1) return g <= 10 ? ['run', 'pa', 'quick'] : ['quick', 'run', 'pa', 'screen'];
+  if (d === 2) return g <= 3 ? ['run', 'pa', 'quick'] : g <= 7 ? ['run', 'quick', 'pa'] : ['quick', 'deep', 'screen', 'draw'];
+  return g <= 2 ? ['run', 'quick'] : g <= 6 ? ['quick', 'deep', 'screen'] : ['deep', 'quick', 'screen', 'draw']; // (third and fourth: past the sticks)
+}
+// (the families of play (OS) a kind is)
+export const KIND_OS = { run: ['in', 'out'], draw: ['in'], pa: ['pa'], quick: ['quick'], deep: ['deep'], screen: ['screen'] };
+
 // ---- 1. what they will call ----
 // film: { [cls]: { [thing]: times } } (theirs, from the tape); today: the same from this game; prior: { [thing]: weight }
 // → { [thing]: share } over the things the prior allows
@@ -60,7 +75,7 @@ export function bestFour(cands) { const seen = new Set(), top = []; for (const c
 export const dbOf = (down, togo) => `${Math.min(3, down ?? 1)}${(togo ?? 10) <= 3 ? 's' : (togo ?? 10) <= 7 ? 'm' : 'l'}`;
 export const newToday = () => ({ off: [{}, {}], def: [{}, {}], ovs: [{}, {}], dvs: [{}, {}], obs: [{}, {}], pers: [{}, {}], ocs: [{}, {}], dcs: [{}, {}] });
 export function noteSnap(td, k, cls, p, dcall, yds, down, togo) {
-  if (!p || !dcall) return; const dk = 1 - k, o = p.o, fam = dcall.call, w = worthOf(yds, down, togo), db = dbOf(down, togo), add = (M, key, v) => { const x = (M[key] ||= [0, 0]); x[0] += v; x[1]++; };
+  if (!p || !dcall) return; const dk = 1 - k, o = p.o, fam = dcall.call, w = worthOf(yds, down, togo), db = dbOf(down, togo), add = (M, key, v) => { const x = (M[key] ||= [0, 0, 0]); x[0] += v; x[1]++; x[2] += v * v; }; /* (and the squares: the spread of the snaps, GK-46) */
   ((td.off[k][cls] ||= {})[o] = (td.off[k][cls][o] || 0) + 1); ((td.pers[k][`${cls}|${p.pers}`] ||= {})[o] = (td.pers[k][`${cls}|${p.pers}`][o] || 0) + 1);
   ((td.def[dk][cls] ||= {})[fam] = (td.def[dk][cls][fam] || 0) + 1);
   add(td.ovs[k], `${p.concept || p.sim}|${fam}|${db}`, w); add(td.dvs[dk], `${dcall.cover || fam}|${o}|${db}`, -w); add(td.obs[k], `${o}|${db}`, w); add(td.obs[dk], `${o}|${db}`, w);
@@ -72,4 +87,4 @@ export function noteSnap(td, k, cls, p, dcall, yds, down, togo) {
 // game's own snaps of it against this family here (today), and every snap of it today on any down against anything
 // (own: the call itself, called and seen to work or not), each of today's counting double (this staff, this game, as
 // GK-40's today), over the prior
-export function worthToday(vs, today, key, own, prior) { const [m = 0, n = 0] = vs?.[key] || [], [s2 = 0, n2 = 0] = today?.[key] || [], [s3 = 0, n3 = 0] = own || []; return (m * n + 2 * (s2 + s3) + prior * PRIOR_REPS) / (n + 2 * (n2 + n3) + PRIOR_REPS); }
+export function worthToday(vs, today, key, own, prior) { const [m = 0, n = 0] = vs?.[key] || [], [s2 = 0, n2 = 0] = today?.[key] || [], [s3 = 0, n3 = 0] = own || []; return (m * n + s2 + s3 + prior * PRIOR_REPS) / (n + n2 + n3 + PRIOR_REPS); } /* (GK-46 a snap today is one snap: one play over what was expected is one play) */

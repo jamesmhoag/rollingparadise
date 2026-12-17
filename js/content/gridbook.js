@@ -38,7 +38,7 @@ export function packagesFor(pers, S = {}) {
   if (S.last) return ['quarter317', 'dime416'];
   if (short && backs + ends >= 3) return ['goal623', 'goal533', 'fiveTwo'];
   if (wides >= 4) return ['dime416', 'dime326', 'nickel425'];
-  if (wides === 3) return S.togo >= 8 ? ['dime416', 'nickel425', 'nickel335'] : ['nickel425', 'nickel335', 'nickel245'];
+  if (wides === 3) return [...(S.togo >= 8 ? ['dime416', 'nickel425', 'nickel335'] : ['nickel425', 'nickel335', 'nickel245']), ...((S.down ?? 1) <= 2 && S.togo <= 10 ? ['base43'] : [])]; /* (GK-46 on a running down the base defence stays on against three wide: the box is there if the run is what it expects) */
   if (backs + ends >= 4) return ['base43', 'fiveTwo', 'fourFour', 'base34'];
   return ['base43', 'base34', ...(S.togo <= 2 ? ['fourFour'] : [])];
 }

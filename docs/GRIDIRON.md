@@ -1093,6 +1093,31 @@ the box against six blockers). **Open**: by the cover tool's before-the-throw me
 about two receivers in three with three yards on everybody, now the flats and hitches under the sinking zones (by
 design: soft zones give those) where before it was the curls, digs and corners; the pass is still 82% of the calls.
 
+## Stage 64 — The call fits the situation: the kind of play first, then what beats the defence (16 December)
+
+The owner's direction: most teams run on first down, more so on either goal line; pick the play that beats the
+expected defence *within the type of play you would want to call*; with nothing there, play action, and if that is
+working, more of it; a deep drop into a defence expecting the run is a bad call; one play over expectation is one play.
+Measured first (`tools/grid-callsit.mjs`, 24 real games): 1st and 10 was 17% runs, 6% play action; inside the 5, 41%
+runs; the defence stacked the box on 1% of first downs (it could not: GK-5's box needed six or fewer to go, and the
+nickel it sends against three wide has no box call). The whole book stays in play: no smaller sheet.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GK-46 | **The kind of play the situation wants, in order** (both staffs read it the same way; a coordinator's rule of thumb, not a chance): either goal line (inside the 5, or backed up inside the 10): run, play action, quick; 1st and 10 or less: run, play action, quick (1st and long: quick, run, play action, screen); 2nd and 1–3: run, play action, quick; 2nd and 4–7: run, quick, play action; 2nd and 8+: quick, deep, screen, draw; 3rd/4th and 1–2: run, quick; 3–6: quick, deep, screen; 7+: deep, quick, screen, draw. GK-44's clock and room rules still take out what cannot be called (behind late the clock has to stop, and so on). | Report (calls tool) |
+| GK-46a | **Called: the first kind that is neither beaten nor failing.** Beaten: every allowed play of the kind is beaten (the call table's word) by the family the defence is likeliest to call. Failing: its snaps today at this down and distance are under what a play is expected to give by more than one standard error of this offence's snaps today (one bad play is one play; a run of them is a trend). All of them beaten or failing: the one doing best today. Within the kind, the plays are weighed against the defence expected as before (GK-42) and one of the best four called (GK-43). | Report |
+| GK-46b | **Protection fits the pressure expected**: with the box or the blitz the likeliest call, a plain drop-back is three steps at most; play action and the screen are the other ways to throw into it. | Report |
+| GK-46c | **The defence reads the same order**: it expects the first kind the situation wants (that is what the offence calls unless something stops it), and what the offence has really called on film and today moves it from there. On a running down (1st and 2nd, 10 or less) the box is a call it can make at any distance, and against three wide its base defence is one of the packages it can answer with (the box is there if the run is what it expects). Amends GK-5 (box only at six or less) and GK-27/GK-32 (nickel against three wide). | Auto · Report |
+| GK-42c | **A snap today is one snap**: today's snaps count once in a call's worth, not twice (GK-42b). | Auto |
+
+**As built (Stage 64, 24 real games)**: 1st and 10: runs 40% (17%), play action 11% (6%); 2nd and 1–3: runs 75%;
+3rd/4th and 1–2: 82%; inside the 5: runs 68% and play action 20%; backed up: runs 65%; the first snap of the game: runs
+65%; 2nd and 8+: screens 10% (2%). The defence stacks the box on 22% of first downs (1%) and on 52% of opening snaps.
+Every team still calls about 22 concepts a game. Offence report: 24.6 points a team a game (33.3), 18.5 runs (12.3),
+passing 70% of plays (82%), 6.6 yards an attempt, sacks 2.1%. **Open**: the run itself: 3.8 yards a carry, the middle
+carry 1, a loss on 21% (against the box it now sees); with the zone the likeliest call, play action is beaten by the
+call table (misdirection loses to zone), so a failing run on 1st and 10 goes to the quick game rather than play action.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

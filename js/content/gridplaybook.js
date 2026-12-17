@@ -128,7 +128,7 @@ export function defFits(d, S) {
   const toGoal = 100 - S.yl;
   if (d === 'prevent') return (S.protect && S.late > 0.6) || (S.last && toGoal > 25) || (S.down >= 3 && S.togo >= 15 && S.late > 0.5);
   if (S.last && toGoal > 25) return false;
-  if (d === 'box') return S.togo <= 6 || toGoal <= 10 || S.protect;
+  if (d === 'box') return S.togo <= 6 || toGoal <= 10 || S.protect || (S.down <= 2 && S.togo <= 10); /* (GK-46 and the early downs: the run's downs) */
   if (d === 'blitz') return S.togo >= 3 || toGoal <= 10;
   return true;
 }
