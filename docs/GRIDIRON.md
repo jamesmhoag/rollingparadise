@@ -1362,13 +1362,34 @@ pulled up short of the man's reach), not a runner going backward; it is gone now
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| GM-46g | **The approach read** (past the line, in the open; behind it he reads the line, GM-9b): a free man coming at the runner in front, at the range where he must start dealing with him (as far as the two close in his reaction and his recovery), is read once, one roll: the runner's carrying against the defender's tackling. Won: he takes his angle now, to the spot beside the man out of his reach, a gentle line at his speed. His escape: he keeps his line and his speed. The defender's escape: he takes the angle after his reaction, a sharper cut his plant pays for. Turned round: the defender has him squared: no angle, he comes on (no ground given), and his go at making that man miss when they meet is gone. Every cost his own motion's (his reading's timing, his agility's plant, the defender's reach). | Play sim · Runner speed |
+| GM-46g | **The approach read** (past the line, in the open; behind it he reads the line, GM-9b): a free man coming at the runner in front, at the range where he must start dealing with him (as far as the two close in his reaction and his recovery), is read once, one roll: the runner's carrying against the defender's tackling. Won: he takes his angle now, to the spot beside the man out of his reach, a gentle line at his speed. ~~His escape: he keeps his line and his speed. The defender's escape: he takes the angle after his reaction~~ (Stage 75: an escape is one result) An escape: he takes the angle late, by as much of his reaction as the defender's number in the trait he answered with keeps him against the runner's own in it, a sharper cut his plant pays for. Turned round: the defender has him squared: no angle, he comes on (no ground given), and his go at making that man miss when they meet is gone. Every cost his own motion's (his reading's timing, his agility's plant, the defender's reach). | Play sim · Runner speed |
 
 **As measured (Stage 74)**: approach reads (84 in the play sim): won 20%, his escape 40%, the defender's 23%, turned
 round 17%. Designed runs past the line: 9.0 yards a second in the open, 7.4–7.7 with a free man 2–10 yards in front (7.5–8.2
 without the read). The run report: 4.0 yards a carry, losses 20%, 10+ 9%. **Open**: after the catch the runner is slower
 near a free man (5.6–6.5) and turns more (13–17° a tenth) than a designed run's: the catch-and-run's own steering, not
 yet traced.
+
+## Stage 75 — An escape is one result (17 December)
+
+The owner's question: is the read two rolls on a prop, or head to head; and why would "the defender's escape" come out
+lower than the runner's? It is head to head: one roll, each picks his move by his own numbers (the runner from his
+carrying, the defender from his tackling), and the table gives one result for both: the runner's win, the defender's
+(turned round), or an escape, which is nobody's. The solver's own split of an escape into "nil" and "hold" is only whose
+numbers were ahead in the traits they picked (the runner's more often, his carrying numbers being the higher): Stage
+74 read it as two results ("his escape", "the defender's escape") and gave each its own effect, which made one result
+two by a line drawn in it. Measured (the roll alone, 40,000 times): equal men 26% won, 50% escaped, 24% turned round; a
+back carrying against a backer tackling 27 / 54 / 19 (where the two pick opposite traits the stronger can move the
+result a step his way, MX-9).
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-46g | (more) **An escape is one result**: he takes the angle late, by as much of his reaction as the defender's number in the trait he answered with keeps him against the runner's own in it (worked as every escape's give is, GM-12j: the one's number less what the other's holds back), a sharper cut his plant pays for. | Play sim · Runner speed |
+
+**As measured (Stage 75)**: designed runs past the line 7.6–8.2 yards a second with a free man 2–10 yards in front, 8.5 in
+the open, turning 7–9° a tenth (10–11 at Stage 74). The run report: 3.4 yards a carry, losses 20%. **Losses** are whole
+yards behind the line of scrimmage, where the ball is spotted (18% of designed runs lose a yard or more; none lose part
+of a yard: the spot is to the yard), and every one is a run that failed.
 
 ## Interpretations to confirm
 

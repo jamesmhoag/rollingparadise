@@ -1037,14 +1037,15 @@ export function playSnap(ctx) {
         // GM-46g the approach (past the line, in the open: behind it he reads the line, GM-9b): a free man coming at him in front, at the range where the runner has to start dealing with
         // him (as far as the two close in his reaction and his recovery), read once (one roll, as every read): the
         // runner's carrying against the defender's tackling, each picking his move. Won: he takes his angle now, to the
-        // spot beside him out of his reach, a gentle line at his speed. His escape (nothing in it): he keeps his line and
-        // his speed. The defender's (held): he takes the angle late, after his reaction, a sharper cut his plant pays for.
+        // spot beside him out of his reach, a gentle line at his speed. An escape (nobody's: neither won it): he takes the
+        // angle late, by as much of his reaction as the defender's number in the trait he answered with keeps him
+        // (against the runner's own in it, as every escape's give is worked, GM-12j), a sharper cut his plant pays for.
         // Turned round: the defender has him squared: no angle, he comes on (a runner gives up no ground), and his go at
         // making the man miss when they meet is gone. Every cost is his own motion's
         if (comes && car.past && l >= sees && !car.cutTo && l < (closing(x, car) + closing(car, x)) * (react(car) + rec(car)) && !(x.appr ??= new Set()).has(car)) { x.appr.add(car);
           const s4 = step({ kind: 'slip', as: [car], rs: [x] }), sd = car.w >= x.w ? 1 : -1, spot = { d: x.d + sign() * (body(x) + body(car)), w: clamp(x.w + sd * (reachOf(x, car) + body(x) + body(car)), 0.5, WID - 0.5) };
           moves.push({ tt: t, kind: 'approach', by: x.i, of: car.i, res: s4.res });
-          if (s4.res === 'win') car.cutTo = { ...spot, of: x, t: t + 1.5 }; else if (s4.res === 'hold') car.cutTo = { ...spot, of: x, t: t + 1.5, from: t + react(car) }; else if (s4.res === 'rev') (x.dodged ??= new Set()).add(car); }
+          if (s4.res === 'win') car.cutTo = { ...spot, of: x, t: t + 1.5 }; else if (s4.res === 'rev') (x.dodged ??= new Set()).add(car); else { const m2 = s4.c ?? s4.m, hold2 = m2 === 'pow' ? T.powHold : m2 === 'spd' ? T.spdHold : T.agiHold, late = clamp(x.in('tackling')[m2] * (1 - hold2 * car.in('carrying')[m2]), 0, 1); car.cutTo = { ...spot, of: x, t: t + 1.5, from: t + react(car) * late }; } }
         if (l < sees && !x.dodged?.has(car) && (x.dodged ??= new Set()).add(car) && dodges(car, x, true)) { x.beatTo = t + rec(x); { const sd = car.w >= x.w ? 1 : -1; car.cutTo = { d: x.d + sign() * (body(x) + body(car)), w: clamp(x.w + sd * (reachOf(x, car) + body(x) + body(car)), 0.5, WID - 0.5), of: x, t: t + 1.5 }; } moves.push({ tt: t, kind: 'cut', by: x.i, of: car.i, m: 'agi', miss: true }); continue; } /* (GM-46f the cut is his feet: planted and away to the spot beside him out of his reach, at what the plant (agility) leaves of his speed and his power gets back; not a step taken for free) */
         if (l < met && chase && l > arms) { /* (GM-46d the dive is a flight: off toward where the runner will be, at his takeoff speed, for as long as his hips take to come down; it lands or misses then) */
           const air = airOf(x), [, fd, fw] = hit; /* (GM-46e aimed at the soonest point of the flight where his hands meet the runner as he is going) */
