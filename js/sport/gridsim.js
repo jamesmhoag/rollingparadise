@@ -433,6 +433,7 @@ export function playSnap(ctx) {
     for (let k = 0; k < 2; k++) for (const x of D) for (const y of D) if (x !== y && x.pos === y.pos && x.job === 'man' && y.job === 'man' && x.mark && y.mark && Math.abs(x.home[1] - x.mark.home[1]) + Math.abs(y.home[1] - y.mark.home[1]) > Math.abs(x.home[1] - y.mark.home[1]) + Math.abs(y.home[1] - x.mark.home[1]) + 1e-6) { const m = x.mark; x.mark = y.mark; y.mark = m; } /* (and a man to cover: the one on his side) */ }
   // the offence's jobs: the line blocks the front (a double on the nose when there are more blockers than rushers), the
   // backs and ends by the play
+  let lineCall = null; /* (GM-9p the line call's result, kept for the read-outs) */
   const plan = (a, job, extra = {}) => Object.assign(a, { job, ...extra });
   if (isRun) {
     const dir = ctx.dir ?? (w0 > MID ? -1 : 1), hole = w0 + dir * P.hole, fake = P.counter ? -dir : 0;
@@ -474,7 +475,7 @@ export function playSnap(ctx) {
     // nobody of his own in on the nearest of theirs, a double: the whole line moving the middle forward together
     if (P.wedge) { const own = new Map(); for (const y of front) { const x = ol.slice().sort((a, b) => Math.abs(a.w - y.w) - Math.abs(b.w - y.w))[0]; if (!own.has(x)) own.set(x, y); }
       for (const x of ol) { const y = own.get(x); if (y) plan(x, 'runblock', { target: y, combo: false }); else { const z = [...own.values()].sort((a, b) => Math.abs(a.w - x.w) - Math.abs(b.w - x.w))[0]; plan(x, z ? 'runblock' : 'climb', { target: z ?? null, combo: !!z }); } } }
-    for (const { a: x, as } of pullers) plan(x, 'pull', { pullAs: as, pullTo: [-2, hole - dir * (as === 'kick' ? 0 : 1)], pullOn: as === 'trap' ? trapped : as === 'kick' ? endMan : null, target: null });
+    for (const { a: x, as } of pullers) plan(x, 'pull', { pullAs: as, pullTo: [as === 'lead' && (pullers.some((y) => y.as === 'kick') || P.fb === 'kick') ? -3 : -2, hole - dir * (as === 'kick' ? 0 : 1)], pullOn: as === 'trap' ? trapped : as === 'kick' ? endMan : null, target: null });
     // the fullback: leading up through the hole on the backer, or kicking out the end man
     if (fbOn && BC !== FB) plan(FB, P.fb === 'kick' ? 'pull' : 'pull', { pullAs: P.fb === 'kick' ? 'kick' : 'lead', pullTo: [-0.8, hole], pullOn: P.fb === 'kick' ? endMan : null, target: null });
     if (!wr4 && !(O[5].job === 'runblock' && O[5].target && (P.down || P.trap)) && !edged.some(([b]) => b === O[5])) plan(O[5], 'runblock', { target: dir > 0 ? dl[3] : lbs[2] }); /* (GM-9n an end in tight has his end man already) */
@@ -513,7 +514,7 @@ export function playSnap(ctx) {
         case 'double': if (poa) taken.add(poa); plan(a, isRun ? 'runblock' : 'pro', { target: poa || null, combo: true }); break; /* (GK-17b the doubled man is the double's: nobody else reaches or downs him) */
         case 'down': blockOn(a, near(a, (y) => !taken.has(y) && (a.w - y.w) * pdir >= -0.8 && Math.abs(y.w - a.w) < 4.5)); break; // (the man to his inside, away from the play)
         case 'reach': blockOn(a, near(a, (y) => !taken.has(y) && (y.w - a.w) * pdir >= -0.8 && (Math.abs(y.w - a.w) < 4.5 || edgeZ(a, y)))); break; // (the man to his outside, toward the play: get his head across)
-        case 'pull-lead': case 'pull-kick': case 'pull-trap': { const as = j.job.slice(5); plan(a, 'pull', { pullAs: as, pullTo: [-2, holeW - pdir * (as === 'kick' ? 0 : 1)], pullOn: as === 'trap' ? trapped : as === 'kick' ? endMan : null, target: null }); break; }
+        case 'pull-lead': case 'pull-kick': case 'pull-trap': { const as = j.job.slice(5), kicked = Object.values(ctx.design.jobs || {}).some((x) => x?.job === 'pull-kick' || x?.job === 'kick'); plan(a, 'pull', { pullAs: as, pullTo: [as === 'lead' && kicked ? -3 : -2, holeW - pdir * (as === 'kick' ? 0 : 1)], /* (GM-9o with a kick on the play the lead pulls a body deeper, behind the kicker, and wraps up inside him: not the same lane) */ pullOn: as === 'trap' ? trapped : as === 'kick' ? endMan : null, target: null }); break; }
         case 'climb': plan(a, 'climb', { target: null }); break;
         case 'pro': if (!(line.includes(a) && a.job === 'pro')) plan(a, 'pro', { target: line.includes(a) ? near(a, (y) => y.job === 'rush') ?? null : null }); break; // (a lineman keeps the man the protection gave him)
         case 'lead': plan(a, 'pull', { pullAs: 'lead', pullTo: [-0.8, holeW], pullOn: null, target: null }); break;
@@ -522,13 +523,26 @@ export function playSnap(ctx) {
         case 'fake': plan(a, 'fake', { fakeTo: [-4, w0 - pdir * 2] }); break;
         case 'route': case 'check': if (isRun) plan(a, 'route', { route: R[j.route] || R.hitch, rname: j.route, outSign: a.home[1] >= w0 ? 1 : -1 }); else if (j.job === 'check') plan(a, 'pro', { target: null, check: true }); break; // (a pass's check: he looks for the blitz first, then out on his route) // (a run's decoys: they run their routes and take their men with them)
       } }
+    // GM-9p the line call: before the snap the centre (with the passer) reads the front against how the play's blocking
+    // falls on it, and may re-point the men the play left without a man (an uncovered lineman going up a level, an end in
+    // tight with nobody) onto a man on the line the play left free on its side, one within his reach. Only those men: a
+    // man with an assignment keeps it. The call is a read, his reading against the defence's caller (the backer in the
+    // middle) disguising it: won, every free man found a blocker; held, the one nearest the hole; nothing, the play as
+    // called; turned round, he reads the wrong man and the spare man is sent up onto the wrong backer
+    if (isRun && line.length >= 3) { const C = line.find((x) => x.pos === 'C') || line[Math.floor(line.length / 2)], caller = lbs.slice().sort((p2, q) => Math.abs(p2.w - w0) - Math.abs(q.w - w0))[0];
+      const has = (y) => O.some((x) => x.target === y || x.pullOn === y), spareOf = () => [...line, ...(teZ ? [teZ] : [])].filter((x) => (x.job === 'climb' || (x.job === 'runblock' && !x.target)));
+      const free = D.filter((y) => y.d < 2 && (y.w - w0) * pdir > -1 && !has(y) && !cbs.includes(y)).sort((p2, q) => Math.abs(p2.w - holeW) - Math.abs(q.w - holeW)), reachTo = (b, y) => Math.abs(b.w - y.w) < 4.5 || edgeZ(b, y);
+      if (C && caller && free.length && spareOf().some((b) => free.some((y) => reachTo(b, y)))) {
+        const s2 = step({ kind: 'check', as: [C], rs: [caller], ta: 'reading', tb: 'reading' }); lineCall = s2.res; moves.push({ tt: 0, kind: 'linecall', by: C.i, of: caller.i, res: s2.res });
+        if (s2.res === 'win' || s2.res === 'hold') for (const y of free.slice(0, s2.res === 'win' ? free.length : 1)) { const b = spareOf().filter((x) => reachTo(x, y)).sort((p2, q) => dist(p2, y) - dist(q, y))[0]; if (b) plan(b, 'runblock', { target: y, combo: false }); }
+        else if (s2.res === 'rev') { const b = spareOf().sort((p2, q) => dist(p2, free[0]) - dist(q, free[0]))[0], wrong = lbs.filter((y) => !has(y)).sort((p2, q) => (p2.w - q.w) * pdir)[0]; if (b && wrong) plan(b, 'runblock', { target: wrong, combo: false }); } } }
     // post-snap: the hot route against pressure; a receiver's sight adjust (reading the man over him: off, or pressed)
     const post = ctx.design.post || {};
     if (!isRun && post.hot != null && rushers.length >= 5) { const h = O[post.hot]; if (h?.route) { h.route = R.slant; h.rname = 'slant'; h.pts = null; QB.reads = [h, ...QB.reads.filter((x) => x !== h)].slice(0, 2); QB.at = [Math.min(P.at[0], 0.9), P.at[1]]; QB.hot = true; moves.push({ tt: 0, kind: 'hot', of: h.i }); } }
     if (!isRun && post.sight && O[post.sight.slot]?.route) { const r = O[post.sight.slot], cv = D.find((x) => x.job === 'man' && x.mark === r), seen2 = trial([r], [cv || cbs[0]], 'check', 'running', 'defending'), right = seen2.res === 'win' || seen2.res === 'hold', isMan = right ? !!cv : !cv, to = isMan ? post.sight.man : post.sight.zone;
       if (R[to]) { r.route = R[to]; r.rname = to; r.pts = null; moves.push({ tt: 0, kind: 'sight', of: r.i, to, right }); } }
   }
-  if (globalThis.RUNPLAN) { globalThis.LASTPLAN = { o: O.map((a) => [a.job, a.target?.i ?? null, a.pullOn?.i ?? null, a.pullAs ?? null, a.combo ? 1 : 0]), d: D.map((a) => [a.job, a.pos, +a.d.toFixed(1), +a.w.toFixed(1)]), op: O.map((a) => [+a.d.toFixed(1), +a.w.toFixed(1)]), w0, pdir: globalThis.LASTPDIR ?? null, hole: typeof holeW === 'number' ? holeW : null, end: null }; globalThis.LASTPDIR = null; }
+  if (globalThis.RUNPLAN) { globalThis.LASTPLAN = { lc: lineCall, o: O.map((a) => [a.job, a.target?.i ?? null, a.pullOn?.i ?? null, a.pullAs ?? null, a.combo ? 1 : 0]), d: D.map((a) => [a.job, a.pos, +a.d.toFixed(1), +a.w.toFixed(1)]), op: O.map((a) => [+a.d.toFixed(1), +a.w.toFixed(1)]), w0, pdir: globalThis.LASTPDIR ?? null, hole: typeof holeW === 'number' ? holeW : null, end: null }; globalThis.LASTPDIR = null; }
   // GK-10 in motion at the snap: going across already, a running start and no jam at the line
   if (ctx.motion && !kick) { const mo = O[ctx.motion.slot]; mo.vw = ctx.motion.dir * 5; mo.released = true; }
   // ---- a kick's return (GM-19): the same matchups, from the catch. The returner carrying it against the cover's
@@ -1110,7 +1124,11 @@ export function playSnap(ctx) {
       case 'fake': if (t < 0.9) go(a, a.fakeTo[0], a.fakeTo[1]); else { a.job = 'pro'; a.target = null; } return;
       case 'pull': { // GM-9c a puller (or the fullback): round behind the line, then out on his man (kick, trap) or up through the hole on the first backer (lead)
         const tg = a.pullOn;
-        if (a.pullAs !== 'lead' && tg && !tg.out && t >= tg.downTo) { const sg2 = Math.sign(tg.w - w0) || 1; if (dist(a, tg) < 1.6) { a.job = 'runblock'; a.target = tg; return; } go(a, Math.min(a.pullTo[0], tg.d - 0.5), tg.w - sg2 * 0.5); return; } // (from inside him: the block drives him out, away from the hole)
+        // GM-9o the kick: flat along his lane while his man is further across than he is deep, then up at the man's inside
+        // hip, across the line if that is where the man is (not waiting behind it); his man already in a team-mate's block
+        // is taken, and he turns up through the hole on the first backer (his second job, as the lead)
+        if (a.pullAs !== 'lead' && tg && !tg.out && t >= tg.downTo && tg.eng && !tg.eng.as.includes(a) && tg.eng.as.some((y) => y.side === a.side)) { a.pullAs = 'lead'; a.pullOn = null; }
+        else if (a.pullAs !== 'lead' && tg && !tg.out && t >= tg.downTo) { const sg2 = Math.sign(tg.w - w0) || 1; if (dist(a, tg) < 1.6) { a.job = 'runblock'; a.target = tg; return; } go(a, Math.abs(tg.w - a.w) > Math.abs(tg.d - a.d) ? a.pullTo[0] : tg.d - 0.5, tg.w - sg2 * 0.5); return; } // (from inside him: the block drives him out, away from the hole)
         if (!a.turned && Math.abs(a.w - a.pullTo[1]) > 1.2) { go(a, a.pullTo[0], a.pullTo[1]); return; }
         a.turned = true; a.job = 'climb'; a.target = null; return; }
       case 'drop': return qb(a);

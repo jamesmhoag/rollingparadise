@@ -2,7 +2,8 @@
 // with the engine's plan at the snap kept (globalThis.RUNPLAN): every designed run, the man who first got to the runner by
 // where he lined up against the play (the play side or the back side of the ball, on the line, a backer, deep, outside;
 // the end man is the outermost man on the line on his side), whether the play gave him to a blocker or left him free,
-// and, given to one, whether that blocker got to him; with where the hit was and what the run made.
+// and, given to one, whether that blocker got to him; with where the hit was and what the run made; and how the line call
+// before the snap went (won: every free man found a blocker; held: one; nothing: the play as called; turned round: a misread).
 //   node tools/grid-firsthit.mjs [games = 36]
 globalThis.RUNPLAN = true;
 const GI = await import('../js/sport/gridiron.js'), R = await import('../js/run.js'), { GRID } = await import('../js/content/gridteams.js'), PB = await import('../js/content/gridplaybook.js');
@@ -23,11 +24,12 @@ for (let g = 0; g < N; g++) {
     const free = []; for (let i = 11; i < 22; i++) if (!bp.o.some((x) => x[1] === i || x[2] === i)) free.push(placeOf(T, i, w0, pdir));
     const who = e.ctBy, ctK = e.ctT != null ? Math.round(e.ctT * 10) : null;
     let place = 'no contact (out of bounds, a score)', status = '';
-    if (who >= 11 && ctK != null) { place = placeOf(T, who, w0, pdir); const asg = bp.o.map((x, i) => [i, x]).filter(([, x]) => x[1] === who || x[2] === who);
+    if (who >= 11 && ctK != null) { place = placeOf(T, who, w0, pdir); const q0 = at(T, who, 0); const asg = bp.o.map((x, i) => [i, x]).filter(([, x]) => x[1] === who || x[2] === who);
       let was = false; for (let k = 0; k <= ctK && k < Lk[who].length; k++) { const l = (Lk[who][k] ?? 0) - 1; if (l >= 0 && l <= 10 && l !== e.runner) was = true; }
       const got = asg.some(([i]) => { for (let k = 0; k <= ctK && k < (Lk[i]?.length ?? 0); k++) if ((Lk[i][k] ?? 0) - 1 === who) return true; return false; });
-      status = !asg.length ? (was ? 'left free, picked up by another, got off him' : 'left free by the play') : got ? 'given to a blocker, got off him' : was ? 'given to a blocker who never got there, another engaged him' : 'given to a blocker who never got there'; }
-    rows.push({ type, place, status, yds, ctD: e.ctD, behind: e.ctD != null && e.ctD < 0, free });
+      status = !asg.length ? (was ? 'left free, picked up by another, got off him' : q0[0] >= 2 ? 'left free by the play (off the line: the climbers\' and the runner\'s)' : bp.lc === 'nil' || bp.lc === 'rev' ? 'left free: the line call missed him' : 'left free: no blocker to spare (out-numbered on that side)') : got ? 'given to a blocker, got off him' : was ? 'given to a blocker who never got there, another engaged him' : 'given to a blocker who never got there'; }
+    const lc = { win: 'won', hold: 'held', nil: 'nothing', rev: 'turned round' }[bp.lc] ?? 'no call needed';
+    rows.push({ type, lc, place, status, yds, ctD: e.ctD, behind: e.ctD != null && e.ctD < 0, free });
   }
 }
 const pct = (a, b) => `${Math.round((100 * a) / Math.max(1, b))}%`, mean = (A) => (A.reduce((s, x) => s + x, 0) / Math.max(1, A.length)).toFixed(1);
@@ -36,6 +38,7 @@ console.log(`WHO MAKES THE FIRST HIT — ${N} real games, ${rows.length} designe
 for (const t of ['all', ...[...new Set(rows.map((r) => r.type))].sort()]) {
   const A = t === 'all' ? rows : rows.filter((r) => r.type === t); if (A.length < 20) continue;
   console.log(`\n${t.toUpperCase()} — ${A.length} runs, ${mean(A.map((r) => r.yds))} a carry, first hit behind the line ${pct(A.filter((r) => r.behind).length, A.length)}`);
+  console.log(`  the line call (GM-9p: the centre re-points the men without a man onto a man the play left free on the line): ${tally(A, (r) => r.lc, 5).map(([k, v]) => { const B = A.filter((r) => r.lc === k); return `${k} ${pct(v, A.length)} (${mean(B.map((r) => r.yds))} a carry)`; }).join(', ')}`);
   console.log(`  the play leaves free at the snap (a run on average): ${tally(A, (r) => r.free, 6).map(([k, v]) => `${k} ${(v / A.length).toFixed(2)}`).join(', ')}`);
   console.log(`  first hit by                       share  behind the line   ypc  | how he got there`);
   for (const [k, v] of tally(A, (r) => r.place, 9)) { const B = A.filter((r) => r.place === k); console.log(`    ${k.padEnd(32)} ${pct(v, A.length).padStart(4)}   ${pct(B.filter((r) => r.behind).length, B.length).padStart(4)}          ${mean(B.map((r) => r.yds)).padStart(5)}  | ${tally(B, (r) => r.status, 3).map(([s, n]) => `${s} ${pct(n, B.length)}`).join('; ')}`); }

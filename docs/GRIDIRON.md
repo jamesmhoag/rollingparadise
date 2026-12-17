@@ -1211,6 +1211,33 @@ lineman is left free by the play itself** on the outside zone (56% of his hits),
 **pulling kickers do not get there**: the counter's end man 58% "given to a blocker who never got there", the jet's
 69%. The play-side end man on the zone, duo, dive and iso is blocked and gets off the block (a matchup result).
 
+## Stage 69 — The pulls get there; the line call before the snap (17 December)
+
+The owner's direction: a play is drawn to men (or, in zone blocking, to spaces and levels); the play carries enough for
+the centre (with the passer) to re-sort who blocks whom before the snap, which is his job; a man with no man has second
+jobs (a double, a chip, up to the next level, turn round and hit something); sometimes the line is simply out-schemed
+(a lineman drops, a backer or a back comes off the edge), and that is all right. And: are the kicks working?
+
+Measured in the play sim (the counter, a guard kicking and a tackle leading): the tackle **stopped dead for half a
+second** behind the guard (both pulled in the same lane, a yard behind the line: the one behind waits for room, GM-45b);
+the guard **never crossed the line**: his path was held a yard and a half behind it (`min(lane, man - 0.5)`), so when
+the end came upfield the kicker sat under him; and when the man he was kicking was already in a team-mate's block he
+kept going at him.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-9o | **The kick**: flat along his lane while his man is further across than he is deep, then up at the man's inside hip, across the line if that is where the man is; his man already in a team-mate's block, he turns up through the hole on the first backer (his second job, the lead). **The lead behind a kick** pulls a body deeper and wraps up inside the kicker, not in his lane. | Play sim · First-hit tool |
+| GM-9p | **The line call**: before the snap the centre reads the front against how the play's blocking falls on it and may re-point the men the play left without a man (an uncovered lineman going up a level, an end in tight with nobody) onto a man on the line the play left free on its side, within his reach; a man with an assignment keeps it. The call is a read (the *check* shoot): the centre's reading against the middle backer's disguising it. Won: every free man found a blocker; held: the one nearest the hole; nothing: the play as called; turned round: he reads the wrong man and the spare man goes up onto the wrong backer. A blocker still without a man after it has his second jobs as before (GM-9j: a chip on the next block in reach, then up to the next level, the threat nearest the ball). | First-hit tool |
+| GS-7h | (more) The first-hit tool now says how the line call went on each run, and splits a man the play left free into: off the line (the climbers' and the runner's), the call missed him (nothing, turned round), or **no blocker to spare** (out-numbered on that side: out-schemed, not out-played). | Report |
+
+**As measured (Stage 69, 36 games, 1,562 runs)**: the counter's kicker "never got there" on 58% of the end man's hits
+before, none after (blocked and beaten 29%); power's still 31–35% (the fullback's or the slot's kick from the
+backfield). The line call is needed on a quarter of runs (trap 70%, power 51%, the rest 8–27%): won 7%, held 9%,
+nothing 3%, turned round 5% of all runs. A play-side man on the line left free is now mostly out-numbered (29% of a
+play-side inside lineman's hits, 46% of the back-side end's). 4.0 yards a carry, losses 18%, 10+ runs 12% (10%);
+offence report 21.2 points a team a game, 3.9 a carry. **Open**: power's kick from the backfield; the trap (1.5 a carry
+in this sample).
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
