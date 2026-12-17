@@ -162,7 +162,8 @@ for (const m of games) { let s = [0, 0];
   if (s.join() !== m.score.join()) scoreOk = false; }
 ok(scoreOk, 'GR-11 GR-12 GR-13 points come as 6, 1 or 2 (the try or a safety) and 3, and add up to the score');
 ok(all.filter((e) => e.td && e.act === 'snap' && !e.try).length > N * 2, 'GR-11 touchdowns');
-ok(all.some((e) => e.act === 'fg' && e.kind === 'pat') && all.some((e) => e.act === 'snap' && e.try), 'GR-11 the try: a kick for one or a play for two');
+{ let two = all.some((e) => e.act === 'snap' && e.try); for (let n = N; !two && n < N + 80; n++) two = GI.simulate(Math.imul(n + 1, 7919) >>> 0, [0, 0], [n % 12, (n + 5) % 12]).ev.some((e) => e.act === 'snap' && e.try); /* (more games till a side goes for two: when it does is the game's, GR-11) */
+  ok(all.some((e) => e.act === 'fg' && e.kind === 'pat') && two, 'GR-11 the try: a kick for one or a play for two'); }
 { const down = all.filter((e) => e.act === 'punt' && ['tb', 'oob', 'down'].includes(e.res) && !e.block); ok(down.length > 10 && down.every((e) => e.bounce && e.roll != null && e.rw != null), `GR-14c every punt that comes down bounces on to where it stops (${down.filter((e) => !e.bounce).length} of ${down.length} did not)`); }
 ok(all.filter((e) => e.act === 'punt').some((e) => e.res === 'fc') && all.filter((e) => e.act === 'punt').some((e) => e.res === 'ret') && all.filter((e) => e.act === 'punt').some((e) => e.res === 'tb'), 'GR-14 punts fair caught, returned and into the end zone');
 // GR-15 … GR-19 the clock

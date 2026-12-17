@@ -1293,6 +1293,39 @@ nobody within 10 yards in front of him, 6.5–6.9 with a free man 2–10 yards i
 tenth on average at 4–10 yards (5 in the open), 12% of tenths turning 20 degrees or more: he keeps re-picking his lane
 (GM-9b's lanes, read every tenth against every free man in front) and pays for each turn in speed.
 
+## Stage 72 — The trapper first to his man; the approach check tried and held back (17 December)
+
+**The trap.** Traced in the play sim over six fronts (216 traps, `the trapper first` = the first offensive man to engage
+the trapped man): 25% at Stage 71. Three things in the sim, none in the play:
+- the man over the trapped man, going up to the backer, still met him and blocked him: the collision rule (GM-9q)
+  only applied inside a body's width, and a block starts at arm's length (GM-47); it now applies at any meeting;
+- once the trapper was on his way to block (his job a block, not a pull) the climbers no longer counted the trapped man
+  as his and picked him up; a man a puller has, pulling or blocking him, is the puller's to the end;
+- the trapper's path flipped each tenth between "flat" and "up" (the 45° rule at the threshold), a plant each time:
+  turned up, he now stays turned up; and the trap's pull is at the depth he stood (three yards across, no step back).
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-9q | (more) A man a puller has, pulling on him or blocking him, is his: no climber picks him, and a blocker who meets him without meaning to block him only collides with him. | Trap read-out |
+| GM-9t | (more) The kick turns up once and stays turned up; the trap's pull at the depth he stood, the kick a body behind. | Trap read-out |
+
+**As measured**: the trapper first 55% (25%), on his man at 1.07 s; the rest mostly the trapped man getting to the back
+first (the trapped man slides toward the ball as the back comes at him). Trap 2.0 → 3.6–4.0 a carry. Comparing whole
+run reports a stage apart: the same code twice gave the outside zone 5.0 and 2.9 a carry (36 games each): a scheme's
+average moves 2 yards between samples on the long runs alone, so only large changes in one scheme read as change.
+
+**Correction to Stage 71**: the ball carrier's slowing near a free defender (6.5 yards a second at 4–10 yards) was the
+catch and run's, not the designed runs': the read-out mixed both. Split (`tools/grid-runspeed.mjs`), designed runs keep
+7.5–8.2 yards a second with a man 2–10 yards in front (8.8 in the open); after the catch 6.2–6.5 (7.8 in the open),
+turning 12–13° a tenth.
+
+**The approach check (built, measured, held back)**: a once-per-defender read at the range the runner must start dealing
+with him (the runner's carrying against the defender's tackling): won, his angle now; nothing, after his reaction; held,
+after his recovery; turned round, he pulls up short of the man's reach for his reaction. Every cost his own motion's.
+Over 95 checks in the play sim: won 6%, nothing 59%, held 12%, turned round 23%; with it on, designed runs fell from 3.8
+to 2.9 yards a carry (runs of 10+ 9% → 6%) and slowed near defenders (8.0 → 6.8 yards a second at 2–4 yards). Held back
+for the owner: the runner nearly never wins that read, and its most common result (nothing) costs him a late cut.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
