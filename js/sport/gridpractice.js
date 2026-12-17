@@ -18,7 +18,7 @@ import { playSnap, MID } from './gridsim.js';
 import { GRID } from '../content/gridteams.js';
 import { FORMATIONS, PACKAGES, sided, defenceBook } from '../content/gridbook.js';
 import { playbook, sitOf } from '../content/gridplaybook.js';
-import { teamBook, offFit, defFit, setGrades, gradesOf, setBook, setPlan, BOOK_MAX, unfix, sitClass, learnOf, setLearn } from './gridstaff.js';
+import { teamBook, offFit, defFit, setGrades, gradesOf, setBook, setPlan, BOOK_MAX, DEF_MAX, unfix, sitClass, learnOf, setLearn } from './gridstaff.js';
 import { TUNING } from '../content/tuning.js';
 import { RNG } from '../util.js';
 import { seasonOn } from './gridyear.js';
@@ -60,7 +60,7 @@ const byId = () => new Map([...playbook(), ...defenceBook()].map((p) => [p.id, p
 // GL-4 training camp: the plays and calls that fit its men best, its offence against its own defence
 export function camp(ti, games = T().campGames ?? 20, seed = 0) {
   const t = GRID[ti], offPlays = playbook().filter((p) => p.gen && p.sit?.length).sort((a, b) => offFit(t, b) - offFit(t, a)).slice(0, Math.round(BOOK_MAX * 1.6));
-  const defCalls = defenceBook().slice().sort((a, b) => defFit(t, b) - defFit(t, a)).slice(0, Math.round(BOOK_MAX * 1.2));
+  const defCalls = defenceBook().slice().sort((a, b) => defFit(t, b) - defFit(t, a)).slice(0, Math.round(DEF_MAX * 1.2));
   const s = session((seed * 7919 + ti * 131) >>> 0, ti, offPlays, ti, defCalls, Math.round(games * SNAPS_A_GAME));
   return { ...s, finish: () => { unfix(ti); setGrades(ti, { off: graded(s.tally.off), def: graded(s.tally.def), camp: true }); learned(ti, s.tally); return teamBook(ti); } };
 }

@@ -1,4 +1,4 @@
-// GK-34 each team's own book (docs/GRIDIRON.md Stage 33): no more than 300 plays a side out of the league's book
+// GK-34 each team's own book (docs/GRIDIRON.md Stage 33): no more than 600 plays a side (GK-48: enough that a game crossing out what it has run still has untouched plays of every kind) out of the league's book
 // (content/gridbook.js), covering every situation the index knows (content/gridplaybook.js sitIndex), chosen for the
 // team's own men. A play is in a team's book by a tag (its code on the play's `books`), so nothing else has to keep
 // track: the staff's sheet takes the situation's plays from the index and keeps those tagged with its code.
@@ -17,7 +17,7 @@ import { seasonOn } from './gridyear.js';
 import { CAMP0 } from '../content/gridcamp.js';
 import { archive } from '../archive.js';
 
-export const BOOK_MAX = 300, PER_SIT = 3, CONCEPT_CAP = 16, FRONT_CAP = 40;
+export const BOOK_MAX = 600, DEF_MAX = 300, PER_SIT = 3, CONCEPT_CAP = 32, FRONT_CAP = 40;
 const avg4 = (x) => (x ? (x.pow + x.agi + x.spd + x.tec) / 4 : 0.5);
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h >>> 0) % 10000) / 10000; };
 // a team's men at each role, best first (the whole roster: the depth chart is who is best, GT-9)
@@ -71,7 +71,7 @@ export function teamBook(ti, grade = null) {
   const t = GRID[ti % GRID.length], fixed = FIXED.get(`${seasonOn()}:${ti}`) || fromStore(ti) || fromCamp(ti); if (fixed && !grade) return fixed;
   const key = ver(ti); let b = BOOKS.get(key); if (b && !grade) return b; const G = grade || GRADES.get(`${seasonOn()}:${ti}`) || null;
   const I = sitIndex(), off = choose(SIT_KEYS.map((k) => I.get(k).filter((p) => p.gen)), (p) => offFit(t, p) + (G?.off?.[p.id] ?? 0), (p) => p.concept, CONCEPT_CAP);
-  const DS = defSit(), def = choose(SIT_KEYS.map((k) => DS.get(k)), (d) => defFit(t, d) + (G?.def?.[d.id] ?? 0), (d) => d.front, FRONT_CAP, packCover(t));
+  const DS = defSit(), def = choose(SIT_KEYS.map((k) => DS.get(k)), (d) => defFit(t, d) + (G?.def?.[d.id] ?? 0), (d) => d.front, FRONT_CAP, packCover(t), DEF_MAX); /* (the defence crosses a call out only when it gave up a big play: it keeps its 300) */
   b = { off, def }; if (!grade) { BOOKS.set(key, b); if (BOOKS.size > 200) BOOKS.delete(BOOKS.keys().next().value); tagged = false; }
   return b;
 }
@@ -112,14 +112,14 @@ export function tagAll() { if (tagged) return; for (let ti = 0; ti < GRID.length
 const packCover = (t) => (score, book, all) => { for (const pk of Object.keys(PACKAGES)) { const xs = all.filter((d) => d.pkg === pk).sort((a, b) => score(b) - score(a)); for (const d of xs.slice(0, 6)) if (book.size < BOOK_MAX) book.add(d.id); } };
 // fill each situation with its best few, then the rest of the room with the best left, no group (a concept, a front)
 // over its cap
-function choose(bySit, score, groupOf, cap, first = null) {
+function choose(bySit, score, groupOf, cap, first = null, max = BOOK_MAX) {
   const book = new Set(), n = {}, sc = new Map(), S = (p) => { let v = sc.get(p.id); if (v == null) { v = score(p); sc.set(p.id, v); } return v; };
   const all = [...new Set(bySit.flat())];
   if (first) first(S, book, all);
   for (const p of all) if (book.has(p.id)) n[groupOf(p)] = (n[groupOf(p)] || 0) + 1;
-  const add = (p) => { if (book.has(p.id) || book.size >= BOOK_MAX || (n[groupOf(p)] || 0) >= cap) return false; book.add(p.id); n[groupOf(p)] = (n[groupOf(p)] || 0) + 1; return true; };
+  const add = (p) => { if (book.has(p.id) || book.size >= max || (n[groupOf(p)] || 0) >= cap) return false; book.add(p.id); n[groupOf(p)] = (n[groupOf(p)] || 0) + 1; return true; };
   for (const list of bySit) { if (!list.length) continue; let have = list.filter((p) => book.has(p.id)).length; for (const p of list.slice().sort((a, b) => S(b) - S(a))) { if (have >= PER_SIT) break; if (add(p)) have++; } }
-  for (const p of all.slice().sort((a, b) => S(b) - S(a))) { if (book.size >= BOOK_MAX) break; add(p); }
+  for (const p of all.slice().sort((a, b) => S(b) - S(a))) { if (book.size >= max) break; add(p); }
   return book;
 }
 // the tag on each play: the codes of the teams whose books it is in (for the search, GK-29, and for a look at one)

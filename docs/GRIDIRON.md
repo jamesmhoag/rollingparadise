@@ -1118,6 +1118,30 @@ passing 70% of plays (82%), 6.6 yards an attempt, sacks 2.1%. **Open**: the run 
 carry 1, a loss on 21% (against the box it now sees); with the zone the likeliest call, play action is beaten by the
 call table (misdirection loses to zone), so a failing run on 1st and 10 goes to the quick game rather than play action.
 
+## Stage 65 — Both sides send their men on at once; the coordinator crosses plays out (16 December)
+
+The owner's direction: the defence does not hold its men off the field until the offence has picked; as the last play
+ends both sides send out the personnel for the next one at the same time (no change is a choice too), each then sees the
+other's, the guesses at the other's call are groomed by the men on the field, and the calls are picked as before. The
+coordinator crosses a play out for the game once it has been run, whether it did what was expected or not; a big play
+he can go back to. A defensive call that gives up a big play is crossed out and never gone back to. It is the play
+call that is crossed out (that concept from that personnel and formation), not the concept from other looks. If a book
+is not enough to get through a game with plays of every kind left, teams need more plays.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GK-47 | **The men on at the same time**: the offence sends on the personnel of the play it would call (GK-46); the defence, not seeing it, the package that answers the personnel it expects (the offence's personnel in this kind of situation on film and today, today's counting double, over the men it has on now worth four snaps), the package whose best call is worth most against what that personnel runs here. Then each sees the other's: the offence's guess at the defence is groomed to the families the package on the field can call (a nickel cannot stack the box), the defence's to what the personnel on the field runs (GK-41), and each calls from its own men. No huddle and the hurry-up keep both sides' men on, as before (GK-27). Replaces the defence seeing the offence's personnel before it picks its own. | Report (calls tool) |
+| GK-48 | **The coordinator's sheet for the game**: a play called and run is crossed out for the game unless it went for a big play (a run of 10 or more, a pass of 20 or more, as the game sheet counts them, GS-7); a kind whose plays are all crossed out is out for the game and the next kind is called; with every kind out the crossed-out plays come back. The defence crosses out a call that gave up a big play and never goes back to it. | Report (calls tool) |
+| GK-34b | **More plays a game**: a team's offensive book is up to 600 plays (from 300), up to 32 from a concept (16), so a game crossing out what it has run keeps untouched plays of every kind: with 300, 17% of first-and-ten calls and 26% inside the 5 had to go to a later kind because the first kind's plays were all crossed out; with 600, 1–4% in every situation. The defence keeps its 300 calls (it crosses out only after a big play). Season 0's practised books regenerated (`tools/book-camp.mjs`). | Auto · Report |
+
+**As built (Stage 65, 24 real games)**: a team runs about 60 plays a game, 56 of them different; 4 calls of a play
+already run (a big play gone back to, or every kind out); the defence crosses out about 5 calls a game. Calls from an
+untouched play of the first kind the situation allows: 95–100% in every situation. 1st and 10: runs 37%, play action
+7%; 2nd and 1–3: runs 78%; 3rd/4th and 1–2: 88%; inside the 5: 79%; the first snap: 79%. The defence guessing the
+personnel: against 10 personnel (four wide) its base 4-3 is on 44% of the time, against 21 personnel a nickel 24%.
+Offence report: 22.4 points a team a game, 22.6 runs, passing 63% of plays, 3.9 yards a carry (the middle carry 1,
+losses 21%). **Open**: the run game, and the defence's personnel guess (one personnel group's prior is what it has on now).
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
