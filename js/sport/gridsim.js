@@ -492,11 +492,11 @@ export function playSnap(ctx) {
   if (DZ && !kick) { const pdir = ctx.dir ?? (w0 > MID ? -1 : 1), holeW = w0 + pdir * (P.hole ?? 0), front = [...dl, ...(box ? [lbs[0]] : [])].filter((x) => x.job === 'rush' || isRun);
     const near = (x, ok) => front.filter(ok).sort((p2, q) => Math.abs(p2.w - x.w) - Math.abs(q.w - x.w))[0], poa = front.slice().sort((p2, q) => Math.abs(p2.w - holeW) - Math.abs(q.w - holeW))[0];
     const endMan = front.slice().sort((p2, q) => (q.w - p2.w) * pdir)[0], trapped = front.slice().sort((p2, q) => Math.abs(p2.w - (w0 + pdir * 1.5)) - Math.abs(q.w - (w0 + pdir * 1.5)))[0], taken = new Set();
-    const blockOn = (a, tg, combo = false) => { if (tg && !combo) taken.add(tg); plan(a, isRun ? 'runblock' : 'pro', { target: tg || null, combo }); };
-    for (const [slot, j] of Object.entries(ctx.design.jobs || {})) { const a = O[+slot]; if (!a || a === QB || a === BC) continue;
+    const blockOn = (a, tg, combo = false) => { if (tg) taken.add(tg); plan(a, isRun ? 'runblock' : 'pro', { target: tg || null, combo }); };
+    for (const [slot, j] of Object.entries(ctx.design.jobs || {}).sort(([p2], [q]) => Math.abs(O[+p2].home[1] - w0) - Math.abs(O[+q].home[1] - w0))) { const a = O[+slot]; if (!a || a === QB || a === BC) continue; /* (GK-17b inside out: the man nearest the ball takes his man first, so a block down on the man inside leaves the next man out his own, or the backer) */
       switch (j.job) {
         case 'man': blockOn(a, near(a, (y) => !taken.has(y) && Math.abs(y.w - a.w) < 4)); break;
-        case 'double': plan(a, isRun ? 'runblock' : 'pro', { target: poa || null, combo: true }); break;
+        case 'double': if (poa) taken.add(poa); plan(a, isRun ? 'runblock' : 'pro', { target: poa || null, combo: true }); break; /* (GK-17b the doubled man is the double's: nobody else reaches or downs him) */
         case 'down': blockOn(a, near(a, (y) => !taken.has(y) && (a.w - y.w) * pdir >= -0.8 && Math.abs(y.w - a.w) < 4.5)); break; // (the man to his inside, away from the play)
         case 'reach': blockOn(a, near(a, (y) => !taken.has(y) && (y.w - a.w) * pdir >= -0.8 && Math.abs(y.w - a.w) < 4.5)); break; // (the man to his outside, toward the play: get his head across)
         case 'pull-lead': case 'pull-kick': case 'pull-trap': { const as = j.job.slice(5); plan(a, 'pull', { pullAs: as, pullTo: [-2, holeW - pdir * (as === 'kick' ? 0 : 1)], pullOn: as === 'trap' ? trapped : as === 'kick' ? endMan : null, target: null }); break; }
@@ -794,7 +794,7 @@ export function playSnap(ctx) {
     const e = a.p.el ?? 0.5, out = ctx.clock === 'out' && poss === 0 && a.d > 1, keepIn = ctx.clock === 'in' && poss === 0; // (GK-6 the clock: out of bounds, or kept in)
     for (const dw of [-6, -3, 0, 3, 6]) { const pt = { d: a.d + sign() * 5, w: clamp(a.w + dw, 1, WID - 1) }; let s = -Math.abs(dw) * 0.15 * (2 - e) + (dw === a.lane ? 0.6 : 0) + (behind && Math.abs(pt.w - a.hole) < 2.5 ? (a.agg ??= (a.p.el ?? 0.5) < 0.45) ? 1.6 : 1 : 0); // (the play's hole: the aggressive man keener on it)
       if (out) s += (Math.min(pt.w, WID - pt.w) < Math.min(a.w, WID - a.w) ? 1 : -1) * T.clockLean; if (keepIn && Math.min(pt.w, WID - pt.w) < 5) s -= T.clockLean;
-      for (const x of A) if (x.side !== poss && !x.eng && t >= x.downTo) { const l = hyp(x.d - pt.d, x.w - pt.w); s -= (6 * (0.6 + 0.8 * e)) / (1 + l * l * 0.25); } // (elusive: wide of them; aggressive: straight at the hole)
+      for (const x of A) if (x.side !== poss && !x.eng && t >= x.downTo && !(behind && Math.abs(pt.w - a.hole) < 2.5 && pulledOn(x, a))) { const l = hyp(x.d - pt.d, x.w - pt.w); s -= (6 * (0.6 + 0.8 * e)) / (1 + l * l * 0.25); } // (elusive: wide of them; aggressive: straight at the hole)
       if (s > bestS) { bestS = s; best = dw; } }
     a.lane = best;
     if (out && Math.min(a.w, WID - a.w) < 10) return [a.d + sign() * Math.min(a.w, WID - a.w) * 0.6, a.w < MID ? -1 : WID + 1]; // (GK-6 chasing the clock, within ten yards of it: for the sideline at an angle, out of bounds, the clock stopped)
@@ -807,6 +807,9 @@ export function playSnap(ctx) {
   // outside) and goes for it, and with nothing there waits a beat behind his blocks to see what develops (patience,
   // by his reading), then goes. He looks again every few tenths until he is past the line. → the gap he goes for (w)
   const GAPS = [0.8, 2.3, 3.6, 5.5, 9.5];
+  // GM-9k the runner trusts the pull: behind the line, weighing the play's own lane, a man a puller (or the fullback)
+  // is on his way to kick out or lead on, and nearer him than the runner is, is that blocker's: the hole's wall to come
+  const pulledOn = (x, a) => O.some((y) => y !== a && y.job === 'pull' && !y.eng && (y.pullOn === x || y.target === x) && dist(y, x) < dist(a, x));
   const clogOf = (a, wg) => { let c = 0; for (const x of A) { if (t < x.downTo || x.d < a.d - 0.5 || x.d > 3 || x === a) continue; const dw2 = Math.abs(x.w - wg); if (dw2 > 1.5) continue;
       const near = 1 - dw2 / 1.5; if (x.side !== poss) c += near * (x.eng ? 0.15 : 1) * /* (a man in a block is the hole's wall, not its plug) */ (a.agg ? clamp(0.6 + (x.ef.pow - a.ef.pow), 0.2, 1.4) : 1); else if (x.eng) c += near * 0.25; } return c; };
   const holeRead = (a) => {
@@ -1066,7 +1069,7 @@ export function playSnap(ctx) {
       case 'hand': // the handoff, then the fake the other way (a bootleg)
         if (t < BC.handAt) go(a, a.home[0] - 1, a.home[1]); else { a.state = 'r'; go(a, a.home[0] - 3, a.home[1] + a.boot * 6, 0.7); } return;
       case 'carry': // the back to the mesh point (a counter steps the other way first)
-        if (a.mesh && t < a.handAt) go(a, a.mesh[0], a.mesh[1]); else if (t < 0.35 && a.fake) go(a, a.d, a.w + a.fake * 2); else go(a, -3, a.hole); return; // (an end around or the fullback's dive: to the mesh first, the handoff there)
+        if (a.mesh && t < a.handAt) go(a, a.mesh[0], a.mesh[1]); else if (t < 0.35 && a.fake) go(a, a.home[0], a.home[1] + a.fake, 1, true); /* (GM-9l the counter step: one step the other way, planted, not a run that way: GM-33d's stop) */ else go(a, -3, a.hole); return; // (an end around or the fullback's dive: to the mesh first, the handoff there)
       case 'runblock': case 'pro': {
         const tg = a.target;
         if (!tg || tg.out || (tg.eng && tg.eng.a !== tg && !tg.eng.rs.includes(a) && !tg.eng.as.includes(a))) { // (his man is taken: help the nearest, or climb)
@@ -1332,23 +1335,26 @@ export function playSnap(ctx) {
         const lag = react(a), h = (r.hist || []).find((x) => x[0] >= t - lag - 1e-6) || [t, r.d, r.w, r.vd, r.vw], pd = h[1] + h[3] * (t - h[0]), pw = h[2] + h[4] * (t - h[0]), ins = Math.sign(MID - r.w) || 1;
         if (a.press && !a.pressDone && r.route && (r.job === 'route' || r.job === 'scramble')) press(r, a);
         const over = r.job !== 'route' && r.job !== 'scramble' ? Math.max(r.d + 1.5, a.home[0] - 2) : -99;
-        const depth = a.jumpTo > t ? pd + r.vd * lag : a.tech === 'trail' ? pd - 0.5 : a.press ? pd + 0.4 : Math.max(pd + 0.4, Math.min(a.home[0] + t * 1.5, pd + (a.cush ?? Math.max(0.5, a.home[0] - r.home[0])))); /* (off: backpedalling, never more than his cushion over him) */
+        const depth = a.jumpTo > t ? pd + r.vd * lag : a.tech === 'trail' && pd > a.d ? pd - 0.5 : a.press ? pd + 0.4 : Math.max(pd + 0.4, Math.min(a.home[0] + t * 1.5, pd + (a.cush ?? Math.max(0.5, a.home[0] - r.home[0])))); /* (off: backpedalling, never more than his cushion over him) */
         go(a, Math.max(over, depth), clamp((a.jumpTo > t ? pw + r.vw * lag : pw) + ins * 0.6, 1, WID - 1)); return; } // (a man not running a route, coming at him to block: he stays over the top of him, and is run off with him)
       case 'zone': {
         if (car && (isRun ? t > 0.6 : car !== QB) || onQB(a)) { const [cd, cw] = contain(a, car || QB); go(a, cd, cw); return; } /* (GM-13m the passer on the move: after him only once he has seen it, else his zone) */
         // the area: the deepest threat in a deep one (wide: a third or a half of the field), the nearest in an underneath one
         // (GM-24 a deep one keeps a hat on top of everything in his half of the field, the whole of it if he is the only
         // one deep: whoever is deepest there, not only who runs into his spot)
-        const deepZ = a.zone[0] >= 12, rad = deepZ ? 14 : 7, half = deepZ ? (D.filter((y) => y.job === 'zone' && y.zone[0] >= 12).length > 1 ? WID / 2 : WID) : 0;
-        const inZ = (r) => (deepZ ? Math.abs(r.w - a.zone[1]) < half : hyp(r.d - a.zone[0], r.w - a.zone[1]) < rad); /* (GM-24b a deep man's area is his width of the field at every depth: the deepest man in it, wherever he is, is his) */
-        const inArea = a.help && a.help.job === 'route' && inZ(a.help) ? a.help : recv.filter((r) => (r.job === 'route' || r.job === 'scramble') && inZ(r)).sort((x, y) => (deepZ ? y.d - x.d : dist(x, a) - dist(y, a)))[0]; // (helping over the top: his man first)
+        const deepZ = a.zone[0] >= 12, rad = deepZ ? 14 : 7;
+        const U = D.filter((y) => y.job === 'zone' && (y.zone[0] >= 12) === deepZ).sort((x, y) => x.zone[1] - y.zone[1]), k = U.indexOf(a), floor = Math.min(...D.filter((y) => y.job === 'zone' && y.zone[0] >= 12).map((y) => y.zone[0]), a.zone[0] + T.carryYds);
+        const lo = k > 0 ? (U[k - 1].zone[1] + a.zone[1]) / 2 : 0, hi = k >= 0 && k < U.length - 1 ? (U[k + 1].zone[1] + a.zone[1]) / 2 : WID; /* (GM-24c the deep men split the width between them, a half each for two, thirds for three, quarters for four, the whole of it for one, and so do the underneath men: each has from halfway to the man inside him to halfway to the man outside him, the outside men to the sideline, and everything under the deep help) */
+        const hatOn = (r) => D.some((y) => y !== a && (y.job === 'man' && y.mark === r || y.job === 'zone' && y.zone[0] >= 12 && y.zoneOn === r));
+        const inZ = (r) => (deepZ ? r.w >= lo && r.w < hi : U.length > 1 ? r.w >= lo && r.w < hi && r.d < floor : hyp(r.d - a.zone[0], r.w - a.zone[1]) < rad); /* (GM-24b a deep man's area is his width of the field at every depth: the deepest man in it, wherever he is, is his) */
+        const inArea = a.help && a.help.job === 'route' && inZ(a.help) ? a.help : ((M) => (!deepZ && U.length > 1 && M.some((r) => !hatOn(r)) ? M.filter((r) => !hatOn(r)) : M))(recv.filter((r) => (r.job === 'route' || r.job === 'scramble') && inZ(r))).sort((x, y) => (deepZ || U.length > 1 ? y.d - x.d : dist(x, a) - dist(y, a)))[0]; /* (GM-24c deep to short: the deepest in his area first, under him what is left; an underneath man leaves one a deep man already has a hat on to him, and takes the next) */ // (helping over the top: his man first)
         if (inArea && a.zoneOn !== inArea) { a.zoneOn = inArea; a.trail = Math.max(0.6, dist(a, inArea) * 0.4); }
         // (GM-24 an underneath man carries a vertical out of his area up to the deep help, unless someone comes into it under him)
         const carry = !deepZ && a.zoneOn && a.zoneOn.d > a.zone[0] && a.zoneOn.d < a.zone[0] + T.carryYds && Math.abs(a.zoneOn.w - a.zone[1]) < rad + 4 && !recv.some((r) => r !== a.zoneOn && r.job === 'route' && inZ(r) && r.d < a.zone[0] + 2);
         if (a.zoneOn && !carry && !inZ(a.zoneOn) && hyp(a.zoneOn.d - a.zone[0], a.zoneOn.w - a.zone[1]) > rad + 3) a.zoneOn = null;
         // a deep area keeps everything in front of him (over the top of the deepest in it); an underneath one sits under his man
         if ((a.bite ?? 0) > t && a.zone[0] >= 12) { const r = a.zoneOn || recv[0]; go(a, Math.max(4, r.d - 1), r.w, 0.8); return; } // (bitten on the stem: he comes down on it, and the route goes over him)
-        if (a.zoneOn) { const r = a.zoneOn; if (a.zone[0] >= 12) go(a, Math.min(goal + 9, Math.max(a.zone[0], r.d + Math.max(0, r.vd) * (react(a) + (QB ? 0.3 + dist(QB, r) / (T.zip + T.zipArm * QB.p.arm) : 1)) + reachOf(a))), (r.w + a.zone[1]) / 2 * 0.3 + r.w * 0.7); /* (GM-24b never to a spot: deeper than the deepest, by his cushion, from where he lined up) */ /* (GM-51a the deepest of the deep: over the deepest in his area by as far as that man runs while a ball thrown over him now is in the air and he sees it out, so nothing goes over his head) */ else go(a, r.d + 0.6 - a.trail * 0.3, r.w); } else go(a, a.zone[0] + (a.zone[0] >= 12 ? Math.min(6, t * 3) : 0), a.zone[1]); return; } // (GM-24 deep: he bails as the play goes, and stays a cushion over the deepest, by how fast he is coming)
+        if (a.zoneOn) { const r = a.zoneOn; if (a.zone[0] >= 12) go(a, Math.min(goal + 9, Math.max(a.zone[0], r.d + Math.max(0, r.vd) * (react(a) + (QB ? 0.3 + dist(QB, r) / (T.zip + T.zipArm * QB.p.arm) : 1)) + reachOf(a))), (r.w + a.zone[1]) / 2 * 0.3 + r.w * 0.7); /* (GM-24b never to a spot: deeper than the deepest, by his cushion, from where he lined up) */ /* (GM-51a the deepest of the deep: over the deepest in his area by as far as that man runs while a ball thrown over him now is in the air and he sees it out, so nothing goes over his head) */ else go(a, Math.max(r.d + 0.6 - a.trail * 0.3, U.length > 1 ? Math.min(a.zone[0], a.home[0] + t * 4) : -99), r.w); } /* (GM-24c he sinks to his area's depth as the passer drops and keeps it: over a route at that depth or past it, never coming up under one in front of him till the ball goes) */ else go(a, a.zone[0] + (a.zone[0] >= 12 ? Math.min(6, t * 3) : 0), a.zone[1]); return; } // (GM-24 deep: he bails as the play goes, and stays a cushion over the deepest, by how fast he is coming)
       default: go(a, a.d, a.w); a.state = 's';
     }
   }

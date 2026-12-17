@@ -1069,6 +1069,30 @@ cover 1, all at the line (receivers half a yard past it at most). **Open**: the 
 points a team a game, 9.3 yards an attempt, a third of the throws to a man with three yards or more on everyone; sacks
 1.9% and time to throw 2.0 s; runs 9 a team a game.
 
+## Stage 63 — Zone areas that cover the field, deep to short; the run's blocks inside out, the counter step, trusting the pull (16 December)
+
+Measured first with the play sim's engine call (`tools/grid-cover.mjs`: every receiver's nearest defender before the
+ball is out, concept by coverage; `tools/grid-runs.mjs`: who stops each run short, blocked or never blocked), then
+changed, then measured again.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-24c | **The zones split the field between them**: the deep men share the width (two a half each, three a third, four a quarter, one the whole of it), and so do the underneath men (each from halfway to the man inside him to halfway to the man outside him, the outside men to the sideline, everything under the deep help). Before, an underneath man's area was a circle seven yards round his spot, so the flat and the outside curl in cover 3 and cover 4 belonged to nobody, and in a four-deep shell every deep man had half the field and two of them sat on the same man. | Report, cover tool |
+| GM-24c | **Deep to short**: an underneath man takes the deepest man in his area, not the nearest; one a deep man already has a hat on (or a man cover has) he leaves, and takes the next. He sinks to his area's depth as the passer drops and keeps it, over a route at that depth or past it, never coming up under a route in front of him till the ball goes. He still carries a vertical up to the deep help (GM-24). | Report, cover tool |
+| GM-14c | **2 man's trail**: the trail man presses till the receiver is level with him, then trails his hip. Before, his spot was half a yard behind the receiver from the snap, so he ran back towards the line into him and had to turn round (eight yards behind at 2.5 s on four verticals). | Play sim |
+| GK-17b | **The run's assignments inside out**: a designed play's blockers take their men from the ball outward, so a down block on the man inside leaves the next man out his own or the backer; the man the double is on is the double's (nobody else reaches or downs him). Before, they went in slot order, so the tight end took the tackle's man and two linemen were left with nobody, or a tackle reached across his guard to the doubled man and left his end free. | Runs tool |
+| GM-9l | **The counter step is one step**: one step the other way and planted (GM-33d's stop), not a run that way: before, the back reached five yards a second the wrong way and was still stopping when the ball came. | Play sim |
+| GM-9k | **The runner trusts the pull**: behind the line, weighing the play's own lane, a man a puller (or the fullback) is on his way to kick out or lead on, and who is nearer that blocker than the runner, counts as the blocker's: the hole's wall to come, not a plug. Before, the end about to be kicked out looked like a man in the hole and the back on a counter went back to the side he had stepped to, into the unblocked end. (Trusting every block coming, not only the pullers', was tried and made the dive and the inside zone worse: the back ran at men their blockers had not reached yet; taken out.) | Runs tool |
+
+**As built (Stage 63, 24 real games)**: 33.3 points a team a game (46.1 at Stage 62), 7.6 yards an attempt (9.3),
+67.5% completions, sacks 2.2% (1.9%), time to throw about 2.1 s. The go route 60% caught (76%), the post 51% (66%), the
+seam 50% (61%). Runs 12 a team a game, 4.1 a carry, the middle carry 2 (1), losses 17% (22%). In the play sim, 100 runs a
+concept against cover 3, 1, 2 and 4 from the 4-3: the inside zone's losses 47% → 9%, the counter's 70% → 10%, the dive's
+25% → 12%, the power's 18% → 8%; the outside zone still loses on 21%, mostly an outside backer nobody blocks (seven in
+the box against six blockers). **Open**: by the cover tool's before-the-throw measure cover 3 and cover 4 still leave
+about two receivers in three with three yards on everybody, now the flats and hitches under the sinking zones (by
+design: soft zones give those) where before it was the curls, digs and corners; the pass is still 82% of the calls.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
