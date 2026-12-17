@@ -1133,7 +1133,10 @@ export function playSnap(ctx) {
         // hip, across the line if that is where the man is (not waiting behind it); his man already in a team-mate's block
         // is taken, and he turns up through the hole on the first backer (his second job, as the lead)
         if (a.pullAs !== 'lead' && tg && !tg.out && t >= tg.downTo && tg.eng && !tg.eng.as.includes(a) && tg.eng.as.some((y) => y.side === a.side)) { a.pullAs = 'lead'; a.pullOn = null; }
-        else if (a.pullAs !== 'lead' && tg && !tg.out && t >= tg.downTo) { const sg2 = Math.sign(tg.w - w0) || 1; if (dist(a, tg) < 1.6) { a.job = 'runblock'; a.target = tg; return; } if (!a.kUp && Math.abs(tg.w - a.w) <= Math.abs(tg.d - a.d)) a.kUp = true; /* (turned up, he stays turned up: one turn, not a turn every tenth) */ go(a, a.kUp ? tg.d - 0.5 : a.pullTo[0], tg.w - sg2 * 0.5); return; } // (from inside him: the block drives him out, away from the hole)
+        else if (a.pullAs !== 'lead' && tg && !tg.out && t >= tg.downTo) { const sg2 = Math.sign(tg.w - w0) || 1; if (dist(a, tg) < 1.6) { a.job = 'runblock'; a.target = tg; return; } const lt1 = Math.abs(tg.w - a.w) / Math.max(1, vmax(a)), inW = tg.w + tg.vw * lt1 - sg2 * (body(tg) + body(a)); /* (the inside of his man where he will be by the time he gets across: where the block is thrown from) */
+          if (!a.leg2 && (Math.abs(a.w - inW) <= body(a) || (tg.d - a.d) * sign() <= reachOf(a, tg) + body(tg))) a.leg2 = true; /* (GM-9u the drawn line in two legs: along the line till he is across from his man's inside (or his man has come to him), then the break) */
+          if (!a.leg2) { go(a, a.pullTo[0], inW); return; } /* (leg one: flat along his lane toward the spot across from his man, the spot moving as his man does) */
+          { const lt = dist(a, tg) / Math.max(1, vmax(a)); go(a, tg.d + tg.vd * lt - sign() * 0.5, tg.w + tg.vw * lt - sg2 * body(tg)); } return; } /* (leg two: at the man, where he will be when he gets there, his inside hip) */ // (from inside him: the block drives him out, away from the hole)
         if (!a.turned && Math.abs(a.w - a.pullTo[1]) > 1.2) { go(a, a.pullTo[0], a.pullTo[1]); return; }
         a.turned = true; a.job = 'climb'; a.target = null; return; }
       case 'drop': return qb(a);

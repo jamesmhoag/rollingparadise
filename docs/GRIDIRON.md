@@ -1326,6 +1326,25 @@ Over 95 checks in the play sim: won 6%, nothing 59%, held 12%, turned round 23%;
 to 2.9 yards a carry (runs of 10+ 9% → 6%) and slowed near defenders (8.0 → 6.8 yards a second at 2–4 yards). Held back
 for the owner: the runner nearly never wins that read, and its most common result (nothing) costs him a late cut.
 
+## Stage 73 — A drawn line is legs with a break, not a rule every tenth (17 December)
+
+The owner's correction: a play's drawn line is not a line the man runs exactly, nor a rule worked out afresh each tenth;
+it is the man's intention in legs: he runs leg one until its condition is met, then breaks onto leg two to finish on his
+target (the man he is going for), as he would in a game; true of the offence, the defence, zones and all. Stage 72's kick
+and trap path was a rule in a vacuum (flat while his man is further across than up, else up), and latching it only
+stopped it flipping.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-9u | **The pull in two legs** (the trap and the kick): leg one, flat along his lane toward the spot across from his man's inside, where his man will be by the time he gets across; the break when he is across from it, or when his man has come to him (within his reach); leg two, at the man, where he will be when he gets there, his inside hip, to block him out. The lead's legs as before: along to the hole, then up through it on the first backer (the climb). | Pull read-outs |
+
+**As measured (play sim, six fronts)**: the trapper first to his man 60% (55% at Stage 72, 25% at 71), on him at 1.03 s;
+the counter's kicker first to the end man 86 of 180 (78 at Stage 72), on him at 1.45 s, the back still first to that end
+58 times (60). The run report (36 games): 3.4 yards a carry; power 3.2, counter 3.2, trap 2.5 (each within its spread
+from sample to sample, Stage 72). **Open**: the drawn lines elsewhere still worked out each tenth rather than in legs
+with conditions are to be gone through (the coverage drops and their breaks, the climbers, pursuit angles, the
+receiver's adjustment to the ball), and the counter's end man still gets to the back first a third of the time.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
