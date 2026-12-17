@@ -1391,6 +1391,27 @@ the open, turning 7–9° a tenth (10–11 at Stage 74). The run report: 3.4 yar
 yards behind the line of scrimmage, where the ball is spotted (18% of designed runs lose a yard or more; none lose part
 of a yard: the spot is to the yard), and every one is a run that failed.
 
+## Stage 76 — Why runs lose: the read-out (17 December)
+
+The owner's question: have the run changes since Stage 63 moved the losses, or only been reported? They have not moved
+them: through Stages 63–75 a fifth of designed runs lost yards in every 36-game report, the same within the noise. The
+changes fixed places where the sim did not do what the play drew; none was aimed at the losses. So the read-out starts
+again from the losing runs themselves.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GS-7i | **Why runs lose** (`tools/grid-negative.mjs`): every designed run of real games put in one band by its yards (a loss, no gain, 1–3, 4+), and for each band: **when** (the hand-off, the first hit, the runner over the line), **where** (the first hit's depth and how far across from the play's hole), **who** (the first man to hit him, where he lined up, what the play gave him), **how** (each block roll on that man, the off-block releases of GM-49b and whether the block had had a roll, the runner's slip rolls, the tackle's first roll) and **why** (one reason a run, the first that fits, in a fixed order). With the engine's plan (`RUNPLAN`) and every roll of the snap (`SNAPLOG`: the play sim's roll log, PS-3, kept on the game's snap, with GM-49b's releases) kept for read-outs only. | Report |
+
+**As measured (Stage 76, 36 games, 1,492 designed runs)**: loss 20%, no gain 20%. The losses: first hit 1.9 yards
+behind the line at 1.3 s (the runner has it at 0.6 s), 94% behind the line. The man who hits him was **blocked and came
+off it before the block had a single roll** in 35% of losses (16% of no-gains, 7% of 4+ runs): GM-49b's release (the
+blocker no longer in his way to the ball) fires 4–8 times a run, three in four of them before the block's first roll
+(0.45 s after it starts), 0.1–0.2 s after the two met, with the men still getting into the fit the contact sets them
+(the meeting is at arm's reach and to one side, GM-47, and the fit puts the blocker between the man and the ball; the
+release judges where they actually stand on the way to it). Left free by the play on the line: 24% of losses (6% more
+where the line call missed). No gain: half are met at or past the line with no ground after the hit (0.3 yards after
+contact on average; the first tackle roll is an escape 70% of the time, about three tackle rolls a run).
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

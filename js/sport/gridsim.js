@@ -510,7 +510,7 @@ export function playSnap(ctx) {
     const teZ = O[5] !== BC && O[5].home[0] > -2 && Math.min(...line.map((x) => Math.abs(x.home[1] - O[5].home[1]))) < 3 ? O[5] : null, sideZ = (x) => Math.sign(x.home[1] - w0);
     const outerZ = (a) => (teZ && sideZ(teZ) === sideZ(a) ? a === teZ : line.slice().sort((p2, q) => (q.home[1] - p2.home[1]) * sideZ(a))[0] === a), endZ = (a) => dl.filter((y) => Math.sign(y.w - w0) === sideZ(a)).sort((p2, q) => (q.w - p2.w) * sideZ(a))[0];
     const edgeZ = (a, y) => outerZ(a) && y === endZ(a);
-    if (globalThis.RUNPLAN) globalThis.LASTPDIR = pdir;
+    if (globalThis.RUNPLAN) { globalThis.LASTPDIR = pdir; globalThis.LASTHOLE = holeW; }
     const blockOn = (a, tg, combo = false) => { if (tg) taken.add(tg); plan(a, isRun ? 'runblock' : 'pro', { target: tg || null, combo }); };
     for (const [slot, j] of Object.entries(ctx.design.jobs || {}).sort(([p2], [q]) => Math.abs(O[+p2].home[1] - w0) - Math.abs(O[+q].home[1] - w0))) { const a = O[+slot]; if (!a || a === QB || a === BC) continue; /* (GK-17b inside out: the man nearest the ball takes his man first, so a block down on the man inside leaves the next man out his own, or the backer) */
       switch (j.job) {
@@ -546,7 +546,7 @@ export function playSnap(ctx) {
     if (!isRun && post.sight && O[post.sight.slot]?.route) { const r = O[post.sight.slot], cv = D.find((x) => x.job === 'man' && x.mark === r), seen2 = trial([r], [cv || cbs[0]], 'check', 'running', 'defending'), right = seen2.res === 'win' || seen2.res === 'hold', isMan = right ? !!cv : !cv, to = isMan ? post.sight.man : post.sight.zone;
       if (R[to]) { r.route = R[to]; r.rname = to; r.pts = null; moves.push({ tt: 0, kind: 'sight', of: r.i, to, right }); } }
   }
-  if (globalThis.RUNPLAN) { globalThis.LASTPLAN = { lc: lineCall, o: O.map((a) => [a.job, a.target?.i ?? null, a.pullOn?.i ?? null, a.pullAs ?? null, a.combo ? 1 : 0]), d: D.map((a) => [a.job, a.pos, +a.d.toFixed(1), +a.w.toFixed(1)]), op: O.map((a) => [+a.d.toFixed(1), +a.w.toFixed(1)]), w0, pdir: globalThis.LASTPDIR ?? null, hole: typeof holeW === 'number' ? holeW : null, end: null }; globalThis.LASTPDIR = null; }
+  if (globalThis.RUNPLAN) { globalThis.LASTPLAN = { lc: lineCall, o: O.map((a) => [a.job, a.target?.i ?? null, a.pullOn?.i ?? null, a.pullAs ?? null, a.combo ? 1 : 0]), d: D.map((a) => [a.job, a.pos, +a.d.toFixed(1), +a.w.toFixed(1)]), op: O.map((a) => [+a.d.toFixed(1), +a.w.toFixed(1)]), w0, pdir: globalThis.LASTPDIR ?? null, hole: globalThis.LASTHOLE ?? null, end: null }; globalThis.LASTPDIR = null; globalThis.LASTHOLE = null; }
   // GK-10 in motion at the snap: going across already, a running start and no jam at the line
   if (ctx.motion && !kick) { const mo = O[ctx.motion.slot]; mo.vw = ctx.motion.dir * 5; mo.released = true; }
   // ---- a kick's return (GM-19): the same matchups, from the catch. The returner carrying it against the cover's
