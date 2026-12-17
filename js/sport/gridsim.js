@@ -522,11 +522,6 @@ export function playSnap(ctx) {
         case 'fake': plan(a, 'fake', { fakeTo: [-4, w0 - pdir * 2] }); break;
         case 'route': case 'check': if (isRun) plan(a, 'route', { route: R[j.route] || R.hitch, rname: j.route, outSign: a.home[1] >= w0 ? 1 : -1 }); else if (j.job === 'check') plan(a, 'pro', { target: null, check: true }); break; // (a pass's check: he looks for the blitz first, then out on his route) // (a run's decoys: they run their routes and take their men with them)
       } }
-    // GM-9n the play side's end man is always somebody's: with nobody blocking him, kicking him or pulling on him, the
-    // outermost blocker on the play side (the end in tight there, else the tackle) takes him instead of his own job (a
-    // double or a pull keeps his); whoever that frees inside is left to the runner and the climbers
-    if (isRun) { const outerP = teZ && sideZ(teZ) === pdir ? teZ : line.slice().sort((p2, q) => (q.home[1] - p2.home[1]) * pdir)[0], endP = dl.filter((y) => Math.sign(y.w - w0) === pdir).sort((p2, q) => (q.w - p2.w) * pdir)[0];
-      if (endP && outerP && !O.some((x) => x.target === endP || x.pullOn === endP) && ['runblock', 'climb'].includes(outerP.job) && !outerP.combo) plan(outerP, 'runblock', { target: endP, combo: false }); }
     // post-snap: the hot route against pressure; a receiver's sight adjust (reading the man over him: off, or pressed)
     const post = ctx.design.post || {};
     if (!isRun && post.hot != null && rushers.length >= 5) { const h = O[post.hot]; if (h?.route) { h.route = R.slant; h.rname = 'slant'; h.pts = null; QB.reads = [h, ...QB.reads.filter((x) => x !== h)].slice(0, 2); QB.at = [Math.min(P.at[0], 0.9), P.at[1]]; QB.hot = true; moves.push({ tt: 0, kind: 'hot', of: h.i }); } }

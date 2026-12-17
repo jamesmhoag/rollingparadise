@@ -1180,7 +1180,7 @@ first to the runner on 53% of runs for a loss. The engine's own plan kept for ea
 | ID | Requirement | Check |
 | --- | --- | --- |
 | GM-9m | **The nearest man is the nearest on the field**: a blocker given "his man" (man, down, reach, the rest of the line in the scheme) takes the man nearest him counting depth, so the man on the line before the backer behind him. | Runblock tool |
-| GM-9n | **The end men are somebody's**: the end man on the line on each side is within reach of the outermost blocker on that side (the end in tight, else the tackle) however wide he sets, for a man or a reach block; and the play side's end man always has somebody: with nobody blocking, kicking or pulling on him, the outermost blocker on the play side takes him instead of his own job (a double or a pull keeps his). The man that frees inside is left to the runner and the climbers: the backer left over is the runner's to beat. In the scheme without a design (each lineman his man, the double at the hole) the end men are given first, to the outermost blocker on each side. | Runblock tool · Run report |
+| GM-9n | **The end men are somebody's**: the end man on the line on each side is within reach of the outermost blocker on that side (the end in tight, else the tackle) however wide he sets, for a man or a reach block; and ~~the play side's end man always has somebody: with nobody blocking, kicking or pulling on him, the outermost blocker on the play side takes him instead of his own job~~ (withdrawn 17 December: five men re-sorting their assignments in the second before the snap fixes the outcome, not the play; the blockers keep the play's assignments). In the scheme without a design (each lineman his man, the double at the hole) the end men are given first, to the outermost blocker on each side. | Runblock tool · Run report |
 | GS-7g | **The run game report** (`tools/grid-runrep.mjs`): designed runs from real games by scheme, concept, the defence's call, package, cover and front, the numbers in the box against the blockers, how much run the defence expected, the down and distance, the field, personnel and formation, under centre or the gun; who made first contact and whether he had been blocked, which side of the play he lined up on and whether outside the end blocker; where the runner crossed the line. **The run blocking read-out** (`tools/grid-runblock.mjs`): for each run stopped behind the line by a man nobody blocked, his job and side, and whether anybody had been given him. | Report |
 
 **As built (Stage 67)**: unblocked men first to the runner behind the line, 24 games: 241 → 178 (of about 1,000
@@ -1191,6 +1191,25 @@ points a team a game. **Open**: the left-most lineman is still first to the runn
 beating the block he is given (a tackle reaching a wide end) or chasing from the back side (on runs to the right he makes
 39 of the hits behind the line; the right-most man on runs to the left, under 3); kickers coming from the slot or the
 backfield reach the end late; the toss loses ground on 41%.
+
+## Stage 68 — Who makes the first hit, against what the play left him (17 December)
+
+The owner's direction: the comparison data is a signal, not a target; the line sticks to its assignments (it could adjust,
+but five men re-sorting in a second is not the norm), so a fix belongs where the sim does not match the play, not where an
+outcome is not liked. Stage 67's re-sorting of the play side's end man is withdrawn (GM-9n above); depth in "nearest"
+(GM-9m) and the end man within reach of the outermost blocker stay (those are the assignments as drawn being blockable).
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GS-7h | **Who makes the first hit** (`tools/grid-firsthit.mjs`): every designed run's first tackler by where he lined up against the play (the play side or back side, the end man, an inside lineman, the nose, a backer, deep, outside), whether the play's assignments at the snap gave him to a blocker or left him free, and, given, whether the blocker got to him; per scheme, with the men each play leaves free at the snap. | Report |
+
+**As measured (Stage 68, 36 games, 1,561 runs, 3.9 a carry, losses 18%)**: safeties are free by every play and make the
+hit 9% of the time at 10.7 yards a carry (as a well-blocked run should end); the backers are mostly free at the snap
+(the climbers' to find) and hit at or past the line. Against what the plays are drawn to do: **a play-side inside
+lineman is left free by the play itself** on the outside zone (56% of his hits), the sweep (66%), power (62%), the trap
+(44%) and the counter; **power's play-side end man is left free** (45% of his hits: no kicker from the one-back sets);
+**pulling kickers do not get there**: the counter's end man 58% "given to a blocker who never got there", the jet's
+69%. The play-side end man on the zone, duo, dive and iso is blocked and gets off the block (a matchup result).
 
 ## Interpretations to confirm
 
