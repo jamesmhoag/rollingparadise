@@ -5,7 +5,7 @@
 // success, big runs), who made first contact and whether anybody had blocked him, and where the runner went.
 //   node tools/grid-runrep.mjs [games = 36] [first seed offset = 0]
 const GI = await import('../js/sport/gridiron.js'), R = await import('../js/run.js'), { GRID } = await import('../js/content/gridteams.js'), PB = await import('../js/content/gridplaybook.js');
-const ROLE = ['QB', 'RB', 'WR1', 'WR2', 'WR3', 'TE', 'LT', 'LG', 'C', 'RG', 'RT', 'DE1', 'DE2', 'DT1', 'DT2', 'OLB1', 'OLB2', 'MLB', 'CB1', 'CB2', 'FS', 'SS'];
+const ROLE = ['QB', 'RB', 'WR1', 'WR2', 'WR3', 'TE', 'LT', 'LG', 'C', 'RG', 'RT', 'DL1', 'DL2', 'DL3', 'DL4', 'LB1', 'LB2', 'LB3', 'CB1', 'CB2', 'S1', 'S2']; // (the defence by its slots: DL1 the left-most of the line at the snap ... DL4 the right-most, the backers left to right)
 const N = +(process.argv[2] || 36), S0 = +(process.argv[3] || 0), rows = [];
 const at = (T, i, k) => (T?.[i] ? [T[i][2 * Math.min(k, T[i].length / 2 - 1)], T[i][2 * Math.min(k, T[i].length / 2 - 1) + 1]] : null);
 for (let g = S0; g < S0 + N; g++) {

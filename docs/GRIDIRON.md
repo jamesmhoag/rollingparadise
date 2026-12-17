@@ -1163,6 +1163,35 @@ The defence makes about 60 calls a game, 42 of them different, crossing out abou
 a game, 20.9 runs, passing 65% of plays, 4.0 yards a carry (the middle carry 1, losses 20%). GK-3/GK-44's red-zone test
 now checks the rule itself (every deep call there has room behind the defence) rather than comparing two rates.
 
+## Stage 67 — The end man is somebody's: run blocking assignments by the field, not by the sideline (16 December)
+
+Measured first. The run report (`tools/grid-runrep.mjs`) showed 71% of first contacts made by a man nobody had blocked,
+75% of those on the play side and 59% lined up outside the last blocker, and one defender, the left-most man of the line,
+first to the runner on 53% of runs for a loss. The engine's own plan kept for each run (`tools/grid-runblock.mjs`, with
+`globalThis.RUNPLAN`: who each blocker was given at the snap, and who he engaged first) found why:
+
+- **"Nearest" was measured across the field only**, so a tackle took the backer five yards deep straight over him rather than
+  the end a yard and a half outside him on the line (LT on the outside backer, the end free).
+- **A lineman could only be given a man within four yards across** (4.5 to reach), so an end set wide (the wide 9, the
+  wide 4-2-5) belonged to nobody: the tackle was given nobody and climbed.
+- **Nobody had the play side's end** in the designs that do not kick him: power from a one-back set down-blocks the play
+  side with no fullback to kick the end.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-9m | **The nearest man is the nearest on the field**: a blocker given "his man" (man, down, reach, the rest of the line in the scheme) takes the man nearest him counting depth, so the man on the line before the backer behind him. | Runblock tool |
+| GM-9n | **The end men are somebody's**: the end man on the line on each side is within reach of the outermost blocker on that side (the end in tight, else the tackle) however wide he sets, for a man or a reach block; and the play side's end man always has somebody: with nobody blocking, kicking or pulling on him, the outermost blocker on the play side takes him instead of his own job (a double or a pull keeps his). The man that frees inside is left to the runner and the climbers: the backer left over is the runner's to beat. In the scheme without a design (each lineman his man, the double at the hole) the end men are given first, to the outermost blocker on each side. | Runblock tool · Run report |
+| GS-7g | **The run game report** (`tools/grid-runrep.mjs`): designed runs from real games by scheme, concept, the defence's call, package, cover and front, the numbers in the box against the blockers, how much run the defence expected, the down and distance, the field, personnel and formation, under centre or the gun; who made first contact and whether he had been blocked, which side of the play he lined up on and whether outside the end blocker; where the runner crossed the line. **The run blocking read-out** (`tools/grid-runblock.mjs`): for each run stopped behind the line by a man nobody blocked, his job and side, and whether anybody had been given him. | Report |
+
+**As built (Stage 67)**: unblocked men first to the runner behind the line, 24 games: 241 → 178 (of about 1,000
+runs); the left-most lineman unblocked on the play side 64 → 28. The run report, 36 games: 3.6 → 3.9 yards a carry,
+losses 20% → 18%, 10+ runs 9% → 10%; first contact by a man never blocked 71% → 66% (more are now blocked and get off it:
+behind the line, never blocked 350 → 293, shed a block 196 → 277). Offence report: 4.0 yards a carry, losses 16.9%, 22.2
+points a team a game. **Open**: the left-most lineman is still first to the runner on half the runs for a loss, now mostly
+beating the block he is given (a tackle reaching a wide end) or chasing from the back side (on runs to the right he makes
+39 of the hits behind the line; the right-most man on runs to the left, under 3); kickers coming from the slot or the
+backfield reach the end late; the toss loses ground on 41%.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

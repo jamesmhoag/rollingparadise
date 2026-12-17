@@ -446,17 +446,25 @@ export function playSnap(ctx) {
     // GM-9a the hole is made where the play is going: the man over the hole (the point of attack) is doubled by the two
     // linemen either side of him, a two on one that moves him; the rest of the line each take the man across and turn
     // him away from the hole (GM-3: the holders win ground away from what he wants); a spare man climbs
-    const poa = front.slice().sort((a, b) => Math.abs(a.w - hole) - Math.abs(b.w - hole))[0], pair = ol.slice().sort((a, b) => Math.abs(a.w - poa.w) - Math.abs(b.w - poa.w)).slice(0, 2);
-    const rest = front.filter((x) => x !== poa), others = ol.filter((x) => !pair.includes(x));
+    // GM-9n the end men first: the end man on the line on each side is the outermost blocker's on that side (the tight end
+    // if he is in tight there, else the tackle), however wide he sets; then the double at the hole, then the rest the
+    // nearest man each; the backer left over is the runner's to beat
+    const poa = front.slice().sort((a, b) => Math.abs(a.w - hole) - Math.abs(b.w - hole))[0];
+    const teIn = !wr4 && O[5] !== BC && O[5].home[0] > -2 && Math.min(...ol.map((x) => Math.abs(x.home[1] - O[5].home[1]))) < 3 ? O[5] : null, onPlay = (x) => (x.w - w0) * dir > 0;
+    const dlW = front.filter((x) => dl.includes(x)), psEnd = dlW.slice().sort((a, b) => (b.w - a.w) * dir)[0], bsEnd = dlW.slice().sort((a, b) => (a.w - b.w) * dir)[0];
+    const psB = teIn && onPlay(teIn) ? teIn : ol.slice().sort((a, b) => (b.w - a.w) * dir)[0], bsB = teIn && !onPlay(teIn) ? teIn : ol.slice().sort((a, b) => (a.w - b.w) * dir)[0], edged = [];
+    for (const [b, en] of [[psB, psEnd], [bsB, bsEnd]]) if (en && en !== poa && !edged.some(([, y]) => y === en)) { plan(b, 'runblock', { target: en, combo: false }); edged.push([b, en]); }
+    const pair = ol.filter((x) => !edged.some(([b]) => b === x)).sort((a, b) => Math.abs(a.w - poa.w) - Math.abs(b.w - poa.w)).slice(0, 2);
+    const rest = front.filter((x) => x !== poa && !edged.some(([, y]) => y === x)), others = ol.filter((x) => !pair.includes(x) && !edged.some(([b]) => b === x));
     for (const x of pair) plan(x, 'runblock', { target: poa, combo: true });
-    others.forEach((x) => { const tg = rest.filter((y) => !others.some((z) => z !== x && z.target === y)).sort((a, b) => Math.abs(a.w - x.w) - Math.abs(b.w - x.w))[0]; plan(x, tg && Math.abs(tg.w - x.w) < 4 ? 'runblock' : 'climb', { target: tg && Math.abs(tg.w - x.w) < 4 ? tg : null }); });
+    others.forEach((x) => { const tg = rest.filter((y) => !others.some((z) => z !== x && z.target === y)).sort((a, b) => dist(a, x) - dist(b, x))[0]; /* (GM-9m the nearest man is the nearest on the field, the man on the line before the backer behind him) */ plan(x, tg && Math.abs(tg.w - x.w) < 4 ? 'runblock' : 'climb', { target: tg && Math.abs(tg.w - x.w) < 4 ? tg : null }); });
     // GM-9c the scheme: the pullers come round, the trapped man is left for his trapper, a power and a counter
     // down-block the play side (each takes the man to his inside), a sweep and a toss reach (each the man to his outside)
     const byW = ol.slice(), at2 = (lab) => { const pg = dir > 0 ? byW[3] : byW[1], pt = dir > 0 ? byW[4] : byW[0], bg = dir > 0 ? byW[1] : byW[3], bt = dir > 0 ? byW[0] : byW[4]; return { pg, pt, bg, bt }[lab]; };
     const endMan = front.slice().sort((a, b) => (b.w - a.w) * dir)[0], trapped = P.trap ? front.slice().sort((a, b) => Math.abs(a.w - (w0 + dir * 1.5)) - Math.abs(b.w - (w0 + dir * 1.5)))[0] : null;
     const pullers = (P.pull || []).map((x) => { const [who, as] = x.split(':'); return { a: at2(who), as }; }).filter((x) => x.a);
     if (P.down || P.reach || P.trap) { const stay = ol.filter((x) => !pullers.some((y) => y.a === x)), taken = new Set(trapped ? [trapped] : []);
-      for (const x of stay.slice().sort((a, b) => (b.w - a.w) * dir)) { const cand = front.filter((y) => !taken.has(y) && (P.reach ? (y.w - x.w) * dir >= -0.8 : (x.w - y.w) * dir >= -0.8) && Math.abs(y.w - x.w) < 4).sort((a, b) => Math.abs(a.w - x.w) - Math.abs(b.w - x.w))[0];
+      for (const [n, x] of stay.slice().sort((a, b) => (b.w - a.w) * dir).entries()) { const cand = front.filter((y) => !taken.has(y) && (P.reach ? (y.w - x.w) * dir >= -0.8 : (x.w - y.w) * dir >= -0.8) && (Math.abs(y.w - x.w) < 4 || (P.reach && n === 0 && !teIn?.home && y === psEnd))).sort((a, b) => dist(a, x) - dist(b, x))[0];
         if (cand) { taken.add(cand); plan(x, 'runblock', { target: cand, combo: false }); } else plan(x, 'climb', { target: null }); } }
     // (the back side: its tackle, if he stays, hinges on the end so he cannot chase the play down from behind; with
     // both back side linemen pulling, the end on that side takes him)
@@ -469,7 +477,7 @@ export function playSnap(ctx) {
     for (const { a: x, as } of pullers) plan(x, 'pull', { pullAs: as, pullTo: [-2, hole - dir * (as === 'kick' ? 0 : 1)], pullOn: as === 'trap' ? trapped : as === 'kick' ? endMan : null, target: null });
     // the fullback: leading up through the hole on the backer, or kicking out the end man
     if (fbOn && BC !== FB) plan(FB, P.fb === 'kick' ? 'pull' : 'pull', { pullAs: P.fb === 'kick' ? 'kick' : 'lead', pullTo: [-0.8, hole], pullOn: P.fb === 'kick' ? endMan : null, target: null });
-    if (!wr4 && !(O[5].job === 'runblock' && O[5].target && (P.down || P.trap))) plan(O[5], 'runblock', { target: dir > 0 ? dl[3] : lbs[2] });
+    if (!wr4 && !(O[5].job === 'runblock' && O[5].target && (P.down || P.trap)) && !edged.some(([b]) => b === O[5])) plan(O[5], 'runblock', { target: dir > 0 ? dl[3] : lbs[2] }); /* (GM-9n an end in tight has his end man already) */
     if (te2 && BC !== O[4]) plan(O[4], 'runblock', { target: dir < 0 ? dl[0] : lbs[0] }); // (the second tight end on the end man on his side)
     for (const r of [O[2], O[3], O[4], ...(wr4 ? [O[5]] : [])]) if (r !== BC && !(fbOn && r === FB) && !(te2 && r === O[4])) plan(r, 'stalk', { target: null });
   } else if (!kick) {
@@ -490,15 +498,21 @@ export function playSnap(ctx) {
   }
   // GK-17 a designed offence: each man's own assignment over what the scheme would give him
   if (DZ && !kick) { const pdir = ctx.dir ?? (w0 > MID ? -1 : 1), holeW = w0 + pdir * (P.hole ?? 0), front = [...dl, ...(box ? [lbs[0]] : [])].filter((x) => x.job === 'rush' || isRun);
-    const near = (x, ok) => front.filter(ok).sort((p2, q) => Math.abs(p2.w - x.w) - Math.abs(q.w - x.w))[0], poa = front.slice().sort((p2, q) => Math.abs(p2.w - holeW) - Math.abs(q.w - holeW))[0];
+    const near = (x, ok) => front.filter(ok).sort((p2, q) => dist(p2, x) - dist(q, x))[0], poa = front.slice().sort((p2, q) => Math.abs(p2.w - holeW) - Math.abs(q.w - holeW))[0];
     const endMan = front.slice().sort((p2, q) => (q.w - p2.w) * pdir)[0], trapped = front.slice().sort((p2, q) => Math.abs(p2.w - (w0 + pdir * 1.5)) - Math.abs(q.w - (w0 + pdir * 1.5)))[0], taken = new Set();
+    // GM-9n the end man on the line on each side is within reach of the outermost blocker on that side (the end in tight,
+    // else the tackle) however wide he sets: his man to block, or to reach, not a man nobody can get to
+    const teZ = O[5] !== BC && O[5].home[0] > -2 && Math.min(...line.map((x) => Math.abs(x.home[1] - O[5].home[1]))) < 3 ? O[5] : null, sideZ = (x) => Math.sign(x.home[1] - w0);
+    const outerZ = (a) => (teZ && sideZ(teZ) === sideZ(a) ? a === teZ : line.slice().sort((p2, q) => (q.home[1] - p2.home[1]) * sideZ(a))[0] === a), endZ = (a) => dl.filter((y) => Math.sign(y.w - w0) === sideZ(a)).sort((p2, q) => (q.w - p2.w) * sideZ(a))[0];
+    const edgeZ = (a, y) => outerZ(a) && y === endZ(a);
+    if (globalThis.RUNPLAN) globalThis.LASTPDIR = pdir;
     const blockOn = (a, tg, combo = false) => { if (tg) taken.add(tg); plan(a, isRun ? 'runblock' : 'pro', { target: tg || null, combo }); };
     for (const [slot, j] of Object.entries(ctx.design.jobs || {}).sort(([p2], [q]) => Math.abs(O[+p2].home[1] - w0) - Math.abs(O[+q].home[1] - w0))) { const a = O[+slot]; if (!a || a === QB || a === BC) continue; /* (GK-17b inside out: the man nearest the ball takes his man first, so a block down on the man inside leaves the next man out his own, or the backer) */
       switch (j.job) {
-        case 'man': blockOn(a, near(a, (y) => !taken.has(y) && Math.abs(y.w - a.w) < 4)); break;
+        case 'man': blockOn(a, near(a, (y) => !taken.has(y) && (Math.abs(y.w - a.w) < 4 || edgeZ(a, y)))); break;
         case 'double': if (poa) taken.add(poa); plan(a, isRun ? 'runblock' : 'pro', { target: poa || null, combo: true }); break; /* (GK-17b the doubled man is the double's: nobody else reaches or downs him) */
         case 'down': blockOn(a, near(a, (y) => !taken.has(y) && (a.w - y.w) * pdir >= -0.8 && Math.abs(y.w - a.w) < 4.5)); break; // (the man to his inside, away from the play)
-        case 'reach': blockOn(a, near(a, (y) => !taken.has(y) && (y.w - a.w) * pdir >= -0.8 && Math.abs(y.w - a.w) < 4.5)); break; // (the man to his outside, toward the play: get his head across)
+        case 'reach': blockOn(a, near(a, (y) => !taken.has(y) && (y.w - a.w) * pdir >= -0.8 && (Math.abs(y.w - a.w) < 4.5 || edgeZ(a, y)))); break; // (the man to his outside, toward the play: get his head across)
         case 'pull-lead': case 'pull-kick': case 'pull-trap': { const as = j.job.slice(5); plan(a, 'pull', { pullAs: as, pullTo: [-2, holeW - pdir * (as === 'kick' ? 0 : 1)], pullOn: as === 'trap' ? trapped : as === 'kick' ? endMan : null, target: null }); break; }
         case 'climb': plan(a, 'climb', { target: null }); break;
         case 'pro': if (!(line.includes(a) && a.job === 'pro')) plan(a, 'pro', { target: line.includes(a) ? near(a, (y) => y.job === 'rush') ?? null : null }); break; // (a lineman keeps the man the protection gave him)
@@ -508,12 +522,18 @@ export function playSnap(ctx) {
         case 'fake': plan(a, 'fake', { fakeTo: [-4, w0 - pdir * 2] }); break;
         case 'route': case 'check': if (isRun) plan(a, 'route', { route: R[j.route] || R.hitch, rname: j.route, outSign: a.home[1] >= w0 ? 1 : -1 }); else if (j.job === 'check') plan(a, 'pro', { target: null, check: true }); break; // (a pass's check: he looks for the blitz first, then out on his route) // (a run's decoys: they run their routes and take their men with them)
       } }
+    // GM-9n the play side's end man is always somebody's: with nobody blocking him, kicking him or pulling on him, the
+    // outermost blocker on the play side (the end in tight there, else the tackle) takes him instead of his own job (a
+    // double or a pull keeps his); whoever that frees inside is left to the runner and the climbers
+    if (isRun) { const outerP = teZ && sideZ(teZ) === pdir ? teZ : line.slice().sort((p2, q) => (q.home[1] - p2.home[1]) * pdir)[0], endP = dl.filter((y) => Math.sign(y.w - w0) === pdir).sort((p2, q) => (q.w - p2.w) * pdir)[0];
+      if (endP && outerP && !O.some((x) => x.target === endP || x.pullOn === endP) && ['runblock', 'climb'].includes(outerP.job) && !outerP.combo) plan(outerP, 'runblock', { target: endP, combo: false }); }
     // post-snap: the hot route against pressure; a receiver's sight adjust (reading the man over him: off, or pressed)
     const post = ctx.design.post || {};
     if (!isRun && post.hot != null && rushers.length >= 5) { const h = O[post.hot]; if (h?.route) { h.route = R.slant; h.rname = 'slant'; h.pts = null; QB.reads = [h, ...QB.reads.filter((x) => x !== h)].slice(0, 2); QB.at = [Math.min(P.at[0], 0.9), P.at[1]]; QB.hot = true; moves.push({ tt: 0, kind: 'hot', of: h.i }); } }
     if (!isRun && post.sight && O[post.sight.slot]?.route) { const r = O[post.sight.slot], cv = D.find((x) => x.job === 'man' && x.mark === r), seen2 = trial([r], [cv || cbs[0]], 'check', 'running', 'defending'), right = seen2.res === 'win' || seen2.res === 'hold', isMan = right ? !!cv : !cv, to = isMan ? post.sight.man : post.sight.zone;
       if (R[to]) { r.route = R[to]; r.rname = to; r.pts = null; moves.push({ tt: 0, kind: 'sight', of: r.i, to, right }); } }
   }
+  if (globalThis.RUNPLAN) { globalThis.LASTPLAN = { o: O.map((a) => [a.job, a.target?.i ?? null, a.pullOn?.i ?? null, a.pullAs ?? null, a.combo ? 1 : 0]), d: D.map((a) => [a.job, a.pos, +a.d.toFixed(1), +a.w.toFixed(1)]), op: O.map((a) => [+a.d.toFixed(1), +a.w.toFixed(1)]), w0, pdir: globalThis.LASTPDIR ?? null, hole: typeof holeW === 'number' ? holeW : null, end: null }; globalThis.LASTPDIR = null; }
   // GK-10 in motion at the snap: going across already, a running start and no jam at the line
   if (ctx.motion && !kick) { const mo = O[ctx.motion.slot]; mo.vw = ctx.motion.dir * 5; mo.released = true; }
   // ---- a kick's return (GM-19): the same matchups, from the catch. The returner carrying it against the cover's
