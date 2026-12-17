@@ -1345,6 +1345,31 @@ from sample to sample, Stage 72). **Open**: the drawn lines elsewhere still work
 with conditions are to be gone through (the coverage drops and their breaks, the climbers, pursuit angles, the
 receiver's adjustment to the ball), and the counter's end man still gets to the back first a third of the time.
 
+## Stage 74 — The approach read, one roll like every read (17 December)
+
+The owner's direction: a read is one roll, the runner's pick of power, agility, speed or technique against the
+tackler's, compared on the table: about a quarter of the time either side wins and about half an escape, and the
+balance is in what happens to each man in each result; a runner who gives up ground on purpose gets cut (offensive
+players do not give up ground); if a runner almost never wins a read, the read is wrong.
+
+Measured: the solver is the same for every roll (`tools/grid-rolls.mjs`: every roll's result by kind, play sim): a
+single slip roll comes out the runner 28%, his escape 46%, the defender's escape 10%, turned round 16%; other single
+rolls 25–46% to the engager. **Stage 72's check used the slip's progression** (its table has two phases: round a man only
+by winning both), so the runner won 6%: the read was wrong, not the solver. Ground given back with the ball
+(`tools/grid-ground.mjs`, 24 games): on designed runs after the handoff, none of a yard or more outside a tackle; after
+the catch 3% (none of two yards). Stage 72's "turned round" was the matchup's name for the defender's win (the runner
+pulled up short of the man's reach), not a runner going backward; it is gone now.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-46g | **The approach read** (past the line, in the open; behind it he reads the line, GM-9b): a free man coming at the runner in front, at the range where he must start dealing with him (as far as the two close in his reaction and his recovery), is read once, one roll: the runner's carrying against the defender's tackling. Won: he takes his angle now, to the spot beside the man out of his reach, a gentle line at his speed. His escape: he keeps his line and his speed. The defender's escape: he takes the angle after his reaction, a sharper cut his plant pays for. Turned round: the defender has him squared: no angle, he comes on (no ground given), and his go at making that man miss when they meet is gone. Every cost his own motion's (his reading's timing, his agility's plant, the defender's reach). | Play sim · Runner speed |
+
+**As measured (Stage 74)**: approach reads (84 in the play sim): won 20%, his escape 40%, the defender's 23%, turned
+round 17%. Designed runs past the line: 9.0 yards a second in the open, 7.4–7.7 with a free man 2–10 yards in front (7.5–8.2
+without the read). The run report: 4.0 yards a carry, losses 20%, 10+ 9%. **Open**: after the catch the runner is slower
+near a free man (5.6–6.5) and turns more (13–17° a tenth) than a designed run's: the catch-and-run's own steering, not
+yet traced.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

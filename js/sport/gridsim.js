@@ -1034,6 +1034,17 @@ export function playSnap(ctx) {
         // dive lands where the runner will be (GM-45d): from the side, the biggest reach a dive has; from behind, little
         // past his arms
         const lx = dist(x, car) || 1, tw = (car.vd * (x.d - car.d) + car.vw * (x.w - car.w)) / lx, acr = Math.abs(-car.vd * (x.w - car.w) + car.vw * (x.d - car.d)) / lx, comes = tw > acr, arms = meetAt(x, car), hit = tw <= 0 && closing(x, car) > 0 ? contactOf(x, car) : null, dv = hit && (tw < 0 || hit[0] <= react(car)) && !catches(x, car, airOf(x)) ? Math.max(arms, l + 0.01) : arms, /* (GM-48a he leaves his feet only when he is sure of him: from the side (square to the runner's way or behind it, never in front of him, where a runner cuts away from a man in the air) and his hands are on him before the runner can react, or from behind, where he does not see it coming; and only when it gets him sooner than his feet would) */ /* (GM-46c the dive only when it gets him sooner than his feet: running, by his angle, he would not get his arms on him in the time the flight takes) */ chase = !comes && dv > arms, met = comes ? arms : dv, sees = comes ? Math.min(dv, Math.max(arms, (closing(x, car) + closing(car, x)) * react(car))) : met;
+        // GM-46g the approach (past the line, in the open: behind it he reads the line, GM-9b): a free man coming at him in front, at the range where the runner has to start dealing with
+        // him (as far as the two close in his reaction and his recovery), read once (one roll, as every read): the
+        // runner's carrying against the defender's tackling, each picking his move. Won: he takes his angle now, to the
+        // spot beside him out of his reach, a gentle line at his speed. His escape (nothing in it): he keeps his line and
+        // his speed. The defender's (held): he takes the angle late, after his reaction, a sharper cut his plant pays for.
+        // Turned round: the defender has him squared: no angle, he comes on (a runner gives up no ground), and his go at
+        // making the man miss when they meet is gone. Every cost is his own motion's
+        if (comes && car.past && l >= sees && !car.cutTo && l < (closing(x, car) + closing(car, x)) * (react(car) + rec(car)) && !(x.appr ??= new Set()).has(car)) { x.appr.add(car);
+          const s4 = step({ kind: 'slip', as: [car], rs: [x] }), sd = car.w >= x.w ? 1 : -1, spot = { d: x.d + sign() * (body(x) + body(car)), w: clamp(x.w + sd * (reachOf(x, car) + body(x) + body(car)), 0.5, WID - 0.5) };
+          moves.push({ tt: t, kind: 'approach', by: x.i, of: car.i, res: s4.res });
+          if (s4.res === 'win') car.cutTo = { ...spot, of: x, t: t + 1.5 }; else if (s4.res === 'hold') car.cutTo = { ...spot, of: x, t: t + 1.5, from: t + react(car) }; else if (s4.res === 'rev') (x.dodged ??= new Set()).add(car); }
         if (l < sees && !x.dodged?.has(car) && (x.dodged ??= new Set()).add(car) && dodges(car, x, true)) { x.beatTo = t + rec(x); { const sd = car.w >= x.w ? 1 : -1; car.cutTo = { d: x.d + sign() * (body(x) + body(car)), w: clamp(x.w + sd * (reachOf(x, car) + body(x) + body(car)), 0.5, WID - 0.5), of: x, t: t + 1.5 }; } moves.push({ tt: t, kind: 'cut', by: x.i, of: car.i, m: 'agi', miss: true }); continue; } /* (GM-46f the cut is his feet: planted and away to the spot beside him out of his reach, at what the plant (agility) leaves of his speed and his power gets back; not a step taken for free) */
         if (l < met && chase && l > arms) { /* (GM-46d the dive is a flight: off toward where the runner will be, at his takeoff speed, for as long as his hips take to come down; it lands or misses then) */
           const air = airOf(x), [, fd, fw] = hit; /* (GM-46e aimed at the soonest point of the flight where his hands meet the runner as he is going) */
@@ -1068,7 +1079,7 @@ export function playSnap(ctx) {
     if (t < a.downTo) { a.state = 'd'; return; }
     if (t < (a.setTo ?? 0)) return;
     if (a.state === 'd' || a.state === 'k' && t >= a.beatTo) a.state = 'r';
-    if (a === car && !a.eng && a.cutTo) { const c = a.cutTo; if (t > c.t || (a.d - c.d) * sign() >= 0 || c.of.eng) a.cutTo = null; else { a.state = 'r'; go(a, c.d, c.w); return; } } /* (GM-46f the cut played out on his feet, till he is level with the man he beat) */
+    if (a === car && !a.eng && a.cutTo) { const c = a.cutTo; if (t > c.t || (a.d - c.d) * sign() >= 0 || c.of.eng) a.cutTo = null; else if (c.from > t) { a.state = 'r'; go(a, a.d + a.vd, a.w + a.vw); return; } /* (GM-46g on his line till he reacts) */ else { a.state = 'r'; go(a, c.d, c.w); return; } } /* (GM-46f the cut played out on his feet, till he is level with the man he beat) */
     if (a === car && !a.eng && a.scrLane != null && a.d < 0) { a.state = 'r'; go(a, 1, a.scrLane, 1); return; } /* (GM-13l the passer turned runner: flat out through the lane he saw, to the line and over it) */
     if (a === car && !a.eng) { const [d2, w2] = runnerAim(a); a.state = 'r'; go(a, d2, w2, a.past ? 1 : Math.max(0.85, a.slowRun ?? 1)); return; }
     // GM-38 a man who has gone out of bounds (carried out by his block or his route) comes straight back in before he
