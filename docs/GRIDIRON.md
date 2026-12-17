@@ -1085,8 +1085,8 @@ changed, then measured again.
 | GM-9k | **The runner trusts the pull**: behind the line, weighing the play's own lane, a man a puller (or the fullback) is on his way to kick out or lead on, and who is nearer that blocker than the runner, counts as the blocker's: the hole's wall to come, not a plug. Before, the end about to be kicked out looked like a man in the hole and the back on a counter went back to the side he had stepped to, into the unblocked end. (Trusting every block coming, not only the pullers', was tried and made the dive and the inside zone worse: the back ran at men their blockers had not reached yet; taken out.) | Runs tool |
 
 **As built (Stage 63, 24 real games)**: 33.3 points a team a game (46.1 at Stage 62), 7.6 yards an attempt (9.3),
-67.5% completions, sacks 2.2% (1.9%), time to throw about 2.1 s. The go route 60% caught (76%), the post 51% (66%), the
-seam 50% (61%). Runs 12 a team a game, 4.1 a carry, the middle carry 2 (1), losses 17% (22%). In the play sim, 100 runs a
+67.5% completions, sacks 2.2% (1.9%), time to throw about 2.1 s. The go route 60% caught (76%), the post 62% (66%), the
+seam 49% (61%). Runs 12 a team a game, 4.1 a carry, the middle carry 2 (1), losses 17% (22%). In the play sim, 100 runs a
 concept against cover 3, 1, 2 and 4 from the 4-3: the inside zone's losses 47% → 9%, the counter's 70% → 10%, the dive's
 25% → 12%, the power's 18% → 8%; the outside zone still loses on 21%, mostly an outside backer nobody blocks (seven in
 the box against six blockers). **Open**: by the cover tool's before-the-throw measure cover 3 and cover 4 still leave
