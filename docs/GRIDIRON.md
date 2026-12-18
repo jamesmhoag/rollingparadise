@@ -1577,6 +1577,18 @@ written choices (MX-21), not the resolver's.
 bench 0.580–0.616 (0.577–0.603). Bench men better than the starter at their position in its own skill: 44 of 624
 (was 29); backup backs better than their starter at carrying 4, catching 2, blocking 5 of 48 (all 0 before).
 
+| ID | Requirement | Check |
+| --- | --- | --- |
+| PU-1 | **Each play picks its men by fit**: at each skill place of the offence (by the formation's roles) and every place of the defence's package, of the healthy men of the first position the place can be filled from, the one whose fit is best: what his staff has seen of him (PD-4) in what the place does on this play (a back carrying on his run, blocking on another run, catching on a pass; an end and a receiver blocking on a run, catching on a pass; the line rushing, the backers and the strong safety tackling, the corners and the free safety covering). The passer and the line stay. | Auto |
+| PU-3 | **Tiredness is why a man comes off**: a man whose wind is under `spent` (0.7) is picked only when nobody else can play the place. A carry costs `carryTire` (0.02) more on top of the snap and the hits; a man off the field (the other unit's men, everyone not on) gets `sideRest` (0.01) of his wind back a snap; each man keeps his own wind on and off. | Auto |
+| PU-4 | **Defence the same way** (PU-1): the line rotates as its men tire, as anyone else's would. | Auto |
+| PU-2 | **The call leans to the players**: already the staff's own — its book is chosen in camp, the preseason and the week's practice by how its plays do with its men (GK-34, GL-4); nothing added. | Rule |
+| PD-4 | **What the staff has seen**: every roll each man is in at practice is kept by the skill he used ([rolls, score]: +1 his win, −1 his being countered, 0 an escape), never his numbers; his worth in a skill is what the staff had of him before (his tier as last year's depth chart had it: star 0.12, starter 0.08, role 0.03, depth 0, practice squad −0.04; a draftee 0.02) plus his score over his rolls and `seenK` (30) more. Practice gives everyone reps: two in three the first string, one in six each the second and the third. A game played again uses what the staff had seen that day (kept with the game's pin). | Auto |
+
+**As measured (Stage 85, one game after four games' camp for one side)**: that side's backs split the carries by what
+the staff had seen (the role player 21, the starter 0 runs but the passing downs; the other side's starter 26), its
+receivers rotate (a starter losing his reps down to 23 snaps), its line ends all 64.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

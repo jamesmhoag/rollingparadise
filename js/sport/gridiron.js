@@ -20,7 +20,7 @@ import { KINDS as BEASTS } from '../content/beasts.js';
 import { playSnap, PLAYS_OF, PASSES, RUNS as RUN_PLAYS, FB_FORMS, shoot1, trialOf, thing } from './gridsim.js';
 import { PLAYBOOK, playbook, playOf, defDesigns, PERSONNEL, fits, DEF_BOOK, defFits, downSays, sitKey } from '../content/gridplaybook.js';
 import { defenceBook, PACKAGES, packagesFor, sided, FORMATIONS, OFF_PERS } from '../content/gridbook.js';
-import { teamBook, planOf, resetStaff, staffPin, withPin, learnOf, sitClass } from './gridstaff.js';
+import { teamBook, planOf, resetStaff, staffPin, withPin, learnOf, sitClass, estOf } from './gridstaff.js';
 import { applySeason, seasonOn } from './gridyear.js';
 import * as SAVE from './gridsave.js';
 import { specialCall } from '../content/gridspecial.js';
@@ -80,8 +80,12 @@ export function setSeason(n) { if (applySeason(n)) resetStaff(); }
 // the roster indices out hurt, want: [[place, positions best first]]. → [[place, roster index]] for the places that
 // change, or null when the roster cannot field it
 const ROLE_POS = { rb: ['RB', 'FB'], fb: ['FB', 'RB'], wr: ['WR'], te: ['TE'], ol: ['LT', 'LG', 'C', 'RG', 'RT'] }, DPOS = { DE: ['DE', 'OLB', 'DT'], DT: ['DT', 'NT', 'DE'], NT: ['NT', 'DT'], OLB: ['OLB', 'DE', 'MLB'], MLB: ['MLB', 'OLB'], CB: ['CB', 'FS', 'SS'], FS: ['FS', 'SS', 'CB'], SS: ['SS', 'FS', 'CB'] };
-export function fillPlaces(R, lu, hurt, want, places) {
+export function fillPlaces(R, lu, hurt, want, places, score = null) {
   const on = new Set(lu), out = [], used = new Set();
+  // PU-1 PU-4 by fit: at each place, of the healthy men of the first position it can be filled from, the one whose fit
+  // (score: what the staff has seen of him in what the place does here, and whether he is spent) is best
+  if (score) { for (const [place, poss] of want) { let pick = -1, best = -Infinity; for (const pos of poss) { R.forEach((x, i) => { if (x.pos !== pos || used.has(i) || hurt.has(i) || (on.has(i) && !places.includes(lu.indexOf(i)))) return; const v = score(i, place) + (i === lu[place] ? 1e-6 : 0); if (v > best) { best = v; pick = i; } }); if (pick >= 0) break; }
+      if (pick < 0) return null; used.add(pick); if (pick !== lu[place]) out.push([place, pick]); } return out; }
   for (const [place, poss] of want) { const cur = lu[place]; if (poss.includes(R[cur]?.pos) && !used.has(cur)) { used.add(cur); continue; }
     let pick = -1; for (const pos of poss) { pick = R.findIndex((x, i) => x.pos === pos && !used.has(i) && !hurt.has(i) && (!on.has(i) || places.includes(lu.indexOf(i)))); if (pick >= 0) break; }
     if (pick < 0) return null; used.add(pick); out.push([place, pick]); }
@@ -103,10 +107,12 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const pin = staffPin(teams); // (GL-7 the books and plans this game is played with)
   const score = [0, 0], lines = [[], []], tos = [T.timeouts, T.timeouts];
   const wind = TM.map((tm) => tm.squad.map(() => 1)), mood = [0, 0]; // (legs; frustration, 0 … 1)
+  const windMan = [new Map(), new Map()]; // (PU-3 each man off the field's wind, by his roster index: kept for when he comes back on)
   const ST = [0, 1].map(() => ({ plays: 0, yds: 0, pass: 0, rush: 0, first: 0, third: 0, thirdAtt: 0, fourth: 0, fourthAtt: 0, to: 0, sacks: 0, pen: 0, penYds: 0, top: 0, punts: 0, fg: 0, fga: 0, td: 0, prs: 0, qbh: 0 }));
   // the lineup: each squad place's player now (his index: the squad's, or 24 on for the bench), changed by injuries
   // (GR-20); every count is the player's, by his index
   const lu = [0, 1].map(() => Array.from({ length: 24 }, (_, i) => i)), hurt = [], outFor = [new Map(), new Map()];
+  const seatMan = (k, place, idx) => { windMan[k].set(lu[k][place], wind[k][place]); lu[k][place] = idx; wind[k][place] = windMan[k].get(idx) ?? 1; windMan[k].delete(idx); }; // (PU-3 a man off keeps his wind; one on brings his own)
   const PL = TM.map((tm) => [...tm.squad, ...tm.bench].map(() => ({ att: 0, cmp: 0, pyd: 0, ptd: 0, int: 0, car: 0, ryd: 0, rtd: 0, rec: 0, tgt: 0, cyd: 0, ctd: 0, tkl: 0, tfl: 0, sk: 0, pick: 0, pd: 0, ff: 0, fgm: 0, fga: 0, xp: 0, prs: 0, qbh: 0, bt: 0, yco: 0, mt: 0 })));
   let q = 1, t = 0, off = 0, yl = 25, down = 1, togo = 10, w = MID, running = false, warned = false, hurry = false, otPoss = [0, 0], over = false, lastScore = -1, pc = 40, ran = false, tempo = 'huddle', setPc = 16, admin = false, pc0 = 40;
   const lateHalf = () => (q === 2 && left() <= 120) || (q >= 4 && left() <= 300);
@@ -194,11 +200,18 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // the roster cannot field it
   const hurtNow = [new Set(), new Set()];
   const rosterOf = (k) => { const t = GRID[teams[k] % GRID.length]; return [...t.squad, ...t.bench]; };
-  const fillBy = (k, want, places) => fillPlaces(rosterOf(k), lu[k], hurtNow[k], want, places);
+  const fillBy = (k, want, places, score = null) => fillPlaces(rosterOf(k), lu[k], hurtNow[k], want, places, score);
+  // PU-1 PU-3 a man's fit at a place: what his staff has seen of him (PD-4) in what the place does on this play, a man
+  // spent (his wind under the tuner's spent) only if nobody else can
+  const windOf = (k, i) => { const pl2 = lu[k].indexOf(i); return pl2 >= 0 ? wind[k][pl2] : windMan[k].get(i) ?? 1; };
+  const fitOf = (k, sk) => (i) => estOf(teams[k], i, sk) - (windOf(k, i) < (T.spent ?? 0.7) ? 10 : 0);
+  const offSkill = (p, place, role) => { const run = p.design ? p.design.kind === 'run' : p.o === 'run'; if (role === 'rb' && run && (p.design?.run?.carrier ?? 1) === place) return 'carrying'; return run ? 'blocking' : role === 'rb' && p.design?.pass?.pro?.includes?.(place) ? 'blocking' : 'catching'; };
+  const DSK = { DE: 'defending', DT: 'defending', NT: 'defending', OLB: 'tackling', MLB: 'tackling', CB: 'defending', FS: 'defending', SS: 'tackling' };
   const FILLS = new Map();
-  const fillOff = (k, p) => { const roles = p.design?.gen ? FORMATIONS[p.formation]?.roles : OFF_PERS[p.pers]?.roles; if (!roles) return []; const key = `${k}:${p.formation || p.pers}:${lu[k].join(',')}:${[...hurtNow[k]].join(',')}`; let v = FILLS.get(key); if (v !== undefined) return v;
-    v = fillBy(k, offWant(roles), [1, 2, 3, 4, 5]); FILLS.set(key, v); if (FILLS.size > 4000) FILLS.clear(); return v; };
-  const fillDef = (dk, pkg) => { const pl2 = PACKAGES[pkg]?.places; if (!pl2) return []; return fillBy(dk, defWant(pkg), pl2.map((_, n) => D + n)); };
+  const fillOff = (k, p) => { const roles = p.design?.gen ? FORMATIONS[p.formation]?.roles : OFF_PERS[p.pers]?.roles; if (!roles) return []; const key = `${k}:${p.id || p.formation || p.pers}:${lu[k].join(',')}:${[...hurtNow[k]].join(',')}:${spentKey(k)}`; let v = FILLS.get(key); if (v !== undefined) return v;
+    v = fillBy(k, offWant(roles), [1, 2, 3, 4, 5], (i, place) => fitOf(k, offSkill(p, place, roles[place]))(i)); FILLS.set(key, v); if (FILLS.size > 4000) FILLS.clear(); return v; };
+  const fillDef = (dk, pkg) => { const pl2 = PACKAGES[pkg]?.places; if (!pl2) return []; return fillBy(dk, defWant(pkg), pl2.map((_, n) => D + n), (i, place) => fitOf(dk, DSK[pl2[place - D]] || 'defending')(i)); };
+  const spentKey = (k) => rosterOf(k).map((_, i) => (windOf(k, i) < (T.spent ?? 0.7) ? 1 : 0)).join('');
   const persOk = (k, pers, p = null) => !!fillOff(k, p || { pers }); // (the roster can field it: enough healthy men at each role)
   const callable = (S, k, pers = null) => playbook().filter((p) => fits(p, S) && persOk(k, p.pers, p) && (!pers || p.pers === pers));
   const ALL1 = (m) => ({ pow: 0.02, agi: 0.02, spd: 0.02, tec: 0.02, [m]: 1 });
@@ -434,6 +447,10 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       num: (side, i) => num(side ? dk : k, i), legs: (side, i) => legs(side ? dk : k, i), disc: (side, i) => discOf(side ? dk : k, i), lite, ...(globalThis.SNAPLOG ? { log: (globalThis.LASTLOG = []) } : {}) }); /* (a read-out's hook: every roll of the snap kept, PS-3) */
     const sideOf = (i) => (i < D ? k : dk);
     tire(k, OFF_ALL, 0.008); tire(dk, DEF_ALL, 0.008);
+    // PU-3 running with it is hard (the carrier, on top of the snap and his hits); the men off the field get their wind
+    // back (the other unit's places and everyone not on)
+    if (r.car >= 0 && r.car < D && (r.kind === 'run' || r.caught || r.kind === 'scramble')) tire(k, [r.car], T.carryTire ?? 0.02);
+    { const back = T.sideRest ?? 0.01; for (const i of DEF_ALL) wind[k][i] = Math.min(1, wind[k][i] + back); for (const i of OFF_ALL) wind[dk][i] = Math.min(1, wind[dk][i] + back); for (const M of windMan) for (const [i, x] of M) M.set(i, Math.min(1, x + back)); }
     for (const m of r.moves) if (m.by >= 0 && m.of >= 0 && HITS.has(m.kind)) { tire(sideOf(m.by), [m.by], 0.012); tire(sideOf(m.of), [m.of], 0.012); hitBy(m, (i) => sideOf(i), (i) => i); }
     if (r.states) r.states = r.states.map((x) => x.join(''));
     return r;
@@ -479,12 +496,12 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       else if (part === 'shoulder') { sev = give < 0.5 ? 'game' : 'weeks'; weeks = sev === 'weeks' ? 1 + Math.floor(give * 6) : 0; }
       else { plays = 2 + Math.floor(give * 6); }
       if (sev === 'plays') plays = Math.max(2, plays);
-      hurtNow[k].add(who); lu[k][i] = sub; wind[k][i] = 1; running = false; if (sev === 'plays') outFor[k].set(i, { who, plays });
+      hurtNow[k].add(who); seatMan(k, i, sub); running = false; if (sev === 'plays') outFor[k].set(i, { who, plays });
       fin(push('inj', { team: k, slot: i, who, sub, sev, plays, weeks, part, check, conc, rt: 3 }));
     }
   };
   // a snap played: each man off for a few snaps is one nearer coming back (GR-20)
-  const healing = () => { for (const k of [0, 1]) for (const [i, o] of outFor[k]) if (--o.plays <= 0) { outFor[k].delete(i); hurtNow[k].delete(o.who); const sub = lu[k][i]; lu[k][i] = o.who; wind[k][i] = Math.max(wind[k][i], 0.85); fin(push('back', { team: k, slot: i, who: o.who, sub, rt: 1.5 })); } };
+  const healing = () => { for (const k of [0, 1]) for (const [i, o] of outFor[k]) if (--o.plays <= 0) { outFor[k].delete(i); hurtNow[k].delete(o.who); const sub = lu[k][i]; seatMan(k, i, o.who); wind[k][i] = Math.max(wind[k][i], 0.85); fin(push('back', { team: k, slot: i, who: o.who, sub, rt: 1.5 })); } };
   // ---- the penalties (GR-10): who draws one, by his discipline, legs and the side's mood ----
   // MX-21 a matchup outside a snap: k's man i (a squad place) against side j's man (or a thing)
   const tr = (kind, A, B, ta, tb, na = 1, nb = 1) => trialOf(rng, T, kind, A, B, ta, tb, na, nb), wins = (r) => r.res === 'win' || r.res === 'through';
@@ -571,8 +588,8 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     } else {
       // (the try for two from the 2: a down and two to go at the goal line, called from the book as any down is)
       yl = 98; const S2 = { m: lead(k), late: 0, zone: 'red', protect: false, chase: false, down: 3, togo: 2, yl: 98 }, p2 = offCall(S2), cl2 = callOf(p2), d = defCall(S2), e = push('snap', { o: p2.o, def: d, try: true, form: p2.form, play: p2.sim, pers: p2.pers, pid: p2.id, yl: 98, down: 1, togo: 2 });
-      for (const [place, idx] of fillOff(k, p2) || []) { subs.push([k, +place, lu[k][place]]); lu[k][place] = idx; }
-      const dd2 = defDesignFor(1 - k, d); if (dd2) { e.dplay = dd2.id; e.dpers = dd2.pkg || 'base43'; for (const [place, idx] of fillDef(1 - k, dd2.pkg || 'base43') || []) { subs.push([1 - k, place, lu[1 - k][place]]); lu[1 - k][place] = idx; } } // (GL-8 the defence's call on the try, its package's men on, as on any snap)
+      for (const [place, idx] of fillOff(k, p2) || []) { subs.push([k, +place, lu[k][place]]); seatMan(k, +place, idx); }
+      const dd2 = defDesignFor(1 - k, d); if (dd2) { e.dplay = dd2.id; e.dpers = dd2.pkg || 'base43'; for (const [place, idx] of fillDef(1 - k, dd2.pkg || 'base43') || []) { subs.push([1 - k, place, lu[1 - k][place]]); seatMan(1 - k, place, idx); } } // (GL-8 the defence's call on the try, its package's men on, as on any snap)
       e.lu = lu.map((x) => x.slice());
       let r; try { r = play(p2.o, d, p2.form, 98, null, cl2, { dir: cl2.dir, drop: cl2.drop, routes: cl2.routes, design: cl2.design, ddesign: dd2 }); } finally { while (subs.length) { const [k2, place, was] = subs.pop(); lu[k2][place] = was; } }
       Object.assign(e, outcome(r)); e.rt = r.tt + 0.6;
@@ -657,14 +674,14 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     const call = presnap(S, p0, hail ? 'prevent' : fk ? fk.d : defCall(S, p0.pers, !S.pers, dpkg), hail || !!fk); let o = call.o, d = call.d, cl = call.cl;
     // (GR-18a no timeout to get out of a call: a staff eats a bad call rather than spend a timeout it may need late)
     // GR-31 the personnel: the bench men the play brings on, for this snap
-    for (const [place, idx] of fillOff(k, call.play) || []) { subs.push([k, +place, lu[k][place]]); lu[k][place] = idx; } // (GK-30 the formation's men from the depth chart, for this snap)
+    for (const [place, idx] of fillOff(k, call.play) || []) { subs.push([k, +place, lu[k][place]]); seatMan(k, +place, idx); } // (GK-30 the formation's men from the depth chart, for this snap)
     lastPers[k] = cl.pers;
     const form = cl.form, checked = call.pre.find((x) => x.kind === 'check');
     const e = push('snap', { o, def: d, form, play: cl.name, pers: cl.pers, pid: cl.id, ...(subs.length ? { subs: Object.fromEntries(subs.map(([, pl2, ]) => [pl2, lu[k][pl2]])) } : {}), hurry, pc, pc0, ran, tempo, ...(newPers ? { newPers: true } : {}), ...(fk ? { fake: fk.unit, st: fk.st, rst: fk.rst } : {}), setPc: Math.round(setPc * 10) / 10, pre: call.pre, ...(checked ? { aud: call.pre.filter((x) => x.kind === 'check')[0].from, dchk: call.pre.some((x) => x.kind === 'dcheck' && x.s < checked.s) } : {}), ...(hail ? { hail: true } : {}), ...(reads[k]?.cx && !fk && !hail ? { cx: reads[k].cx } : {}), ...(!fk && !hail && reads[1 - k]?.P ? { dxr: Math.round(((reads[1 - k].P.in ?? 0) + (reads[1 - k].P.out ?? 0)) * 100) / 100, oxb: Math.round((reads[k]?.P?.box ?? 0) * 100) / 100, oxp: Math.round(((reads[k]?.P?.blitz ?? 0)) * 100) / 100 } : {}) }); /* (GS-7f what each staff expected: the defence its run share, the offence the box and the blitz) */
     // (GK-17 the defence's call as drawn up: one of the designed defences of that family, or the book's own; the same for every team)
     // (GK-25 the defence's call as it plays it: the sheet's call of the family it ended up in, its personnel on for it)
     const ddesign = hail ? null : defDesignFor(1 - k, d); if (ddesign) { e.dplay = ddesign.id; e.dpers = ddesign.pkg || 'base43'; } if (cl.design) e.dz = cl.id; if (cl.formation) { e.formation = cl.formation; e.concept = cl.name; }
-    if (ddesign) for (const [place, idx] of fillDef(1 - k, ddesign.pkg || 'base43') || []) { subs.push([1 - k, place, lu[1 - k][place]]); lu[1 - k][place] = idx; } // (GK-31 the package's men from the depth chart)
+    if (ddesign) for (const [place, idx] of fillDef(1 - k, ddesign.pkg || 'base43') || []) { subs.push([1 - k, place, lu[1 - k][place]]); seatMan(1 - k, place, idx); } // (GK-31 the package's men from the depth chart)
     e.lu = lu.map((x) => x.slice()); // (who is on for this snap, both sides, place by place: the broadcast names and draws these men, not the base lineup)
     const tw = cl.id ? learnOf(teams[k])?.tweak?.[cl.id] : null; if (tw) e.tweak = tw; // (GK-37 the staff's rework of it, if it has one)
     const r = play(o, d, form, yl, { ...S, pre: call.pre }, cl, { ...call.ctx, ddesign, ...(tw ? { tweak: tw, drop: (call.ctx?.drop ?? 0) + tw.dd } : {}) }); Object.assign(e, outcome(r));

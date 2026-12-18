@@ -16,6 +16,7 @@ import { defenceBook, FORMATIONS, PACKAGES } from '../content/gridbook.js';
 import { seasonOn } from './gridyear.js';
 import { CAMP0 } from '../content/gridcamp.js';
 import { archive } from '../archive.js';
+import { TUNING } from '../content/tuning.js';
 
 export const BOOK_MAX = 600, DEF_MAX = 300, PER_SIT = 3, CONCEPT_CAP = 32, FRONT_CAP = 40;
 const avg4 = (x) => (x ? (x.pow + x.agi + x.spd + x.tec) / 4 : 0.5);
@@ -101,8 +102,23 @@ export const learnOf = (ti) => (PIN && PIN.teams.includes(ti) ? PIN.learn?.[ti] 
 export function setLearn(ti, L) { const k = `${seasonOn()}:${ti}`, was = LEARN.get(k) || { bad: {}, tweak: {}, worst: {}, v: 0 }; LEARN.set(k, { bad: L.bad ?? was.bad, tweak: { ...was.tweak, ...(L.tweak || {}) }, worst: L.worst ?? was.worst, reps: L.reps ?? was.reps, v: was.v + 1 }); } // (worst: the plays losing ground over all, to be reworked)
 // GL-7 the staff a game is played with (the season, the two books, each side's plan against the other), kept with it so
 // it can be played again as it was (gridsave.js); withPin(pin, f) plays f with that staff and puts today's back
+// PD-4 what a staff has seen of its men: every roll each was in at practice, by the skill he used ([rolls, score]: +1
+// his win, −1 his being countered, 0 an escape, as his side saw it), never his numbers. Before any (a man just in), what
+// the staff had of him (PR-3's tier as last year's depth chart or the draft's grade had it: a starter above a backup)
+const SEEN = new Map(), SEEN_SKILLS = ['carrying', 'catching', 'running', 'blocking', 'defending', 'tackling'];
+const seenOf = (ti) => { const k = `${seasonOn()}:${ti}`; let M = SEEN.get(k); if (!M) { M = new Map(); SEEN.set(k, M); if (SEEN.size > 200) SEEN.delete(SEEN.keys().next().value); } return M; };
+export function sawRoll(ti, idx, skill, v) { if (idx == null || idx < 0 || !SEEN_SKILLS.includes(skill)) return; const M = seenOf(ti); let o = M.get(idx); if (!o) M.set(idx, (o = {})); const x = (o[skill] ||= [0, 0]); x[0]++; x[1] += v; }
+const priorOf = (p) => ({ star: 0.12, starter: 0.08, role: 0.03, depth: 0, ps: -0.04 })[p?.tier] ?? (p?.drafted ? 0.02 : 0);
+export function estOf(ti, idx, skill) {
+  if (PIN && PIN.teams.includes(ti) && PIN.seen?.[ti]) return PIN.seen[ti][idx]?.[skill] ?? 0;
+  const t = GRID[ti % GRID.length], p = [...t.squad, ...t.bench][idx], x = seenOf(ti).get(idx)?.[skill], K = TUNING.gridiron.seenK ?? 30;
+  return Math.round((priorOf(p) + (x ? x[1] / (x[0] + K) : 0)) * 1000) / 1000;
+}
+// (the pin's copy: each man's seen worth in each skill, as the staff had it the day of the game)
+const seenSnap = (ti) => { const t = GRID[ti % GRID.length], n = t.squad.length + t.bench.length, o = {}; for (let i = 0; i < n; i++) { o[i] = {}; for (const sk of SEEN_SKILLS) o[i][sk] = estOf(ti, i, sk); } return o; };
+export const forgetSeen = () => SEEN.clear();
 let PIN = null;
-export const staffPin = (teams) => ({ season: seasonOn(), teams: teams.slice(), books: Object.fromEntries(teams.map((ti) => [ti, teamBook(ti)])), plans: Object.fromEntries(teams.map((ti, k) => [`${ti}:${teams[1 - k]}`, planOf(ti, teams[1 - k])])), learn: Object.fromEntries(teams.map((ti) => [ti, learnOf(ti)])) });
+export const staffPin = (teams) => ({ season: seasonOn(), teams: teams.slice(), books: Object.fromEntries(teams.map((ti) => [ti, teamBook(ti)])), plans: Object.fromEntries(teams.map((ti, k) => [`${ti}:${teams[1 - k]}`, planOf(ti, teams[1 - k])])), learn: Object.fromEntries(teams.map((ti) => [ti, learnOf(ti)])), seen: Object.fromEntries(teams.map((ti) => [ti, seenSnap(ti)])) });
 export function withPin(pin, f) { const was = PIN; PIN = pin; try { return f(); } finally { PIN = was; } }
 export function resetStaff() { BOOKS.clear(); tagged = false; }
 let tagged = false;
