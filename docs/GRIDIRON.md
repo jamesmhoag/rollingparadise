@@ -1496,6 +1496,24 @@ roll 0.17 at the median (0.3 yards on), speed 0.04, power 0 in 82% of them; in t
 yards), power 0 in 58% (a big hit there drives him back). Real games (36): losses 11%, no gain 15%; offence report (24
 games): 4.5 yards a carry (median 2), loss 11.2%, 2.1 yards after first contact.
 
+## Stage 81 — Calibrating how far on (17 December)
+
+The runner's number over the tackler's going down (frames on, in the move rolled; 24 games, 1,214 tackles) ran −0.42 to
++0.52, 95% inside ±0.26, median +0.04; a sure tackle's agility roll +0.17 at the median, speed +0.07, power −0.05. Read
+raw, as a share of the most, it gave a third of a yard. The owner's calibration: shift the decimal one place, so a tenth
+ahead gets all of it (the quick man winning on agility gets his length regularly; speed and technique only when a bit
+over their median).
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-10e | (more) The share is the runner's number over the tackler's times the tuner `downEdge` (10: a tenth ahead gets the most), none when behind. | Report |
+
+**As measured (Stage 81)**: going down (10 games), the share of the most: sure tackle agility 1.0 at the median (1.9
+yards on), speed 0.48 (0.9), power 0 in 56%, technique 0 in 67%; other tackles agility 1.0 (2.3 yards), speed 0.48
+(1.1), power 0 in 55%. Real games (36): losses 9%, no gain 12%; ground after the first hit 1.4 yards for 1–3-yard runs.
+Offence report (24 games): 5.4 yards a carry (median 3), loss 7.9%, 3.1 yards after first contact, 26.2 runs a team a
+game (pass 55.5% of plays), 24.6 points a team a game.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

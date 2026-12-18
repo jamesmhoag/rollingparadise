@@ -7062,6 +7062,8 @@ export default {
   "help.tuner.gridiron.contest": "A wrong read: how much the gap in their numbers decides it.",
   "tuner.gridiron.crowdShare": "The others on a side add",
   "help.tuner.gridiron.crowdShare": "The others on a side of a matchup add this part of their number to its best man's.",
+  "tuner.gridiron.downEdge": "Going down: ground per edge",
+  "help.tuner.gridiron.downEdge": "Going down in a tackle, the runner's number over the tackler's, times this, is his share of the most he can get on (his length in a sure tackle; the tackler's reach and his length in another).",
   "tuner.gridiron.closeGain": "\u2026 closing ground",
   "help.tuner.gridiron.closeGain": "\u2026 his won ground, times this, against the gap to the ball.",
   "tuner.gridiron.styleLean": "Aggressive or elusive leans",

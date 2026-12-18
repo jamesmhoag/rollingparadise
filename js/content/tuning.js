@@ -808,6 +808,7 @@ export const TUNING = {
     recover: 1.2, // GM-14 a cover behind closes the gap (yards a second, by how much quicker he is)
     contest: 2.2, // GM-2 a wrong read: how much the gap in their numbers decides it
     crowdShare: 0.35, // GM-5 the others on a side of a matchup add this part of their number to its best man's
+    downEdge: 10, // GM-10e going down: the runner's number over the tackler's, times this, is his share of the most he can get on (owner's calibration: a tenth ahead gets it all)
     closeGain: 2.5, // GM-14 … his won ground, times this, against the gap to the ball
     styleLean: 0.6, // GM-21 how much an aggressive man leans to power and an elusive one to agility and speed
     clockLean: 1.5, // GK-6 how hard a runner goes for the sideline (chasing) or stays off it (protecting)
