@@ -1621,6 +1621,37 @@ rounders); 83 picks traded in a draft. The passer's reads (4 games, 264 throws):
   street played in the season.
 - Stars: 42.1% success on carries (starters 35.7%) and 10.7 yards a target (7.9).
 
+## Stage 86 — B and E built as agreed (18 December)
+
+Stage 85's season showed four items not built to what the proposal says: one back carrying 29 times a game, a line that
+did not rotate, backs drawing 29% of the targets and the rush wins landing nowhere. The causes:
+
+- **PU-1/PU-4**: the fit was one skill per position (every run asked "carrying"), so the best carrier won every run. The
+  proposal says each place's fit is what *that play* needs.
+- **PU-3**: a man's wind was kept by place, and the snap's substitutions were undone after it by resetting the place
+  without the wind, so a man came back fresh; a spent man sat one snap; only a carry counted as hard work.
+- **PC-4**: the check-down was still a choice beside the reads (the shallowest man under duress after the reads; the
+  nearest man open on the move).
+- **PC-5**: only measured, not built.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| PU-1 | **The place's need on this play** (`placeNeed`, gridstaff.js): a carrier's run (`carry:` its type), a receiver's route (`route:` its name, running and catching), a pass set (`pass`), a run block by its job (`run:` the job). The staff's record of each man (PD-4) is kept by skill and by need; his worth at a need is his rolls at it with his worth in the skill standing for `seenK` more. Each place is filled with the man whose worth at what it needs on this play is best. | Auto |
+| PU-4 | **The defence by what its call is set for**: its run call (`box`) puts on the men best against the run (`vsRun`: the line taking on blocks and tackling, everyone tackling), any other call the men best against the pass (`vsPass`: the line rushing, the backs covering); practice keeps each defender's rolls under the play he faced. | Auto |
+| PU-3 | **Wind is the man's**: it goes with him from place to place, off the field and back (the snap's personnel undone man by man, `seatMan`). A snap costs `snapTire`; each yard of hard running (over six-tenths of his top speed) `runTire`; each contact (a block, a rush, a tackle) `tugTire`; being taken down or taking a man down `hitTire`; all over his stamina. A man who comes off spent (under `spent`) goes back on only once `rested` (0.85). Its direct effect stays `legs` (0.25). | Auto |
+| PC-4 | **The check-down is the last read only**: under duress through his reads he throws it away or holds it; held by one man, or on the move, he throws to the first man open in his progression from the read he was on. | Auto |
+| PC-5 | **A rush win lands by its kind** (`landRush`): power, the block's ground (as before); speed off the edge, on round the arc past the passer's depth before he turns in; an inside man's speed, through at the passer; agility over the top to the passer's side (a swim) goes at him, to the far side (a spin) goes across a beat first; technique, off the block where it was. A protector with nobody to block takes a freed rusher whom no one standing in his way has, his beaten man included. | Auto |
+| PU-5 | **The same-play read-out** (grid-anatomy 8b): in each team's runs of one kind and throws on one route, the other men's results against its starters'. | Report |
+
+**As measured (a season on main, 180 games, seed 1; `docs/reports/grid-season-stage86.md`)**: the top carrier's share
+of a team's carries in a game 70% at the median (59% at the lower quartile; Stage 85 86%, Stage 83 91%); a back's wind
+0.94 on his first five carries, 0.81 past his 25th. Bench snaps a team-game: RB 25.8, DE 7.5, DT 8.2, NT 10.1 (Stage 85:
+21.7, 2.2, 4.0). Backs 18.2% of targets (29.3%); a throw to a man not in the reads 0.1–1.5% by position (Stage 85: 35.9%
+of the throws to backs). A deeper, more open man passed up on 16.3% of throws (20.3%). Sacked on 5.7% of dropbacks.
+Rush wins in six games: technique 39, power 28, spin 28, swim 24, speed 4 (2 off the edge); 19 picked up by the next
+protector. The other men against the starters in the same plays: carries 4.1 against 4.3 yards, 33.6% against 35.6%
+success; targets 7.1 against 9.8 yards, 75.8% against 71.6% caught. Men signed in season had 19.2% of the carries.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
