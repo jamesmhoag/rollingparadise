@@ -143,12 +143,13 @@ drop.
   one-step share follows the offence's personnel: 44–70% of dropbacks in 10, 01, 00 and 02 personnel.
 - *Today*: the drop comes from each design in the book (made at camp), not from the concept.
 
-**PC-3 Moving the launch point and play action, by need.** When the defence expects the drop, the answer is to move
-the throw point (bootleg, sprint-out, rollout) or use play action to buy time, and that should lean deeper.
-- *Why*: seven-step play action gives 12.8 yards a dropback (15.2 air) against 5.3 on a one-step, but it is 1.7% of
+**PC-3 Bootlegs, play action and other variations come from the existing calling, not a new mechanism.** The play
+caller keeps picking from the subset of plays that fit what he expects to see. No rule pushes bootlegs, play action or
+deeper drops. If those plays are in the subset and pay, they get picked.
+- *Why*: seven-step play action gives 12.8 yards a dropback (15.2 air yards) against 5.3 on a one-step, but it is 1.7% of
   dropbacks, and play action 3.5% in all (108 plays: the direction holds, the size is uncertain).
-- *To decide*: whether this comes from the calling's own measures once PC-2 is fixed (deeper plays should then pay
-  and be picked more), or needs its own rule. Proposed: fix PC-2 and measure first.
+- *What changes*: nothing in the calling. PC-2 fixes the drops; then measure whether the calling picks these plays more
+  on its own. If not, the cause is in what the plays' designs or results say, and that is looked at, not the calling.
 
 **PC-4 The passer's reads.** Today a design's reads are cut to two (`griddesigns.js`, `.slice(0, 2)`), then the
 check-down. Air yards don't grow however long he holds it (median 1.5–2.7 in every time band), and a quarter of
@@ -168,16 +169,15 @@ block, free but no nearer. Whoever is in his way next (the guard sliding, the ba
 
 ---
 
-## F. The matchup solver (for its own discussion)
+## F. The matchup solver — a measured effect, no change
 
-**PM-1 The same-trait rule.** When both men pick the same trait, the engager wins (MX-1). Like men pick alike, so
-where both are strong in the same trait the engager wins more than the table's 25% and the counter is rare: passrush
-37% / 16% (rusher / blocker), runblock 42% / 6%, climb 36% / 7%, tackles 31–35% / 4–8%. With the same best trait,
-passrush is 38% / 15% against 29% / 21% when the best traits differ. This feeds the early rush, run blocking that's
-rarely countered and tackles that rarely break. Left for its own discussion, as the owner asked. Not proposed for
-change here.
-
----
+**PM-1 Recorded, not proposed.** This is how the solver is meant to work (MX-1). Both men roll a pick by their
+numbers. The same pick is the attacker's win, the opposite is the counter, and anything else is an escape. Nothing
+is missing and no change is proposed. It is here only as a measured effect, for the matchup discussion the owner
+set aside for later.
+- *Measured*: like men pick alike, so they match more often than even picks would, and the attacker wins more than the
+  table's 25% while the counter falls below it. Passrush: 37% attacker, 16% counter. Run block: 42% and 6%. Climb:
+  36% and 7%. Tackles: 31–35% and 4–8%.
 
 ## Order of building, once agreed
 
@@ -187,7 +187,7 @@ change here.
 4. **D — draft and off-season** (PD-1 to PD-5). PD-4 (earned in practice) goes with B if the fit test is to use what
    the staff has seen from the start.
 5. **E — the play** (PC-1 to PC-5): measure the pocket first; PC-2 before PC-3.
-6. **F — the matchup solver**: after its own discussion.
+6. **F**: nothing to build; the matchup discussion comes later.
 
 After each, the half-season anatomy (`DUMP=… node tools/grid-season.mjs 8` and `node tools/grid-anatomy.mjs`) is run
 again and compared with Stage 83.
@@ -198,5 +198,5 @@ again and compared with Stage 83.
 2. PI-3: how many weeks out before injured reserve?
 3. PD-3: feeder league by real games or by stat lines; does the player see prospects' true numbers?
 4. PD-4 with B or after D?
-5. PC-3: fix PC-2 and measure before any rule for moving the launch point? (proposed yes)
+5. PC-3: agreed, no new calling mechanism; fix PC-2 and measure.
 6. PC-4: lift the two-read cap to each concept's own progression?
