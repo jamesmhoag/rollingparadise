@@ -812,9 +812,9 @@ export const TUNING = {
     spent: 0.7, // PU-3 a man whose wind is under this comes off when anyone else can play the place
     rested: 0.85, // PU-3 a man who came off spent goes back on only once his wind is back to this
     snapTire: 0.002, // PU-3 a quiet snap's cost to his wind (before his stamina)
-    runTire: 0.00056, // PU-3 … and each yard of hard running (at more than six-tenths of his top speed)
+    runTire: 0.0009, // PU-3 … and each yard of hard running (at more than six-tenths of his top speed)
     tugTire: 0.0002, // PU-3 … and each contact he is in (a block, a rush, a tackle)
-    hitTire: 0.012, // PU-3 … and each hit he gives or takes (a tackle, a sack, a pancake)
+    hitTire: 0.024, // PU-3 … and each time he is taken down or takes a man down (a tackle, a sack)
     sideRest: 0.01, // PU-3 a man off the field gets this much of his wind back a snap
     seenK: 30, // PD-4 rolls before what the staff has seen of a man counts as much as what it had of him before
     irWeeks: 4, // PI-3 a man out this many games or more goes on injured reserve and his team signs a free agent

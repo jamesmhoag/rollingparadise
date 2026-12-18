@@ -7076,7 +7076,7 @@ export default {
   "tuner.gridiron.tugTire": "Contact tires",
   "help.tuner.gridiron.tugTire": "What each contact a man is in (a block, a rush, a tackle) costs his wind.",
   "tuner.gridiron.hitTire": "A hit tires",
-  "help.tuner.gridiron.hitTire": "What each hit a man gives or takes (a tackle, a sack, a pancake) costs his wind.",
+  "help.tuner.gridiron.hitTire": "What each time a man is taken down, or takes a man down (a tackle, a sack), costs his wind.",
   "tuner.gridiron.sideRest": "Rest a snap off the field",
   "help.tuner.gridiron.sideRest": "A man off the field gets this much of his wind back each snap.",
   "tuner.gridiron.seenK": "What the staff had before (rolls)",

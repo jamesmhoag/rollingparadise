@@ -444,7 +444,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // ---- the play (GR-6) ----
   const D = 11, OFF_ALL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], DEF_ALL = OFF_ALL.map((i) => i + D); // (the defence's first place in a squad)
   const RET_UNIT = [RB, WR1, WR2, TE, 15, 16, 17, 20, 21, 18], COVER_UNIT = [18, 19, 20, 21, 15, 16, 17, TE, WR1, WR2];
-  const HITS = new Set(['tackle', 'sack', 'pancake', 'strip', 'fumble', 'ram', 'rollup']), CALLED = new Set(['divemiss', 'tuck', 'awaystep', 'ram', 'sure', 'grab', 'helps', 'duress', 'reachqb', 'lunge', 'reach', 'pileup', 'bump', 'collide', 'rushbeat', 'readr', 'hot', 'greendog', 'tackle', 'sack', 'strip', 'fumble', 'int', 'recover', 'pancake', 'shed', 'beat', 'stoned', 'escape', 'stepup', 'hurry', 'tip', 'slide', 'check', 'adjust', 'close', 'slip', 'open', 'jumped', 'scramble', 'stumble', 'armhit', 'timing', 'hurried', 'drill', 'qbeye', 'press', 'endreads']);
+  const HITS = new Set(['tackle', 'sack', 'pancake', 'strip', 'fumble', 'ram', 'rollup']), TAKEN_DOWN = new Set(['tackle', 'sack', 'strip', 'fumble']), CALLED = new Set(['divemiss', 'tuck', 'awaystep', 'ram', 'sure', 'grab', 'helps', 'duress', 'reachqb', 'lunge', 'reach', 'pileup', 'bump', 'collide', 'rushbeat', 'readr', 'hot', 'greendog', 'tackle', 'sack', 'strip', 'fumble', 'int', 'recover', 'pancake', 'shed', 'beat', 'stoned', 'escape', 'stepup', 'hurry', 'tip', 'slide', 'check', 'adjust', 'close', 'slip', 'open', 'jumped', 'scramble', 'stumble', 'armhit', 'timing', 'hurried', 'drill', 'qbeye', 'press', 'endreads']);
   const at = (d, ww) => [Math.round(d * 10) / 10, Math.round(clamp(ww, -1, WID + 1) * 10) / 10];
   // a snap played out (Stage 23): the call's play, the twenty-two at their numbers, each man's edge, legs and mood
   // folded into his (ctx.num); every man tires by his part in it, every hit can hurt either man (GR-20)
@@ -463,7 +463,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     else { tire(k, OFF_ALL, 0.008); tire(dk, DEF_ALL, 0.008); }
     // PU-3 the men off the field get their wind back (the other unit's places and everyone not on)
     { const back = T.sideRest ?? 0.01; for (const i of DEF_ALL) wind[k][i] = Math.min(1, wind[k][i] + back); for (const i of OFF_ALL) wind[dk][i] = Math.min(1, wind[dk][i] + back); for (const M of windMan) for (const [i, x] of M) M.set(i, Math.min(1, x + back)); }
-    for (const m of r.moves) if (m.by >= 0 && m.of >= 0 && HITS.has(m.kind)) { tire(sideOf(m.by), [m.by], T.hitTire ?? 0.012); tire(sideOf(m.of), [m.of], T.hitTire ?? 0.012); hitBy(m, (i) => sideOf(i), (i) => i); }
+    for (const m of r.moves) if (m.by >= 0 && m.of >= 0 && HITS.has(m.kind)) { if (TAKEN_DOWN.has(m.kind)) { tire(sideOf(m.by), [m.by], T.hitTire ?? 0.012); tire(sideOf(m.of), [m.of], T.hitTire ?? 0.012); } hitBy(m, (i) => sideOf(i), (i) => i); } // (PU-3 a man taken down, and the man who took him: a block's pancake or ram is its contact, counted with the snap's work)
     if (r.states) r.states = r.states.map((x) => x.join(''));
     return r;
   };
