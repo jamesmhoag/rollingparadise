@@ -1514,6 +1514,27 @@ yards on), speed 0.48 (0.9), power 0 in 56%, technique 0 in 67%; other tackles a
 Offence report (24 games): 5.4 yards a carry (median 3), loss 7.9%, 3.1 yards after first contact, 26.2 runs a team a
 game (pass 55.5% of plays), 24.6 points a team a game.
 
+## Stage 82 — The season's patterns, read from the matchups (17 December)
+
+A 15-game season (`tools/grid-season.mjs`, 180 games) showed backs carrying near every run and leading in catches,
+receivers short of yards, outside backers leading in tackles, few sacks against many tackles for loss. Read from every
+roll of 12 games (`tools/grid-patterns.mjs`, SNAPLOG):
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GS-7j | **The patterns from the matchups** (`tools/grid-patterns.mjs`): who carries (a team's top carrier's share), who the ball goes to (by position: share, the nearest defender at the throw, caught, air yards, which read, under pressure), the route rolls by receiver and matchup, the rush (passrush rolls a dropback, the rusher's first win, the throw, sacks), who tackles (run and pass, first hit, share of the field, the tackle rolls), every roll kind, and what the two men picked in each (the same trait, the opposite, another). | Report |
+
+**As measured (Stage 82, 12 games)**: a team's top carrier has 89% of its designed carries. Targets: receivers 64%
+(air 6.1 yards at the median), backs 26% (−0.3; 47% of them a man not in the passer's reads), ends 9%; the nearest
+defender about 3 yards off at the throw for all of them. The rush: 19 passrush rolls a dropback, the rusher's win 37%
+of them (a tackle on a guard or centre 47%, the blocker's counter 8–10%); a rusher wins one in 96% of dropbacks, the
+first at 1.2 s (median); the throw at 1.7 s (2.1 after a rusher's win, 1.1 before any); sacked 3%. Tackles: outside
+backers 13% of the men on the field, 38% of run tackles and 22% of pass tackles. **In every kind of roll, the two men
+picked the same trait 25–37% of the time and that is always the engager's win (MX-1); like men pick alike (two power
+men: power), so wherever the engager and the engaged are strong in the same trait the engager wins more than the 25%
+the table gives with even picks**: passrush 37% (the rusher), runblock 42% and climb 37% (the blocker), tackles
+33–37% (the tackler), against counters of 5–16%.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
