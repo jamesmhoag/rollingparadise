@@ -724,7 +724,7 @@ blocks to join it); a back on 16%, at 8 yards. GR-5 passes again; GK-9 (the heav
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| GM-10c | **Three tackles**: a **sure tackle** is a clean one, the tackler with nothing in his way (none of the runner's men in it, not off a block within his reaction) and head on (the runner coming at him, he squared to the runner: going at him, or set). In it ~~the runner's momentum is gone but for what his power over the tackler's keeps~~ (Stage 80: GM-10e, by weight and power); an escape stalls him where he is (only his power over the tackler's moves it on); a win puts him down on the spot (no second phase); no hurdle out of it. A tackle **off the angle** (from the side or behind, or not squared) is the tackle as before; one **with the runner's men in it** (GM-10b) is the weak one, their counters in its rolls. | Report |
+| GM-10c | **Three tackles**: a **sure tackle** is a clean one, the tackler with nothing in his way (none of the runner's men in it, not off a block within his reaction) and head on (the runner coming at him, he squared to the runner: going at him, or set). In it ~~the runner's momentum is gone but for what his power over the tackler's keeps~~ (Stage 80: GM-10e, the same numbers with their frames on them); an escape stalls him where he is (only his power over the tackler's moves it on); a win puts him down on the spot (no second phase); no hurdle out of it. A tackle **off the angle** (from the side or behind, or not squared) is the tackle as before; one **with the runner's men in it** (GM-10b) is the weak one, their counters in its rolls. | Report |
 | GM-15a | **The backer fits the gap**: after his read he goes to where the back's way meets the line, a yard on his own side of it, looked at again every tick (going round the blockers he is not after, GM-30), to meet the back in the hole; with the gap filled by one of his own, the back not coming to it, or the runner through the line, he searches and pursues (the angle to the runner). | Report |
 | GT-1a | **The passer's legs**: most passers run as a linebacker does (the 40 in 4.7 to 5.0), about one in four as a back (4.55 to 4.7), one in twenty faster still; a passer's running is trained as much as a linebacker's and more (`gridteams.js` TRAIN). | Auto (`tools/grid-drills.mjs`) |
 | GM-13f | **Eyes or feet**: a read in the pocket comes on slower the faster he is moving (at a fraction of his top speed, his read that much later), and out of the pocket still looking to throw he runs at seven tenths of his pace and looks down the field a beat at a time (his reaction and turn, longer the faster he goes; the first a beat after he gets going); tucked and running, he goes flat out and reads nothing. | Report |
@@ -1479,23 +1479,22 @@ nothing, the runner at 5 yards a second (median) into a tackler standing or comi
 but what his power over the tackler's keeps. The other tackles (angle, behind, dive): median 0.8 yards after, 28% gain
 nothing.
 
-## Stage 80 — The sure tackle by weight and power (17 December)
+## Stage 80 — The sure tackle by the roll and PAST (17 December)
 
-The owner's call: in a sure tackle, which way the runner goes is his power with his size behind it against the
-tackler's (a big, powerful runner does more against a big, powerful backer than a small, quick one does, and the other
-way round); the sureness is the base, limiting the ground after it and the chance of getting away; a quick runner's
-answer is a move before the tackle (GM-46g), so that it is not a sure one.
+The owner's call (the first build of this stage, a pile carried by each man's weight times power and speed, was
+withdrawn the same evening as a new concept where one already existed): power already has weight in it and speed
+height (GM-40); the roll decides what happens and the PAST comparison how far, inside a range of yards for the
+situation. A power roll where the tackler's power is the more: held, no ground. The runner's number the more, on any
+roll, a tackle won included: ground forward by how much more, up to the situation's most.
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| GM-10e | **The sure tackle by weight and power**: each man's **heft** is his weight (pounds) behind his power in what he is doing (carrying; tackling). At the meeting the two go together along the line between them at what is left of the runner's speed into the tackler against the tackler's into him, each by his heft (the runner's way if his is the more, back if the tackler's is); across that line the runner keeps his own, shared by the two. The pile carries on along that line until the legs braking it stop it: the tackler's, by his acceleration (his power), going the runner's way; the runner's going back. Each escape after is the pile leaning the way of the greater heft (his against the tacklers', the first man's whole and the others' a share as in any crowd), a power move's ground times the sure tackle's share of it (the escape's 0.35 as before) times how far his heft is ahead or behind. Replaces GM-10c's "his momentum gone but what his power over the tackler's keeps". | Report |
+| GM-10e | **How far on, going down**: going down in a tackle, the runner's number in the move rolled (carrying, his frame on it: GM-40) against the tackler's (tackling, his frame on it) is how far on he gets, as a share of the most the situation allows: nothing when the tackler's is the more; in a sure tackle at most his own length (he falls forward, reaching); in any other at most the tackler's reach and his own length. A big hit head on still drives him back (GM-36a), and the reach for the line (GM-39) is as before. In a sure tackle the meeting and its escapes use the same frame-on numbers (GM-10c otherwise unchanged). | Report |
 
-**As measured (Stage 80)**: sure tackles (12 games, 161): the pile at the meeting −1.9 / −1.0 / 0.3 / 1.9 / 3.1 yards a
-second (10th / 25th / median / 75th / 90th, + the runner's way), the runner's way in 86, stopped or back in 75; carried
-by it −0.2 / −0.1 / 0.0 / 0.1 / 0.5 yards (the tackler, coming at him at 3 yards a second at the median, stops the pile
-in a tenth or two); ground after the hit −0.6 / −0.3 / 0.1 / 0.9 / 3.3. Hit within half a yard behind to a yard and a
-half past the line (8 games): a sure tackle gains nothing 49% (was 62%). Real games (36): losses 11%, no gain 15% (was
-17%); offence report (24 games): 4.8 yards a carry (median 2), loss 11.6%, 2.55 yards after first contact.
+**As measured (Stage 80)**: the runner's number over the tackler's, going down (10 games): in a sure tackle, an agility
+roll 0.17 at the median (0.3 yards on), speed 0.04, power 0 in 82% of them; in the other tackles, agility 0.17 (0.4
+yards), power 0 in 58% (a big hit there drives him back). Real games (36): losses 11%, no gain 15%; offence report (24
+games): 4.5 yards a carry (median 2), loss 11.2%, 2.1 yards after first contact.
 
 ## Interpretations to confirm
 

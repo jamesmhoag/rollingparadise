@@ -14,7 +14,7 @@ import { clamp } from '../util.js';
 import { roll, basicPhase, tablePhase, sideValue, LOSE, COUNTER, ESCAPE } from './matchup.js';
 import { TUNING } from '../content/tuning.js';
 import { engineOf, ROUTES, GAPS as GAP_W, AREAS } from '../content/griddesigns.js';
-import { MOVE, motionOf, steer, frameShare, heightOf, weightOf } from './gridbody.js';
+import { MOVE, motionOf, steer, frameShare, heightOf, weightOf, capOf } from './gridbody.js';
 
 const hyp = (x, y) => Math.sqrt(x * x + y * y); // (Math.hypot, without its care for overflow: this runs a great many times)
 
@@ -294,17 +294,18 @@ export function playSnap(ctx) {
     mu.along = Math.min(-0.8, rd * g[0] + rw * g[1]); mu.side = clamp(-rd * g[1] + rw * g[0], -0.4, 0.4); mu.drive = 0; // (met square: the holder in front of him)
   };
   // the side's numbers for ground: H's best in the move, the others adding a part of theirs (two men hold more ground)
-  const heft = (x, sk) => weightOf(x.p) * x.in(sk).pow; // (GM-10e what he puts into a meeting: his weight behind his power in the skill he is using)
+  // GM-10e his numbers in a skill with his frame on them (GM-40: weight into power, height into speed), and a side's, as holdOf
+  const capIn = (x, sk) => capOf(x.in(sk), x.fh, x.fw), capHold = (xs, sk, m) => { const v = xs.map((x) => capIn(x, sk)[m]).sort((p, q) => q - p); return Math.min(1.4, v[0] + v.slice(1).reduce((s2, x) => s2 + x * T.crowdShare, 0)); };
   const holdOf = (xs, m) => { const v = xs.map((x) => x.ef[m]).sort((p, q) => q - p); return Math.min(1.4, v[0] + v.slice(1).reduce((s2, x) => s2 + x * T.crowdShare, 0)); };
   // a shoot's ground (GM-3): who won it (E, H, or nobody), with what move, by how much → the contact, along and side move
   const ground = (mu, s) => {
     const E = mu.E, H = mu.H, eAgg = !escaperIsReader(mu.kind), g = axis(mu), k = 0.6 + s.by + (s.res === 'through' ? 0.6 : 0); // (through the two of them: a big win, not past them yet)
-    let W = null, m = s.m, f = 1, pile = false;
+    let W = null, m = s.m, f = 1;
     if (s.res === 'win' || s.res === 'through') W = eAgg ? 'E' : 'H';
     else if (s.res === 'rev') { W = eAgg ? 'H' : 'E'; m = OPP[s.m]; }
     // (MX-6 an escape, held or slipped: nobody wins it, no ground changes hands; a holder squares up again; MX-11 but a
     // runner wrapped and still going keeps his legs driving: a little of his ground, as an escape's outcome in a tackle)
-    else if (mu.kind === 'tackle') { if (mu.sure) { const he = heft(E, 'carrying'), hh = H.map((x) => heft(x, 'tackling')).sort((p2, q) => q - p2), hs = hh[0] + hh.slice(1).reduce((s2, x) => s2 + x * T.crowdShare, 0), d0 = (he - hs) / (he + hs); W = 'E'; m = 'pow'; f = 0.35 * d0; pile = true; } else { W = 'E'; f = 0.35; } } /* (GM-10e in a sure tackle an escape is the pile leaning: the way of the heavier power (his weight behind it, in carrying against their tackling), as far as the sure tackle's share lets it; forward for him, or back) */ /* (GM-10c in a sure tackle an escape stalls him: only his power over the tackler's moves it) */ /* (the runner whose goal line lies through the tackler: his legs keep going) */ /* (MX-23b a rusher's escape is not a step past: only weight leans, the pocket moving by their power) */
+    else if (mu.kind === 'tackle') { W = 'E'; f = mu.sure ? 0.35 * clamp(capIn(E, 'carrying').pow - capHold(H, 'tackling', 'pow'), 0, 1) : 0.35; } /* (GM-10e his power and theirs with their frames on them) */ /* (GM-10c in a sure tackle an escape stalls him: only his power over the tackler's moves it) */ /* (the runner whose goal line lies through the tackler: his legs keep going) */ /* (MX-23b a rusher's escape is not a step past: only weight leans, the pocket moving by their power) */
     else if (mu.kind === 'passrush') {
       // GM-12k an escape in the pass rush: nobody wins it, but a bit of ground goes to the better man in the move's stat:
       // the other half of a won step (GM-3a) only, his number in it against the other's (no guaranteed half). The rusher's bit is to the side of
@@ -326,7 +327,6 @@ export function playSnap(ctx) {
     const sought = (base, mod) => base * (0.5 + 0.5 * clamp(mod, 0, 1));
     if (W === 'E') {
       const drive = (x) => { mu.c[0] += g[0] * x; mu.c[1] += g[1] * x; mu.drive += x; };
-      if (pile) { drive(G.pow * k * f); return W; } /* (GM-10e the pile leaning: a power move's ground, his way or theirs by the share) */
       if (m === 'pow') { drive(sought(G.pow, ep.pow * (1 - T.powHold * hp.pow)) * k * f); mu.along += 0.3 * G.pow * ep.pow * k * f; }
       else if (m === 'spd') mu.along += sought(G.spd, ep.spd * (1 - T.spdHold * hp.spd)) * k * f;
       else if (m === 'agi') mu.side += sg * sought(G.agi, ep.agi * (1 - T.agiHold * hp.agi)) * k * f;
@@ -1493,7 +1493,7 @@ export function playSnap(ctx) {
         if (s.m === 'pow' && a.disc < 0.5 && trial([a], [r], 'grab', 'tackling', 'carrying').res === 'win' && seenBy(a, r)) pens.push({ ...seen, kind: 'mask', who: a.i, side: a.side });
         if (ctx.dclock !== 'keep' && Math.min(r.w, WID - r.w) < T.pushOut * (ctx.dclock === 'stop' ? 1.8 : 1) && s.m !== 'spd') { r.w = r.w < MID ? -0.4 : WID + 0.4; r.state = 'r'; tk = a; moves.push({ tt: t, kind: 'tackle', by: a.i, of: r.i, m: s.m, out: true }); endPlay('oob', a); return; } // (by the sideline: driven out of bounds)
         // down: a big hit stops him where he stands or drives him back; a wrap-up or a dive, he falls forward by his power
-        const hp = holdOf(mu.as, 'pow'), low = s.m === 'spd' || mu.dive, rs = hyp(r.vd, r.vw), fall = s.m === 'pow' && mu.tk2 !== 'tackleBehind' && mu.tk2 !== 'tackleSide' ? -T.gPow * hp * (1 - T.powHold * r.ef.pow) * (0.6 + s.by) : fallFwd(r); // (GM-36a a hit head on drives him back (the ball at his forward progress); any other way down, he falls forward as far as the speed he still had carries him in the fall, never more than his own length)
+        const hp = holdOf(mu.as, 'pow'), low = s.m === 'spd' || mu.dive, rs = hyp(r.vd, r.vw), len = heightOf(r.p) / 36, edge = clamp(capIn(r, 'carrying')[s.m] - capIn(a, 'tackling')[s.m], 0, 1), fall = mu.sure ? len * edge : s.m === 'pow' && mu.tk2 !== 'tackleBehind' && mu.tk2 !== 'tackleSide' ? -T.gPow * hp * (1 - T.powHold * r.ef.pow) * (0.6 + s.by) : (reachOf(a, r) + len) * edge; /* (GM-10e down: the roll decided it, his number in the move against the tackler's (frames on) decides how far on: none when the tackler's is the more; at most his own length in a sure tackle, the tackler's reach and his length in any other; a big hit head on still drives him back) */ // (GM-36a a hit head on drives him back (the ball at his forward progress); any other way down, he falls forward as far as the speed he still had carries him in the fall, never more than his own length)
         r.d += sign() * fall;
         // GM-39 going down with it, the ball reached or kept: a man with the line to gain or the goal line within his
         // arm's length on the way down reaches for it by his aggression (the less elusive the readier) against how much it
@@ -1504,7 +1504,7 @@ export function playSnap(ctx) {
         if (poss === 0 && r.side === 0) { const arm = 0.6 + 0.3 * r.ef.agi, line = Math.min(ctx.togo ?? 99, goal), short = line - r.d, need = line === goal || (ctx.down ?? 1) >= 4 ? 0.35 : (ctx.down ?? 1) === 3 ? 0.2 : 0, will = 1 - (r.p.el ?? 0.5) + need; /* (his aggression, the less elusive the more, and how much the ground decides: the goal line and fourth down most) */
           if (short > 0 && short <= arm && need > 0 && will > 0.45) { const st = trial(mu.as, [r], 'secure', 'tackling', 'carrying'); r.d += arm; moves.push({ tt: t, kind: 'reach', by: a.i, of: r.i, lost: st.res === 'win' }); // (the ball kept out there: a matchup of its own, as the strip at the passer's arm is)
             if (st.res === 'win') { fumble(r, a); moves.push({ tt: t, kind: 'strip', by: a.i, of: r.i }); return; } } }
-        r.state = 'd'; r.downTo = t + 3; for (const x of mu.as) { x.state = 'd'; x.downTo = t + 2; } tk = a; moves.push({ tt: t, kind: 'tackle', by: a.i, of: r.i, m: s.m, hit: s.m === 'pow', low, sure: mu.sure || undefined, v: Math.round(Math.max(rs, mu.v0 ?? 0) * 10) / 10, from: mu.tk2, n: mu.as.length, all: mu.as.map((x) => x.i) });
+        r.state = 'd'; r.downTo = t + 3; for (const x of mu.as) { x.state = 'd'; x.downTo = t + 2; } tk = a; moves.push({ tt: t, kind: 'tackle', by: a.i, of: r.i, m: s.m, hit: s.m === 'pow', low, sure: mu.sure || undefined, v: Math.round(Math.max(rs, mu.v0 ?? 0) * 10) / 10, edge: Math.round(edge * 100) / 100, fall: Math.round(fall * 10) / 10, from: mu.tk2, n: mu.as.length, all: mu.as.map((x) => x.i) });
         // (GR-20a the pile going down rolls up a man in a block where it lands: a leg under the falling bodies)
         for (const x of A) if (x !== r && !mu.as.includes(x) && x.eng && x.state !== 'd' && hyp(x.d - r.d, x.w - r.w) < 1.3) moves.push({ tt: t, kind: 'rollup', by: a.i, of: x.i, v: Math.round(Math.max(rs, mu.v0 ?? 0) * 10) / 10 });
         endPlay('tackle', a); return;
@@ -1548,7 +1548,7 @@ export function playSnap(ctx) {
     // him down on the spot
     if (grounded) { mu.ground = true; mu.lean = { ...(mu.lean || {}), pow: 0, spd: 0 }; moves.push({ tt: t, kind: 'grab', by: x.i, of: car.i }); return; }
     const sq = spdOf(x) < 1 || ((car.d - x.d) * x.vd + (car.w - x.w) * x.vw) / ((dist(car, x) || 1) * spdOf(x)) > 0.4;
-    if (!lean && !help.length && t - (x.offBlock ?? -9) > rec(x) && tackleFrom(x, car) === 'tackle' && sq) { mu.sure = true; /* (GM-10e the meeting: what each brings, his weight behind his power in what he does (carrying, tackling) and his speed at the other, decides which way the two go and how fast: the runner's way along the line between them is what is left of his against the tackler's, shared by the two of them; across it, his own shared) */ const l = dist(car, x) || 1, nd = (x.d - car.d) / l, nw = (x.w - car.w) / l, mr = heft(car, 'carrying'), mt = heft(x, 'tackling'), vr = car.vd * nd + car.vw * nw, vt = -(x.vd * nd + x.vw * nw), vp = (mr * vr - mt * vt) / (mr + mt), pd = car.vd - vr * nd, pw = car.vw - vr * nw, ks = mr / (mr + mt); car.vd = vp * nd + pd * ks; car.vw = vp * nw + pw * ks; x.vd = car.vd; x.vw = car.vw; /* (the pile carries on along that line till the legs braking it stop it: the tackler's, by his acceleration, when it goes the runner's way; the runner's, when it goes back) */ const br = vp >= 0 ? moOf(x).acc * mt / (mr + mt) : moOf(car).acc * mr / (mr + mt), sl = (vp * Math.abs(vp)) / (2 * Math.max(br, 1e-6)); if (mu.c) { mu.c[0] += nd * sl; mu.c[1] = clamp(mu.c[1] + nw * sl, 0.5, WID - 0.5); } moves.push({ tt: t, kind: 'sure', by: x.i, of: car.i, v: Math.round(vp * 10) / 10, carry: Math.round(sl * 10) / 10 }); } if (lean) mu.dive = true; if (ram) { mu.ram = true; moves.push({ tt: t, kind: 'ram', by: x.i, of: car.i, v: Math.round((spdOf(car) + spdOf(x)) * 10) / 10 }); } }
+    if (!lean && !help.length && t - (x.offBlock ?? -9) > rec(x) && tackleFrom(x, car) === 'tackle' && sq) { mu.sure = true; const keep = clamp(capIn(car, 'carrying').pow - capIn(x, 'tackling').pow, 0, 1); /* (GM-10e with their frames on them) */ car.vd *= keep; car.vw *= keep; moves.push({ tt: t, kind: 'sure', by: x.i, of: car.i }); } if (lean) mu.dive = true; if (ram) { mu.ram = true; moves.push({ tt: t, kind: 'ram', by: x.i, of: car.i, v: Math.round((spdOf(car) + spdOf(x)) * 10) / 10 }); } }
   function catchIt(r, clean) { thr.res = 'catch'; becomeCarrier(r); for (const x of O) if (x !== r && x !== QB) { if (x.eng && x.eng.kind === 'passrush') release(x.eng); x.job = 'climb'; } /* (the rest block for him) */ r.state = 'c'; if (clean) for (const x of D) if (x.mark === r || x.zoneOn === r) { x.beatTo = t + rec(x) * 1.2; x.state = 'k'; } }
   // the ball arriving (GM-14). Off him, he gets to it only by beating the throw (an adjustment: a shoot of his route
   // running against the passer's passing, worth the ground his move gets him); a ball he cannot reach falls. At the catch
