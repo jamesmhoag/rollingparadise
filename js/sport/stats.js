@@ -176,7 +176,7 @@ export function gridStats(m) {
   const top = (x) => `${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, '0')}`;
   const rows = [['Points', ...run.score], ['Total yards', S[0].yds, S[1].yds], ['Passing', S[0].pass, S[1].pass], ['Rushing', S[0].rush, S[1].rush], ['First downs', S[0].first, S[1].first],
     ['Third downs', `${S[0].third}-${S[0].thirdAtt}`, `${S[1].third}-${S[1].thirdAtt}`], ['Turnovers', S[0].to, S[1].to], ['Sacks', S[0].sacks, S[1].sacks], ['Penalties', `${S[0].pen}-${S[0].penYds}`, `${S[1].pen}-${S[1].penYds}`], ['Possession', top(S[0].top), top(S[1].top)]];
-  const sqd = (t) => GRID[teams[t] % GRID.length]?.squad || [];
+  const sqd = (t) => { const tm = GRID[teams[t] % GRID.length]; return tm ? [...tm.squad, ...(tm.bench || [])] : []; }; // (the squad's 24, then the bench: a man in on a package is a bench man, GI.playerOf)
   let best = null;
   for (const t of [0, 1]) run.players[t].forEach((p, w) => { const v = p.pyd / 25 + p.ptd * 4 - p.int * 2 + p.ryd / 10 + p.rtd * 6 + p.cyd / 10 + p.ctd * 6 + p.tkl * 0.7 + p.sk * 3 + p.pick * 4 + p.ff * 2 + p.fgm * 2 + (t === run.winner ? 3 : 0); if (!best || v > best.v) best = { v, t, w, p }; });
   const line = (p) => (p.att ? [['Passing', `${p.cmp}/${p.att}, ${p.pyd} yds`], ['Touchdowns', p.ptd], ['Interceptions', p.int]] : p.car && p.ryd >= p.cyd ? [['Rushing', `${p.car} for ${p.ryd}`], ['Touchdowns', p.rtd]] : p.rec ? [['Receiving', `${p.rec} for ${p.cyd}`], ['Touchdowns', p.ctd]] : p.fga ? [['Field goals', `${p.fgm}/${p.fga}`]] : [['Tackles', p.tkl], ['Sacks', p.sk], ['Interceptions', p.pick]]);

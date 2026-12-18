@@ -1447,6 +1447,38 @@ blockers can no longer get in his way.
 4.1 yards a carry (median 2), loss 10.9%. The losses now: a third a man the play left free on the line, a fifth a man
 his blocker reached with no roll yet.
 
+## Stage 79 — Four on five: the designs leave nobody on the line (17 December)
+
+The owner's question: base against base is four rushers against five blockers, so why is a lineman so often unblocked?
+Read from the plans at the snap (12 games): against a four-man line, **64% of designed runs left a defensive lineman
+with no blocker given him**, while one or two of the five linemen had nobody. Three causes, all in what a design's jobs
+meant, none in the play:
+
+- **The back side end on a reach (outside zone, stretch, toss, jet, sweep):** a reach took only a man toward the play
+  side, so the back side tackle, with the end lined up outside him, had nobody and the end was nobody's, though GM-9n
+  gives the end man on each side to the outermost blocker on that side.
+- **A reach reaching past the next man out:** inside out (GK-17b), a guard on a reach took the end 4 yards outside him
+  (over the tackle), so the tackle (or the end in tight) was left with nobody.
+- **A third man on a double (duo):** the guards and the centre all on the one man at the hole, a triple, the man
+  beside him free.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-9v | **A reach is his gap; a double is two**: a reach block is on the man in his play-side gap: outside him (a shade, 0.8 yards, inside still his) and not yet the next blocker out's (a man that shade inside the next man out, or beyond, is the next man's); the outermost blocker's gap runs on to the end man. The end man on each side is the outermost blocker's on that side for a man, a reach or a down block, whichever way he lines up from him (GM-9n). A double is two on one (GM-9a): a third man given the double takes his own man (the nearest in reach nobody has). | Play sim · Report |
+
+**As measured (Stage 79)**: against a four-man line, a lineman left with no blocker given: 64% → 4% of designed runs
+(12 games). The losses hit by a man free on the line (16 games, 43): 31 against more men in the box than blockers, most
+of them the 46 bear (8 in the box to 6 or 7); with a spare blocker on the play in 37 (a climber or a reach with nobody in
+his gap). Real games (36): losses 12%, no gain 17%; offence report (24 games) 5.4 yards a carry (median 2), loss 11.9%,
+26.7 runs a team a game. (Also: the box score's player of the game can be a bench man in on a package; he is named
+from the bench, as the engine numbers him, not left blank.)
+
+**No gain, read (Stage 79)**: of runs first hit within half a yard behind to a yard and a half past the line (8 games,
+208), 30% are a sure tackle (GM-10c: clean, head on); in them the median ground after the hit is 0.0 and 62% gain
+nothing, the runner at 5 yards a second (median) into a tackler standing or coming at 2: GM-10c takes all his momentum
+but what his power over the tackler's keeps. The other tackles (angle, behind, dive): median 0.8 yards after, 28% gain
+nothing.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

@@ -517,14 +517,21 @@ export function playSnap(ctx) {
     const teZ = O[5] !== BC && O[5].home[0] > -2 && Math.min(...line.map((x) => Math.abs(x.home[1] - O[5].home[1]))) < 3 ? O[5] : null, sideZ = (x) => Math.sign(x.home[1] - w0);
     const outerZ = (a) => (teZ && sideZ(teZ) === sideZ(a) ? a === teZ : line.slice().sort((p2, q) => (q.home[1] - p2.home[1]) * sideZ(a))[0] === a), endZ = (a) => dl.filter((y) => Math.sign(y.w - w0) === sideZ(a)).sort((p2, q) => (q.w - p2.w) * sideZ(a))[0];
     const edgeZ = (a, y) => outerZ(a) && y === endZ(a);
+    // GM-9v a reach is the man in his play-side gap: outside him (a shade inside still his) and not yet the next blocker out's
+    // (a man within that same shade inside the next man out is the next man's); the outermost blocker's gap runs on to the
+    // end man. A double is two on one (GM-9a): a third man given the double takes his own man instead
+    const jobOf = (x) => { const k = Object.entries(ctx.design.jobs || {}).find(([sl]) => O[+sl] === x); return k?.[1]?.job; }, BLK_J = new Set(['man', 'double', 'down', 'reach']);
+    const nextOut = (a) => [...line, ...(teZ ? [teZ] : [])].filter((x) => x !== a && BLK_J.has(jobOf(x)) && (x.home[1] - a.home[1]) * pdir > 0).sort((p2, q) => (p2.home[1] - q.home[1]) * pdir)[0];
+    const inGap = (a, y) => { const nb = nextOut(a); return (y.w - a.w) * pdir >= -0.8 && (!nb || (y.w - nb.w) * pdir < -0.8); };
+    const dbl = new Map();
     if (globalThis.RUNPLAN) { globalThis.LASTPDIR = pdir; globalThis.LASTHOLE = holeW; }
     const blockOn = (a, tg, combo = false) => { if (tg) taken.add(tg); plan(a, isRun ? 'runblock' : 'pro', { target: tg || null, combo }); };
     for (const [slot, j] of Object.entries(ctx.design.jobs || {}).sort(([p2], [q]) => Math.abs(O[+p2].home[1] - w0) - Math.abs(O[+q].home[1] - w0))) { const a = O[+slot]; if (!a || a === QB || a === BC) continue; /* (GK-17b inside out: the man nearest the ball takes his man first, so a block down on the man inside leaves the next man out his own, or the backer) */
       switch (j.job) {
         case 'man': blockOn(a, near(a, (y) => !taken.has(y) && (Math.abs(y.w - a.w) < 4 || edgeZ(a, y)))); break;
-        case 'double': if (poa) taken.add(poa); plan(a, isRun ? 'runblock' : 'pro', { target: poa || null, combo: true }); break; /* (GK-17b the doubled man is the double's: nobody else reaches or downs him) */
-        case 'down': blockOn(a, near(a, (y) => !taken.has(y) && (a.w - y.w) * pdir >= -0.8 && Math.abs(y.w - a.w) < 4.5)); break; // (the man to his inside, away from the play)
-        case 'reach': blockOn(a, near(a, (y) => !taken.has(y) && (y.w - a.w) * pdir >= -0.8 && (Math.abs(y.w - a.w) < 4.5 || edgeZ(a, y)))); break; // (the man to his outside, toward the play: get his head across)
+        case 'double': if (poa && (dbl.get(poa) || 0) >= 2) { blockOn(a, near(a, (y) => !taken.has(y) && (Math.abs(y.w - a.w) < 4 || edgeZ(a, y)))); break; } /* (GM-9v two on one: a third his own man) */ if (poa) { taken.add(poa); dbl.set(poa, (dbl.get(poa) || 0) + 1); } plan(a, isRun ? 'runblock' : 'pro', { target: poa || null, combo: true }); break; /* (GK-17b the doubled man is the double's: nobody else reaches or downs him) */
+        case 'down': blockOn(a, near(a, (y) => !taken.has(y) && (((a.w - y.w) * pdir >= -0.8 && Math.abs(y.w - a.w) < 4.5) || edgeZ(a, y)))); break; /* (GM-9n the end man on his side his too, whichever way) */ // (the man to his inside, away from the play)
+        case 'reach': blockOn(a, near(a, (y) => !taken.has(y) && ((inGap(a, y) && (Math.abs(y.w - a.w) < 4.5 || edgeZ(a, y))) || edgeZ(a, y)))); break; /* (GM-9v his play-side gap; GM-9n the end man on his side, whichever way) */ // (the man to his outside, toward the play: get his head across)
         case 'pull-lead': case 'pull-kick': case 'pull-trap': { const as = j.job.slice(5), kicked = Object.values(ctx.design.jobs || {}).some((x) => x?.job === 'pull-kick' || x?.job === 'kick'); plan(a, 'pull', { pullAs: as, pullTo: [a.home[0] - (as === 'trap' ? 0 : (a.sh ?? 0.5)) - (as === 'lead' && kicked ? 2 * (a.sh ?? 0.5) : 0), holeW - pdir * (as === 'kick' ? 0 : 1)], /* (GM-9t the pull is flat: the trap at the depth he stood (three yards across, no step back), the kick a body behind it along the heels of the line) */ /* (GM-9o with a kick on the play the lead pulls a body deeper, behind the kicker, and wraps up inside him: not the same lane) */ pullOn: as === 'trap' ? trapped : as === 'kick' ? endMan : null, target: null }); break; }
         case 'climb': plan(a, 'climb', { target: null }); break;
         case 'pro': if (!(line.includes(a) && a.job === 'pro')) plan(a, 'pro', { target: line.includes(a) ? near(a, (y) => y.job === 'rush') ?? null : null }); break; // (a lineman keeps the man the protection gave him)
