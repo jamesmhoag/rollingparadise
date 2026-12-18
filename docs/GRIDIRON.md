@@ -1535,6 +1535,19 @@ men: power), so wherever the engager and the engaged are strong in the same trai
 the table gives with even picks**: passrush 37% (the rusher), runblock 42% and climb 37% (the blocker), tackles
 33–37% (the tackler), against counters of 5–16%.
 
+## Stage 83 — Anatomy of half a season (17 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GS-7k | **The anatomy of a stretch of season**: `DUMP=<file> node tools/grid-season.mjs <weeks>` keeps every snap as a row (the call, the situation, the carrier and his wind, the throw and the others out on routes at that moment, the rush, the hit and the stop, the defence on the field) and every roll as counters (by kind, by the two men's positions, by what each picked and whether their best traits are alike), with who was on the field; `node tools/grid-anatomy.mjs <file>` reports what was called and when, drives, the run game, the pass game, the rush and protection, the routes and cover, the tackles, who played, and the matchup rolls. | Report |
+
+**As measured (Stage 83, 96 games)**: the report is `docs/reports/grid-anatomy-half-season.md`. In short: the passing
+game is called short (one- and three-step drops three dropbacks in four, mesh a quarter) and read short (two reads,
+then the check-down; air yards the same however long he holds it; a quarter of throws pass up a deeper, more open
+man); the rush wins on 92% of dropbacks by 1.2 s but sacks on 3%; the same-trait rule pays the engager where the two
+are alike (passrush 37% / 16%, runblock 42% / 6%); outside backers make a third of run tackles where the outside runs
+and the short passes end; nobody rotates (the top back 91% of a game's carries, the line every snap).
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

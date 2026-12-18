@@ -15,6 +15,9 @@ import { placeOf } from '../js/content/conferences.js';
 import { t as tx } from '../js/text.js';
 import { RNG } from '../js/util.js';
 const [WEEKS = 15, CAMP = 10, SEED = 1] = process.argv.slice(2).map(Number);
+// DUMP=<file>: also write every snap as a row (and the rolls as counters) for tools/grid-anatomy.mjs
+const DUMP = process.env.DUMP || null; if (DUMP) { globalThis.SNAPLOG = true; globalThis.RUNPLAN = true; }
+const { rowsOf } = DUMP ? await import('./grid-anatomy-rows.mjs') : {}; const fs = DUMP ? await import('node:fs') : null; const COUNT = {}, USE = new Map(); if (DUMP) fs.writeFileSync(DUMP, '');
 sitIndex(); const N = GRID.length, rng = new RNG(SEED >>> 0);
 const pl = GRID.map((_, i) => placeOf('gridiron', i, N)), divOf = (c, d) => GRID.map((_, i) => i).filter((i) => pl[i].conf === c && pl[i].div === d);
 const txt = (k, f) => { try { const s = tx(k); return s && s !== k ? s : f; } catch { return f; } };
@@ -50,6 +53,7 @@ for (let wk = 0; wk < sched.length; wk++) {
       const opp = m.players[o]; me.def.int = (me.def.int || 0) + opp.reduce((s, p) => s + p.int, 0); me.off.int = (me.off.int || 0) + m.players[k].reduce((s, p) => s + p.int, 0);
       for (const sumK of ['att', 'cmp', 'pyd', 'ptd', 'car', 'ryd', 'rtd']) { me.off['p_' + sumK] = (me.off['p_' + sumK] || 0) + m.players[k].reduce((s, p) => s + (p[sumK] || 0), 0); me.def['p_' + sumK] = (me.def['p_' + sumK] || 0) + opp.reduce((s, p) => s + (p[sumK] || 0), 0); }
       m.players[k].forEach((p, w) => { const key = `${side[k]}:${w}`; const x = P.get(key) || { team: side[k], w, g: 0 }; let any = 0; for (const v of Object.values(p)) if (v) any = 1; if (any) x.g++; addTo(x, p); P.set(key, x); }); }
+    if (DUMP) { const { rows, snapsOn } = rowsOf(m, [a, b], wk, games.length, COUNT); fs.appendFileSync(DUMP, rows.map((r) => JSON.stringify(r)).join('\n') + '\n'); for (const [k, v] of snapsOn) USE.set(k, (USE.get(k) || 0) + v); }
     games.push({ wk, a, b, sc }); }
   process.stderr.write(`week ${wk + 1} ${((Date.now() - t0) / 1000).toFixed(0)} s\n`);
 }
@@ -114,4 +118,5 @@ lead('forced fumbles', (x) => x.ff, (v) => v, () => true, 5);
 L('\n  KICKING');
 lead('field goals made', (x) => x.fgm, (v) => v, () => true, 5, (x) => `${x.fgm}/${x.fga} (${pc(x.fgm, x.fga)}), ${x.xp} extra points`);
 L(`\n(${((Date.now() - t0) / 60000).toFixed(1)} minutes)`);
+if (DUMP) fs.writeFileSync(DUMP.replace(/\.jsonl$/, '') + '.meta.json', JSON.stringify({ counters: COUNT, use: [...USE.entries()], players: [...P.values()], teams: T, games, sched: sched.length }));
 console.log(out.join('\n'));
