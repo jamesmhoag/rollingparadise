@@ -15,6 +15,7 @@
 import { nameable } from './clubnames.js';
 import { ANIMALS } from './packers.js';
 import { frac, r2 } from './hoopteams.js';
+import { RNG } from '../util.js';
 
 export const OFFENCE = ['QB', 'RB', 'WR', 'WR', 'WR', 'TE', 'LT', 'LG', 'C', 'RG', 'RT'];
 export const DEFENCE = ['DE', 'DT', 'DT', 'DE', 'OLB', 'MLB', 'OLB', 'CB', 'CB', 'FS', 'SS'];
@@ -119,10 +120,20 @@ export const elusiveOf = (p, salt = 0) => r2(Math.min(1, Math.max(0, EL[GROUP(p.
 // (a player's forty, made once: each skill's four from his numbers, worked up by his position's training, and his own
 // spread in each: the same seed every time)
 export const skillsOf = (p, salt = 0) => { const g = GROUP(p.pos), o = {}; SKILLS.forEach((sk, j) => { const f = MAKE[sk](p, g), tr = 0.45 + 0.55 * TRAIN[sk][g]; o[sk] = {}; ['pow', 'agi', 'spd', 'tec'].forEach((m, n) => { o[sk][m] = r2(Math.max(0.02, Math.min(1, (f[m] ?? 0.3) * tr + (frac(salt * 13 + j * 7 + n * 3 + p.num) - 0.5) * 0.12))); }); }); return o; };
+// PR-1 PR-2 PR-3 the one maker of every man (a starter, a backup, the practice squad, the draft, the street): his
+// position's shape, one or two real strengths and one or two real holes among what his position uses (not every number
+// moving together), a little of his own either way, all of it at his level (TIERS: how good he is at his prime)
+export const TIERS = { star: 1.08, starter: 1, role: 0.91, depth: 0.87, ps: 0.81 };
+export function makeMan(pos, level, rng) {
+  const S = shapeOf(pos), p = { pos }, use = KEYS.filter((k) => S[k] >= 0.35 && k !== 'stam'), order = rng.shuffle(use.slice()), nUp = 1 + (rng.next() < 0.5 ? 1 : 0), nDown = 1 + (rng.next() < 0.5 ? 1 : 0), up = new Set(order.slice(0, nUp)), down = new Set(order.slice(nUp, nUp + nDown));
+  for (const k of KEYS) { let v = S[k] + (rng.next() - 0.5) * 0.1; if (up.has(k)) v += 0.08 + 0.1 * rng.next(); if (down.has(k)) v -= 0.08 + 0.1 * rng.next(); p[k] = r2(Math.max(0.02, Math.min(1, v * level))); }
+  p.strong = [...up]; p.weak = [...down]; qbLegs(p, rng.next()); return p;
+}
 const team = (k, name, code, stadium, shirt, pattern, mascot, w, l, gf, ga, form, run, aggr, blitz) => {
+  const stars = new Set(new RNG(k * 613 + 29).shuffle([...Array(SQUAD.length).keys()]).slice(0, 1 + Math.floor(frac(k * 71 + 5) * 5)));
   const squad = NAMES[k].split(' ').map((n, i) => {
     const pos = SQUAD[i], S = shapeOf(pos), p = { name: n.slice(0, 10), num: NUMS[i], animal: ANIMALS[(k * 5 + i * 7 + 3) % ANIMALS.length], pos };
-    KEYS.forEach((key, n2) => { p[key] = r2(S[key] + (frac(k * 31 + i * 13 + n2 * 3) - 0.5) * 0.2); }); qbLegs(p, frac(k * 53 + i * 29 + 7));
+    Object.assign(p, makeMan(pos, stars.has(i) ? TIERS.star : TIERS.starter, new RNG(k * 7919 + i * 104729 + 17)), { pos }); p.tier = stars.has(i) ? 'star' : 'starter'; // (PR-3 a team's stars: one to five, three on the league's average)
     p.sk = skillsOf(p, k * 31 + i); p.el = elusiveOf(p, k * 31 + i); return p;
   });
   const coach = (n) => ANIMALS[(k * 7 + n * 5 + 1) % ANIMALS.length];
@@ -151,10 +162,10 @@ const depthMan = (k, j, pos0, f, used, ps = false) => {
   let name = !ps && j < 6 ? PRE[(k * 5 + j * 7) % 12] + SUF[(k + j) % 6] : null; for (let t = 0; !name || (j >= 6 || ps) && used.names?.has(name); t++) name = PRE[(k * 7 + c * 5 + 3 + t * 11) % PRE.length] + SUF[(k * 3 + c * 7 + 1 + t) % SUF.length]; (used.names ||= new Set()).add(name); // (no two on a roster the same)
   const p = { name: name.slice(0, 10), num: !ps && j < 6 ? [7, 35, 84, 68, 98, 26][j] : numFor(pos, used, k * 11 + c), animal: ANIMALS[(k * 3 + c * 5 + 7) % ANIMALS.length], pos, bench: ps ? 'PS' : pos0, ...(ps ? { ps: true } : {}) };
   if (!ps && j < 6) used.add(p.num);
-  KEYS.forEach((key, n2) => { p[key] = r2((S[key] + (frac(k * 37 + c * 11 + n2 * 5) - 0.5) * 0.2) * (j < 6 && !ps ? 0.9 : f)); }); qbLegs(p, frac(k * 59 + c * 31 + 11)); p.sk = skillsOf(p, k * 37 + c + 200); p.el = elusiveOf(p, k * 37 + c + 200);
+  const lv = ps ? f : j < 6 ? TIERS.role : f; Object.assign(p, makeMan(pos, lv, new RNG(k * 6007 + c * 3001 + (ps ? 99991 : 0) + 5)), { pos }); p.tier = ps ? 'ps' : j < 6 ? 'role' : 'depth'; p.sk = skillsOf(p, k * 37 + c + 200); p.el = elusiveOf(p, k * 37 + c + 200);
   return p; };
-const benchOf = (k, used) => BENCH.map((g, j) => depthMan(k, j, g, 0.84 + 0.1 * frac(k * 5 + j * 3), used));
-const squadOf = (k, used) => PRACTICE_SQUAD.map((g, j) => depthMan(k, j, g, 0.76 + 0.1 * frac(k * 3 + j * 5), used, true));
+const benchOf = (k, used) => BENCH.map((g, j) => depthMan(k, j, g, TIERS.depth - 0.03 + 0.1 * frac(k * 5 + j * 3), used));
+const squadOf = (k, used) => PRACTICE_SQUAD.map((g, j) => depthMan(k, j, g, TIERS.ps - 0.05 + 0.1 * frac(k * 3 + j * 5), used, true));
 // GL-1 GL-2 each man's age, seasons in the league and the seasons left on his contract (the starters in their prime,
 // the depth younger or older, the practice squad young)
 const ageUp = (p, k, i, kind) => { const f = frac(k * 41 + i * 17 + (kind === 'ps' ? 900 : kind === 'bench' ? 400 : 0)), base = kind === 'ps' ? 21 + f * 3 : kind === 'bench' ? 22 + f * 9 : 23 + f * (p.pos === 'QB' || p.pos === 'K' || p.pos === 'P' ? 13 : 9);

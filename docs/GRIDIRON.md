@@ -1558,6 +1558,25 @@ deeper than the man he throws to (thrown at 3.5 yards behind the line, from 5 to
 | --- | --- | --- |
 | GS-13 | **A backward pass is a run**: a throw to a man caught level with or behind where the passer let it go is a carry for that man, its yards rushing (his and his team's), a rushing touchdown if he scores; never a pass attempt, a target, a catch or passing yards. Not caught, it is a carry for nothing. | Rule |
 
+## Stage 85 — The proposal built (18 December)
+
+The owner agreed the proposal (`docs/GRIDIRON-PROPOSAL.md`) and asked for all of it, the resolver checked for bugs
+first, and a season played on main after. **The resolver**: no bug. Equal men give 25 / 50 / 25 (40,000 rolls:
+25.0 / 50.2 / 24.8); the one-sided opposite-trait shift is MX-13 as written; the per-kind tables with fewer counters
+(runblock, tackle, sack and others: "a drive with a man's weight behind it is only escaped") are the tables' own
+written choices (MX-21), not the resolver's.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| PR-1 | **One maker of every man** (`makeMan` in content/gridteams.js): the league's own 24 a team, its bench, its practice squad, every draft class and every free agent off the street, all from it; only his level (his tier) and his age differ. | Auto |
+| PR-2 | **Uneven men**: his position's shape, one or two real strengths and one or two real holes among the numbers his position uses (+0.08 to +0.18 and −0.08 to −0.18), a little of his own either way (±0.05), all of it at his level. Kept with him in the save (`strong`, `weak`). | Auto |
+| PR-3 | **The tiers** (`TIERS`): star 1.08, starter 1, role player 0.91, depth 0.84–0.94, practice squad 0.76–0.86, set from the league as it was (its 24 at 1, its bench at 0.84–0.94 and its first six backups at 0.9, its practice squad at 0.76–0.86). A team has one to five stars among its 24 (three on the league's average). | Auto |
+| PR-4 | **No special-teams places**: returners, gunners and cover men are men of the 53 by their numbers (as before). | Rule |
+
+**As measured (PR, season 0)**: the starters' average in their own skill 0.645–0.683 a team (was 0.642–0.675); the
+bench 0.580–0.616 (0.577–0.603). Bench men better than the starter at their position in its own skill: 44 of 624
+(was 29); backup backs better than their starter at carrying 4, catching 2, blocking 5 of 48 (all 0 before).
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

@@ -40,11 +40,11 @@ const hashOf = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h
 
 // ---------- GL-6 the rosters and the tables ----------
 const SC = (v) => b36(v * 100);
-const encMan = (p) => [p.name, p.num, p.animal, p.pos, p.age, p.exp, p.yrs, p.salt ?? 0, SC(p.steady ?? 0), SC(p.el ?? 0), p.drafted ? `${p.drafted.season}.${p.drafted.round}` : '', p.bench ?? '', ...KEYS.map((k) => SC(p[k])), ...(p.legs ? [p.legs] : [])].join(','); // (GK-38 a passer's legs: last, and only a passer's)
+const encMan = (p) => [p.name, p.num, p.animal, p.pos, p.age, p.exp, p.yrs, p.salt ?? 0, SC(p.steady ?? 0), SC(p.el ?? 0), p.drafted ? `${p.drafted.season}.${p.drafted.round}` : '', p.bench ?? '', ...KEYS.map((k) => SC(p[k])), p.legs ?? '', p.tier ?? '', (p.strong || []).join('+'), (p.weak || []).join('+')].join(','); // (PR-2 PR-3 his tier and his strengths and holes after) // (GK-38 a passer's legs: last, and only a passer's)
 function decMan(s, ps) {
   const f = s.split(','), p = { name: f[0], num: +f[1], animal: f[2], pos: f[3], age: +f[4], exp: +f[5], yrs: +f[6], salt: +f[7], steady: un36(f[8]) / 100, el: un36(f[9]) / 100 };
   if (f[10]) { const [a, b] = f[10].split('.'); p.drafted = { season: +a, round: +b }; } if (f[11]) p.bench = f[11];
-  KEYS.forEach((k, j) => { p[k] = un36(f[12 + j]) / 100; }); if (f[12 + KEYS.length]) p.legs = f[12 + KEYS.length]; p.sk = skillsOf(p, p.salt); if (ps) p.ps = true; return p;
+  KEYS.forEach((k, j) => { p[k] = un36(f[12 + j]) / 100; }); if (f[12 + KEYS.length]) p.legs = f[12 + KEYS.length]; if (f[13 + KEYS.length]) p.tier = f[13 + KEYS.length]; if (f[14 + KEYS.length] != null) p.strong = f[14 + KEYS.length] ? f[14 + KEYS.length].split('+') : []; if (f[15 + KEYS.length] != null) p.weak = f[15 + KEYS.length] ? f[15 + KEYS.length].split('+') : []; p.sk = skillsOf(p, p.salt); if (ps) p.ps = true; return p;
 }
 export const encRosters = (R) => R.map((t) => [t.squad, t.bench, t.ps].map((L, j) => L.map(encMan).join(';')).join('|')).join('#');
 export const decRosters = (s) => s.split('#').map((t) => { const [a, b, c] = t.split('|').map((x) => (x ? x.split(';') : [])); return { squad: a.map((x) => decMan(x)), bench: b.map((x) => decMan(x)), ps: c.map((x) => decMan(x, true)) }; });
