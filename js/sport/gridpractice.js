@@ -18,7 +18,7 @@ import { playSnap, MID } from './gridsim.js';
 import { GRID } from '../content/gridteams.js';
 import { FORMATIONS, PACKAGES, sided, defenceBook } from '../content/gridbook.js';
 import { playbook, sitOf } from '../content/gridplaybook.js';
-import { teamBook, offFit, defFit, setGrades, gradesOf, setBook, setPlan, BOOK_MAX, DEF_MAX, unfix, sitClass, learnOf, setLearn, sawRoll } from './gridstaff.js';
+import { teamBook, offFit, defFit, setGrades, gradesOf, setBook, setPlan, BOOK_MAX, DEF_MAX, unfix, sitClass, learnOf, setLearn, sawRoll, placeNeed } from './gridstaff.js';
 import { TUNING } from '../content/tuning.js';
 import { RNG } from '../util.js';
 import { seasonOn } from './gridyear.js';
@@ -42,7 +42,8 @@ function rep(rng, to, p, td, d, n, info = null, offTi = -1, defTi = -1) {
   const sg = stringOf(n), om = offMen(to, p, sg), dm = defMen(td, d, sg), log = offTi >= 0 ? [] : null;
   const r = playSnap({ rng, T: T(), play: 'dive', design: dz, ddesign: d, def: d.call, yl: S.yl, w0: MID + dir * 4, dir, form: dz.form, pers: dz.pers, down: S.down, togo: S.togo, lite: true, off: om, dfn: dm, num: () => 1, ...(tw ? { tweak: tw, drop: tw.dd } : {}), ...(log ? { log } : {}) });
   if (log) { const RO = [...to.squad, ...to.bench], RD = [...td.squad, ...td.bench], who = (i) => (i < 11 ? [offTi, RO.indexOf(om[i])] : [defTi, RD.indexOf(dm[i - 11])]); // (PD-4 each man's rolls, as his staff saw them)
-    for (const x of log) { const vA = x.res === 'win' ? 1 : x.res === 'rev' ? -1 : 0; for (const i of x.a) { const [ti, ix] = who(i); sawRoll(ti, ix, x.ka, vA); } for (const i of x.b) { const [ti, ix] = who(i); sawRoll(ti, ix, x.kb, -vA); } } }
+    const dNeed = dz.kind === 'run' ? 'vsRun' : 'vsPass', needOf = (i) => (i < 11 ? placeNeed(dz, i)?.need ?? null : dNeed); // (PU-1 kept by what his place did on this play)
+    for (const x of log) { const vA = x.res === 'win' ? 1 : x.res === 'rev' ? -1 : 0; for (const i of x.a) { const [ti, ix] = who(i); sawRoll(ti, ix, x.ka, vA, needOf(i)); } for (const i of x.b) { const [ti, ix] = who(i); sawRoll(ti, ix, x.kb, -vA, needOf(i)); } } }
   const yds = r.poss === 1 ? -10 : r.td === 0 ? 25 : Math.max(-8, Math.min(25, r.d)), need = S.down === 1 ? 0.4 * S.togo : S.down === 2 ? 0.6 * S.togo : S.togo;
   if (info) { info.cls = sitClass(S); info.lost = yds < 0; } // (GK-37 where it was run, and whether it lost ground)
   return (yds >= need ? 1 : 0) + yds / 20;

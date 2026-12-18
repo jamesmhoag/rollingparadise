@@ -88,6 +88,16 @@ P('\n8b. BALANCE: WHO PLAYED AND WHAT THEY DID WITH IT (PU-5)');
 const tierOf = (rid) => { const [ti, ri] = rid.split(':').map(Number), tm = GRID[ti % GRID.length], R = [...tm.squad, ...tm.bench]; return R[ri] ? R[ri].tier ?? 'untiered' : 'signed in season'; }; // (PI-3 a man past the season's first 53 was signed off the street)
 table(['carries by tier', 'carries', 'share', 'ypc', 'success', 'loss'], by(runs.filter((r) => r.run.pos === 'RB'), (r) => tierOf(r.run.rid)).map(([k, A]) => [k, A.length, pc(A.length, runs.filter((r) => r.run.pos === 'RB').length), f1(avg(A.map((r) => r.yds))), pc(A.filter(succ).length, A.length), pc(A.filter((r) => r.yds < 0).length, A.length)]));
 table(['targets by tier', 'targets', 'share', 'caught', 'yds a target'], by(thrown, (r) => tierOf(r.thr.rid)).map(([k, A]) => [k, A.length, pc(A.length, thrown.length), pc(A.filter((r) => r.thr.caught).length, A.length), f1(avg(A.map((r) => r.yds)))]));
+// PU-5 the specialist against the man he replaced, in the same plays: a team's runs of one kind carried by its own
+// starting back (its 24's back) and by anyone else; its throws on one route to its 24's men and to the others. Each
+// cell where both had the ball; the starter's figure weighted by the other man's share
+{ const base = (rid) => { const [ti, ri] = rid.split(':').map(Number), tm = GRID[ti % GRID.length]; return ri < tm.squad.length; };
+  const cmp = (A, cell, who, val) => { const C = by(A, cell); let n = 0, sv = 0, ov = 0, sn = 0; for (const [, X] of C) { const S2 = X.filter((x) => base(who(x))), O2 = X.filter((x) => !base(who(x))); if (!S2.length || !O2.length) continue; n += O2.length; sn += S2.length; sv += avg(S2.map(val)) * O2.length; ov += avg(O2.map(val)) * O2.length; } return { n, sn, s: n ? sv / n : null, o: n ? ov / n : null }; };
+  const R2 = runs.filter((r) => r.run.pos === 'RB'), ry = cmp(R2, (r) => `${r.run.rid.split(':')[0]}|${r.runType}`, (r) => r.run.rid, (r) => r.yds), rs = cmp(R2, (r) => `${r.run.rid.split(':')[0]}|${r.runType}`, (r) => r.run.rid, (r) => (succ(r) ? 1 : 0));
+  const T2 = thrown.filter((r) => r.thr.route), ty = cmp(T2, (r) => `${r.thr.rid.split(':')[0]}|${r.thr.route}`, (r) => r.thr.rid, (r) => r.yds), tc = cmp(T2, (r) => `${r.thr.rid.split(':')[0]}|${r.thr.route}`, (r) => r.thr.rid, (r) => (r.thr.caught ? 1 : 0));
+  table(['in the same plays (team, run kind / route)', 'the other men', 'the starters', 'other: ypc or yds', 'starter', 'other: success or caught', 'starter'], [
+    ['carries (backs)', ry.n, ry.sn, f1(ry.o), f1(ry.s), pc(Math.round(rs.o * rs.n), rs.n), pc(Math.round(rs.s * rs.n), rs.n)],
+    ['targets (by route)', ty.n, ty.sn, f1(ty.o), f1(ty.s), pc(Math.round(tc.o * tc.n), tc.n), pc(Math.round(tc.s * tc.n), tc.n)]]); }
 // ---------------- 9. the matchup rolls
 P('\n9. THE MATCHUP ROLLS (engager first: win his, rev the counter)');
 const kinds = Object.keys(C).filter((k) => /^K\|[^|]+\|n$/.test(k)).sort((a, b) => C[b] - C[a]).map((k) => k.split('|')[1]);

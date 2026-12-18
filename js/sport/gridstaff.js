@@ -108,15 +108,29 @@ export function setLearn(ti, L) { const k = `${seasonOn()}:${ti}`, was = LEARN.g
 // the staff had of him (PR-3's tier as last year's depth chart or the draft's grade had it: a starter above a backup)
 const SEEN = new Map(), SEEN_SKILLS = ['carrying', 'catching', 'running', 'blocking', 'defending', 'tackling'];
 const seenOf = (ti) => { const k = `${seasonOn()}:${ti}`; let M = SEEN.get(k); if (!M) { M = new Map(); SEEN.set(k, M); if (SEEN.size > 200) SEEN.delete(SEEN.keys().next().value); } return M; };
-export function sawRoll(ti, idx, skill, v) { if (idx == null || idx < 0 || !SEEN_SKILLS.includes(skill)) return; const M = seenOf(ti); let o = M.get(idx); if (!o) M.set(idx, (o = {})); const x = (o[skill] ||= [0, 0]); x[0]++; x[1] += v; }
+// PU-1 what a place does on a design's play: the skills it uses and the need they are kept under (a carrier's run, a
+// receiver's route, a pass set, a run block by its job). The defence's need is the run or the pass (vsRun, vsPass)
+export function placeNeed(dz, slot) {
+  const j = dz?.jobs?.[slot]; if (!j) return null;
+  if (j.job === 'carry') return { sk: ['carrying'], need: `carry:${dz.run?.type ?? 'dive'}` };
+  if (j.job === 'route' || j.job === 'check') return { sk: ['running', 'catching'], need: `route:${j.route ?? 'check'}` };
+  if (j.job === 'pro') return { sk: ['blocking'], need: 'pass' };
+  return { sk: ['blocking'], need: `${dz.kind === 'run' ? 'run' : 'pass'}:${j.job}` };
+}
+// PU-1 kept too by what the man's place needed on that play (need: his run, his route, a pass set or a run block; a
+// defender's run or pass): the staff knows how he does at each thing, not only at his trade
+export function sawRoll(ti, idx, skill, v, need = null) { if (idx == null || idx < 0 || !SEEN_SKILLS.includes(skill)) return; const M = seenOf(ti); let o = M.get(idx); if (!o) M.set(idx, (o = {})); for (const key of need ? [skill, `${skill}|${need}`] : [skill]) { const x = (o[key] ||= [0, 0]); x[0]++; x[1] += v; } }
 const priorOf = (p) => ({ star: 0.12, starter: 0.08, role: 0.03, depth: 0, ps: -0.04 })[p?.tier] ?? (p?.drafted ? 0.02 : 0);
-export function estOf(ti, idx, skill) {
-  if (PIN && PIN.teams.includes(ti) && PIN.seen?.[ti]) return PIN.seen[ti][idx]?.[skill] ?? 0;
-  const t = GRID[ti % GRID.length], p = [...t.squad, ...t.bench][idx], x = seenOf(ti).get(idx)?.[skill], K = TUNING.gridiron.seenK ?? 30;
-  return Math.round((priorOf(p) + (x ? x[1] / (x[0] + K) : 0)) * 1000) / 1000;
+// (his worth in a skill; with a need, in what that need asks of it: his rolls at it, and his trade's worth standing for
+// seenK more of them, so a few reps at a thing move it a little and many move it a lot)
+export function estOf(ti, idx, skill, need = null) {
+  if (PIN && PIN.teams.includes(ti) && PIN.seen?.[ti]) { const S = PIN.seen[ti][idx]; return (need ? S?.[`${skill}|${need}`] : null) ?? S?.[skill] ?? 0; }
+  const t = GRID[ti % GRID.length], p = [...t.squad, ...t.bench][idx], o = seenOf(ti).get(idx), x = o?.[skill], y = need ? o?.[`${skill}|${need}`] : null, K = TUNING.gridiron.seenK ?? 30;
+  const base = x ? x[1] / (x[0] + K) : 0, v = y ? (y[1] + K * base) / (y[0] + K) : base;
+  return Math.round((priorOf(p) + v) * 1000) / 1000;
 }
 // (the pin's copy: each man's seen worth in each skill, as the staff had it the day of the game)
-const seenSnap = (ti) => { const t = GRID[ti % GRID.length], n = t.squad.length + t.bench.length, o = {}; for (let i = 0; i < n; i++) { o[i] = {}; for (const sk of SEEN_SKILLS) o[i][sk] = estOf(ti, i, sk); } return o; };
+const seenSnap = (ti) => { const t = GRID[ti % GRID.length], n = t.squad.length + t.bench.length, M = seenOf(ti), o = {}; for (let i = 0; i < n; i++) { o[i] = {}; for (const sk of SEEN_SKILLS) o[i][sk] = estOf(ti, i, sk); for (const key of Object.keys(M.get(i) || {})) { const j = key.indexOf('|'); if (j < 0) continue; const v = estOf(ti, i, key.slice(0, j), key.slice(j + 1)); if (v !== o[i][key.slice(0, j)]) o[i][key] = v; } } return o; }; // (a need's worth only where it differs from his trade's)
 export const forgetSeen = () => SEEN.clear();
 let PIN = null;
 export const staffPin = (teams) => ({ season: seasonOn(), teams: teams.slice(), books: Object.fromEntries(teams.map((ti) => [ti, teamBook(ti)])), plans: Object.fromEntries(teams.map((ti, k) => [`${ti}:${teams[1 - k]}`, planOf(ti, teams[1 - k])])), learn: Object.fromEntries(teams.map((ti) => [ti, learnOf(ti)])), seen: Object.fromEntries(teams.map((ti) => [ti, seenSnap(ti)])), out: Object.fromEntries(teams.map((ti) => [ti, [...outNow(ti)]])), rn: Object.fromEntries(teams.map((ti) => [ti, rosterN(ti)])) });

@@ -810,7 +810,11 @@ export const TUNING = {
     crowdShare: 0.35, // GM-5 the others on a side of a matchup add this part of their number to its best man's
     downEdge: 10, // GM-10e going down: the runner's number over the tackler's, times this, is his share of the most he can get on (owner's calibration: a tenth ahead gets it all)
     spent: 0.7, // PU-3 a man whose wind is under this comes off when anyone else can play the place
-    carryTire: 0.02, // PU-3 running with the ball: this much more of his wind a carry (on top of the snap and his hits)
+    rested: 0.85, // PU-3 a man who came off spent goes back on only once his wind is back to this
+    snapTire: 0.002, // PU-3 a quiet snap's cost to his wind (before his stamina)
+    runTire: 0.00056, // PU-3 … and each yard of hard running (at more than six-tenths of his top speed)
+    tugTire: 0.0002, // PU-3 … and each contact he is in (a block, a rush, a tackle)
+    hitTire: 0.012, // PU-3 … and each hit he gives or takes (a tackle, a sack, a pancake)
     sideRest: 0.01, // PU-3 a man off the field gets this much of his wind back a snap
     seenK: 30, // PD-4 rolls before what the staff has seen of a man counts as much as what it had of him before
     irWeeks: 4, // PI-3 a man out this many games or more goes on injured reserve and his team signs a free agent
