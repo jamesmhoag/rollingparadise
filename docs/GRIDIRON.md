@@ -1609,6 +1609,18 @@ starters still starting for the same team after one, 64% after three; 30 rookies
 rounders); 83 picks traded in a draft. The passer's reads (4 games, 264 throws): first 110, second 79, third and later
 35, not a read 40.
 
+**A test season on main (b8491bd; 180 games, seed 1; report `docs/reports/grid-season-stage85.md`)**:
+
+- League: 23.3 points a team a game, 4.8 a carry, 39.8% on third down, sacked on 4.5% of dropbacks (Stage 83: 3.0%).
+- Drops: one-step 24.0% (was 35.4%); five- and seven-step 29.9% (was 12.3%). Mesh 6.1% of dropbacks (was 26.8%).
+- Reads: first 39.5%, second 31.8%, third to fifth 16.1%, not a read 12.5%. A deeper, more open man passed up on
+  20.3% of throws (was 25.5%).
+- Backs: still 29.3% of targets. The top carrier has 86% of a team's carries in a game (was 91%). Bench snaps a
+  team-game: WR 36.7, CB 31.4, RB 21.7, DE 2.2, DT 4.0.
+- Injuries (first 48 games): 2.3 a game; 17 out for weeks, 12 of them on injured reserve. 37 men signed off the
+  street played in the season.
+- Stars: 42.1% success on carries (starters 35.7%) and 10.7 yards a target (7.9).
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

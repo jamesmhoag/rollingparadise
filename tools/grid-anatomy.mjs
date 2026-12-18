@@ -81,11 +81,11 @@ P(`  a team's tackles a game ${f1(tkd.length / TG)}; OLB tackles on throws to a 
 // ---------------- 8. who played
 P('\n8. WHO PLAYED, AND HOW MUCH');
 const use = new Map(meta.use), byPos = {};
-for (const [k, n] of use) { const [ti, ri] = k.split(':').map(Number), tm = GRID[ti % GRID.length], R = [...tm.squad, ...tm.bench], p = R[ri]; (byPos[p?.pos ?? '?'] ??= []).push({ k, n, bench: ri >= tm.squad.length }); }
+for (const [k, n] of use) { const [ti, ri] = k.split(':').map(Number), tm = GRID[ti % GRID.length], R = [...tm.squad, ...tm.bench], p = R[ri]; (byPos[p?.pos ?? 'signed'] ??= []).push({ k, n, bench: ri >= tm.squad.length }); }
 const tplays = plays.length / TG; // (a side's snaps a game, both ways)
 table(['position', 'men used', 'a starter\'s snaps a game', 'bench men\'s snaps a team-game'], Object.entries(byPos).sort().map(([pos, A]) => [pos, A.length, f1(avg(A.filter((x) => !x.bench).map((x) => x.n / (TG / GRID.length)))), f1(A.filter((x) => x.bench).reduce((s, x) => s + x.n, 0) / TG)]));
 P('\n8b. BALANCE: WHO PLAYED AND WHAT THEY DID WITH IT (PU-5)');
-const tierOf = (rid) => { const [ti, ri] = rid.split(':').map(Number), tm = GRID[ti % GRID.length], R = [...tm.squad, ...tm.bench]; return R[ri]?.tier ?? 'street'; };
+const tierOf = (rid) => { const [ti, ri] = rid.split(':').map(Number), tm = GRID[ti % GRID.length], R = [...tm.squad, ...tm.bench]; return R[ri] ? R[ri].tier ?? 'untiered' : 'signed in season'; }; // (PI-3 a man past the season's first 53 was signed off the street)
 table(['carries by tier', 'carries', 'share', 'ypc', 'success', 'loss'], by(runs.filter((r) => r.run.pos === 'RB'), (r) => tierOf(r.run.rid)).map(([k, A]) => [k, A.length, pc(A.length, runs.filter((r) => r.run.pos === 'RB').length), f1(avg(A.map((r) => r.yds))), pc(A.filter(succ).length, A.length), pc(A.filter((r) => r.yds < 0).length, A.length)]));
 table(['targets by tier', 'targets', 'share', 'caught', 'yds a target'], by(thrown, (r) => tierOf(r.thr.rid)).map(([k, A]) => [k, A.length, pc(A.length, thrown.length), pc(A.filter((r) => r.thr.caught).length, A.length), f1(avg(A.map((r) => r.yds)))]));
 // ---------------- 9. the matchup rolls

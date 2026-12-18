@@ -14,6 +14,7 @@ import * as GI from '../js/sport/gridiron.js';
 import { placeOf } from '../js/content/conferences.js';
 import { t as tx } from '../js/text.js';
 import { RNG } from '../js/util.js';
+import { TUNING } from '../js/content/tuning.js';
 const [WEEKS = 15, CAMP = 10, SEED = 1] = process.argv.slice(2).map(Number);
 // DUMP=<file>: also write every snap as a row (and the rolls as counters) for tools/grid-anatomy.mjs
 const DUMP = process.env.DUMP || null; if (DUMP) { globalThis.SNAPLOG = true; globalThis.RUNPLAN = true; }
@@ -41,11 +42,11 @@ process.stderr.write(`camp and preseason ${((Date.now() - t0) / 1000).toFixed(0)
 const T = GRID.map(() => ({ w: 0, l: 0, t: 0, pf: 0, pa: 0, dw: 0, dl: 0, dt: 0, cw: 0, cl: 0, ct: 0, g: 0, off: {}, def: {}, home: 0 }));
 const P = new Map(); // `${team}:${w}` → sums
 const addTo = (o, s) => { for (const [k, v] of Object.entries(s)) if (typeof v === 'number') o[k] = (o[k] || 0) + v; };
-const games = [];
+const games = [], INJ = { n: 0, weeks: 0, ir: 0, games: 0 }; // (PI-1 PI-3 the season's injuries: every man hurt, those out for weeks, those out long enough for injured reserve)
 for (let wk = 0; wk < sched.length; wk++) {
   for (let g = 0; g < sched[wk].length; g++) { const [a, b] = sched[wk][g];
     runWhole(weekPractice(a, b, 3, undefined, SEED + wk)); runWhole(weekPractice(b, a, 3, undefined, SEED + wk));
-    const m = GI.simulate((SEED * 7919 + wk * 104729 + g * 131) >>> 0, [0, 0], [a, b]); logGame(m, [a, b], wk * 7 + 4);
+    const m = GI.simulate((SEED * 7919 + wk * 104729 + g * 131) >>> 0, [0, 0], [a, b]); logGame(m, [a, b], wk * 7 + 4); INJ.games++; for (const e of m.ev) if (e.act === 'inj') { INJ.n++; if (e.sev === 'weeks' && e.weeks > 0) { INJ.weeks++; if (e.weeks >= TUNING.gridiron.irWeeks) INJ.ir++; } }
     const sc = m.score, side = [a, b];
     for (const k of [0, 1]) { const me = T[side[k]], o = 1 - k, r = sc[k] > sc[o] ? 'w' : sc[k] < sc[o] ? 'l' : 't'; me[r]++; me.g++; me.pf += sc[k]; me.pa += sc[o];
       if (pl[a].conf === pl[b].conf) { me['c' + r]++; if (pl[a].div === pl[b].div) me['d' + r]++; }
@@ -82,6 +83,7 @@ L(`  points ${f1(T.reduce((s, x) => s + x.pf, 0) / TG)}; yards ${f1(S('yds') / T
 L(`  passing: ${pc(sumP('cmp'), sumP('att'))} complete, ${f1(sumP('pyd') / sumP('att'))} yards an attempt, ${f1(sumP('pyd') / sumP('cmp'))} a catch, TD ${pc(sumP('ptd'), sumP('att'))} of attempts, INT ${pc(sumP('int'), sumP('att'))}, sacked ${pc(S('sacks', 'def'), sumP('att') + S('sacks', 'def'))} of dropbacks; ${f1(sumP('att') / TG)} attempts a team a game`);
 L(`  rushing: ${f1(sumP('car') / TG)} carries a team a game, ${f1(sumP('ryd') / sumP('car'))} a carry, ${f1(sumP('rtd') / TG)} TD a team a game`);
 L(`  third downs ${pc(S('third'), S('thirdAtt'))}; fourth downs ${pc(S('fourth'), S('fourthAtt'))} (${f1(S('fourthAtt') / TG)} tries a team a game); first downs ${f1(S('first') / TG)}`);
+L(`  injuries ${f1(INJ.n / INJ.games)} a game; out for weeks ${f1(INJ.weeks / INJ.games)} a game (${INJ.weeks} in the season), ${INJ.ir} of them long enough for injured reserve`);
 L(`  turnovers ${f1(S('to') / TG)} a team a game; penalties ${f1(S('pen') / TG)} for ${f1(S('penYds') / TG)} yards; punts ${f1(S('punts') / TG)}; field goals ${pc(S('fg'), S('fga'))} (${f1(S('fga') / TG)} tries); touchdowns ${f1(S('td') / TG)}`);
 const mar = games.map((g) => Math.abs(g.sc[0] - g.sc[1])), ties = games.filter((g) => g.sc[0] === g.sc[1]).length, hi = games.reduce((m, g) => Math.max(m, g.sc[0] + g.sc[1]), 0);
 L(`  games: total points ${f1(games.reduce((s, g) => s + g.sc[0] + g.sc[1], 0) / games.length)} a game (most ${hi}); margin ${f1(mar.reduce((s, x) => s + x, 0) / mar.length)} on average, one score (8 or less) ${pc(mar.filter((x) => x <= 8).length, games.length)}, ties ${ties}; shutouts ${games.filter((g) => g.sc.includes(0)).length}; first-listed side won ${pc(games.filter((g) => g.sc[0] > g.sc[1]).length, games.length)}`);
