@@ -1548,6 +1548,16 @@ man); the rush wins on 92% of dropbacks by 1.2 s but sacks on 3%; the same-trait
 are alike (passrush 37% / 16%, runblock 42% / 6%); outside backers make a third of run tackles where the outside runs
 and the short passes end; nobody rotates (the top back 91% of a game's carries, the line every snap).
 
+## Stage 84 — A backward pass is a run (18 December)
+
+The owner: a backward pass is a run. Read (24 games): of 1,462 throws at a man, 3 (0.2%) were thrown level with or
+behind where the passer let it go (2 of 69 screens, 1 sprint-out); the screens are forward passes here, the passer
+deeper than the man he throws to (thrown at 3.5 yards behind the line, from 5 to 7). They had counted as passes.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GS-13 | **A backward pass is a run**: a throw to a man caught level with or behind where the passer let it go is a carry for that man, its yards rushing (his and his team's), a rushing touchdown if he scores; never a pass attempt, a target, a catch or passing yards. Not caught, it is a carry for nothing. | Rule |
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

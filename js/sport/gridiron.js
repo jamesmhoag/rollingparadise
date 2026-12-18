@@ -694,7 +694,10 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     }
     // the result (GR-7, GR-9, GR-11, GR-13)
     const thrown = r.kind === 'pass' && !!r.thr;
-    if (thrown) { ps(k, QB).att++; if (r.thr.tgt >= 0) ps(k, r.thr.tgt).tgt++; }
+    // (GS-13 a backward pass is a run: thrown level with or behind where the passer let it go, it counts as a carry for
+    // the man it went to, its yards rushing, never an attempt or a catch)
+    const bw = thrown && r.thr.tgt >= 0 && r.thr.res !== 'away' && r.thr.to[0] <= r.thr.from[0]; if (bw) e.bw = true;
+    if (thrown && !bw) { ps(k, QB).att++; if (r.thr.tgt >= 0) ps(k, r.thr.tgt).tgt++; }
     if (r.tk >= D && !turned) ps(dk, r.tk).tkl++;
     // (GS-8 a tackle for loss: the man with it brought down behind the line, a sack among them, as the league counts it; a
     // pass defensed: broken up, tipped or picked)
@@ -715,17 +718,17 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       turnover(100 - spot, endW); fin(e); return;
     }
     if (r.res === 'fum') { e.recBy = k; e.lost = false; const by = r.moves.find((m) => m.kind === 'fumble')?.by; if (by >= D) ps(dk, by).ff++; }
-    if (r.res === 'inc') { running = false; down++; e.yds = 0; yds = 0; stop = true; }
+    if (r.res === 'inc') { running = false; down++; e.yds = 0; yds = 0; stop = true; if (bw) ps(k, r.thr.tgt).car++; /* (GS-13 a backward pass not caught: a carry for nothing) */ }
     else {
-      if (r.kind === 'run' || r.kind === 'scramble') { ps(k, e.car).car++; ps(k, e.car).ryd += yds; ST[k].rush += yds; }
+      if (r.kind === 'run' || r.kind === 'scramble' || (bw && r.caught)) { ps(k, e.car).car++; ps(k, e.car).ryd += yds; ST[k].rush += yds; }
       if (r.kind === 'sack') { ST[dk].sacks++; if (r.tk >= D) ps(dk, r.tk).sk++; ST[k].pass += yds; }
-      if (r.kind === 'pass' && r.caught) { ps(k, QB).cmp++; ps(k, QB).pyd += yds; ps(k, e.car).rec++; ps(k, e.car).cyd += yds; ST[k].pass += yds; }
+      if (r.kind === 'pass' && r.caught && !bw) { ps(k, QB).cmp++; ps(k, QB).pyd += yds; ps(k, e.car).rec++; ps(k, e.car).cyd += yds; ST[k].pass += yds; }
       ST[k].yds += yds; e.yds = yds;
       const td = yl + yds >= 100 || r.td === 0;
       if (td) {
         if (yds >= togo) { ST[k].first++; if (e.down === 3) ST[k].third++; if (e.down === 4) ST[k].fourth++; } // (a touchdown that went past the line to gain is a first down too, and a conversion, as the sheet counts them)
         yl = 100; e.td = true; points(k, 6); ST[k].td++; mood[dk] = Math.min(1, mood[dk] + 0.12); mood[k] = Math.max(0, mood[k] - 0.1);
-        if (r.kind === 'pass') { ps(k, QB).ptd++; ps(k, e.car).ctd++; } else ps(k, e.car).rtd++;
+        if (r.kind === 'pass' && !bw) { ps(k, QB).ptd++; ps(k, e.car).ctd++; } else ps(k, e.car).rtd++;
         fin(e); tryAfter(k, e); return;
       }
       if (yl + yds <= 0) { // tackled in his own end zone: a safety (GR-13)
