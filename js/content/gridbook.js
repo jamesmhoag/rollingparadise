@@ -174,14 +174,14 @@ export const CONCEPTS = {
   // the drop-back game (five steps)
   smash: PASS('Smash', 'tec', 5, { s1: 'hitch', s2: 'corner', w1: 'hitch', w2: 'corner', b: 'check' }, ['s2', 's1'], { beats: ['zone', 'twoHigh', 'box'], beatenBy: ['man', 'singleHigh'], for: 'the corner over a cover two corner sitting on the hitch', flip: 'postWheel' }),
   flood: PASS('Flood', 'tec', 5, { s1: 'go', s2: 'out', s3: 'flat', w1: 'post', w2: 'dig', b: 'check' }, ['s2', 's3'], { beats: ['zone', 'singleHigh', 'box'], beatenBy: ['man', 'blitz'], for: 'three levels on one side against a three-deep zone', flip: 'mesh', need: ['s3|b'] }),
-  mesh: PASS('Mesh', 'spd', 3, { s1: 'corner', s2: 'drag', w1: 'dig', w2: 'drag', b: 'wheel' }, ['s2', 'w2'], { beats: ['man', 'blitz'], beatenBy: ['prevent', 'zone'], for: 'two drags crossing under man coverage: the rub', flip: 'smash', need: ['w2'] }),
+  mesh: PASS('Mesh', 'spd', 5, { s1: 'corner', s2: 'drag', w1: 'dig', w2: 'drag', b: 'wheel' }, ['s2', 'w2'], { beats: ['man', 'blitz'], beatenBy: ['prevent', 'zone'], for: 'two drags crossing under man coverage: the rub', flip: 'smash', need: ['w2'] }),
   shallow: PASS('Shallow Cross', 'spd', 5, { s1: 'dig', s2: 'drag', w1: 'go', w2: 'curl', b: 'check' }, ['s2', 's1'], { beats: ['man', 'blitz'], beatenBy: ['prevent'], for: 'the drag under, the dig behind it: a man beater', flip: 'flood' }),
   dagger: PASS('Dagger', 'tec', 5, { s1: 'dig', s2: 'seam', w1: 'go', w2: 'hitch', b: 'check' }, ['s1', 's2'], { beats: ['zone', 'singleHigh', 'box'], beatenBy: ['man'], for: 'the seam clears the hook, the dig comes in behind it', flip: 'mesh' }),
   levels: PASS('Levels', 'tec', 5, { s1: 'dig', s2: 'hitch', s3: 'drag', w1: 'curl', w2: 'hitch', b: 'check' }, ['s2', 's1'], { beats: ['zone', 'box'], beatenBy: ['man'], for: 'two in-breakers stacked on the hook defender', flip: 'shallow' }),
   curlFlat: PASS('Curl-Flat', 'tec', 5, { s1: 'curl', s2: 'flat', w1: 'curl', w2: 'flat', b: 'check' }, ['s1', 's2'], { beats: ['zone', 'singleHigh', 'box'], beatenBy: ['man', 'twoHigh'], for: 'a high-low on the flat defender in a three-deep zone', flip: 'smash' }),
-  yCross: PASS('Y-Cross', 'spd', 5, { s1: 'go', s2: 'cross', w1: 'post', w2: 'drag', b: 'check' }, ['s2', 'w1'], { beats: ['man', 'singleHigh', 'blitz'], beatenBy: ['prevent', 'twoHigh'], for: 'the deep cross away from a single safety', flip: 'dagger' }),
-  fourVerts: PASS('Four Verticals', 'spd', 5, { s1: 'go', s2: 'seam', s3: 'seam', w1: 'go', w2: 'seam', b: 'check' }, ['s2', 'w2'], { beats: ['singleHigh', 'man', 'blitz'], beatenBy: ['prevent', 'twoHigh'], for: 'four deep against three: a shot', flip: 'curlFlat', deep: true }),
-  postWheel: PASS('Post-Wheel', 'spd', 5, { s1: 'post', s2: 'wheel', w1: 'dig', w2: 'curl', b: 'check' }, ['s2', 's1'], { beats: ['man', 'singleHigh', 'blitz'], beatenBy: ['prevent'], for: 'the wheel up the sideline behind a corner squatting on the flat', flip: 'stick', deep: true }),
+  yCross: PASS('Y-Cross', 'spd', 7, { s1: 'go', s2: 'cross', w1: 'post', w2: 'drag', b: 'check' }, ['s2', 'w1'], { beats: ['man', 'singleHigh', 'blitz'], beatenBy: ['prevent', 'twoHigh'], for: 'the deep cross away from a single safety', flip: 'dagger' }),
+  fourVerts: PASS('Four Verticals', 'spd', 7, { s1: 'go', s2: 'seam', s3: 'seam', w1: 'go', w2: 'seam', b: 'check' }, ['s2', 'w2'], { beats: ['singleHigh', 'man', 'blitz'], beatenBy: ['prevent', 'twoHigh'], for: 'four deep against three: a shot', flip: 'curlFlat', deep: true }),
+  postWheel: PASS('Post-Wheel', 'spd', 7, { s1: 'post', s2: 'wheel', w1: 'dig', w2: 'curl', b: 'check' }, ['s2', 's1'], { beats: ['man', 'singleHigh', 'blitz'], beatenBy: ['prevent'], for: 'the wheel up the sideline behind a corner squatting on the flat', flip: 'stick', deep: true }),
   // play action (a run to fake: under centre, the pistol, the I)
   paBoot: PASS('Boot', 'agi', 5, { s1: 'go', s2: 'drag', s3: 'flat', w1: 'dig', w2: 'cross', b: 'flat' }, ['s2', 'b'], { pa: true, boot: 'boot', beats: ['box', 'heavy', 'man'], beatenBy: ['zone'], for: 'the run faked one way, the passer out the other with a flat and a cross', flip: 'insideZone' }),
   paShot: PASS('Play Action Shot', 'agi', 7, { s1: 'post', s2: 'dig', w1: 'go' }, ['s1', 'w1'], { pa: true, max: true, beats: ['box', 'singleHigh', 'heavy'], beatenBy: ['zone', 'prevent'], for: 'the safety bites on the run: over the top of him', flip: 'power', deep: true }),
@@ -233,10 +233,12 @@ function build(cid, fid, strong, motion) {
     for (const [key, rt] of Object.entries(c.routes)) { let slot = slotAt(P, key); if (slot == null && key[0] === 's' && !(key === 's1' || key === 's2')) slot = P.b.find((s) => !used.has(s)); if (slot == null || used.has(slot)) continue; used.add(slot);
       jobs[slot] = P.b.includes(slot) && rt === 'check' ? J('check', { route: 'check' }) : J('route', { route: P.b.includes(slot) && !['check', 'flat', 'swing', 'wheel', 'screen', 'angle'].includes(rt) ? 'flat' : rt }); }
     for (const key of c.reads) { const s0 = slotAt(P, key) ?? P.b.find((s) => jobs[s]?.route); if (s0 != null && jobs[s0]?.job === 'route' && !reads.includes(s0)) reads.push(s0); }
+    for (let slot = 1; slot <= 5; slot++) if (jobs[slot]?.job === 'route' && !reads.includes(slot) && !P.b.includes(slot)) reads.push(slot); // (PC-4 his progression: the concept's reads, then the rest of the routes)
+    for (let slot = 1; slot <= 5; slot++) if (jobs[slot]?.job === 'route' && !reads.includes(slot)) reads.push(slot); // (the backs' routes, the check-down, last)
     for (let slot = 1; slot <= 5; slot++) if (!jobs[slot]) jobs[slot] = P.b.includes(slot) ? (c.max || c.pa ? J('pro') : J('check', { route: 'check' })) : P.inline.has(slot) && (c.max || ro[slot] === 'te') ? J('pro') : J('route', { route: 'go' });
     if (c.max) for (const s of P.b) jobs[s] = J('pro'); // (max protection: the backs stay in)
     if (c.pa) for (const s of P.b) if (jobs[s].job === 'pro' || jobs[s].route === 'check') jobs[s] = J('fake');
-    dz.pass = { drop: f.base === 'gun' || f.base === 'pistol' ? Math.max(1, c.drop - 2) : c.drop, reads, ...(c.pa ? { pa: true } : {}), ...(c.screen ? { screen: true } : {}), ...(c.boot ? { boot: c.boot } : {}) };
+    dz.pass = { drop: f.base === 'gun' || f.base === 'pistol' ? Math.max(1, c.drop - 2) : c.drop, timing: c.drop, reads, /* (PC-2 from the gun the drop is shorter, the concept's timing the same) */ ...(c.pa ? { pa: true } : {}), ...(c.screen ? { screen: true } : {}), ...(c.boot ? { boot: c.boot } : {}) };
     if (motion) { const m = [...P.w].reverse().find((s) => f.spots[s][0] <= -1.5); if (m != null) dz.pre = { motion: { slot: m } }; }
     if (!c.screen) { const hot = reads.find((s) => !P.b.includes(s)); if (hot != null) dz.post = { hot }; }
     const deep = Math.max(0, ...reads.map((sl) => jobs[sl]).filter((j) => j?.job === 'route').map((j) => ROUTE_DEPTH(j.route))); // (how far it goes: where the passer looks, not the clear-outs)
@@ -259,7 +261,7 @@ export function sided(dz, dir) {
 // where there is an end in tight to run away from) away from it; with its motion and without ----
 const tagsOfC = (c, dz) => c.kind === 'run'
   ? { o: c.gap === 'A' || c.gap === 'B' ? 'in' : 'out', short: !c.edge && !c.passLook, edge: !!c.edge, passLook: !!c.passLook, ...(c.qbRun ? { qbRun: true } : {}), ...(c.every ? { every: true } : {}), ...(c.inches || (c.short && ['13', '22', '23', '31'].includes(dz.pers)) ? { inches: !!c.inches, goal: true } : {}) }
-  : { o: c.screen ? 'screen' : c.pa ? 'pa' : dz.deepest >= 18 ? 'deep' : 'quick', short: dz.deepest <= 7, ...(dz.deepest >= 18 ? { room: Math.round(dz.deepest * 0.8) } : {}), ...(c.sideline ? { sideline: true } : {}) };
+  : { o: c.screen ? 'out' : c.pa ? 'pa' : dz.deepest >= 18 ? 'deep' : 'quick', short: dz.deepest <= 7, ...(dz.deepest >= 18 ? { room: Math.round(dz.deepest * 0.8) } : {}), ...(c.sideline ? { sideline: true } : {}) };
 let GEN = null;
 export function offenceBook() {
   if (GEN) return GEN; const out = [];

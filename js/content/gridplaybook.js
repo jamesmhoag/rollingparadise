@@ -48,7 +48,7 @@ export const SCHEMES = {
   smash: R('deep', 'spd', 'screen', [[11, 'gun'], [11, 'under'], [10, 'gun']], { room: 12 }),
   verticals: R('deep', 'spd', 'draw', [[11, 'gun'], [10, 'gun']], { room: 25 }),
   pashot: R('pa', 'agi', 'quick', [[11, 'under'], [12, 'under'], [21, 'iform'], [11, 'pistol']], { room: 20 }),
-  screen: R('screen', 'agi', 'verticals', [[11, 'gun'], [10, 'gun'], [11, 'pistol']]),
+  screen: R('out', 'agi', 'verticals', [[11, 'gun'], [10, 'gun'], [11, 'pistol']]), // (PC-1 a throw behind the line: an outside run's family)
   hail: R('deep', 'spd', null, [[10, 'gun'], [11, 'gun']], { hail: true }),
 };
 // the playbook: every scheme from every personnel and formation it is run from

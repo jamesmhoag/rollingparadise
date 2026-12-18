@@ -124,6 +124,17 @@ export const skillsOf = (p, salt = 0) => { const g = GROUP(p.pos), o = {}; SKILL
 // position's shape, one or two real strengths and one or two real holes among what his position uses (not every number
 // moving together), a little of his own either way, all of it at his level (TIERS: how good he is at his prime)
 export const TIERS = { star: 1.08, starter: 1, role: 0.91, depth: 0.87, ps: 0.81 };
+// GL-2 the body's prime and the age a position retires by (the off-season ages every man toward and past it)
+export const PEAK = { qb: 29, rb: 25, wr: 26, te: 27, ol: 28, dl: 27, lb: 27, db: 26, k: 30 }, OLDEST = { qb: 39, rb: 32, wr: 34, te: 34, ol: 36, dl: 35, lb: 34, db: 34, k: 41 };
+// PR-1 a man made younger than his prime: what the years to it would add taken off (the off-season's own growth, GL-2:
+// the body toward the prime, the craft every year, the arm and the leg a little), so his level is what he grows into
+const BODY_K = ['spd', 'agi', 'str', 'stam'], CRAFT_K = ['tec', 'disc', 'acc', 'aim', 'hands', 'blk', 'rush', 'cov', 'tkl'], LATE_K = ['arm', 'leg'];
+export function youthOf(p) {
+  const g = GROUP(p.pos), peak = PEAK[g] + (p.pos === 'NT' || ['LT', 'LG', 'C', 'RG', 'RT'].includes(p.pos) ? 1 : 0); let body = 0, craft = 0, late = 0;
+  for (let a = p.age + 1; a <= peak; a++) { body += 0.018 * Math.min(1, (peak - a) / 4); craft += 0.012; late += 0.006; }
+  for (const k of BODY_K) p[k] = r2(Math.max(0.02, p[k] - body * (k === 'stam' ? 1.3 : 1))); for (const k of CRAFT_K) p[k] = r2(Math.max(0.02, p[k] - craft * (k === 'disc' ? 0.8 : 1))); for (const k of LATE_K) p[k] = r2(Math.max(0.02, p[k] - late));
+  return p;
+}
 export function makeMan(pos, level, rng) {
   const S = shapeOf(pos), p = { pos }, use = KEYS.filter((k) => S[k] >= 0.35 && k !== 'stam'), order = rng.shuffle(use.slice()), nUp = 1 + (rng.next() < 0.5 ? 1 : 0), nDown = 1 + (rng.next() < 0.5 ? 1 : 0), up = new Set(order.slice(0, nUp)), down = new Set(order.slice(nUp, nUp + nDown));
   for (const k of KEYS) { let v = S[k] + (rng.next() - 0.5) * 0.1; if (up.has(k)) v += 0.08 + 0.1 * rng.next(); if (down.has(k)) v -= 0.08 + 0.1 * rng.next(); p[k] = r2(Math.max(0.02, Math.min(1, v * level))); }
@@ -139,6 +150,7 @@ const team = (k, name, code, stadium, shirt, pattern, mascot, w, l, gf, ga, form
   const coach = (n) => ANIMALS[(k * 7 + n * 5 + 1) % ANIMALS.length];
   const used = Object.assign(new Set(squad.map((p) => p.num)), { names: new Set(squad.map((p) => p.name)) }), bench = benchOf(k, used), ps = squadOf(k, used);
   squad.forEach((p, i) => ageUp(p, k, i, 'squad')); bench.forEach((p, i) => ageUp(p, k, i, 'bench')); ps.forEach((p, i) => ageUp(p, k, i, 'ps'));
+  squad.forEach((p, i) => { youthOf(p); p.sk = skillsOf(p, k * 31 + i); p.el = elusiveOf(p, k * 31 + i); }); for (const p of [...bench, ...ps]) { youthOf(p); p.sk = skillsOf(p, p._salt); p.el = elusiveOf(p, p._salt); delete p._salt; } // (PR-1 the young grow into their level, as a draftee does)
   return { name, code, stadium, kit: { shirt, pattern }, mascot, w, l, gf, ga, form, squad, bench, ps, coach: coach(0), oc: coach(1), dc: coach(2), run, aggr, blitz };
 };
 // The bench (docs/GRIDIRON.md GT-5, GT-8): the rest of the 53, best first at each position. Its first six are the backups
@@ -162,7 +174,7 @@ const depthMan = (k, j, pos0, f, used, ps = false) => {
   let name = !ps && j < 6 ? PRE[(k * 5 + j * 7) % 12] + SUF[(k + j) % 6] : null; for (let t = 0; !name || (j >= 6 || ps) && used.names?.has(name); t++) name = PRE[(k * 7 + c * 5 + 3 + t * 11) % PRE.length] + SUF[(k * 3 + c * 7 + 1 + t) % SUF.length]; (used.names ||= new Set()).add(name); // (no two on a roster the same)
   const p = { name: name.slice(0, 10), num: !ps && j < 6 ? [7, 35, 84, 68, 98, 26][j] : numFor(pos, used, k * 11 + c), animal: ANIMALS[(k * 3 + c * 5 + 7) % ANIMALS.length], pos, bench: ps ? 'PS' : pos0, ...(ps ? { ps: true } : {}) };
   if (!ps && j < 6) used.add(p.num);
-  const lv = ps ? f : j < 6 ? TIERS.role : f; Object.assign(p, makeMan(pos, lv, new RNG(k * 6007 + c * 3001 + (ps ? 99991 : 0) + 5)), { pos }); p.tier = ps ? 'ps' : j < 6 ? 'role' : 'depth'; p.sk = skillsOf(p, k * 37 + c + 200); p.el = elusiveOf(p, k * 37 + c + 200);
+  const lv = ps ? f : j < 6 ? TIERS.role : f; Object.assign(p, makeMan(pos, lv, new RNG(k * 6007 + c * 3001 + (ps ? 99991 : 0) + 5)), { pos }); p.tier = ps ? 'ps' : j < 6 ? 'role' : 'depth'; p._salt = k * 37 + c + 200;
   return p; };
 const benchOf = (k, used) => BENCH.map((g, j) => depthMan(k, j, g, TIERS.depth - 0.03 + 0.1 * frac(k * 5 + j * 3), used));
 const squadOf = (k, used) => PRACTICE_SQUAD.map((g, j) => depthMan(k, j, g, TIERS.ps - 0.05 + 0.1 * frac(k * 3 + j * 5), used, true));

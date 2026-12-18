@@ -38,6 +38,7 @@ export function rowsOf(m, teams, wk, gi, counters) {
         if (th.tgt >= 0 && T) { const r0 = at(th.tgt); let sep = 99, who = null; for (let j = 11; j < 22; j++) { const d0 = at(j), q = Math.hypot(d0[0] - r0[0], d0[1] - r0[1]); if (q < sep) { sep = q; who = j; } } row.thr.sep = r2(sep); row.thr.cov = who != null ? pos(who) : null;
           // the other men out on routes: how open each was at the throw, and in which read
           const others = []; for (const i of [1, 2, 3, 4, 5]) { if (i === th.tgt || !T[i]) continue; const r1 = at(i); let s1 = 99; for (let j = 11; j < 22; j++) { const d0 = at(j); s1 = Math.min(s1, Math.hypot(d0[0] - r1[0], d0[1] - r1[1])); } others.push({ pos: pos(i), sep: r2(s1), down: r2(r1[0]) }); } row.thr.others = others; }
+        if (T) { const q = at(0); let near = 99, deep = 0; for (let j = 11; j < 22; j++) { const d0 = at(j); near = Math.min(near, Math.hypot(d0[0] - q[0], d0[1] - q[1])); if (['DE', 'DT', 'NT', 'OLB'].includes(pos(j))) deep = Math.max(deep, -d0[0]); } row.thr.qbD = r2(-q[0]); row.thr.near = r2(near); row.thr.push = r2(deep); } // (PC-5 the pocket at the throw: the passer's depth, the nearest man to him, the deepest rusher behind the line)
         const rt = rolls.filter((x) => x.kind === 'route' && x.a[0] === th.tgt); row.thr.route = rt.map((x) => x.res).join(',');
         const rd = rolls.filter((x) => x.kind === 'read'); row.thr.reads = rd.length; row.thr.readRes = rd.map((x) => x.res).join(','); }
     }

@@ -6,17 +6,18 @@
 // made from the one before from the league's own seed and the browser's own last season (GL-6: its table sets the draft;
 // its rosters are kept in the save, gridsave.js, and the next season starts from them). applySeason puts a season's men on the teams everything else reads (GRID).
 
-import { GRID, SQUAD, BENCH, PRACTICE_SQUAD, GROUP, shapeOf, KEYS, skillsOf, elusiveOf, qbLegs, makeMan, TIERS } from '../content/gridteams.js';
+import { GRID, SQUAD, BENCH, PRACTICE_SQUAD, GROUP, shapeOf, KEYS, skillsOf, elusiveOf, qbLegs, makeMan, TIERS, PEAK, OLDEST, youthOf } from '../content/gridteams.js';
 import { ANIMALS } from '../content/packers.js';
 import { RNG } from '../util.js';
 import * as SAVE from './gridsave.js';
+import { TUNING } from '../content/tuning.js';
 
 const OL = ['LT', 'LG', 'C', 'RG', 'RT'];
 const posKey = (pos) => (OL.includes(pos) ? 'OL' : pos); // (a lineman is a lineman: the depth chart puts him at a spot)
 // GT-8 the 53 by position (the squad's 24 and the bench's 29), and the practice squad's 16
 export const QUOTA = {}; for (const pos of [...SQUAD, ...BENCH.map((g, j) => (j < 6 ? { QB: 'QB', RB: 'RB', WR: 'WR', OL: 'OL', DL: 'DT', DB: 'CB' }[g] : g))]) QUOTA[posKey(pos)] = (QUOTA[posKey(pos)] || 0) + 1;
 // GL-2 the body's prime and the age a position retires by
-const PEAK = { qb: 29, rb: 25, wr: 26, te: 27, ol: 28, dl: 27, lb: 27, db: 26, k: 30 }, OLDEST = { qb: 39, rb: 32, wr: 34, te: 34, ol: 36, dl: 35, lb: 34, db: 34, k: 41 };
+// (PEAK, OLDEST: content/gridteams.js)
 const BODY = ['spd', 'agi', 'str', 'stam'], CRAFT = ['tec', 'disc', 'acc', 'aim', 'hands', 'blk', 'rush', 'cov', 'tkl'], LATE = ['arm', 'leg'];
 const clamp = (v) => Math.max(0.05, Math.min(0.99, v)), r2 = (v) => Math.round(v * 100) / 100;
 // how good he is at what his position does (GT-1's numbers through his skills: avg of the four)
@@ -43,7 +44,7 @@ const PRE = ['Ash', 'Blue', 'Cash', 'Dell', 'Ezra', 'Finn', 'Gage', 'Holt', 'Ive
 let SERIAL = 0;
 function youngMan(pos, f, rng, season, age = 21 + rng.int(2)) {
   const S = shapeOf(pos), salt = 5000 + season * 997 + (SERIAL++ % 100000), p = { name: (PRE[rng.int(PRE.length)] + SUF[rng.int(SUF.length)]).slice(0, 10), num: 0, animal: ANIMALS[rng.int(ANIMALS.length)], pos, age, exp: 0, yrs: 4, salt, steady: 0 };
-  Object.assign(p, makeMan(pos, f, rng), { pos }); p.sk = skillsOf(p, salt); p.el = elusiveOf(p, salt); return p; // (PR-1 the same maker as the league's own men)
+  Object.assign(p, makeMan(pos, f, rng), { pos }); youthOf(p); p.sk = skillsOf(p, salt); p.el = elusiveOf(p, salt); return p; // (PR-1 the same maker as the league's own men: f his level at his prime, grown into)
 }
 // season 0: the league as written (its men copied, so the teams can be given another season's and back)
 let BASE = null;
@@ -54,11 +55,24 @@ const SEASONS = new Map();
 // GL-6 from the browser's save where it has them (the men as they were made here); else made from last season's (as this
 // browser had them, or as they are made) and last season's table (the draft's order), and kept
 export function rostersFor(n) {
-  if (n <= 0) return baseOf(); let R = SEASONS.get(n); if (R) return R;
+  let R = SEASONS.get(Math.max(0, n)); if (R) return R; if (n <= 0) { R = SAVE.savedRosters(0); if (!R) return baseOf(); SEASONS.set(0, R); return R; } // (season 0 as written, or as the save has it once anyone has been signed)
   R = SAVE.savedRosters(n); if (!R) { R = offseason(rostersFor(n - 1), n, SAVE.tableOf(n - 1)); SAVE.saveRosters(n, R); }
   SEASONS.set(n, R); if (SEASONS.size > 6) SEASONS.delete(SEASONS.keys().next().value); return R;
 }
 export const forgetRosters = () => SEASONS.clear(); // (the save cleared: the tests)
+const DRAFTS = new Map(); export const draftOf = (n) => DRAFTS.get(n) || null; // (PD-2 each off-season's pick trades, for a read-out)
+// PI-3 PI-4 injured reserve and the street: a man out irWeeks games or more goes on injured reserve (his contract kept,
+// his place on the 53 open) and his team signs a free agent off the street at his position: of three, the one who
+// tests best (his speed, strength and agility: what a staff sees of a man it has never had, PD-3), signed for the year
+SAVE.onInjured((n, ti, who, weeks) => {
+  if (weeks < (TUNING.gridiron.irWeeks ?? 4)) return;
+  const R = rostersFor(n), team = R[ti], all = [...team.squad, ...team.bench], p = all[who]; if (!p || p.ir) return; p.ir = n;
+  const rng = new RNG((n * 7919 + ti * 131 + who * 17 + team.bench.length * 7) >>> 0), pos = p.pos;
+  const tests = (x) => (x.spd + x.str + x.agi) / 3, street = [0, 1, 2].map(() => youngMan(pos, TIERS.depth - 0.03 + 0.1 * rng.next(), rng, n, 24 + rng.int(6)));
+  const fa = street.sort((a, b) => tests(b) - tests(a))[0], names = new Set(all.map((x) => x.name)); while (names.has(fa.name)) fa.name = fa.name.slice(0, 8) + (1 + rng.int(9));
+  fa.yrs = 1; fa.exp = Math.max(1, fa.age - 22); fa.signed = n; fa.bench = posKey(pos); fa.num = 0; for (let x = 1; x <= 99; x++) if (!all.some((y) => y.num === x)) { fa.num = x; break; }
+  team.bench.push(fa); SAVE.saveRosters(n, R); if (n === ON) { const t = GRID[ti]; t.squad = team.squad; t.bench = team.bench; t.ps = team.ps; delete t._depth; } // (the teams everything reads: this season's)
+});
 // one off-season, from last season's rosters to this one's (GL-1 … GL-3)
 // GL-6 the draft's order: the worst record last season first (then the fewest points against the most), else (no table
 // kept) the weakest roster first. teams: [[men]]; table: tableOf(). → [team index]
@@ -75,15 +89,33 @@ function offseason(prev, n, table = null) {
     for (const [pos, list] of Object.entries(byPos)) { list.sort((a, b) => valueOf(b) - valueOf(a));
       list.forEach((p, i) => { p.yrs -= 1; if (p.yrs > 0) return keep.push(p); if (i < (QUOTA[pos] || 1) && p.age < OLDEST[GROUP(p.pos)] - 1) { p.yrs = p.age < 27 ? 3 + rng.int(3) : p.age < 31 ? 2 + rng.int(2) : 1; keep.push(p); } else pool.push(p); }); }
     teams[k] = keep; });
-  // the draft: seven rounds, in draftOrder (the worst record first), each team for its biggest gap (by how short it is at a position
-  // and how old the men there are), the best young man there; the rest go to the street
-  const draft = []; for (const pos of Object.keys(QUOTA)) { const n2 = Math.ceil(QUOTA[pos] * 24 * 0.18) + 2; for (let i = 0; i < n2; i++) draft.push(youngMan(pos === 'OL' ? OL[i % 5] : pos, 0.78 + 0.2 * Math.pow(rng.next(), 2), rng, n)); }
+  // PD-1 the draft class: the league's own spread of men (PR-3's tiers in the league's mix: three stars, twenty-one
+  // starters, six role players, twenty-three depth men and sixteen of the practice squad's kind a team), more of them
+  // than seven rounds take (the rest go to the street), each position by its share of a roster; young men (21 or 22)
+  // made at their level and grown into it (PR-1)
+  const MIX = { star: 3, starter: 21, role: 6, depth: 23, ps: 16 }, mixN = Object.values(MIX).reduce((a, b) => a + b, 0), CLASS = 24 * 10;
+  const tiers = rng.shuffle(Object.entries(MIX).flatMap(([t, c]) => Array(Math.round((c / mixN) * CLASS)).fill(t)));
+  const qN = Object.values(QUOTA).reduce((a, b) => a + b, 0), slots = rng.shuffle(Object.entries(QUOTA).flatMap(([pos, c]) => Array(Math.max(1, Math.round((c / qN) * CLASS))).fill(pos)));
+  const lvl = (t) => (t === 'star' ? TIERS.star : t === 'starter' ? TIERS.starter : t === 'role' ? TIERS.role : t === 'depth' ? TIERS.depth - 0.03 + 0.1 * rng.next() : TIERS.ps - 0.05 + 0.1 * rng.next());
+  const draft = tiers.map((t, i) => { const pos0 = slots[i % slots.length], p = youngMan(pos0 === 'OL' ? OL[i % 5] : pos0, lvl(t), rng, n); p.tier = t; return p; });
+  // PD-3 what a team sees of a young man: his tape (what he did in college: how good he is at his trade, give or take a
+  // season's luck and the men he played) and his tests (speed, strength and agility, measured); never his numbers. Each
+  // team's board its own (its scouts see a little differently)
+  const shapeTests = (pos) => { const S = shapeOf(pos); return (S.spd + S.str + S.agi) / 3; };
+  for (const p of draft) { p.tape = valueOf(p) + (rng.next() - 0.5) * 0.12; p.tests = (p.spd + p.str + p.agi) / 3 + (rng.next() - 0.5) * 0.02; }
+  const board = (k, p) => p.tape + 0.5 * (p.tests - shapeTests(p.pos)) + (((k * 2654435761 + (p.salt ?? 0) * 40503) >>> 0) % 1000 / 1000 - 0.5) * 0.04;
   const order = draftOrder(teams, table);
   const need = (men, pos) => (QUOTA[pos] || 0) - men.filter((p) => posKey(p.pos) === pos).length + 0.25 * men.filter((p) => posKey(p.pos) === pos && p.age >= PEAK[GROUP(p.pos === 'OL' ? 'LT' : p.pos)] + 4).length;
-  for (let round = 0; round < 7; round++) for (const k of order) {
-    const men = teams[k], gaps = Object.keys(QUOTA).map((pos) => [pos, need(men, pos)]).sort((a, b) => b[1] - a[1]), want = gaps[0][1] > 0 ? gaps[0][0] : null;
-    const cands = draft.filter((p) => !want || posKey(p.pos) === want).sort((a, b) => valueOf(b) - valueOf(a)), pick = cands[0] || draft.sort((a, b) => valueOf(b) - valueOf(a))[0]; if (!pick) continue;
-    draft.splice(draft.indexOf(pick), 1); pick.drafted = { season: n, round: round + 1 }; men.push(pick); }
+  const gapOf = (k) => { const g = Object.keys(QUOTA).map((pos) => [pos, need(teams[k], pos)]).sort((a, b) => b[1] - a[1])[0]; return g[1] > 0 ? g : null; };
+  const trades = [];
+  for (let round = 0; round < 7; round++) { const ro = order.slice();
+    // PD-2 a pick traded: a team with no gap moves down, the next team after it with one moves up to its place
+    for (let i = 0; i < ro.length; i++) if (!gapOf(ro[i])) { const j = ro.findIndex((k2, x) => x > i && gapOf(k2)); if (j > i) { trades.push({ round: round + 1, down: ro[i], up: ro[j] }); [ro[i], ro[j]] = [ro[j], ro[i]]; } }
+    ro.forEach((k, slot) => {
+      const men = teams[k], gap = gapOf(k), mine = (p) => board(k, p), cands = draft.filter((p) => !gap || posKey(p.pos) === gap[0]).sort((a, b) => mine(b) - mine(a)), pick = cands[0] || draft.slice().sort((a, b) => mine(b) - mine(a))[0]; if (!pick) return;
+      draft.splice(draft.indexOf(pick), 1); pick.drafted = { season: n, round: round + 1, pick: round * 24 + slot + 1 }; delete pick.tape; delete pick.tests; men.push(pick); }); }
+  for (const p of draft) { delete p.tape; delete p.tests; }
+  DRAFTS.set(n, { trades });
   pool.push(...draft);
   // free agency: every gap filled from the free agents, the best first (a street free agent if nobody is left)
   pool.sort((a, b) => valueOf(b) - valueOf(a));

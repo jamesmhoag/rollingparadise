@@ -63,6 +63,7 @@ table(['rusher wins before the throw', 'throws', 'throw at', 'air med', 'to a ba
 P('\n5. THE RUSH AND THE PROTECTION');
 const rb = drops.filter((r) => r.rush);
 P(`  rushers ${qs(rb.map((r) => r.rush.rushers))} a dropback; passrush rolls ${f1(avg(rb.map((r) => r.rush.rolls)))}; rusher wins ${f1(avg(rb.map((r) => r.rush.wins)))}; a rusher win at all ${pc(rb.filter((r) => r.rush.wins > 0).length, rb.length)}; first at ${qs(rb.map((r) => r.rush.first))} s`);
+P(`  the pocket at the throw (PC-5): the passer ${qs(thrown.map((r) => r.thr.qbD))} yards deep; the deepest rusher ${qs(thrown.map((r) => r.thr.push))} yards behind the line; the nearest man to the passer ${qs(thrown.map((r) => r.thr.near))} yards`);
 table(['rushers', 'dropbacks', 'first win (s)', 'sacked', 'throw at'], by(rb, (r) => r.rush.rushers).sort((a, b) => a[0] - b[0]).map(([k, A]) => [k, A.length, qs(A.map((r) => r.rush.first), [0.5]), pc(A.filter((r) => r.kind === 'sack').length, A.length), qs(A.map((r) => r.thr?.t), [0.5])]));
 const mlines = (kind, n = 10) => Object.keys(C).filter((k) => k.startsWith(`M|${kind}|`) && k.endsWith('|n')).sort((a, b) => C[b] - C[a]).slice(0, n).map((k) => { const base = k.slice(0, -2), m = C[k]; return [base.split('|')[2], m, pc(C[`${base}|win`] || 0, m), pc(C[`${base}|hold`] || 0, m), pc(C[`${base}|nil`] || 0, m), pc(C[`${base}|rev`] || 0, m)]; });
 table(['passrush (rusher v blocker)', 'rolls', 'rusher', 'hold', 'nil', 'blocker'], mlines('passrush', 10));
@@ -83,6 +84,10 @@ const use = new Map(meta.use), byPos = {};
 for (const [k, n] of use) { const [ti, ri] = k.split(':').map(Number), tm = GRID[ti % GRID.length], R = [...tm.squad, ...tm.bench], p = R[ri]; (byPos[p?.pos ?? '?'] ??= []).push({ k, n, bench: ri >= tm.squad.length }); }
 const tplays = plays.length / TG; // (a side's snaps a game, both ways)
 table(['position', 'men used', 'a starter\'s snaps a game', 'bench men\'s snaps a team-game'], Object.entries(byPos).sort().map(([pos, A]) => [pos, A.length, f1(avg(A.filter((x) => !x.bench).map((x) => x.n / (TG / GRID.length)))), f1(A.filter((x) => x.bench).reduce((s, x) => s + x.n, 0) / TG)]));
+P('\n8b. BALANCE: WHO PLAYED AND WHAT THEY DID WITH IT (PU-5)');
+const tierOf = (rid) => { const [ti, ri] = rid.split(':').map(Number), tm = GRID[ti % GRID.length], R = [...tm.squad, ...tm.bench]; return R[ri]?.tier ?? 'street'; };
+table(['carries by tier', 'carries', 'share', 'ypc', 'success', 'loss'], by(runs.filter((r) => r.run.pos === 'RB'), (r) => tierOf(r.run.rid)).map(([k, A]) => [k, A.length, pc(A.length, runs.filter((r) => r.run.pos === 'RB').length), f1(avg(A.map((r) => r.yds))), pc(A.filter(succ).length, A.length), pc(A.filter((r) => r.yds < 0).length, A.length)]));
+table(['targets by tier', 'targets', 'share', 'caught', 'yds a target'], by(thrown, (r) => tierOf(r.thr.rid)).map(([k, A]) => [k, A.length, pc(A.length, thrown.length), pc(A.filter((r) => r.thr.caught).length, A.length), f1(avg(A.map((r) => r.yds)))]));
 // ---------------- 9. the matchup rolls
 P('\n9. THE MATCHUP ROLLS (engager first: win his, rev the counter)');
 const kinds = Object.keys(C).filter((k) => /^K\|[^|]+\|n$/.test(k)).sort((a, b) => C[b] - C[a]).map((k) => k.split('|')[1]);

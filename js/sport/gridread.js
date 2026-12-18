@@ -40,9 +40,9 @@ export const kindOf = (p) => (p.o === 'pa' ? 'pa' : p.o === 'screen' ? 'screen' 
 export function intent(S) {
   const toGoal = 100 - (S.yl ?? 25), d = S.down ?? 1, g = S.togo ?? 10;
   if (toGoal <= 5 || (S.yl ?? 25) <= 10) return ['run', 'pa', 'quick']; // (the goal line, either end)
-  if (d === 1) return g <= 10 ? ['run', 'pa', 'quick'] : ['quick', 'run', 'pa', 'screen'];
-  if (d === 2) return g <= 3 ? ['run', 'pa', 'quick'] : g <= 7 ? ['run', 'quick', 'pa'] : ['quick', 'deep', 'screen', 'draw'];
-  return g <= 2 ? ['run', 'quick'] : g <= 6 ? ['quick', 'deep', 'screen'] : ['deep', 'quick', 'screen', 'draw']; // (third and fourth: past the sticks)
+  if (d === 1) return g <= 10 ? ['run', 'pa', 'quick'] : ['quick', 'run', 'pa'];
+  if (d === 2) return g <= 3 ? ['run', 'pa', 'quick'] : g <= 7 ? ['run', 'quick', 'pa'] : ['quick', 'deep', 'draw'];
+  return g <= 2 ? ['run', 'quick'] : g <= 6 ? ['quick', 'deep'] : ['deep', 'quick', 'draw']; // (third and fourth: past the sticks; PC-1 the screen is an outside run's)
 }
 // (the families of play (OS) a kind is)
 export const KIND_OS = { run: ['in', 'out'], draw: ['in'], pa: ['pa'], quick: ['quick'], deep: ['deep'], screen: ['screen'] };

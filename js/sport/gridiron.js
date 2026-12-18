@@ -20,7 +20,7 @@ import { KINDS as BEASTS } from '../content/beasts.js';
 import { playSnap, PLAYS_OF, PASSES, RUNS as RUN_PLAYS, FB_FORMS, shoot1, trialOf, thing } from './gridsim.js';
 import { PLAYBOOK, playbook, playOf, defDesigns, PERSONNEL, fits, DEF_BOOK, defFits, downSays, sitKey } from '../content/gridplaybook.js';
 import { defenceBook, PACKAGES, packagesFor, sided, FORMATIONS, OFF_PERS } from '../content/gridbook.js';
-import { teamBook, planOf, resetStaff, staffPin, withPin, learnOf, sitClass, estOf } from './gridstaff.js';
+import { teamBook, planOf, resetStaff, staffPin, withPin, learnOf, sitClass, estOf, outNow, rosterN } from './gridstaff.js';
 import { applySeason, seasonOn } from './gridyear.js';
 import * as SAVE from './gridsave.js';
 import { specialCall } from '../content/gridspecial.js';
@@ -198,8 +198,8 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // man who plays that place now if he is that role, else the next healthy one of it not already on; each defensive
   // place by its package's position the same way. → [[place, roster index]] for the places that change, or null when
   // the roster cannot field it
-  const hurtNow = [new Set(), new Set()];
-  const rosterOf = (k) => { const t = GRID[teams[k] % GRID.length]; return [...t.squad, ...t.bench]; };
+  const hurtNow = [outNow(teams[0]), outNow(teams[1])]; // (PI-2 the men still out from earlier games)
+  const RN = [rosterN(teams[0]), rosterN(teams[1])], rosterOf = (k) => { const t = GRID[teams[k] % GRID.length]; return [...t.squad, ...t.bench].slice(0, RN[k]); }; // (PI-4 the men it had that day)
   const fillBy = (k, want, places, score = null) => fillPlaces(rosterOf(k), lu[k], hurtNow[k], want, places, score);
   // PU-1 PU-3 a man's fit at a place: what his staff has seen of him (PD-4) in what the place does on this play, a man
   // spent (his wind under the tuner's spent) only if nobody else can
@@ -471,7 +471,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     const v = m.v ?? 5, fast = clamp((v - 5) / 4, 0, 1), how = (part, force) => ({ part, force: clamp(force, 0.1, 0.95), v });
     if (m.kind === 'tackle') {
       if (m.low && fast > 0) hit(sideOf(m.of), place(m.of), how('knee', 0.45 + 0.4 * fast)); // (taken low at speed: his legs)
-      else if (m.hit) { hit(sideOf(m.of), place(m.of), how('head', 0.5 + 0.2 * fast)); hit(sideOf(m.by), place(m.by), how('head', 0.4 + 0.2 * fast)); }
+      else if (m.hit) hit(sideOf(m.of), place(m.of), how('head', 0.5 + 0.2 * fast)); // (PI-1 the man hit; the man hitting braced for it)
       else hit(sideOf(m.of), place(m.of), how('body', 0.3));
     } else if (m.kind === 'ram') { hit(sideOf(m.of), place(m.of), how('head', 0.45 + 0.04 * v)); hit(sideOf(m.by), place(m.by), how('head', 0.45 + 0.04 * v)); }
     else if (m.kind === 'rollup') hit(sideOf(m.of), place(m.of), how(fast > 0.3 ? 'knee' : 'ankle', 0.5 + 0.3 * fast));
@@ -481,16 +481,16 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const SEASON_WEEKS = 17;
   // GT-9 a man's backup: the depth chart's next at his position group (an end's the next end, else a receiver) who is not
   // on the field already, the first six first as they always were
-  const backupOf = (k, i) => { const bench = teams[k] != null ? GRID[teams[k] % GRID.length].bench : [], g = GROUP(GRID[teams[k] % GRID.length].squad[i]?.pos || ''), want = g === 'te' ? ['te', 'wr'] : [g];
-    for (const gg of want) for (let j = 0; j < bench.length; j++) if (GROUP(bench[j].pos) === gg && !lu[k].includes(24 + j)) return 24 + j; return -1; };
+  const backupOf = (k, i) => { const R = rosterOf(k), g = GROUP(R[lu[k][i]]?.pos || GRID[teams[k] % GRID.length].squad[i]?.pos || ''), want = g === 'te' ? ['te', 'wr'] : [g];
+    for (const gg of want) for (let j = 0; j < R.length; j++) if (GROUP(R[j].pos) === gg && !lu[k].includes(j) && !hurtNow[k].has(j)) return j; return -1; }; // (the next healthy man of his group not on, the squad's or the bench's; the next snap's fill puts the best fit in, PU-1)
   const injuries = () => {
     const got = new Set();
     for (const [k, i, how = { part: 'body', force: 0.3, v: 5 }] of hurt.splice(0)) {
       if (got.has(`${k}:${i}`)) continue; got.add(`${k}:${i}`);
-      if (lu[k][i] >= 24) continue; const sub = backupOf(k, i); if (sub < 0) continue; // (GT-9 the next healthy man at his position not already on; none: he plays through it)
+      const sub = backupOf(k, i); if (sub < 0) continue; // (PI-1 a man off the bench can be hurt as anyone on) // (GT-9 the next healthy man at his position not already on; none: he plays through it)
       const who = lu[k][i], part = how.part, fast = clamp((how.v - 5) / 4, 0, 1), give = rng.next(); // (give: the little either way in how bad it is)
       let sev = 'plays', plays = 0, weeks = 0, check = false, conc = false;
-      if (part === 'head') { check = true; conc = wins(tr('hurt', thing('tackling', how.force), pl(k, i), null, 'carrying', 1, 1.1)); if (conc) { sev = 'weeks'; weeks = 1 + Math.floor(give * 2); } else { plays = 3 + Math.floor(give * 4); } }
+      if (part === 'head') { check = true; conc = wins(tr('concussion', thing('tackling', how.force), pl(k, i), null, 'carrying', 1, 1.1)); /* (PI-1 its own check) */ if (conc) { sev = 'weeks'; weeks = 1 + Math.floor(give * 2); } else { plays = 3 + Math.floor(give * 4); } }
       else if (part === 'knee') { sev = 'weeks'; weeks = Math.max(1, Math.round(2 + fast * (SEASON_WEEKS - 2) * (0.5 + give * 0.5))); }
       else if (part === 'ankle') { sev = give < 0.35 ? 'game' : 'weeks'; weeks = sev === 'weeks' ? 1 + Math.floor(give * 4) : 0; }
       else if (part === 'shoulder') { sev = give < 0.5 ? 'game' : 'weeks'; weeks = sev === 'weeks' ? 1 + Math.floor(give * 6) : 0; }

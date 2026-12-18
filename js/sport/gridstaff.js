@@ -17,6 +17,7 @@ import { seasonOn } from './gridyear.js';
 import { CAMP0 } from '../content/gridcamp.js';
 import { archive } from '../archive.js';
 import { TUNING } from '../content/tuning.js';
+import { outOf } from './gridsave.js';
 
 export const BOOK_MAX = 600, DEF_MAX = 300, PER_SIT = 3, CONCEPT_CAP = 32, FRONT_CAP = 40;
 const avg4 = (x) => (x ? (x.pow + x.agi + x.spd + x.tec) / 4 : 0.5);
@@ -118,7 +119,11 @@ export function estOf(ti, idx, skill) {
 const seenSnap = (ti) => { const t = GRID[ti % GRID.length], n = t.squad.length + t.bench.length, o = {}; for (let i = 0; i < n; i++) { o[i] = {}; for (const sk of SEEN_SKILLS) o[i][sk] = estOf(ti, i, sk); } return o; };
 export const forgetSeen = () => SEEN.clear();
 let PIN = null;
-export const staffPin = (teams) => ({ season: seasonOn(), teams: teams.slice(), books: Object.fromEntries(teams.map((ti) => [ti, teamBook(ti)])), plans: Object.fromEntries(teams.map((ti, k) => [`${ti}:${teams[1 - k]}`, planOf(ti, teams[1 - k])])), learn: Object.fromEntries(teams.map((ti) => [ti, learnOf(ti)])), seen: Object.fromEntries(teams.map((ti) => [ti, seenSnap(ti)])) });
+export const staffPin = (teams) => ({ season: seasonOn(), teams: teams.slice(), books: Object.fromEntries(teams.map((ti) => [ti, teamBook(ti)])), plans: Object.fromEntries(teams.map((ti, k) => [`${ti}:${teams[1 - k]}`, planOf(ti, teams[1 - k])])), learn: Object.fromEntries(teams.map((ti) => [ti, learnOf(ti)])), seen: Object.fromEntries(teams.map((ti) => [ti, seenSnap(ti)])), out: Object.fromEntries(teams.map((ti) => [ti, [...outNow(ti)]])), rn: Object.fromEntries(teams.map((ti) => [ti, rosterN(ti)])) });
+// (PI-4 how many men a team had that day: a man signed since is not in a game played again)
+export const rosterN = (ti) => (PIN && PIN.teams.includes(ti) && PIN.rn?.[ti] ? PIN.rn[ti] : GRID[ti % GRID.length].squad.length + GRID[ti % GRID.length].bench.length);
+// PI-2 who a team has out hurt for a game (a game played again: as it was)
+export const outNow = (ti) => (PIN && PIN.teams.includes(ti) ? new Set(PIN.out?.[ti] || []) : outOf(seasonOn(), ti));
 export function withPin(pin, f) { const was = PIN; PIN = pin; try { return f(); } finally { PIN = was; } }
 export function resetStaff() { BOOKS.clear(); tagged = false; }
 let tagged = false;

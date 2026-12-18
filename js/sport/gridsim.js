@@ -558,7 +558,7 @@ export function playSnap(ctx) {
         else if (s2.res === 'rev') { const b = spareOf().sort((p2, q) => dist(p2, free[0]) - dist(q, free[0]))[0], wrong = lbs.filter((y) => !has(y)).sort((p2, q) => (p2.w - q.w) * pdir)[0]; if (b && wrong) plan(b, 'runblock', { target: wrong, combo: false }); } } }
     // post-snap: the hot route against pressure; a receiver's sight adjust (reading the man over him: off, or pressed)
     const post = ctx.design.post || {};
-    if (!isRun && post.hot != null && rushers.length >= 5) { const h = O[post.hot]; if (h?.route) { h.route = R.slant; h.rname = 'slant'; h.pts = null; QB.reads = [h, ...QB.reads.filter((x) => x !== h)].slice(0, 2); QB.at = [Math.min(P.at[0], 0.9), P.at[1]]; QB.hot = true; moves.push({ tt: 0, kind: 'hot', of: h.i }); } }
+    if (!isRun && post.hot != null && rushers.length >= 5) { const h = O[post.hot]; if (h?.route) { h.route = R.slant; h.rname = 'slant'; h.pts = null; QB.reads = [h, ...QB.reads.filter((x) => x !== h)]; QB.at = [Math.min(P.at[0], 0.9), P.at[1]]; QB.hot = true; moves.push({ tt: 0, kind: 'hot', of: h.i }); } }
     if (!isRun && post.sight && O[post.sight.slot]?.route) { const r = O[post.sight.slot], cv = D.find((x) => x.job === 'man' && x.mark === r), seen2 = trial([r], [cv || cbs[0]], 'check', 'running', 'defending'), right = seen2.res === 'win' || seen2.res === 'hold', isMan = right ? !!cv : !cv, to = isMan ? post.sight.man : post.sight.zone;
       if (R[to]) { r.route = R[to]; r.rname = to; r.pts = null; moves.push({ tt: 0, kind: 'sight', of: r.i, to, right }); } }
   }
@@ -954,7 +954,7 @@ export function playSnap(ctx) {
   // GM-13h throwing it away is only for a passer through his reads (every one of them looked at and nothing there), and
   // never on the down that would end a drive his side has to keep going (third or fourth down behind, or in the hurry-up);
   // short of that, the throw he was going to get rid of is the next read
-  const awayOk = (a) => a.readN >= 2 && !ctx.need && !P.screen;
+  const awayOk = (a) => a.readN >= (a.reads?.length ?? 2) && !ctx.need && !P.screen;
   const throwAway = () => { thr = { t: Math.round(t * 100) / 100, from: [QB.d, QB.w], to: [QB.d + 12, QB.w < MID ? -3 : WID + 3], air: 1, tgt: -1, res: 'away', on: false, by: -1 }; threw = true; ball.flight = { t0: t, from: [QB.d, QB.w], to: thr.to, air: 1, r: null }; };
   // ---- GK-10b before the snap: the shifts, the motion and the safety's creep run as pre-snap routes ----
   // Each man moving before the snap moves as he moves in the play, by his own numbers (his speed, getting up to it,
@@ -1265,9 +1265,9 @@ export function playSnap(ctx) {
         const ttc = Math.max(0, dist(du, a) - reachOf(du, a) - body(a)) / Math.max(0.1, closing(du, a)), v = clamp(react(a) / Math.max(1e-3, ttc), 0, 1);
         const s4 = situ(a, 'duress', v), m = s4.m, won = s4.res === 'win' || s4.res === 'through', turned = s4.res === 'rev', beats = won ? 1 : 2;
         moves.push({ tt: t, kind: 'duress', by: du.i, of: a.i, res: s4.res, m });
-        const readR = a.reads[Math.min(a.readN, 1)], down = recv.filter((x) => x.route && x !== readR).sort((p, q) => (p.pts?.at(-1)?.[0] ?? 0) - (q.pts?.at(-1)?.[0] ?? 0))[0] || readR;
-        const throwable = (r) => r && (r.route || r.job === 'scramble' || r === RB), later = (k) => { if (a.readN < 2 && a.at[a.readN] != null) a.at[a.readN] = Math.max(a.at[a.readN], t + rec(a) * k); };
-        const lose = () => { if (a.readN < 2) { a.readN++; later(1); } };
+        const readR = a.reads[Math.min(a.readN, a.reads.length - 1)], down = recv.filter((x) => x.route && x !== readR).sort((p, q) => (p.pts?.at(-1)?.[0] ?? 0) - (q.pts?.at(-1)?.[0] ?? 0))[0] || readR;
+        const throwable = (r) => r && (r.route || r.job === 'scramble' || r === RB), later = (k) => { if (a.readN < a.reads.length && a.at[a.readN] != null) a.at[a.readN] = Math.max(a.at[a.readN], t + rec(a) * k); };
+        const lose = () => { if (a.readN < a.reads.length) { a.readN++; later(1); } };
         // power, tuck it: out of the pocket a little way, still a passer, his next look on the move a beat or two on
         if (m === 'pow') { a.loose = true; a.outSd = Math.sign(a.w - du.w) || 1; a.lookAt = t + rec(a) * beats; if (turned) lose(); moves.push({ tt: t, kind: 'tuck', of: a.i, res: s4.res }); return; }
         // agility, away from it: a step (his own shoulders' width) away from the pressure, the read he is on after it
@@ -1277,7 +1277,7 @@ export function playSnap(ctx) {
         // technique, he stays in it and keeps reading: won, on time; nothing in it, a beat later; turned, the read he
         // was on is gone. Through his reads the throw-away takes its place (GM-13h), only with the drive not on the
         // line; with it on the line, his last look is the man underneath
-        if (a.readN >= 2) { if (awayOk(a)) { throwAway(); return; } const opn = [down, ...recv.filter((x) => x !== down && throwable(x)).sort((p2, q2) => dist(p2, a) - dist(q2, a))].find((x) => throwable(x) && openOf(x, true)); if (opn) { throwTo(opn, won ? 0 : turned ? 2 : 1); return; } return; } /* (GT-7d the man underneath only if he is open; covered, the next man open; nobody, he holds it) */
+        if (a.readN >= a.reads.length) { if (awayOk(a)) { throwAway(); return; } const opn = [down, ...recv.filter((x) => x !== down && throwable(x)).sort((p2, q2) => dist(p2, a) - dist(q2, a))].find((x) => throwable(x) && openOf(x, true)); if (opn) { throwTo(opn, won ? 0 : turned ? 2 : 1); return; } return; } /* (GT-7d the man underneath only if he is open; covered, the next man open; nobody, he holds it) */
         if (turned) lose(); else if (!won) later(1); return; } }
     // MX-1 a read made, the throw goes when he is ready: his reading's power how soon (a man on him meanwhile, it is gone)
     if (a.pend) { if (t >= a.pend.at) { const pd = a.pend; a.pend = null; throwTo(pd.r, pd.hurry); } return; }
@@ -1303,19 +1303,20 @@ export function playSnap(ctx) {
       return;
     }
 
-    const n = a.readN, r = a.reads[n];
+    const n = a.readN, r = a.reads[n], NR = a.reads.length;
+    if (n >= 2 && n < NR && a.at[n] == null) a.at[n] = a.at[n - 1] + Math.max(rec(a), a.at[1] - a.at[0]); // (PC-4 a read past the second: a beat after the one before, as the second after the first)
     // GM-13f eyes or feet: a read is made at the pace he is standing still, slower the faster he is moving (moving at a
     // fraction of his top speed, the read comes on that much later)
-    if (n < 2 && t < a.at[n]) a.at[n] += DT * Math.min(1, spdOf(a) / vmax(a));
+    if (n < NR && t < a.at[n]) a.at[n] += DT * Math.min(1, spdOf(a) / vmax(a));
     // GM-33 one thing a beat: a man closing on him when a read comes up takes that beat (his rush against the passer):
     // won, the rush lands; nothing in it, the read is gone, skipped for the next; read, he reads it with the man on him (a
     // worse throw); turned round, he steps away from it and reads clean
-    if (n < 2 && t >= a.at[n] && a.rushBeat !== n) { const pr = D.filter((x) => !x.eng && t >= x.downTo && t >= x.beatTo && (x.job === 'rush' || x.job === 'free') && dist(x, a) < reachOf(x, a) + body(a) + spdOf(x) * react(a) * 2).sort((x, y) => dist(x, a) - dist(y, a))[0];
+    if (n < NR && t >= a.at[n] && a.rushBeat !== n) { const pr = D.filter((x) => !x.eng && t >= x.downTo && t >= x.beatTo && (x.job === 'rush' || x.job === 'free') && dist(x, a) < reachOf(x, a) + body(a) + spdOf(x) * react(a) * 2).sort((x, y) => dist(x, a) - dist(y, a))[0];
       if (pr) { a.rushBeat = n; const s2 = duel(pr, a, 'sack'); moves.push({ tt: t, kind: 'rushbeat', by: pr.i, of: a.i, res: s2.res });
         if (s2.res === 'win' || s2.res === 'through') { rushOn = engage('sack', pr, [a]); return; }
-        if (s2.res === 'nil') { a.readN++; if (a.at[n + 1] != null) a.at[n + 1] = Math.max(a.at[n + 1], t + rec(a)); return; }
+        if (s2.res === 'nil') { a.readN++; if (n + 1 < NR) a.at[n + 1] = Math.max(a.at[n + 1] ?? 0, t + rec(a)); return; }
         a.hurried = s2.res === 'hold'; } }
-    if (n < 2 && t >= a.at[n]) { a.rStep = (a.rStep ?? 0) + 1; /* (a read made: the pocket can be felt again) */
+    if (n < NR && t >= a.at[n]) { a.rStep = (a.rStep ?? 0) + 1; /* (a read made: the pocket can be felt again) */
       // (GK-2 on third down the sticks matter: his first read is the man whose route gets past them, if he is open)
       const short = ctx.down >= 3 && n === 0 && r?.pts && r.pts.at(-1)[0] < ctx.togo - 0.5 && recv.some((x) => x !== r && x.pts && x.pts.at(-1)[0] >= ctx.togo && openOf(x));
       if (short) { const x = recv.find((y) => y !== r && y.pts && y.pts.at(-1)[0] >= ctx.togo && openOf(y)); ready(a, x, a.hurried ? 1 : 0); moves.push({ tt: t, kind: 'read', of: x.i, n }); return; }

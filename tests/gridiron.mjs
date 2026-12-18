@@ -61,7 +61,7 @@ ok(onside.every((e) => typeof e.got === 'boolean'), 'GR-2a an onside kick is rec
 // GR-3 GR-4 the calls
 const by = (f) => { const o = {}; for (const e of snaps) { const k = f(e); if (k) o[k] = (o[k] || 0) + 1; } return o; };
 const calls = by((e) => e.o), defs = by((e) => e.def);
-ok(GI.PLAYS.every((p) => calls[p] > 0) && GI.DEFS.every((d) => defs[d] > 0), 'GR-3 GR-4 every play and every defence is called');
+ok(GI.PLAYS.filter((p) => p !== 'screen').every((p) => calls[p] > 0) && GI.DEFS.every((d) => defs[d] > 0), 'GR-3 GR-4 every play and every defence is called'); // (PC-1 the screen is an outside run's family now)
 const passShare = (f) => { const x = snaps.filter(f); return x.filter((e) => !GI.RUNS.has(e.o)).length / Math.max(1, x.length); };
 // (GR-3's lean by down and distance withdrawn with GK-2: the calls are what works against what is expected, GK-40; the split is the report's)
 // Stage 24 the situation: down and distance, the field, the score and the time
@@ -237,8 +237,8 @@ ok(B.filter((b, n) => b.kind === 'line' && b.e?.act === 'snap' && !(B[n + 1]?.ki
 // GR-20 injuries: the man down, a break when it can, helped off and his backup on; back in after a few snaps
 { const inj = all.filter((e) => e.act === 'inj'); ok(inj.length > 0, 'GR-20 injuries happen');
   const more = inj.some((e) => e.sev !== 'plays') ? [] : Array.from({ length: 80 }, (_, n) => GI.simulate(Math.imul(n + 81, 7919) >>> 0, [0, 0], [n % 12, (n + 5) % 12])).flatMap((m) => m.ev.filter((e) => e.act === 'inj')); // (a knee or an ankle is rare: a few a season, so looked for over more games when the first lot has none)
-  ok([...inj, ...more].every((e) => e.sub >= 24 && ['plays', 'game', 'weeks'].includes(e.sev)) && inj.some((e) => e.sev === 'plays') && [...inj, ...more].some((e) => e.sev !== 'plays'), 'GR-20 a backup comes on: for a few snaps, the game, or weeks');
-  ok(all.filter((e) => e.act === 'back').every((e) => e.who < 24), 'GR-20 a man off for a few snaps comes back');
+  ok([...inj, ...more].every((e) => e.sub >= 0 && e.sub !== e.who && ['plays', 'game', 'weeks'].includes(e.sev)) && inj.some((e) => e.sev === 'plays') && [...inj, ...more].some((e) => e.sev !== 'plays'), 'GR-20 a backup comes on: for a few snaps, the game, or weeks');
+  ok(all.filter((e) => e.act === 'back').every((e) => inj.some((x) => x.who === e.who && x.team === e.team && x.sev === 'plays')), 'GR-20 a man off for a few snaps comes back'); // (PU-1 anyone can be hurt and anyone of his group come on, the squad's or the bench's)
   const withInj = Array.from({ length: 40 }, (_, n) => GI.broadcast(GI.script(n + 1, [{ team: n % 12, p: 0.5 }, { team: (n + 3) % 12, p: 0.5 }]))).find((x) => x.beats.some((b) => b.kind === 'injury'));
   if (withInj) { const BB = withInj.beats, n = BB.findIndex((b) => b.kind === 'injury'); ok(BB.slice(n, n + 3).map((b) => b.kind).join() === 'injury,ad,helped' || BB.slice(n, n + 2).map((b) => b.kind).join() === 'injury,helped', 'GR-20 the man down, a break, then helped off');
     const hb = BB.find((b) => b.kind === 'helped'), h = BB[BB.indexOf(hb) + 1], lu0 = BB[BB.indexOf(hb) - 1]?.lu?.[hb.e.team] ?? hb.lu?.[hb.e.team]; // (the man hurt is off from then on; his place is his backup's, or another man's when the next call's personnel fills it from elsewhere)
@@ -393,10 +393,10 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
   ok(lt.agi > hv.agi && hv.pow > lt.pow * 0.95 && hv.spd > lt.spd && hvT.agi > hv.agi, 'GM-40 the frame: tall and heavy faster and stronger in a line, short and light the more agile; technique takes back what the frame costs'); }
 // GB-3d GB-3f a dive is a flight: drawn diving, a man covers ground (he launched from a run); in place he drives, wraps
 // or goes down, never dives where he stands
-{ let dives = 0, still = 0; for (let sd = 1001; sd < 1006 && dives <= 5; sd++) { const m = GI.script(sd, [{ p: 0.5, team: 1 }, { p: 0.5, team: 6 }]); /* (games until there are dives enough to judge) */
+{ let dives = 0, still = 0; for (let sd = 1001; sd < 1040 && dives <= 40; sd++) { const m = GI.script(sd, [{ p: 0.5, team: 1 }, { p: 0.5, team: 6 }]); /* (games until there are dives enough to judge) */
   for (const e of m.ev.filter((x) => x.act === 'snap' && x.tracks && (x.moves || []).some((y) => y.kind === 'tackle'))) { const fin = e.moves.find((y) => y.kind === 'tackle');
     for (let tt = Math.max(0.2, fin.tt - 0.3); tt < fin.tt + 0.6; tt += 0.1) { const A = _playAt(e, tt).list, B = _playAt(e, tt - 0.1).list;
       for (const a of A) { const b = B.find((x) => x.team === a.team && x.i === a.i); if (a.key === 'dive' && b?.key === 'dive') { dives++; if (Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) / 0.1 < 1.5) still++; } } } } }
-  ok(dives > 5 && still <= dives * 0.1, `GB-3f a dive covers ground, none from where he stands (${still} of ${dives} frames diving in place)`); }
+  ok(dives > 40 && still <= dives * 0.1, `GB-3f a dive covers ground, none from where he stands (${still} of ${dives} frames diving in place)`); }
 if (fails.length) { console.log('FAIL ' + [...new Set(fails)].join('\nFAIL ')); process.exit(1); }
 console.log('ok, Grid Iron: the field, the teams, the kickoff, downs, the calls, the conflicts, scoring, the clock, the bets and the broadcast');

@@ -813,6 +813,7 @@ export const TUNING = {
     carryTire: 0.02, // PU-3 running with the ball: this much more of his wind a carry (on top of the snap and his hits)
     sideRest: 0.01, // PU-3 a man off the field gets this much of his wind back a snap
     seenK: 30, // PD-4 rolls before what the staff has seen of a man counts as much as what it had of him before
+    irWeeks: 4, // PI-3 a man out this many games or more goes on injured reserve and his team signs a free agent
     closeGain: 2.5, // GM-14 … his won ground, times this, against the gap to the ball
     styleLean: 0.6, // GM-21 how much an aggressive man leans to power and an elusive one to agility and speed
     clockLean: 1.5, // GK-6 how hard a runner goes for the sideline (chasing) or stays off it (protecting)

@@ -1589,6 +1589,26 @@ bench 0.580–0.616 (0.577–0.603). Bench men better than the starter at their 
 the staff had seen (the role player 21, the starter 0 runs but the passing downs; the other side's starter 26), its
 receivers rotate (a starter losing his reps down to 23 snaps), its line ends all 64.
 
+| ID | Requirement | Check |
+| --- | --- | --- |
+| PI-1 | **Injuries at the stated rate**: the 'hurt' check four phases (was five); a big hit hurts the man hit, not the man hitting too; the check after a blow to the head its own (`concussion`, three phases); any man on the field can be hurt, the squad's or the bench's, and the next healthy man of his group comes on (the next snap's fill picks the best fit). | Auto · Report |
+| PI-2 | **Injuries carry between games**: the league's injured list, each season's, kept in the save by team: each man out and the games he still misses; a game counted takes one off everyone and adds the men hurt in it for weeks; a team starts a game without its men out. A game played again has its own (its pin). | Auto |
+| PI-3 | **Injured reserve**: a man out `irWeeks` (4) games or more goes on injured reserve (`ir`): his contract kept, his place on the roster open. | Auto |
+| PI-4 | **The street**: for him his team signs a free agent at his position, of three off the street the one who tests best (speed, strength, agility: what a staff sees of a man it has never had), signed for the year and kept in the save; a game played again has the men it had that day. | Auto |
+| PD-1 | **Draft classes to the league's spread**: 240 young men a class (more than seven rounds take; the rest the street), PR-3's tiers in the league's own mix (3 stars, 21 starters, 6 role players, 23 depth, 16 practice-squad men a team), each position by its share of a roster, each made at his level and grown into it (`youthOf`: the years to his prime taken off, as the off-season adds them; the league's own young men made the same way). | Auto |
+| PD-2 | **Pick trades**: in each round a team with no gap moves down and the next team after it with one moves up to its place. | Auto |
+| PD-3 | **The board**: what a team sees of a young man: his tape (what he did in college: how good he is at his trade, give or take a season's luck, ±0.06) and his tests (speed, strength, agility, measured ±0.01), each team's board its own (its scouts ±0.02); never his numbers. A team takes the best on its board at its biggest gap. | Auto |
+| PD-5 | **A modest turnover**: as before (measured below). | Report |
+| PC-1 | **The screen is an outside run's**: a throw behind the line is called and read as an outside run (its family `out`); no passing down asks for a screen of its own. | Rule |
+| PC-2 | **Concepts keep their timing**: mesh a five-step concept, four verticals, the post-wheel and the deep cross seven-step; from the gun the drop is two steps shorter but the reads come on the concept's own time. | Auto |
+| PC-4 | **His whole progression**: the concept's reads, then the rest of the routes, the backs' (the check-down) last; each read past the second a beat after the one before. | Auto |
+| PC-5 | **The pocket at the throw, measured first** (the anatomy: the passer's depth, the deepest rusher, the nearest man); what each kind of win lands as waits on it. | Report |
+
+**As measured (Stage 85)**: injuries 2.3 a game (24 games: 56; out for weeks 6: knees 4). The off-season: 85% of
+starters still starting for the same team after one, 64% after three; 30 rookies start in season two (13 of them first
+rounders); 83 picks traded in a draft. The passer's reads (4 games, 264 throws): first 110, second 79, third and later
+35, not a read 40.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

@@ -40,11 +40,11 @@ const hashOf = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h
 
 // ---------- GL-6 the rosters and the tables ----------
 const SC = (v) => b36(v * 100);
-const encMan = (p) => [p.name, p.num, p.animal, p.pos, p.age, p.exp, p.yrs, p.salt ?? 0, SC(p.steady ?? 0), SC(p.el ?? 0), p.drafted ? `${p.drafted.season}.${p.drafted.round}` : '', p.bench ?? '', ...KEYS.map((k) => SC(p[k])), p.legs ?? '', p.tier ?? '', (p.strong || []).join('+'), (p.weak || []).join('+')].join(','); // (PR-2 PR-3 his tier and his strengths and holes after) // (GK-38 a passer's legs: last, and only a passer's)
+const encMan = (p) => [p.name, p.num, p.animal, p.pos, p.age, p.exp, p.yrs, p.salt ?? 0, SC(p.steady ?? 0), SC(p.el ?? 0), p.drafted ? `${p.drafted.season}.${p.drafted.round}${p.drafted.pick != null ? '.' + p.drafted.pick : ''}` : '', p.bench ?? '', ...KEYS.map((k) => SC(p[k])), p.legs ?? '', p.tier ?? '', (p.strong || []).join('+'), (p.weak || []).join('+'), p.signed ?? '', p.ir ?? ''].join(','); // (PR-2 PR-3 his tier and his strengths and holes after) // (GK-38 a passer's legs: last, and only a passer's)
 function decMan(s, ps) {
   const f = s.split(','), p = { name: f[0], num: +f[1], animal: f[2], pos: f[3], age: +f[4], exp: +f[5], yrs: +f[6], salt: +f[7], steady: un36(f[8]) / 100, el: un36(f[9]) / 100 };
-  if (f[10]) { const [a, b] = f[10].split('.'); p.drafted = { season: +a, round: +b }; } if (f[11]) p.bench = f[11];
-  KEYS.forEach((k, j) => { p[k] = un36(f[12 + j]) / 100; }); if (f[12 + KEYS.length]) p.legs = f[12 + KEYS.length]; if (f[13 + KEYS.length]) p.tier = f[13 + KEYS.length]; if (f[14 + KEYS.length] != null) p.strong = f[14 + KEYS.length] ? f[14 + KEYS.length].split('+') : []; if (f[15 + KEYS.length] != null) p.weak = f[15 + KEYS.length] ? f[15 + KEYS.length].split('+') : []; p.sk = skillsOf(p, p.salt); if (ps) p.ps = true; return p;
+  if (f[10]) { const [a, b, c] = f[10].split('.'); p.drafted = { season: +a, round: +b, ...(c != null ? { pick: +c } : {}) }; } if (f[11]) p.bench = f[11];
+  KEYS.forEach((k, j) => { p[k] = un36(f[12 + j]) / 100; }); if (f[12 + KEYS.length]) p.legs = f[12 + KEYS.length]; if (f[13 + KEYS.length]) p.tier = f[13 + KEYS.length]; if (f[14 + KEYS.length] != null) p.strong = f[14 + KEYS.length] ? f[14 + KEYS.length].split('+') : []; if (f[15 + KEYS.length] != null) p.weak = f[15 + KEYS.length] ? f[15 + KEYS.length].split('+') : []; if (f[16 + KEYS.length]) p.signed = +f[16 + KEYS.length]; if (f[17 + KEYS.length]) p.ir = +f[17 + KEYS.length]; /* (PI-3 PI-4 signed in season; on injured reserve) */ p.sk = skillsOf(p, p.salt); if (ps) p.ps = true; return p;
 }
 export const encRosters = (R) => R.map((t) => [t.squad, t.bench, t.ps].map((L, j) => L.map(encMan).join(';')).join('|')).join('#');
 export const decRosters = (s) => s.split('#').map((t) => { const [a, b, c] = t.split('|').map((x) => (x ? x.split(';') : [])); return { squad: a.map((x) => decMan(x)), bench: b.map((x) => decMan(x)), ps: c.map((x) => decMan(x, true)) }; });
@@ -56,7 +56,14 @@ export function saveRosters(n, R) {
 }
 // a season's table: { [team index]: { w, l, pf, pa, t } } (null: the browser has none for it; t: ties, GR-19a)
 export function tableOf(n) { const T = read().seasons[n]?.table; if (!T) return null; return Object.fromEntries(Object.entries(T).map(([k, [w, l, pf, pa, t = 0]]) => [k, { w, l, pf, pa, t }])); }
-const count = (sv, g) => { if (g.counted || !g.done) return; const T = ((sv.seasons[g.n] ||= {}).table ||= {});
+// PI-2 the league's injured list: each season's, by team, each man out (his roster index) and the games he has left
+// to miss. A game counted: everyone on it one game nearer; the men hurt in it for weeks on it (PI-3: the hook signs a
+// free agent for a man out long enough)
+let HOOK = null; export const onInjured = (f) => { HOOK = f; };
+export function outOf(n, ti) { const O = read().out?.[`${n}:${ti}`] || {}; return new Set(Object.entries(O).filter(([, x]) => x > 0).map(([i]) => +i)); }
+const injured = (sv, g) => { const O = (sv.out ||= {}); g.t.forEach((ti, i) => { const L = (O[`${g.n}:${ti}`] ||= {}); for (const k of Object.keys(L)) if (--L[k] <= 0) delete L[k];
+  for (const [side, who, weeks] of g.inj || []) if (side === i && weeks > 0) { L[who] = Math.max(L[who] ?? 0, weeks); if (HOOK) HOOK(g.n, ti, who, weeks); } }); };
+const count = (sv, g) => { if (g.counted || !g.done) return; injured(sv, g); const T = ((sv.seasons[g.n] ||= {}).table ||= {});
   g.t.forEach((ti, i) => { const x = (T[ti] ||= [0, 0, 0, 0]); if (g.w == null || g.w < 0) x[4] = (x[4] || 0) + 1; else x[g.w === i ? 0 : 1]++; x[2] += g.sc[i]; x[3] += g.sc[1 - i]; }); g.counted = 1; };
 
 // ---------- GL-7 a game, its pin and its reel ----------
@@ -69,7 +76,9 @@ function keepPin(pin) {
   return { n: pin.season, b: pin.teams.map((ti) => reg('books', encSet(pin.books[ti].off) + '|' + encSet(pin.books[ti].def))),
     p: pin.teams.map((ti, k) => { const P = pin.plans[`${ti}:${pin.teams[1 - k]}`]; return P ? reg('plans', encW(P.off) + '|' + encW(P.def) + (P.read ? '|' + JSON.stringify(P.read) : '')) : null; }), /* (GK-40 the read: its outcomes against them and their film) */
     l: pin.teams.map((ti) => { const L = pin.learn?.[ti]; return L ? reg('plans', `L${JSON.stringify({ b: L.bad, t: L.tweak })}`) : null; }), /* (GK-37 what its staff had learnt of its own plays) */
-    s: pin.teams.map((ti) => (pin.seen?.[ti] ? reg('plans', `S${JSON.stringify(pin.seen[ti])}`) : null)) }; // (PD-4 what its staff had seen of its men)
+    s: pin.teams.map((ti) => (pin.seen?.[ti] ? reg('plans', `S${JSON.stringify(pin.seen[ti])}`) : null)), /* (PD-4 what its staff had seen of its men) */
+    o: pin.teams.map((ti) => (pin.out?.[ti] || []).join(' ')), /* (PI-2 who was out hurt) */
+    rn: pin.teams.map((ti) => pin.rn?.[ti] ?? 0) }; // (PI-4 how many men each had)
 }
 export function pinOf(key) {
   const sv = read(), g = sv.games[key]; if (!g?.pin) return null; const { n, b, p } = g.pin, books = {}, plans = {};
@@ -77,7 +86,9 @@ export function pinOf(key) {
     const P = p[k] != null ? sv.plans[p[k]] : null; if (P != null) { const [o2, d2, ...r2] = P.split('|'); let read = null; if (r2.length) { try { read = JSON.parse(r2.join('|')); } catch { read = null; } } plans[`${ti}:${g.t[1 - k]}`] = { off: decW(o2), def: decW(d2), ...(read ? { read } : {}) }; } }
   const learn = {}; for (const [k, ti] of g.t.entries()) { const L = g.pin.l?.[k] != null ? sv.plans[g.pin.l[k]] : null; if (L?.[0] === 'L') { try { const o = JSON.parse(L.slice(1)); learn[ti] = { bad: o.b || {}, tweak: o.t || {}, v: 0 }; } catch { /* (an old save) */ } } }
   const seen = {}; for (const [k, ti] of g.t.entries()) { const S = g.pin.s?.[k] != null ? sv.plans[g.pin.s[k]] : null; if (S?.[0] === 'S') { try { seen[ti] = JSON.parse(S.slice(1)); } catch { /* (an old save) */ } } }
-  return { season: n, teams: g.t, books, plans, learn, seen };
+  const out = {}; for (const [k, ti] of g.t.entries()) out[ti] = g.pin.o?.[k] ? g.pin.o[k].split(' ').map(Number) : [];
+  const rn = {}; for (const [k, ti] of g.t.entries()) if (g.pin.rn?.[k]) rn[ti] = g.pin.rn[k];
+  return { season: n, teams: g.t, books, plans, learn, seen, out, rn };
 }
 // GL-7 the reel: the plays worth seeing again (as the highlights pick them: a touchdown, a takeaway, a sack, a long kick,
 // a stop on downs, a big gain, a fake, a block), the best few, each kept with its place in the game and what it was
@@ -109,7 +120,7 @@ const callRows = (ev) => { let sc = [0, 0]; const rows = []; ev.forEach((e, i) =
 // done: its result counts in the season's table (a Book game counts when it is settled: settle()). → its key
 export function logGame(m, teams, day = 0, done = true) {
   if (!m?.ev || !m.pin) return null; const sv = read(), key = gameKey(m.pin.season, m.seed, teams); let g = sv.games[key];
-  if (!g) { g = sv.games[key] = { n: m.pin.season, d: day, seed: m.seed >>> 0, s: m.s, t: teams.slice(), sc: m.score.slice(), w: m.winner, pin: keepPin(m.pin), r: reelOf(m.ev).map((x) => [x.i, x.k, idx(x.pid), x.yds].join('.')), c: callRows(m.ev) };
+  if (!g) { g = sv.games[key] = { n: m.pin.season, d: day, seed: m.seed >>> 0, s: m.s, t: teams.slice(), sc: m.score.slice(), w: m.winner, pin: keepPin(m.pin), r: reelOf(m.ev).map((x) => [x.i, x.k, idx(x.pid), x.yds].join('.')), c: callRows(m.ev), inj: m.ev.filter((e) => e.act === 'inj' && e.sev === 'weeks' && e.weeks > 0).map((e) => [e.team, e.who, e.weeks]) };
     trim(sv); }
   if (done && !g.done) { g.done = 1; count(sv, g); }
   write(); return key;
