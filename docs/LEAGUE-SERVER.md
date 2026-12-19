@@ -42,19 +42,21 @@ Limits to know:
   keep that repo active.
 - Scheduled runs can start late.
 
-## What only you can do on GitHub
+## Set up (18 December)
 
-This session can't create repos (even private ones), change settings, add secrets or install apps.
-1. Create the **public** repo `rollingparadise-gridiron-league` (empty, or with a README).
-2. In its Settings → Pages, deploy from a branch: `main`, `/ (root)`. The runner writes a `.nojekyll` file, so the
-   files are served exactly as they are.
-3. Create a fine-grained token with Contents read and write on that repo, and save it as the secret
-   `LEAGUE_PUSH_TOKEN` in this game repo.
-4. Install the [Claude GitHub App](https://github.com/apps/claude) on this repo and add the secret
-   `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`). That turns on `@claude` in issues and pull requests
-   (`.github/workflows/claude.yml`) and the league's watcher (`league-watch.yml`).
-5. In Actions, run **League (Grid Iron)** with `seasons` 3 to seed the history. Then run it again with 2 more
-   seasons and `live` set to 3, so seasons 3 and 4 keep their broadcasts.
+- **The data repo** [jamesmhoag/rollingparadise-gridiron-league](https://github.com/jamesmhoag/rollingparadise-gridiron-league)
+  is public, and Pages publishes its `main` at https://jamesmhoag.github.io/rollingparadise-gridiron-league/.
+- **The league workflow lives in the data repo** (`.github/workflows/league.yml`). It checks out this game repo, which
+  is public and needs no token, plays, and pushes to its own repo with its own token, so no push token is needed. The
+  repo keeps one commit, the league as it stands, so seasons that leave the window don't stay in its history.
+- **The watcher** (`league-watch.yml`, in the data repo) has Claude open an issue with the cause and the fix when a
+  run fails.
+- **`@claude`** in this repo's issues and pull requests (`.github/workflows/claude.yml`).
+
+Still the owner's, because they need a secret or an app install:
+1. Install the [Claude GitHub App](https://github.com/apps/claude) on both repos.
+2. Add the secret `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token` on your computer) to both repos. Until then
+   the watcher and `@claude` don't run; the league itself doesn't need them.
 
 ## Build order
 
@@ -65,8 +67,7 @@ This session can't create repos (even private ones), change settings, add secret
    about 40 minutes. A game is about 0.54 MB gzipped. Two runs from the same state wrote identical files, and the
    off-season rolled into season 1 from the saved state.
 2. **Seed** the past seasons and the window, then publish to the data repo.
-3. **The workflows** (built, waiting on the GitHub steps above): `league-gridiron.yml` plays and pushes;
-   `league-watch.yml` has Claude open a fix when a run fails; `claude.yml` handles `@claude`. A schedule comes after
+3. **The workflows** (built): the league and its watcher in the data repo, `@claude` here. A schedule comes after
    validation.
 4. **The browser reads the server** for Grid Iron, and the local sim stays as the fallback when the server can't be
    reached.
