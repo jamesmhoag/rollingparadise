@@ -1660,6 +1660,24 @@ round it, GM-13j's prop), GM-13d's skip of an open man the passer doubts, the sc
 and the cover's eyes at the throw (GM-25's shoot of the passer against the man). Tables `pread`, `dread` and `space`
 (gridmatch.js); tuning `starEase`, `starRead`, `starPlace`, `awayBall` and `readCost`.
 
+## Stage 88 — the off-season as a market (19 December)
+
+The requirements are OS-1 to OS-12 and OS-6a in `docs/GRIDIRON-OFFSEASON-PROPOSAL.md`, as agreed. They replace
+Stage 33's off-season (GL-1 … GL-3: the draft for the biggest gap against fixed counts, and free agency as a fill)
+with a market every team runs the same way:
+- each team reads how the winners in its division and conference won
+- its board weighs a man by what its staff sees of him, with a bonus for what it wants
+- re-signings, the veterans' market, trades, the draft (its class leaning to what the league wants) and the undrafted
+  take each team to 90
+- the cutdown keeps 53 by the board, what camp showed and the roster's balance
+- the free agents left mostly retire
+
+Stage 33's off-season stays behind `market: 0`. The games now keep each side's team line and each man's line, and
+each man has an id. The league server plays camp with the 90 and writes `seasons/<n>/offseason.json`. Tuning:
+`market`, `confW`, `chase`, `classPer`, `draftLean`, `draftLift`, `campN`, `balance`, `upside`, `prodW`, `tapeVet`,
+`campW`, `tradeMax`, `tradeEdge` and `poolPer`. The A/B (OS-12) is the data repo's `ab.yml`, read out by
+`tools/league/compare.mjs`.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

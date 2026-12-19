@@ -1,7 +1,8 @@
 # Grid Iron — the off-season as a market (proposal, for review)
 
-19 December. Status: **proposal, not built.** Its requirements are numbered OS-1 … OS-12. Each needs the owner's
-agreement before it's implemented. Its questions are at the end.
+19 December. Status: **agreed and built (Stage 88, docs/GRIDIRON.md)**, with the owner's addition to OS-6 (the draft
+class leans toward what the league wants). The A/B (OS-12) is the next step. Requirements OS-1 … OS-12; the questions at
+the end are answered there with the defaults taken.
 
 The idea, in the owner's words: each season, teams look at how the winners won, especially in their own division and
 conference. They then aim their draft and free-agent priorities at players with high PAST (power, agility, speed,
@@ -175,6 +176,11 @@ Everyone else is released.
 **OS-6 Seven rounds, each team's own picks.** The draft stays seven rounds a team in the order of last season's
 records (168 picks), from a larger class than today. Pick trades follow OS-8.
 
+**OS-6a The class leans toward what pays (the owner, 19 December).** The league's wants, averaged over its teams and
+carried through the places (OS-2), seed the draft class: more young men at the wanted positions, and those a little
+better. It's a fudge, but young players tend to get good at the roles that pay. Tuning `draftLean` (the share) and
+`draftLift` (the level).
+
 **OS-7 Free agency is a pool that dries up.** These men become free agents:
 - those whose contracts ran out and weren't re-signed
 - those released at the cutdown or during the season
@@ -229,14 +235,38 @@ Nothing is tuned to hit a number. The comparison decides whether the market stay
 - **The save:** rosters of 90 in the off-season. The pins are already compact.
 - **The browser:** off-seasons happen only on the server (see LEAGUE-SERVER.md). The browser reads the results.
 
-## 4. Questions for the owner
+## 4. As built (Stage 88)
+
+- **Where:** `js/sport/gridyear.js` (the market: `campPhase`, `trade`, `cutPhase`, `readSeason`, `offseasonLog`);
+  `js/sport/gridsave.js` (each game's team lines and men's lines, a season's totals of them, the pool, the camp
+  roster, each man's id); `tools/league/gridiron.mjs` (camp with the 90, then the cutdown, then `offseason.json`);
+  `tools/league/compare.mjs` (the A/B read-out); the data repo's `ab.yml` (the A/B run).
+- **Today's off-season stays** behind tuning `market: 0`, for the A/B.
+- **The browser has no camp of 90:** its cutdown goes by the board alone. On the server, camp is played with the 90
+  (four strings deep), and what each staff saw there counts at the cutdown (`campW`).
+- **A man is scored against his position's norm.** The game's rating (`valueOf`) runs higher for kickers and
+  passers than for linemen, so without that the first build kept 2–3 kickers and 5–6 linemen. A 53 must cover the
+  squad's places, a second passer, two backup linemen and a long snapper.
+- **Production** is a man's season, from the lines now kept with each game: yards and touchdowns for the ball
+  carriers and passers, and tackles, sacks, picks and pass breakups for the defence. Linemen have none.
+- **What the build leaves out:** pick trades (OS-8 trades only players) and the defence's third-down line before the
+  first season is kept. The seasons already on the server have no team lines, so their first off-season reads nothing.
+- **Ten off-seasons with no games** (a check of the mechanics, not the A/B), Stage 33's against the market's:
+  - men kept by their team a year on: 90% against 79%
+  - a stint on the 53s that ended: median 6 seasons against 3
+  - years in the league of a man on a 53: about 5.0 against 4.1
+  - men at each place on a 53 vary by team under the market (linemen 6–10, defensive ends 2–5, quarterbacks 2–4),
+    against fixed counts under Stage 33's
+
+## 5. Questions for the owner (the defaults taken, 19 December: say if any should change)
 
 1. **Style (OS-10):** only the roster shifts, and the team's run/aggression/blitz stays as written? Or should a team
-   that rebuilt its line around running also lean its calls that way?
+   that rebuilt its line around running also lean its calls that way? *Taken: only the roster.*
 2. **Money:** there's no salary cap. Without one, free agency is decided by turn order and need. Is that enough for
-   now, or should a cap come with this?
+   now, or should a cap come with this? *Taken: no cap.*
 3. **The roll to retire (OS-7):** about ten men a position left in the pool. Should that apply to every position the
-   same (kickers and long snappers too)?
+   same (kickers and long snappers too)? *Taken: every position the same.*
 4. **Reading the conference (OS-1):** how much less does the conference count than the division? I'd start at half.
+   *Taken: half (`confW` 0.5).*
 5. **The seasons already played:** do the A/B ten seasons start from the server's season 4? Or from a fresh season 0,
-   so the first off-season isn't shaped by the old rules?
+   so the first off-season isn't shaped by the old rules? *Taken: a fresh season 0 for both sides.*

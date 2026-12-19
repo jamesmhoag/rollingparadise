@@ -35,11 +35,13 @@ function menFor(t, want, fixed = [], string = 0) { const R = [...t.squad, ...t.b
 const offMen = (t, p, string = 0) => { const roles = FORMATIONS[p.formation]?.roles || { 1: 'rb', 2: 'wr', 3: 'wr', 4: 'wr', 5: 'te' }, sk = menFor(t, [1, 2, 3, 4, 5].map((n) => ROLE_POS[roles[n]] || ['WR']), [0, 6, 7, 8, 9, 10], string); return [t.squad[0], ...sk, ...t.squad.slice(6, 11)]; };
 const defMen = (t, d, string = 0) => menFor(t, (PACKAGES[d.pkg]?.places || PACKAGES.base43.places).map((pos) => DPOS[pos] || [pos]), [], string);
 const stringOf = (n) => (n % 6 < 4 ? 0 : n % 6 === 4 ? 1 : 2); // (PD-4 two reps in three the first string, one in six each the second and the third)
+// (OS-5 camp with the 90: a rep in each ten for the fourth and the fifth string too)
+const stringDeep = (n) => [0, 0, 0, 0, 0, 1, 1, 2, 3, 4][n % 10];
 // one rep: the offence's play against the defence's call at one of the play's situations → what it was worth to the
 // offence (a success by the down's need, and the yards)
 function rep(rng, to, p, td, d, n, info = null, offTi = -1, defTi = -1) {
   const key = p.sit?.length ? p.sit[n % p.sit.length] : '1:lg:own:norm', S = sitOf(key), dir = n % 2 ? 1 : -1, dz = sided(p.design, dir), tw = p.tweak || learnOf(GRID.indexOf(to))?.tweak?.[p.id] || null;
-  const sg = stringOf(n), om = offMen(to, p, sg), dm = defMen(td, d, sg), log = offTi >= 0 ? [] : null;
+  const sg = (to.squad.length + to.bench.length > 60 ? stringDeep : stringOf)(n), om = offMen(to, p, sg), dm = defMen(td, d, sg), log = offTi >= 0 ? [] : null;
   const r = playSnap({ rng, T: T(), play: 'dive', design: dz, ddesign: d, def: d.call, yl: S.yl, w0: MID + dir * 4, dir, form: dz.form, pers: dz.pers, down: S.down, togo: S.togo, lite: true, off: om, dfn: dm, num: () => 1, ...(tw ? { tweak: tw, drop: tw.dd } : {}), ...(log ? { log } : {}) });
   if (log) { const RO = [...to.squad, ...to.bench], RD = [...td.squad, ...td.bench], who = (i) => (i < 11 ? [offTi, RO.indexOf(om[i])] : [defTi, RD.indexOf(dm[i - 11])]); // (PD-4 each man's rolls, as his staff saw them)
     const dNeed = dz.kind === 'run' ? 'vsRun' : 'vsPass', needOf = (i) => (i < 11 ? placeNeed(dz, i)?.need ?? null : dNeed); // (PU-1 kept by what his place did on this play)

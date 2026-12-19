@@ -325,6 +325,17 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
   const ages0 = GRID[0].squad.map((p) => p.age), kept = y1[0].squad.filter((p) => GRID[0].squad.some((q) => q.name === p.name && q.age + 1 === p.age));
   ok(y1 === y1b && y1.every((t) => t.squad.length + t.bench.length === 53 && t.ps.length === 16) && kept.length > 12 && y2.some((t) => [...t.squad, ...t.bench].some((p) => p.drafted?.season === 2)) && ages0.length === 24, 'GL-1 GL-2 GL-3 GL-5 a season later: a year older, some gone, rookies drafted, rosters full again, the same every time');
   const vet = Y.rostersFor(4).flatMap((t) => [...t.squad, ...t.bench]); ok(vet.every((p) => p.age <= 41) && vet.some((p) => p.steady > 0.2), 'GL-2 nobody plays past his position\'s age; the veterans steadier');
+  // OS-1 … OS-11 the off-season as a market: every place covered on every 53 (no fixed counts), each man his own id, the
+  // off-season written down (seven rounds, the cutdown from camp's 90, the pool left), a team reading the season wants
+  // what its winners did better
+  { const L = Y.offseasonLog(2) || Y.offseasonLog(1), R2 = Y.rostersFor(2), olk = (p) => (['LT', 'LG', 'C', 'RG', 'RT'].includes(p.pos) ? 'OL' : p.pos), ids = R2.flatMap((t) => [...t.squad, ...t.bench, ...t.ps].map((p) => p.id));
+    const covered = R2.every((t) => { const c = {}; for (const p of [...t.squad, ...t.bench]) c[olk(p)] = (c[olk(p)] || 0) + 1; return c.QB >= 2 && c.OL >= 7 && c.LS >= 1 && c.K >= 1 && c.P >= 1 && t.squad.every((p, i) => p && p.pos); });
+    ok(covered && new Set(ids).size === ids.length && ids.every(Boolean), 'OS-4 OS-11 every 53 covers its places (two passers, seven linemen, a snapper, the kickers), each man his own id');
+    ok(L && L.picks.length === 7 * 24 && L.cut.length === 24 * ((T.campN ?? 90) - 53) && Object.values(L.poolEnd).every((c) => c <= (T.poolPer ?? 10) + 4) && L.boards && Object.keys(L.boards).length === 24, `OS-5 OS-6 OS-7 OS-11 the off-season written down: seven rounds (${L?.picks.length} picks), cut from ${T.campN ?? 90} to 53 (${L?.cut.length}), the pool left about ${T.poolPer ?? 10} a position`);
+    const mk = (k) => ({ g: 14, own: { att: 400, cmp: 290, pyd: 3000 + (k % 4 === 0 ? 900 : 0), car: 420, ryd: 2000, to: 15, sacks: 20, prs: 50, pick: 6, ff: 5, tfl: 90, third: 80, thirdAtt: 190, pts: 350 }, vs: { att: 400, cmp: 290, pyd: 3000, car: 420, ryd: 2000, to: 15, sacks: 20, prs: 50, pick: 6, ff: 5, tfl: 90, third: 80, thirdAtt: 190, pts: 350 } });
+    const S = {}, TB = {}; for (let k = 0; k < 24; k++) { S[k] = mk(k); TB[k] = { w: k % 4 === 0 ? 11 : 6, l: k % 4 === 0 ? 3 : 8, pf: 300, pa: 300, t: 0 }; }
+    const rd = Y.readSeason(0, S, TB), loser = rd.find((r) => r.wp < 0.5);
+    ok(rd.length === 24 && loser.wants.ypa > 0 && Object.keys(loser.wants).every((m) => m === 'ypa'), 'OS-1 a team reads how its winners won (they threw for more): it wants that, and nothing it was level on'); }
   // GL-4 practice: camp chooses the book from the reps, the preseason swaps only a few
   const PR = await import('../js/sport/gridpractice.js'), b0 = new Set(GS.teamBook(3).off); PR.runWhole(PR.camp(3, 2)); const b1 = new Set(GS.teamBook(3).off); PR.runWhole(PR.preseason(3, 1)); const b2 = GS.teamBook(3);
   ok([...b1].some((x) => !b0.has(x)) && [...b2.off].filter((x) => !b1.has(x)).length <= T.preSwaps && b2.off.size <= GS.BOOK_MAX, 'GL-4 camp reshapes the book from its reps; the preseason changes only a few plays');

@@ -823,6 +823,21 @@ export const TUNING = {
     sideRest: 0.01, // PU-3 a man off the field gets this much of his wind back a snap
     seenK: 30, // PD-4 rolls before what the staff has seen of a man counts as much as what it had of him before
     irWeeks: 4, // PI-3 a man out this many games or more goes on injured reserve and his team signs a free agent
+    market: 1, // OS the off-season as a market (1: the read of the season, wants, the 90 at camp, the cutdown, trades, the pool; 0: Stage 33's)
+    confW: 0.5, // OS-1 the conference's winners count this much beside the division's winner
+    chase: 0.08, // OS-3 a want this strong adds this share to a man's worth on a team's board
+    classPer: 40, // OS-6 the draft class: this many young men for each team (seven rounds take seven; the rest are free agents)
+    draftLean: 0.5, // OS-6 the class leans to the positions the league wants: their share up by this times the want
+    draftLift: 0.03, // OS-6 … and those men a little better (young men grow into the roles that pay)
+    campN: 90, // OS-5 the men a team takes to camp
+    balance: 0.9, // OS-4 each man past the usual number at a place is worth this times the one before
+    upside: 1, // OS-2 a young man's growth to his prime counts on the board (a year's growth each year to it, at most three)
+    prodW: 0.02, // OS-2 a man's season (his production, against his position's) counts this much on the board
+    tapeVet: 0.04, // OS-2 how far off a staff reads another team's man from his film (its own men half as far)
+    campW: 0.4, // OS-5 what the staff saw of a man at camp counts this much at the cutdown
+    tradeMax: 12, // OS-8 trades in an off-season, at most (a team one)
+    tradeEdge: 0.01, // OS-8 … each side must gain this much on its own board
+    poolPer: 10, // OS-7 the free agents left at a position after the off-season (the best; the rest mostly retire)
     closeGain: 2.5, // GM-14 … his won ground, times this, against the gap to the ball
     styleLean: 0.6, // GM-21 how much an aggressive man leans to power and an elusive one to agility and speed
     clockLean: 1.5, // GK-6 how hard a runner goes for the sideline (chasing) or stays off it (protecting)

@@ -40,14 +40,33 @@ const hashOf = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h
 
 // ---------- GL-6 the rosters and the tables ----------
 const SC = (v) => b36(v * 100);
-const encMan = (p) => [p.name, p.num, p.animal, p.pos, p.age, p.exp, p.yrs, p.salt ?? 0, SC(p.steady ?? 0), SC(p.el ?? 0), p.drafted ? `${p.drafted.season}.${p.drafted.round}${p.drafted.pick != null ? '.' + p.drafted.pick : ''}` : '', p.bench ?? '', ...KEYS.map((k) => SC(p[k])), p.legs ?? '', p.tier ?? '', (p.strong || []).join('+'), (p.weak || []).join('+'), p.signed ?? '', p.ir ?? ''].join(','); // (PR-2 PR-3 his tier and his strengths and holes after) // (GK-38 a passer's legs: last, and only a passer's)
+const encMan = (p) => [p.name, p.num, p.animal, p.pos, p.age, p.exp, p.yrs, p.salt ?? 0, SC(p.steady ?? 0), SC(p.el ?? 0), p.drafted ? `${p.drafted.season}.${p.drafted.round}${p.drafted.pick != null ? '.' + p.drafted.pick : ''}` : '', p.bench ?? '', ...KEYS.map((k) => SC(p[k])), p.legs ?? '', p.tier ?? '', (p.strong || []).join('+'), (p.weak || []).join('+'), p.signed ?? '', p.ir ?? '', p.id ?? ''].join(','); // (PR-2 PR-3 his tier and his strengths and holes after) // (GK-38 a passer's legs: last, and only a passer's)
 function decMan(s, ps) {
   const f = s.split(','), p = { name: f[0], num: +f[1], animal: f[2], pos: f[3], age: +f[4], exp: +f[5], yrs: +f[6], salt: +f[7], steady: un36(f[8]) / 100, el: un36(f[9]) / 100 };
   if (f[10]) { const [a, b, c] = f[10].split('.'); p.drafted = { season: +a, round: +b, ...(c != null ? { pick: +c } : {}) }; } if (f[11]) p.bench = f[11];
-  KEYS.forEach((k, j) => { p[k] = un36(f[12 + j]) / 100; }); if (f[12 + KEYS.length]) p.legs = f[12 + KEYS.length]; if (f[13 + KEYS.length]) p.tier = f[13 + KEYS.length]; if (f[14 + KEYS.length] != null) p.strong = f[14 + KEYS.length] ? f[14 + KEYS.length].split('+') : []; if (f[15 + KEYS.length] != null) p.weak = f[15 + KEYS.length] ? f[15 + KEYS.length].split('+') : []; if (f[16 + KEYS.length]) p.signed = +f[16 + KEYS.length]; if (f[17 + KEYS.length]) p.ir = +f[17 + KEYS.length]; /* (PI-3 PI-4 signed in season; on injured reserve) */ p.sk = skillsOf(p, p.salt); if (ps) p.ps = true; return p;
+  KEYS.forEach((k, j) => { p[k] = un36(f[12 + j]) / 100; }); if (f[12 + KEYS.length]) p.legs = f[12 + KEYS.length]; if (f[13 + KEYS.length]) p.tier = f[13 + KEYS.length]; if (f[14 + KEYS.length] != null) p.strong = f[14 + KEYS.length] ? f[14 + KEYS.length].split('+') : []; if (f[15 + KEYS.length] != null) p.weak = f[15 + KEYS.length] ? f[15 + KEYS.length].split('+') : []; if (f[16 + KEYS.length]) p.signed = +f[16 + KEYS.length]; if (f[17 + KEYS.length]) p.ir = +f[17 + KEYS.length]; /* (PI-3 PI-4 signed in season; on injured reserve) */ if (f[18 + KEYS.length]) p.id = f[18 + KEYS.length]; /* (OS-11 his own id, for his career) */ p.sk = skillsOf(p, p.salt); if (ps) p.ps = true; return p;
 }
 export const encRosters = (R) => R.map((t) => [t.squad, t.bench, t.ps].map((L, j) => L.map(encMan).join(';')).join('|')).join('#');
 export const decRosters = (s) => s.split('#').map((t) => { const [a, b, c] = t.split('|').map((x) => (x ? x.split(';') : [])); return { squad: a.map((x) => decMan(x)), bench: b.map((x) => decMan(x)), ps: c.map((x) => decMan(x, true)) }; });
+// OS-7 the season's free agents (what is left of the pool after the off-season: the in-season signings come from it)
+export const poolOf = (n) => { const s = read().seasons[n]?.pool; if (s == null) return null; try { return s ? s.split(';').map((x) => decMan(x)) : []; } catch { return null; } };
+export function savePool(n, men) { const sv = read(); (sv.seasons[n] ||= {}).pool = men.map(encMan).join(';'); for (const k of Object.keys(sv.seasons)) if (+k < n - 1) delete sv.seasons[k].pool; write(); }
+// OS-5 the 90 at camp, before the cutdown (the league server's off-season: camp is played with them)
+export const campOf = (n) => { const s = read().seasons[n]?.camp; if (!s) return null; try { return decRosters(s); } catch { return null; } };
+export function saveCamp(n, R) { const sv = read(), S = (sv.seasons[n] ||= {}); if (R) S.camp = encRosters(R); else delete S.camp; write(); }
+// OS-1 a season's team numbers, from its games counted: { [team]: { g, own: {…}, vs: {…} } } (own: its offence's and
+// defence's makes; vs: the same of the teams it played, so what it gave up); null where none were kept
+export const LINE = ['att', 'cmp', 'pyd', 'car', 'ryd', 'to', 'sacks', 'prs', 'pick', 'ff', 'tfl', 'third', 'thirdAtt', 'pts'];
+export function seasonStats(n) { const S = read().seasons[n]?.st; if (!S) return null; const ob = (a) => Object.fromEntries(LINE.map((k, i) => [k, a[i] || 0]));
+  return Object.fromEntries(Object.entries(S).map(([ti, [g, own, vs]]) => [ti, { g, own: ob(own), vs: ob(vs) }])); }
+// OS-2 each man's season (what the league saw him do): { [team]: { [roster index]: { g, pyd, ryd, cyd, td, tkl, sk, pick, pd, tfl } } }
+export const PROD = ['g', 'pyd', 'ryd', 'cyd', 'td', 'tkl', 'sk', 'pick', 'pd', 'tfl'];
+export function seasonProd(n) { const S = read().seasons[n]?.pp; if (!S) return null; return Object.fromEntries(Object.entries(S).map(([ti, M]) => [ti, Object.fromEntries(Object.entries(M).map(([w, a]) => [w, Object.fromEntries(PROD.map((k, i) => [k, a[i] || 0]))]))])); }
+// (a game's team lines and its men's lines, kept compact: OS-1, OS-2)
+const lineOf = (m, k) => { const P = m.players?.[k] || [], D = m.players?.[1 - k] || [], sum = (L, f) => L.reduce((a, x) => a + (x[f] || 0), 0), st = m.stats?.[k] || {};
+  return [sum(P, 'att'), sum(P, 'cmp'), sum(P, 'pyd'), sum(P, 'car'), sum(P, 'ryd'), st.to || 0, st.sacks || 0, st.prs || 0, sum(P, 'pick'), sum(P, 'ff'), sum(P, 'tfl'), st.third || 0, st.thirdAtt || 0, m.score?.[k] || 0]; };
+const prodOf = (m, k) => (m.players?.[k] || []).map((x, w) => [w, 1, x.pyd || 0, x.ryd || 0, x.cyd || 0, (x.ptd || 0) + (x.rtd || 0) + (x.ctd || 0), x.tkl || 0, x.sk || 0, x.pick || 0, x.pd || 0, x.tfl || 0])
+  .filter((a) => a.slice(2).some((v) => v)).map((a) => a.map(sn).join(':')).join(' ');
 export function savedRosters(n) { const s = read().seasons[n]?.rosters; if (!s) return null; try { return decRosters(s); } catch { return null; } }
 export function saveRosters(n, R) {
   const sv = read(), S = (sv.seasons[n] ||= {}); S.rosters = encRosters(R);
@@ -64,7 +83,12 @@ export function outOf(n, ti) { const O = read().out?.[`${n}:${ti}`] || {}; retur
 const injured = (sv, g) => { const O = (sv.out ||= {}); g.t.forEach((ti, i) => { const L = (O[`${g.n}:${ti}`] ||= {}); for (const k of Object.keys(L)) if (--L[k] <= 0) delete L[k];
   for (const [side, who, weeks] of g.inj || []) if (side === i && weeks > 0) { L[who] = Math.max(L[who] ?? 0, weeks); if (HOOK) HOOK(g.n, ti, who, weeks); } }); };
 const count = (sv, g) => { if (g.counted || !g.done) return; injured(sv, g); const T = ((sv.seasons[g.n] ||= {}).table ||= {});
-  g.t.forEach((ti, i) => { const x = (T[ti] ||= [0, 0, 0, 0]); if (g.w == null || g.w < 0) x[4] = (x[4] || 0) + 1; else x[g.w === i ? 0 : 1]++; x[2] += g.sc[i]; x[3] += g.sc[1 - i]; }); g.counted = 1; };
+  g.t.forEach((ti, i) => { const x = (T[ti] ||= [0, 0, 0, 0]); if (g.w == null || g.w < 0) x[4] = (x[4] || 0) + 1; else x[g.w === i ? 0 : 1]++; x[2] += g.sc[i]; x[3] += g.sc[1 - i]; });
+  // (OS-1 OS-2 the season's team lines and men's lines; the men's for the last two seasons only)
+  if (g.st) { const S = (sv.seasons[g.n].st ||= {}); g.t.forEach((ti, i) => { const x = (S[ti] ||= [0, [], []]); x[0]++; g.st[i].forEach((v, j) => { x[1][j] = (x[1][j] || 0) + v; }); g.st[1 - i].forEach((v, j) => { x[2][j] = (x[2][j] || 0) + v; }); }); }
+  if (g.pp) { const S = (sv.seasons[g.n].pp ||= {}); g.t.forEach((ti, i) => { const M = (S[ti] ||= {}); for (const r of g.pp[i] ? g.pp[i].split(' ') : []) { const a = r.split(':').map(unsn), w = a[0], x = (M[w] ||= []); a.slice(1).forEach((v, j) => { x[j] = (x[j] || 0) + v; }); } });
+    for (const k of Object.keys(sv.seasons)) if (+k < g.n - 1) delete sv.seasons[k].pp; delete g.pp; }
+  g.counted = 1; };
 
 // ---------- GL-7 a game, its pin and its reel ----------
 export const gameKey = (n, seed, teams) => `${n}:${(seed >>> 0).toString(36)}:${teams.join('.')}`;
@@ -132,7 +156,7 @@ const callRows = (ev) => { let sc = [0, 0]; const rows = []; ev.forEach((e, i) =
 // done: its result counts in the season's table (a Book game counts when it is settled: settle()). → its key
 export function logGame(m, teams, day = 0, done = true) {
   if (!m?.ev || !m.pin) return null; const sv = read(), key = gameKey(m.pin.season, m.seed, teams); let g = sv.games[key];
-  if (!g) { g = sv.games[key] = { n: m.pin.season, d: day, seed: m.seed >>> 0, s: m.s, t: teams.slice(), sc: m.score.slice(), w: m.winner, pin: keepPin(m.pin), r: reelOf(m.ev).map((x) => [x.i, x.k, idx(x.pid), x.yds].join('.')), c: callRows(m.ev), inj: m.ev.filter((e) => e.act === 'inj' && e.sev === 'weeks' && e.weeks > 0).map((e) => [e.team, e.who, e.weeks]) };
+  if (!g) { g = sv.games[key] = { n: m.pin.season, d: day, seed: m.seed >>> 0, s: m.s, t: teams.slice(), sc: m.score.slice(), w: m.winner, pin: keepPin(m.pin), r: reelOf(m.ev).map((x) => [x.i, x.k, idx(x.pid), x.yds].join('.')), c: callRows(m.ev), st: [lineOf(m, 0), lineOf(m, 1)], pp: [prodOf(m, 0), prodOf(m, 1)], inj: m.ev.filter((e) => e.act === 'inj' && e.sev === 'weeks' && e.weeks > 0).map((e) => [e.team, e.who, e.weeks]) };
     trim(sv); }
   if (done && !g.done) { g.done = 1; count(sv, g); }
   write(); return key;

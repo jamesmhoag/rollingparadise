@@ -132,6 +132,10 @@ export function estOf(ti, idx, skill, need = null) {
 // (the pin's copy: each man's seen worth in each skill, as the staff had it the day of the game)
 const seenSnap = (ti) => { const t = GRID[ti % GRID.length], n = t.squad.length + t.bench.length, M = seenOf(ti), o = {}; for (let i = 0; i < n; i++) { o[i] = {}; for (const sk of SEEN_SKILLS) o[i][sk] = estOf(ti, i, sk); for (const key of Object.keys(M.get(i) || {})) { const j = key.indexOf('|'); if (j < 0) continue; const v = estOf(ti, i, key.slice(0, j), key.slice(j + 1)); if (v !== o[i][key.slice(0, j)]) o[i][key] = v; } } return o; }; // (a need's worth only where it differs from his trade's)
 export const forgetSeen = () => SEEN.clear();
+// OS-5 what camp showed of a man in a skill, nothing of what the staff thought of him before: his rolls' worth, shrunk by
+// seenK (0 where he had none); and the record carried to his place on the 53 after the cutdown (map: camp index → 53's)
+export function seenRaw(ti, idx, skill) { const x = seenOf(ti).get(idx)?.[skill]; return x ? x[1] / (x[0] + (TUNING.gridiron.seenK ?? 30)) : null; }
+export function remapSeen(ti, map) { const M = seenOf(ti), N2 = new Map(); for (const [i, o] of M) if (map.has(i)) N2.set(map.get(i), o); M.clear(); for (const [i, o] of N2) M.set(i, o); }
 let PIN = null;
 export const staffPin = (teams) => ({ season: seasonOn(), teams: teams.slice(), books: Object.fromEntries(teams.map((ti) => [ti, teamBook(ti)])), plans: Object.fromEntries(teams.map((ti, k) => [`${ti}:${teams[1 - k]}`, planOf(ti, teams[1 - k])])), learn: Object.fromEntries(teams.map((ti) => [ti, learnOf(ti)])), seen: Object.fromEntries(teams.map((ti) => [ti, seenSnap(ti)])), out: Object.fromEntries(teams.map((ti) => [ti, [...outNow(ti)]])), rn: Object.fromEntries(teams.map((ti) => [ti, rosterN(ti)])) });
 // (PI-4 how many men a team had that day: a man signed since is not in a game played again)

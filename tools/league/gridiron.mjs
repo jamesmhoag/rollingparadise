@@ -31,7 +31,9 @@ const STORE_FILE = join(DIR, 'state', 'store.json.gz'), OLD_STORE = join(DIR, 's
 const ITEMS = new Map(Object.entries(existsSync(STORE_FILE) ? JSON.parse(gunzipSync(readFileSync(STORE_FILE)).toString('utf8')) : existsSync(OLD_STORE) ? JSON.parse(readFileSync(OLD_STORE, 'utf8')) : {}));
 globalThis.localStorage = { getItem: (k) => (ITEMS.has(k) ? ITEMS.get(k) : null), setItem: (k, v) => { ITEMS.set(k, String(v)); }, removeItem: (k) => { ITEMS.delete(k); }, key: (i) => [...ITEMS.keys()][i] ?? null, get length() { return ITEMS.size; } };
 
-const { GRID } = await import('../../js/content/gridteams.js');
+const { GRID, GROUP } = await import('../../js/content/gridteams.js');
+const GY = await import('../../js/sport/gridyear.js');
+const { resetStaff, seenRaw, remapSeen } = await import('../../js/sport/gridstaff.js');
 const { sitIndex } = await import('../../js/content/gridplaybook.js');
 const { unfix } = await import('../../js/sport/gridstaff.js');
 const { camp, preseason, weekPractice, runWhole } = await import('../../js/sport/gridpractice.js');
@@ -41,6 +43,7 @@ const { placeOf } = await import('../../js/content/conferences.js');
 const { SEASONS: CAL_SEASONS } = await import('../../js/content/calendar.js');
 const { TUNING } = await import('../../js/content/tuning.js');
 const { RNG } = await import('../../js/util.js');
+if (process.env.GRID_MARKET != null) TUNING.gridiron.market = Number(process.env.GRID_MARKET); // (OS-12 the A/B run: 0 Stage 33's off-season, 1 the market's)
 
 sitIndex();
 const N = GRID.length, CAL = CAL_SEASONS.gridiron, PER_DAY = CAL.perDay, WEEK_DAYS = PER_DAY.length, WEEKS = Number(WEEKS_ARG) || CAL.weeks;
@@ -64,8 +67,18 @@ const gameKey = (season, day, j) => `${season}-${String(day).padStart(3, '0')}-$
 for (let s = 0; s < Number(NSEASONS); s++) {
   const n = league.next, SEED = (n * 104729 + 1) >>> 0, t0 = Date.now(), out = join(DIR, 'seasons', String(n));
   mkdirSync(join(out, 'games'), { recursive: true });
-  GI.setSeason(n); // (the off-season into this season: gridyear.js)
-  for (let ti = 0; ti < N; ti++) { unfix(ti); runWhole(camp(ti, CAMP, SEED)); runWhole(preseason(ti, 3, SEED)); }
+  // the off-season into this season (gridyear.js). OS-5 the market's: camp with the 90, then the cutdown by what each
+  // staff saw of its men there (each against the men at his position: his rolls in the skills his place uses)
+  if (GY.campFor(n)) { resetStaff();
+    for (let ti = 0; ti < N; ti++) { unfix(ti); runWhole(camp(ti, CAMP, SEED)); }
+    const SK = { rb: ['carrying'], wr: ['running', 'catching'], te: ['catching', 'blocking'], ol: ['blocking'], dl: ['defending', 'tackling'], lb: ['defending', 'tackling'], db: ['defending', 'tackling'] };
+    const raw = GRID.map((t, ti) => [...t.squad, ...t.bench].map((p, i) => { const v = (SK[GROUP(p.pos)] || []).map((k) => seenRaw(ti, i, k)).filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }));
+    const rel = GRID.map((t, ti) => { const men = [...t.squad, ...t.bench], by = {}; men.forEach((p, i) => { if (raw[ti][i] != null) (by[p.pos] ||= []).push(raw[ti][i]); }); return men.map((p, i) => (raw[ti][i] == null ? 0 : raw[ti][i] - by[p.pos].reduce((a, b) => a + b, 0) / by[p.pos].length)); });
+    const maps = GY.cutdown(n, (ti, i) => rel[ti][i]); maps.forEach((m, ti) => remapSeen(ti, m));
+    GI.setSeason(n); for (let ti = 0; ti < N; ti++) runWhole(preseason(ti, 3, SEED));
+  } else { GI.setSeason(n); for (let ti = 0; ti < N; ti++) { unfix(ti); runWhole(camp(ti, CAMP, SEED)); runWhole(preseason(ti, 3, SEED)); } }
+  { const L = GY.offseasonLog(n), man = (p, k, where, i) => ({ id: p.id ?? `b${k}.${i}`, name: p.name, pos: p.pos, age: p.age, exp: p.exp, yrs: p.yrs, num: p.num, v: Math.round(GY.valueOf(p) * 1000) / 1000, drafted: p.drafted ?? null, where });
+    writeFileSync(join(out, 'offseason.json'), JSON.stringify({ season: n, market: !!L, ...(L || {}), rosters: GRID.map((t, k) => ({ team: k, name: t.name, men: [...t.squad.map((p, i) => man(p, k, 'squad', i)), ...t.bench.map((p, i) => man(p, k, 'bench', 100 + i)), ...t.ps.map((p, i) => man(p, k, 'ps', 200 + i))] })) })); }
   process.stderr.write(`season ${n}: camp and preseason ${((Date.now() - t0) / 1000).toFixed(0)} s\n`);
   const sched = weeksOf(n), days = [], results = [], T = GRID.map(() => ({ w: 0, l: 0, t: 0, pf: 0, pa: 0, g: 0 })), P = new Map();
   for (let wk = 0; wk < sched.length; wk++) {
@@ -77,7 +90,7 @@ for (let s = 0; s < Number(NSEASONS); s++) {
         const m = GI.simulate((SEED * 7919 + wk * 104729 + g * 131) >>> 0, [0, 0], [a, b]); logGame(m, [a, b], day);
         writeFileSync(join(out, 'games', `${key}.json.gz`), gzipSync(JSON.stringify({ key, season: n, day, teams: [a, b], ...m })));
         const sc = m.score; todays.push({ j, a, b, key, sc });
-        results.push({ key, day, teams: [a, b], score: sc, winner: m.winner });
+        results.push({ key, day, teams: [a, b], score: sc, winner: m.winner, stats: m.stats }); // (OS-11 each side's team line: what each defence gave up is the other's)
         for (const [k2, me] of [[0, T[a]], [1, T[b]]]) { const o = 1 - k2, r = sc[k2] > sc[o] ? 'w' : sc[k2] < sc[o] ? 'l' : 't'; me[r]++; me.g++; me.pf += sc[k2]; me.pa += sc[o];
           m.players[k2].forEach((p, w) => { const team = [a, b][k2], id = `${team}:${w}`, x = P.get(id) || { team, w, g: 0 }; let any = 0; for (const [kk, v] of Object.entries(p)) if (typeof v === 'number') { if (v) any = 1; x[kk] = (x[kk] || 0) + v; } if (any) x.g++; P.set(id, x); }); } }
       if (todays.length) days.push({ day, week: wk, games: todays });
@@ -85,7 +98,7 @@ for (let s = 0; s < Number(NSEASONS); s++) {
     process.stderr.write(`season ${n}: week ${wk + 1} ${((Date.now() - t0) / 1000).toFixed(0)} s\n`);
   }
   writeFileSync(join(out, 'schedule.json'), JSON.stringify({ season: n, weekDays: WEEK_DAYS, days }));
-  writeFileSync(join(out, 'results.json'), JSON.stringify({ season: n, games: results, standings: T.map((x, i) => ({ team: i, name: GRID[i].name, ...x })), players: [...P.values()].map((x) => ({ ...x, name: GI.playerOf(x.team, x.w)?.name ?? null, pos: GI.playerOf(x.team, x.w)?.pos ?? null })) }));
+  writeFileSync(join(out, 'results.json'), JSON.stringify({ season: n, games: results, standings: T.map((x, i) => ({ team: i, name: GRID[i].name, ...x })), players: [...P.values()].map((x) => ({ ...x, id: GI.playerOf(x.team, x.w)?.id ?? `b${x.team}.${x.w < 24 ? x.w : 100 + x.w - 24}`, /* (the league as written's men: their ids as the off-season gives them) */ name: GI.playerOf(x.team, x.w)?.name ?? null, pos: GI.playerOf(x.team, x.w)?.pos ?? null })) }));
   league.seasons = league.seasons.filter((x) => x.n !== n).concat([{ n, weeks: sched.length, days: sched.length * WEEK_DAYS, games: results.length }]); league.next = n + 1;
   writeFileSync(LEAGUE_FILE, JSON.stringify(league, null, 1));
   writeFileSync(STORE_FILE, gzipSync(JSON.stringify(Object.fromEntries(ITEMS)), { level: 9 })); if (existsSync(OLD_STORE)) rmSync(OLD_STORE);
