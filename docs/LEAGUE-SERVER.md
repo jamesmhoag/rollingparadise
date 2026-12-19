@@ -58,6 +58,48 @@ Still the owner's, because they need a secret or an app install:
 2. Add the secret `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token` on your computer) to both repos. Until then
    the watcher and `@claude` don't run; the league itself doesn't need them.
 
+## Seeded (19 December)
+
+The second seeding run took 1 h 54 min; the first, at 3 h 10 min, played everything but could not publish, because its
+state was 107.85 MB as plain JSON, over GitHub's 100 MB a file. Fixed: the state is gzipped, and each pin keeps the
+staffs' record compactly. A failed run now keeps its league as a 14-day artifact.
+
+- **Published:** seasons 0–4, 168 games each, with season 3 live. Seasons 3 and 4 keep their broadcasts (93 and 94 MB);
+  seasons 0–2 keep results only (356 KB each). The state is 15 MB gzipped, and the repo is 203 MB in all.
+- **The seasons:**
+
+| Season | Points a team a game | Best | Worst | Passing / rushing / receiving leaders |
+|---|---|---|---|---|
+| 0 | 24.6 | Glacier Ravens 11-3 | Pasture Bison 3-10-1 | Ace 4,309 · Coral 2,128 · Arrow 1,406 |
+| 1 | 25.9 | Mesa Scorpions 10-4 | Paddy Falcons 4-10 | Duke 3,885 · Yaleham 2,028 · Darter 1,365 |
+| 2 | 24.4 | Mesa Scorpions 11-3 | Frigid Pines Boars 3-11 | Duke 3,665 · Rumbo 2,016 · Kite 1,067 |
+| 3 | 26.0 | Blossom Field Hornets 11-3 | Paradise Bears 3-10-1 | Honk 3,748 · Vicwin 1,740 · Monsoon 1,461 |
+| 4 | 26.9 | Morning Peaks Gorillas 12-2 | Bramble Bulls 0-14 | Tusker 3,661 · Wadeden 2,211 · Turbo 1,203 |
+
+- **To look into:**
+  - Scoring rose from 24.6 to 26.9 points a team a game over the off-seasons. PR-3 says the league shouldn't drift.
+  - Bramble Bulls went 0-14 in season 4.
+  - The server's schedule is SL-12's divisional one, as `tools/grid-season.mjs` plays it, but the browser's
+    calendar pairs Grid Iron teams at random each week (`gamesToday`, `pairs: 'week'`). Step 4 settles which one is
+    the league's.
+
+## Step 4: the browser reads the server (proposal, for review)
+
+| ID | Proposal |
+|---|---|
+| LS-1 | **Where a player is on the timeline.** A new player's first Grid Iron day is a day of the live season (its first week, proposed). His Grid Iron season is the server's from then on; the offset is kept in his profile. Each floor moves him one league day, as now. |
+| LS-2 | **A day's games come from the server.** For his day, the browser fetches `seasons/<n>/schedule.json` and the day's games (`games/<key>.json.gz`, unzipped with `DecompressionStream`). They replace `GI.script` everywhere a Grid Iron league game is played: the Book, the sets, the desk, the highlights, SportNet. The matchups come from the server's schedule. The game and the data are both on `jamesmhoag.github.io`, so no cross-origin setup is needed. |
+| LS-3 | **The rest of the league from the server too.** Standings, every man's season line, rosters, the injured list and the off-season (the draft and the street) are the server's. The browser no longer keeps its own Grid Iron league save, only what it has shown (SIM-F), up to his day. |
+| LS-4 | **No result before it airs.** The browser shows nothing beyond his own day: SportNet, the standings and the desk read the server's files only up to it. |
+| LS-5 | **The Book needs no change.** Since `scriptBet` plays each seed straight, the House's line (BK-25) is already made from what it knows, not from the result. |
+| LS-6 | **Moving on.** A day whose broadcasts have left the window moves him to the window's first day ("the league has moved on"). |
+| LS-7 | **Fallback when the server can't be reached.** Proposed: no Grid Iron games that floor, and the sets show the studio. A local sim would split his league from everyone's, so it's offered only as a developer option. |
+
+Open questions for the owner:
+1. LS-7: no Grid Iron that floor, or a local game that diverges?
+2. LS-1: does a new player start in the live season's first week, or anywhere in it?
+3. The schedule: SL-12's divisional schedule (as the server plays it) or the browser's random weekly pairs?
+
 ## Build order
 
 1. **The runner, headless** (built: `tools/league/gridiron.mjs`, `tools/league/window.mjs`). It plays Grid Iron league days from a state file (rosters, injuries, staffs and what they
@@ -66,7 +108,7 @@ Still the owner's, because they need a secret or an app install:
    Measured: a season's camp and preseason take about 7 minutes and each week of games about 2.5, so a full season is
    about 40 minutes. A game is about 0.54 MB gzipped. Two runs from the same state wrote identical files, and the
    off-season rolled into season 1 from the saved state.
-2. **Seed** the past seasons and the window, then publish to the data repo.
+2. **Seed** the past seasons and the window, then publish to the data repo (done, 19 December).
 3. **The workflows** (built): the league and its watcher in the data repo, `@claude` here. A schedule comes after
    validation.
 4. **The browser reads the server** for Grid Iron, and the local sim stays as the fallback when the server can't be
