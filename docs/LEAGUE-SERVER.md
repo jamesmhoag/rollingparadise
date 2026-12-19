@@ -61,6 +61,9 @@ This session can't create repos (even private ones), change settings, add secret
 1. **The runner, headless** (built: `tools/league/gridiron.mjs`, `tools/league/window.mjs`). It plays Grid Iron league days from a state file (rosters, injuries, staffs and what they
    have seen, film, the calendar) to a day's files, then puts the state back. It is checked by playing a week twice and
    getting the same files. This step needs nothing from GitHub.
+   Measured: a season's camp and preseason take about 7 minutes and each week of games about 2.5, so a full season is
+   about 40 minutes. A game is about 0.54 MB gzipped. Two runs from the same state wrote identical files, and the
+   off-season rolled into season 1 from the saved state.
 2. **Seed** the past seasons and the window, then publish to the data repo.
 3. **The workflows** (built, waiting on the GitHub steps above): `league-gridiron.yml` plays and pushes;
    `league-watch.yml` has Claude open a fix when a run fails; `claude.yml` handles `@claude`. A schedule comes after
