@@ -93,6 +93,24 @@ export const GRID_MATCH = {
     [['Fastball', 'drilled in on a line, at the body'], ['Touch', 'over the top, to his inside'], ['Lead', 'out in front, in stride'], ['Back shoulder', 'to the side away from the cover']],
     [['Break up', 'gets a hand to it'], ['Turn', 'turns and plays it'], ['Close', 'closes on it'], ['Read', 'read where it was going: off the man, to him']], 1,
     { ...BASIC, spd: 'EECC', tec: 'EECC' }), // (balanced: a ball led out in front or to a shoulder is there to be read or closed on, either way)
+  // RD-1 the passer reading a route against the picture round it (a prop): the route, the men near where the ball would
+  // meet it and what they are doing. Its number how hard that picture is to read: one man on it by his position against
+  // the route, two harder. Read, he sees it as it is; unsure, a beat more; turned round, he sees it the other way
+  pread: mk('The passer reading a route against what is round it (against the situation)', 'reading', 'reading',
+    [['Key', 'reads the leverage'], ['Scan', 'takes it all in'], ['Snap', 'reads it at once'], ['Progress', 'reads it in its turn']],
+    [['Crowded', 'bodies round it'], ['Shifting', 'it changes as he looks'], ['Closing', 'a man coming on it'], ['Masked', 'the cover hides it']]),
+  // RD-6 a man in coverage reading the passer (against the situation): its number how little the passer gives away (eyes
+  // on another man, not set) or how much (staring at this one, set to throw). Read, he has the route's timing: he sits
+  // on it, breaks as the ball leaves; turned round, he bites the wrong way; nothing in it, he goes back to his man
+  dread: mk('A man in coverage reading the passer (against the situation)', 'reading', 'reading',
+    [['Eyes', 'reads his eyes'], ['Feet', 'reads his feet set'], ['Shoulders', 'reads his shoulders turn'], ['Pattern', 'knows the route by its stem']],
+    [['Look off', 'eyes elsewhere'], ['Pump', 'a fake in it'], ['Quick', 'out before he can read it'], ['Disguised', 'nothing to read']]),
+  // RD-5 a receiver done with his route reading for room (against the situation): its number how crowded it is round
+  // him. Read, he finds the best room in the passer's sight; nothing in it, he keeps where he is; turned round, he
+  // drifts into the next best
+  space: mk('A receiver done with his route finding room (against the situation)', 'running', 'reading',
+    [['Settle', 'sits down in the hole'], ['Slide', 'slides away from the man'], ['Break off', 'breaks into the open'], ['Work back', 'works back to the passer']],
+    [['Crowded', 'bodies round him'], ['Closing', 'a man coming at him'], ['Moving', 'the cover moves with him'], ['Blind', 'out of the passer\'s look']]),
   read: mk('The passer reading a route against its cover', 'reading', 'defending',
     [['Key', 'reads the cover\'s leverage'], ['Scan', 'works the field'], ['Snap', 'reads it at once'], ['Progress', 'through his reads in order']],
     [['Disguise', 'shows one thing, plays another: he is fooled'], ['Rotate', 'rotates late'], ['Bait', 'baits the throw'], ['Mask', 'hides it, he is unsure']]),

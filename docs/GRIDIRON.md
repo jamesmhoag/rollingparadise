@@ -1652,6 +1652,14 @@ Rush wins in six games: technique 39, power 28, spin 28, swim 24, speed 4 (2 off
 protector. The other men against the starters in the same plays: carries 4.1 against 4.3 yards, 33.6% against 35.6%
 success; targets 7.1 against 9.8 yards, 75.8% against 71.6% caught. Men signed in season had 19.2% of the carries.
 
+## Stage 87 — reads against the picture (18 December)
+
+The requirements are RD-1 to RD-6 in `docs/GRIDIRON-READS-PROPOSAL.md`, as settled. They replace the passer's read
+against one cover man (MX-5's "a passer reads a route against its cover" is now read as the route against what is
+round it, GM-13j's prop), GM-13d's skip of an open man the passer doubts, the scramble drill's fixed paths (GM-13r),
+and the cover's eyes at the throw (GM-25's shoot of the passer against the man). Tables `pread`, `dread` and `space`
+(gridmatch.js); tuning `starEase`, `starRead`, `starPlace`, `awayBall` and `readCost`.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

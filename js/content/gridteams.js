@@ -140,11 +140,13 @@ export function makeMan(pos, level, rng) {
   for (const k of KEYS) { let v = S[k] + (rng.next() - 0.5) * 0.1; if (up.has(k)) v += 0.08 + 0.1 * rng.next(); if (down.has(k)) v -= 0.08 + 0.1 * rng.next(); p[k] = r2(Math.max(0.02, Math.min(1, v * level))); }
   p.strong = [...up]; p.weak = [...down]; qbLegs(p, rng.next()); return p;
 }
+// RD-4 the league's stars: a few at each position across the whole league (one to three), not a few on every team
+const STAR_AT = (() => { const o = new Set(); [...new Set(SQUAD)].forEach((pos, j) => { const at = []; for (let k = 0; k < NAMES.length; k++) SQUAD.forEach((q, i) => { if (q === pos) at.push(`${k}:${i}`); }); for (const x of new RNG(j * 613 + 29).shuffle(at).slice(0, 1 + Math.floor(frac(j * 37 + 11) * 3))) o.add(x); }); return o; })();
 const team = (k, name, code, stadium, shirt, pattern, mascot, w, l, gf, ga, form, run, aggr, blitz) => {
-  const stars = new Set(new RNG(k * 613 + 29).shuffle([...Array(SQUAD.length).keys()]).slice(0, 1 + Math.floor(frac(k * 71 + 5) * 5)));
+  const stars = new Set([...Array(SQUAD.length).keys()].filter((i) => STAR_AT.has(`${k}:${i}`)));
   const squad = NAMES[k].split(' ').map((n, i) => {
     const pos = SQUAD[i], S = shapeOf(pos), p = { name: n.slice(0, 10), num: NUMS[i], animal: ANIMALS[(k * 5 + i * 7 + 3) % ANIMALS.length], pos };
-    Object.assign(p, makeMan(pos, stars.has(i) ? TIERS.star : TIERS.starter, new RNG(k * 7919 + i * 104729 + 17)), { pos }); p.tier = stars.has(i) ? 'star' : 'starter'; // (PR-3 a team's stars: one to five, three on the league's average)
+    Object.assign(p, makeMan(pos, stars.has(i) ? TIERS.star : TIERS.starter, new RNG(k * 7919 + i * 104729 + 17)), { pos }); p.tier = stars.has(i) ? 'star' : 'starter'; // (PR-3 RD-4 a star where the league's few are)
     p.sk = skillsOf(p, k * 31 + i); p.el = elusiveOf(p, k * 31 + i); return p;
   });
   const coach = (n) => ANIMALS[(k * 7 + n * 5 + 1) % ANIMALS.length];

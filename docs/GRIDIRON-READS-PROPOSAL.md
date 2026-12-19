@@ -30,24 +30,13 @@ The call mix is the biggest single lever: the pass outgains the run in every dow
 How the staff grades its book against its men, so that runs come out ahead, needs a look of its own. This proposal
 doesn't change it.
 
-## Proposed requirements
+## Requirements, as settled (built in Stage 87)
 
 | ID | Requirement |
 |---|---|
-| RD-1 | **The read is the passer against the picture (a prop, GM-13j's kind).** The prop's number is how hard the route is to read as open, from what the passer compares: the route (where it is going and when it breaks), and the defenders near it and what they are doing (how far each is from where the ball would meet the receiver, whether he is facing or trailing, and whether he is closing on it). A defender on another route counts only once he is moving into this one. The outcomes stay MX-5's: read, he sees it as it is; unsure, a beat more (once); turned round, he sees it the wrong way. |
-| RD-2 | **The cover sets the number.** Single coverage: the number depends on the cover man's position against the route (leverage, how far he trails), so a route can beat him. Double coverage: a harder number, and the receiver needs a smaller margin of error in his position to beat it. |
-| RD-3 | **A misread on an open man is not a skip** (replaces GM-13d for an open route). He pump fakes at it (GM-20) and reads it again. The same misread again, and he throws it anyway, off the route: a poor ball put where the defender isn't, harder to catch. |
-| RD-4 | **Stars draw the ball.** A star receiver is a situational plus. A pass to a star is resolved like the sure-tackle breakdown (GM-10e): the same roll, with its extent tilted toward the offence by the star's edge. |
-| RD-5 | **Off his route, the receiver reads for space.** At his route's end he makes a read of his own against the picture round him (the defenders near and where the passer can see). He moves to the open space and works back into the passer's sight, rather than standing until the scramble drill starts. |
-| RD-6 | **The cover's counter-punch: reading the passer.** A cover man can read the passer during the route. While he reads, he covers worse (slower to turn and run with the route). A read won at the right moment (the receiver's break, the passer's throwing motion) gains him the route's timing: he sits on the break or breaks on the ball early. The read is the cover man against the picture the passer gives away: whether he is looking at this receiver, and whether he is set to throw. |
-
-## Open questions
-
-1. **RD-3:** after the pump fake, what counts as the same result? Is it only a second misread, or anything short of a
-   clean read?
-2. **RD-4:** which matchups does the star's plus touch? The catch only? Every matchup on a pass to him? Does the
-   passer also see a star open more readily?
-3. **RD-5:** does reading for space replace the scramble drill's fixed paths, or only apply while the passer is still
-   reading from the pocket?
-4. **RD-6:** when does a cover man read the passer? Zone men all the time, with man coverage peeking at the break and the
-   throw? Or every cover man at those moments?
+| RD-1 | **The read is the passer against the picture (a prop).** The prop's number is how hard the route is to read: the men near where the ball would meet it (a man covering it, or one coming onto it; a man on another route who stays there doesn't count) and how close the closest is to getting a hand there. It is hardest when the call is close either way, and harder with two men on it. Read: he sees it as it is. Unsure: a beat more, once. Turned round: he sees it the other way (a covered man is seen open only where a zone baits his second read, GM-13d). |
+| RD-2 | **Single coverage can be beaten by the route against the cover man's position; double is harder.** Both come through RD-1's number (the closest man's margin, and +0.12 for each extra man on it). Open itself stays physical (GM-14c). |
+| RD-3 | **Open but doubted: no skip.** He pump fakes at it, which moves only a cover man who is reading him: GM-20's check, and if bitten the man comes off the route a step. Then he throws it anyway, placed away from the nearest man by `awayBall` (less the better his touch). The receiver goes to get it (GM-25). This replaces GM-13d's skip for an open man. |
+| RD-4 | **A few stars, with subtle edges where their strengths are.** One to three stars at each position across the whole league (35), each with one or two real strengths. A star receiver whose strengths are in his hands or feet counts as open `starEase` yards closer to a man. A star passer with strengths in his eyes or touch reads pictures `starRead` easier; one with strengths in his arm or accuracy misses by `starPlace` less. The rolls still roll. |
+| RD-5 | **The scramble drill is a read.** At his route's end (a route that runs on never ends), or when the passer starts his reads again or goes on the move, a receiver reads for room a beat at a time. He weighs the spots round him and where he is by the room there and whether the passer can see it and throw to it. Read: the best spot. Nothing in it: where he is. Turned round: the next best. |
+| RD-6 | **The cover reads the passer as his call asks.** A zone man reads the passer as part of his job; a man-to-man one only when the route lets him (his man sitting, slowed or done). A read takes time, at a rate set by his technique, and while he reads he is slower on his man (`readCost`, less with technique), so he can lose the route. The read is against what the passer gives away (staring and set: easy; eyes elsewhere: hard). Read: he has the route's timing and sits on it or breaks as the ball leaves. Turned round: he bites. At the throw, a man who read it breaks at once, one just fooled is a beat late, and one caught mid-read is half a beat late. |
