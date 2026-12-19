@@ -1,0 +1,50 @@
+# The league server for Grid Iron (docs/LEAGUE-SERVER.md): plays seasons of the shared league with the game's own
+# engine and pushes them to the league's data repo, which publishes them on GitHub Pages.
+#
+# Run it from the Actions tab (Run workflow) while the league is being validated; a schedule comes once it is.
+# Needs: the data repo (LEAGUE_REPO below) and the secret LEAGUE_PUSH_TOKEN, a fine-grained token with contents
+# read and write on that repo.
+name: League (Grid Iron)
+on:
+  workflow_dispatch:
+    inputs:
+      seasons:
+        description: Seasons to play
+        default: "1"
+      live:
+        description: The season new players start in (blank to leave it); seasons before it lose their broadcasts
+        default: ""
+      weeks:
+        description: Weeks a season (blank for the calendar's)
+        default: ""
+concurrency: league-gridiron
+env:
+  LEAGUE_REPO: jamesmhoag/rollingparadise-gridiron-league
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.LEAGUE_REPO }}
+          token: ${{ secrets.LEAGUE_PUSH_TOKEN }}
+          path: league
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Play
+        run: node tools/league/gridiron.mjs league "${{ inputs.seasons }}" ${{ inputs.weeks }}
+      - name: The window
+        run: node tools/league/window.mjs league ${{ inputs.live }}
+      - name: Push the league
+        working-directory: league
+        run: |
+          git config user.name "league-runner"
+          git config user.email "league-runner@users.noreply.github.com"
+          git add -A
+          git commit -m "Grid Iron league: $(node -e "const l=require('./league.json');console.log('played to season',l.next-1,'live',l.live??'-')")" || echo "nothing new"
+          git push
