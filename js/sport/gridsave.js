@@ -70,13 +70,25 @@ const count = (sv, g) => { if (g.counted || !g.done) return; injured(sv, g); con
 export const gameKey = (n, seed, teams) => `${n}:${(seed >>> 0).toString(36)}:${teams.join('.')}`;
 const encSet = (S) => [...S].map(idx).join(' '), decSet = (s) => new Set(s ? s.split(' ').map(word).filter(Boolean) : []);
 const encW = (W) => Object.entries(W || {}).map(([id, w]) => `${idx(id)}:${sn(w * 100)}`).join(' '), decW = (s) => Object.fromEntries((s ? s.split(' ') : []).map((x) => { const [a, b] = x.split(':'); return [word(a), unsn(b) / 100]; }));
+// PD-4 a staff's record of its men, kept compact (it is most of a pin): its keys once (a skill, or a skill and the need it
+// was kept under), then each man's worths in thousandths, base 36, in the keys' order (blank where he has none). Decodes
+// to the same numbers it was given (each was rounded to the thousandth when it was worked out)
+function encSeen(S) {
+  const K = [...new Set(Object.values(S).flatMap((o) => Object.keys(o)))];
+  return 'Z' + K.join(',') + '\n' + Object.entries(S).map(([i, o]) => `${i}:` + K.map((k) => (o[k] == null ? '' : Math.round(o[k] * 1000).toString(36))).join(',').replace(/,+$/, '')).join('\n');
+}
+function decSeen(z) {
+  const [head, ...men] = z.slice(1).split('\n'), K = head.split(','), S = {};
+  for (const line of men) { const j = line.indexOf(':'), o = {}; line.slice(j + 1).split(',').forEach((v, n) => { if (v !== '') o[K[n]] = parseInt(v, 36) / 1000; }); S[line.slice(0, j)] = o; }
+  return S;
+}
 function reg(box, enc) { const sv = read(), h = hashOf(enc); sv[box][h] = enc; return h; }
 // the pin as kept: the season, each side's book and its plan against the other (gridstaff.js staffPin)
 function keepPin(pin) {
   return { n: pin.season, b: pin.teams.map((ti) => reg('books', encSet(pin.books[ti].off) + '|' + encSet(pin.books[ti].def))),
     p: pin.teams.map((ti, k) => { const P = pin.plans[`${ti}:${pin.teams[1 - k]}`]; return P ? reg('plans', encW(P.off) + '|' + encW(P.def) + (P.read ? '|' + JSON.stringify(P.read) : '')) : null; }), /* (GK-40 the read: its outcomes against them and their film) */
     l: pin.teams.map((ti) => { const L = pin.learn?.[ti]; return L ? reg('plans', `L${JSON.stringify({ b: L.bad, t: L.tweak })}`) : null; }), /* (GK-37 what its staff had learnt of its own plays) */
-    s: pin.teams.map((ti) => (pin.seen?.[ti] ? reg('plans', `S${JSON.stringify(pin.seen[ti])}`) : null)), /* (PD-4 what its staff had seen of its men) */
+    s: pin.teams.map((ti) => (pin.seen?.[ti] ? reg('plans', encSeen(pin.seen[ti])) : null)), /* (PD-4 what its staff had seen of its men) */
     o: pin.teams.map((ti) => (pin.out?.[ti] || []).join(' ')), /* (PI-2 who was out hurt) */
     rn: pin.teams.map((ti) => pin.rn?.[ti] ?? 0) }; // (PI-4 how many men each had)
 }
@@ -85,7 +97,7 @@ export function pinOf(key) {
   for (const [k, ti] of g.t.entries()) { const B = sv.books[b[k]]; if (B == null) return null; const [o, d] = B.split('|'); books[ti] = { off: decSet(o), def: decSet(d) };
     const P = p[k] != null ? sv.plans[p[k]] : null; if (P != null) { const [o2, d2, ...r2] = P.split('|'); let read = null; if (r2.length) { try { read = JSON.parse(r2.join('|')); } catch { read = null; } } plans[`${ti}:${g.t[1 - k]}`] = { off: decW(o2), def: decW(d2), ...(read ? { read } : {}) }; } }
   const learn = {}; for (const [k, ti] of g.t.entries()) { const L = g.pin.l?.[k] != null ? sv.plans[g.pin.l[k]] : null; if (L?.[0] === 'L') { try { const o = JSON.parse(L.slice(1)); learn[ti] = { bad: o.b || {}, tweak: o.t || {}, v: 0 }; } catch { /* (an old save) */ } } }
-  const seen = {}; for (const [k, ti] of g.t.entries()) { const S = g.pin.s?.[k] != null ? sv.plans[g.pin.s[k]] : null; if (S?.[0] === 'S') { try { seen[ti] = JSON.parse(S.slice(1)); } catch { /* (an old save) */ } } }
+  const seen = {}; for (const [k, ti] of g.t.entries()) { const S = g.pin.s?.[k] != null ? sv.plans[g.pin.s[k]] : null; if (S?.[0] === 'Z') seen[ti] = decSeen(S); else if (S?.[0] === 'S') { try { seen[ti] = JSON.parse(S.slice(1)); } catch { /* (an old save) */ } } }
   const out = {}; for (const [k, ti] of g.t.entries()) out[ti] = g.pin.o?.[k] ? g.pin.o[k].split(' ').map(Number) : [];
   const rn = {}; for (const [k, ti] of g.t.entries()) if (g.pin.rn?.[k]) rn[ti] = g.pin.rn[k];
   return { season: n, teams: g.t, books, plans, learn, seen, out, rn };

@@ -4,7 +4,7 @@
 //   node tools/league/gridiron.mjs <data folder> [seasons to play = 1] [weeks = the calendar's]
 //
 // The data folder (the league's repo):
-//   state/store.json       everything the game keeps of the league (the Grid Iron save: rosters, the injured list, the
+//   state/store.json.gz    everything the game keeps of the league (the Grid Iron save: rosters, the injured list, the
 //                          games and their pins; the staffs' books), as the browser's store would hold it
 //   league.json            { sport, next (the next season to play), seasons: [{ n, weeks, days, games }] }
 //   seasons/<n>/schedule.json   the season's days: [{ day, games: [{ j, a, b, key }] }] (day: the season's league day)
@@ -14,8 +14,8 @@
 // One season a run, every game in order: the off-season (gridyear.js: ageing, the draft, the street), each team's camp
 // and preseason, then each week the two sides' practice against each other's film and the game. The same state in
 // gives the same files out (checked by playing a week twice from the same state and comparing the files).
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
-import { gzipSync } from 'node:zlib';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
+import { gzipSync, gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
 
 const [DIR, NSEASONS = '1', WEEKS_ARG] = process.argv.slice(2);
@@ -25,8 +25,10 @@ if (!existsSync(join(DIR, '.nojekyll'))) writeFileSync(join(DIR, '.nojekyll'), '
 
 // ---- the store the game keeps its history in (js/archive.js falls back to localStorage where there is no page):
 // a file-backed one, read before the game's modules load and written once the season is played
-const STORE_FILE = join(DIR, 'state', 'store.json');
-const ITEMS = new Map(Object.entries(existsSync(STORE_FILE) ? JSON.parse(readFileSync(STORE_FILE, 'utf8')) : {}));
+// (kept gzipped: a few seasons of the save run past GitHub's 100 MB a file as plain JSON; an older plain store.json is
+// still read)
+const STORE_FILE = join(DIR, 'state', 'store.json.gz'), OLD_STORE = join(DIR, 'state', 'store.json');
+const ITEMS = new Map(Object.entries(existsSync(STORE_FILE) ? JSON.parse(gunzipSync(readFileSync(STORE_FILE)).toString('utf8')) : existsSync(OLD_STORE) ? JSON.parse(readFileSync(OLD_STORE, 'utf8')) : {}));
 globalThis.localStorage = { getItem: (k) => (ITEMS.has(k) ? ITEMS.get(k) : null), setItem: (k, v) => { ITEMS.set(k, String(v)); }, removeItem: (k) => { ITEMS.delete(k); }, key: (i) => [...ITEMS.keys()][i] ?? null, get length() { return ITEMS.size; } };
 
 const { GRID } = await import('../../js/content/gridteams.js');
@@ -86,6 +88,6 @@ for (let s = 0; s < Number(NSEASONS); s++) {
   writeFileSync(join(out, 'results.json'), JSON.stringify({ season: n, games: results, standings: T.map((x, i) => ({ team: i, name: GRID[i].name, ...x })), players: [...P.values()].map((x) => ({ ...x, name: GI.playerOf(x.team, x.w)?.name ?? null, pos: GI.playerOf(x.team, x.w)?.pos ?? null })) }));
   league.seasons = league.seasons.filter((x) => x.n !== n).concat([{ n, weeks: sched.length, days: sched.length * WEEK_DAYS, games: results.length }]); league.next = n + 1;
   writeFileSync(LEAGUE_FILE, JSON.stringify(league, null, 1));
-  writeFileSync(STORE_FILE, JSON.stringify(Object.fromEntries(ITEMS)));
+  writeFileSync(STORE_FILE, gzipSync(JSON.stringify(Object.fromEntries(ITEMS)), { level: 9 })); if (existsSync(OLD_STORE)) rmSync(OLD_STORE);
   process.stderr.write(`season ${n}: played, ${results.length} games, ${((Date.now() - t0) / 1000).toFixed(0)} s\n`);
 }
