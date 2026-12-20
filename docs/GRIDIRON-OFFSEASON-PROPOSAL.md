@@ -1,6 +1,6 @@
 # Grid Iron — the off-season as a market (proposal, for review)
 
-19 December. Status: **agreed and built (Stage 88; OS-13 … OS-16 Stage 89, docs/GRIDIRON.md)**, with the owner's addition to OS-6 (the draft
+19 December. Status: **agreed and built (Stage 88; OS-13 … OS-16 Stage 89; OS-1r … OS-3r and OS-17 Stage 90, docs/GRIDIRON.md)**, with the owner's addition to OS-6 (the draft
 class leans toward what the league wants). The A/B (OS-12) is the next step. Requirements OS-1 … OS-12; the questions at
 the end are answered there with the defaults taken.
 
@@ -279,6 +279,51 @@ twice it at no wins).
 written at his place, and the lean's lift stays inside that range. The talent coming in is Stage 33's class: 10 a team
 in the league's spread. The rest of the class are camp bodies below a practice squad's level, so the larger class adds
 bodies to camp, not talent to the league.
+
+## 2c. Importance from the players' own lines (the owner, 19 December; built, Stage 90)
+
+The owner rejected the table of positions behind each team measure (OS-2's map). Under it, the line, quarterback and
+corners led the league's lean every season because of how many measures they sat behind, not because of what happened.
+Importance has to come out of what the players do. These replace OS-1's measures and OS-2's map.
+
+**OS-1r A role's own stats, each counted once.** Each kind of play is credited to the man who did it, and isn't used
+again another way. The passer's air yards are his; the yards after the catch are the catcher's. Pass defence is the
+cover's targets against and the routes he took away, not again yards a pass. Ratios are used where they tell more than
+totals.
+
+| Role | Stats |
+|-|-|
+| Quarterback | completion %; air yards an attempt; touchdowns to interceptions; placement (the throws he placed against the man on the ball) |
+| Backs | rushing yards; yards after the catch; broken tackles; yards after contact; touchdowns |
+| Receivers and tight ends | receptions; yards after the catch; broken tackles; touchdowns |
+| Offensive line | clean pocket (time to the first pressure); pressures allowed a pass block; sacks allowed (charged to the blocker the rusher beat); blocks won and lost (a share of his block steps); downhill (block steps at the second level); pancakes |
+| Defensive line | sacks; pressures; QB hits; run stops (a run held to two yards); tackles for loss; forced fumbles; passes defensed |
+| Linebackers | the line's, and the cover's: passer rating against when targeted; routes covered (read by the passer, taken away, thrown elsewhere); interceptions |
+| Defensive backs | the cover's, and passes defensed; run stops; sacks; forced fumbles; missed tackles (against) |
+| Kicker / punter | field goal %, field goals, extra points / net yards a punt |
+
+The game records the new lines as counts only, so the play itself is untouched: air yards and yards after the catch,
+placement, the pocket, pressures and sacks given up, block steps, pancakes, run stops, targets and the rest against
+the cover, routes covered, punts' net.
+
+**OS-2r A position's importance is what its men did beside their record.**
+- **Production.** A team's production at a position is its men's lines together, each stat against the league's
+  teams, averaged.
+- **Importance.** How strongly that production went with winning in its conference that season (and across the
+  league, for pay). A role with more to show has more ways to show it, so importance can bubble up for active roles,
+  but nothing is counted twice.
+- **The board.** A man's production on it is the same thing for him alone, against the league's men at his place.
+
+**OS-3r Wants are a list in order.** At each position, a team's want is its gap to its winners times that position's
+importance. Wants are ranked: the first counts in full, each after it less (`wantDecay`). A place a team led its
+winners at and still lost with counts a little against.
+
+**OS-17 Needs.** After retirements and expiring contracts, each team lists the places short of their usual number or
+of what a roster must cover. Those are filled first (`needW`) and logged.
+
+**Also:**
+- the draft class leans by the teams' position wants directly
+- pay ceilings follow the league's importance of each place (all alike before the first read)
 
 ## 4. As built (Stage 88)
 

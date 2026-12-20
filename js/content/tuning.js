@@ -838,6 +838,8 @@ export const TUNING = {
     tradeMax: 12, // OS-8 trades in an off-season, at most (a team one)
     tradeEdge: 0.01, // OS-8 … each side must gain this much on its own board
     poolPer: 10, // OS-7 the free agents left at a position after the off-season (the best; the rest mostly retire)
+    wantDecay: 0.75, // OS-3r a team's wants are a list: the first counts in full, each after it this times the one before
+    needW: 0.15, // OS-17 a place short of its usual number (or of what a roster must cover) counts this much more on the board
     orgDrift: 0.03, // OS-13 a front office's numbers (scouting, planning, dealing) move this much each season
     tryHarder: 0.1, // OS-15 a team that lost last season brings this much more to its off-season's rolls (none won: twice it)
     cap: 0, // OS-14 the salary cap a 53 (0: the league's, the average team's asking)

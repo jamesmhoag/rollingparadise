@@ -59,13 +59,14 @@ w(`| a stint on the 53s that ended: median / mean seasons (from his first seen) 
 // 5. the market's own: wants, the class's lean, wanted men going early, trades, the pool
 w('\n## 5. The market (where it ran)\n');
 for (const [di, d] of D.entries()) { const offs = d.slice(0, NS).filter((s) => s.off?.market); if (!offs.length) { w(`**${NAMES[di]}**: no market off-seasons.\n`); continue; }
-  w(`**${NAMES[di]}**\n\n| season | top league wants (class lean) | picks: corr of a man's want with how early he went | trades | signed | cut | free agents left / retired from the pool |\n|-|-|-|-|-|-|-|`);
+  w(`**${NAMES[di]}**\n\n| season | the league's importance a place (top four) | top league wants (class lean) | picks: corr of a man's want with how early he went | trades | signed | cut | free agents left / retired from the pool |\n|-|-|-|-|-|-|-|-|`);
   for (const s of offs) { const o = s.off, lean = Object.entries(o.lean || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ') || '–';
     const pc = o.picks?.length ? corr(o.picks.map((p) => p.want ?? 0), o.picks.map((p) => -p.pick)) : 0;
-    w(`| S${s.n} | ${lean} | ${o.reads ? sg(pc) : '–'} | ${o.trades?.length ?? 0} | ${o.signed?.length ?? 0} | ${o.cut?.length ?? 0} | ${Object.values(o.poolEnd || {}).reduce((a, b) => a + b, 0)} / ${o.poolRetired?.length ?? 0} |`); }
+    const imp = Object.entries(o.importance || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ') || '–';
+    w(`| S${s.n} | ${imp} | ${lean} | ${o.reads ? sg(pc) : '–'} | ${o.trades?.length ?? 0} | ${o.signed?.length ?? 0} | ${o.cut?.length ?? 0} | ${Object.values(o.poolEnd || {}).reduce((a, b) => a + b, 0)} / ${o.poolRetired?.length ?? 0} |`); }
   // each team's wants through the seasons: how often the top want changes
-  const tops = offs.filter((s) => s.off.reads).map((s) => s.off.reads.map((r) => Object.entries(r.wants).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '–'));
-  if (tops.length > 1) { const ch = mean(tops.slice(1).map((t, i) => mean(t.map((x, k) => (x !== tops[i][k] ? 1 : 0))))); w(`\nA team's top want changes from one off-season to the next ${(100 * ch).toFixed(0)}% of the time.`); }
+  const tops = offs.filter((s) => s.off.plans?.length).map((s) => s.off.plans.slice().sort((a, b) => a.team - b.team).map((r) => Object.entries(r.plan || {}).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '–'));
+  if (tops.length > 1) { const ch = mean(tops.slice(1).map((t, i) => mean(t.map((x, k) => (x !== tops[i][k] ? 1 : 0))))); w(`\nA team's top want (its plan's first) changes from one off-season to the next ${(100 * ch).toFixed(0)}% of the time.`); }
   const counts = {}; for (const s of offs) for (const t of s.off.rosters) { const c = {}; for (const m of t.men) if (m.where !== 'ps') c[pk(m.pos)] = (c[pk(m.pos)] || 0) + 1; for (const [k, v] of Object.entries(c)) (counts[k] ||= []).push(v); }
   w(`\nMen at each place on a 53 (fewest – most, any team any season): ${Object.entries(counts).sort().map(([k, v]) => `${k} ${Math.min(...v)}–${Math.max(...v)}`).join(', ')}\n`); }
 process.stdout.write(out.join('\n') + '\n');

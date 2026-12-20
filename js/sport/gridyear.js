@@ -162,37 +162,62 @@ let ON = 0;
 // wants) and the undrafted take each team to 90 for camp; the cutdown keeps 53 by the board, what camp showed and the
 // roster's balance; what is left of the free agents mostly retires. Every step is written down (offseasonLog).
 const OT = () => TUNING.gridiron;
-const MEAS = { ypa: (s) => s.own.pyd / Math.max(1, s.own.att), ypc: (s) => s.own.ryd / Math.max(1, s.own.car), third: (s) => s.own.third / Math.max(1, s.own.thirdAtt), protect: (s) => -s.vs.sacks / s.g, ball: (s) => -s.own.to / s.g,
-  dypa: (s) => -s.vs.pyd / Math.max(1, s.vs.att), dypc: (s) => -s.vs.ryd / Math.max(1, s.vs.car), d3rd: (s) => -s.vs.third / Math.max(1, s.vs.thirdAtt), rush: (s) => (s.own.sacks + 0.3 * s.own.prs) / s.g, take: (s) => s.vs.to / s.g };
-// (OS-2 which places make each: by the position the man would play)
-const MAP = { ypa: { QB: 1, WR: 0.7, TE: 0.4, OL: 0.4 }, ypc: { RB: 1, OL: 0.8, FB: 0.5, TE: 0.3 }, third: { QB: 0.5, WR: 0.4, TE: 0.2, RB: 0.2, OL: 0.2 }, protect: { OL: 1, QB: 0.3, TE: 0.2, RB: 0.1 }, ball: { QB: 0.6, RB: 0.5, WR: 0.2 },
-  dypa: { CB: 1, FS: 0.8, SS: 0.6, OLB: 0.2 }, dypc: { DT: 1, NT: 1, MLB: 0.8, DE: 0.5, OLB: 0.4, SS: 0.4 }, d3rd: { CB: 0.5, DE: 0.4, FS: 0.3, OLB: 0.3 }, rush: { DE: 1, OLB: 0.8, DT: 0.5, NT: 0.2 }, take: { CB: 0.6, FS: 0.6, SS: 0.5, MLB: 0.3, OLB: 0.2 } };
-// (… and the skills that make it at that place: a pass rusher's rushing, a run stopper's tackling, a back's carrying)
-const skillFor = (m, p) => { const g = GROUP(p.pos); if (m === 'dypc') return ['tackling']; if (['dypa', 'd3rd', 'rush', 'take'].includes(m)) return ['defending'];
-  return g === 'qb' ? ['passing'] : p.pos === 'FB' ? ['blocking'] : g === 'rb' ? ['carrying'] : g === 'wr' ? ['running', 'catching'] : g === 'te' ? (m === 'ypa' || m === 'third' ? ['catching'] : ['blocking']) : ['blocking']; };
+// OS-1r OS-2r each role's own stats, each counted once by the man who did it (the passer's air yards, the catcher's
+// yards after; pass defence as the cover's targets against and the routes he took away, not again as yards a pass): a
+// role with more to show shows more, and its importance is what its men's season did beside their team's record
+const per = (f) => (x, g) => (g > 0 ? (x[f] || 0) / g : null), rate = (a, b, min = 1) => (x) => ((x[b] || 0) >= min ? (x[a] || 0) / x[b] : null);
+const rating = (x) => { const n = x.tgtA || 0; if (n < 5) return null; const c = (v) => Math.max(0, Math.min(2.375, v)); return ((c(((x.cmpA || 0) / n - 0.3) * 5) + c(((x.ydsA || 0) / n - 3) * 0.25) + c(((x.tdA || 0) / n) * 20) + c(2.375 - ((x.intA || 0) / n) * 25)) / 6) * 100; };
+const FRONT = [['sacks', per('sk')], ['pressures', per('prs')], ['QB hits', per('qbh')], ['run stops', per('stop')], ['tackles for loss', per('tfl')], ['forced fumbles', per('ff')], ['passes defensed', per('pd')]];
+const COVER = [['passer rating against', rating, -1], ['routes covered', per('rcv')], ['interceptions', per('pick')]];
+export const ROLE_STATS = {
+  QB: [['completion %', rate('cmp', 'att', 10)], ['air yards an attempt', rate('ay', 'att', 10)], ['TDs to picks', (x) => ((x.att || 0) >= 10 ? ((x.ptd || 0) + 1) / ((x.int || 0) + 1) : null)], ['placement', rate('plw', 'att', 10)]],
+  BACK: [['rushing yards', per('ryd')], ['yards after the catch', per('yac')], ['broken tackles', per('bt')], ['yards after contact', per('yco')], ['touchdowns', (x, g) => (g > 0 ? ((x.rtd || 0) + (x.ctd || 0)) / g : null)]],
+  REC: [['receptions', per('rec')], ['yards after the catch', per('yac')], ['broken tackles', per('bt')], ['touchdowns', per('ctd')]],
+  OL: [['clean pocket', rate('pkt', 'pst', 5)], ['pressures allowed', rate('pa', 'pst', 5), -1], ['sacks allowed', per('sa'), -1], ['blocks won', rate('bw', 'bst', 10)], ['blocks lost', rate('bl', 'bst', 10), -1], ['downhill', per('b2')], ['pancakes', per('pan')]],
+  FRONT, LB: [...FRONT, ...COVER], DB: [...COVER, ['passes defensed', per('pd')], ['run stops', per('stop')], ['sacks', per('sk')], ['forced fumbles', per('ff')], ['missed tackles', per('mt'), -1]],
+  K: [['field goal %', rate('fgm', 'fga', 1)], ['field goals', per('fgm')], ['extra points', per('xp')]], P: [['net a punt', rate('pny', 'pun', 1)]],
+};
+export const roleOf = (pos) => (pos === 'RB' || pos === 'FB' ? 'BACK' : pos === 'WR' || pos === 'TE' ? 'REC' : OL.includes(pos) || pos === 'OL' ? 'OL' : ['DE', 'DT', 'NT'].includes(pos) ? 'FRONT' : ['OLB', 'MLB'].includes(pos) ? 'LB' : ['CB', 'FS', 'SS'].includes(pos) ? 'DB' : pos);
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
-const corr = (x, y) => { const mx = mean(x), my = mean(y); let sxy = 0, sx = 0, sy = 0; x.forEach((v, i) => { sxy += (v - mx) * (y[i] - my); sx += (v - mx) ** 2; sy += (y[i] - my) ** 2; }); return sx && sy ? sxy / Math.sqrt(sx * sy) : 0; };
+const corr = (x, y) => { const P2 = x.map((v, i) => [v, y[i]]).filter(([v]) => v != null); if (P2.length < 6) return 0; /* (a place too few teams show: no importance) */ const X = P2.map((q) => q[0]), Y = P2.map((q) => q[1]), mx = mean(X), my = mean(Y); let sxy = 0, sx = 0, sy = 0; X.forEach((v, i) => { sxy += (v - mx) * (Y[i] - my); sx += (v - mx) ** 2; sy += (Y[i] - my) ** 2; }); return sx && sy ? sxy / Math.sqrt(sx * sy) : 0; };
+// (a role's composite for each of a set of lines ([line, games]) against the set: each stat's standing, the mean of
+// them; null where none of its stats has enough to say)
+function composite(role, L) {
+  const S = ROLE_STATS[role]; if (!S) return L.map(() => null); const out = L.map(() => []);
+  for (const [, f, sign = 1] of S) { const v = L.map(([x, g]) => (x ? f(x, g) : null)), ok = v.filter((x) => x != null && Number.isFinite(x)); if (ok.length < 3) continue; const mu = mean(ok), sd = Math.sqrt(mean(ok.map((x) => (x - mu) ** 2))); if (sd < 1e-9) continue;
+    v.forEach((x, i) => { if (x != null && Number.isFinite(x)) out[i].push((sign * (x - mu)) / sd); }); }
+  return out.map((z) => (z.length ? mean(z) : null));
+}
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const hash01 = (a, b) => ((((a * 2654435761) ^ (b * 40503)) >>> 0) % 10007) / 10007;
 const peakOf = (p) => PEAK[GROUP(p.pos)] + (p.pos === 'NT' || OL.includes(p.pos) ? 1 : 0);
-// OS-1 the read of season n: each team's wants ({ measure: weight }, + more of it, − less), from its gaps to the winners
-// on the measures that went with winning in its conference; null where the season's numbers were not kept
-export function readSeason(n, S = SAVE.seasonStats(n), table = SAVE.tableOf(n)) {
-  const N = GRID.length; if (!S || !table || [...Array(N).keys()].some((k) => !S[k]?.g || !table[k])) return null;
-  const ids = [...Array(N).keys()], wp = (k) => { const x = table[k], g = x.w + x.l + (x.t || 0); return g ? (x.w + (x.t || 0) / 2) / g : 0.5; }, diff = (k) => table[k].pf - table[k].pa;
-  const z = {}; for (const m of Object.keys(MEAS)) { const v = ids.map((k) => MEAS[m](S[k])), mu = mean(v), sd = Math.sqrt(mean(v.map((x) => (x - mu) ** 2))); z[m] = v.map((x) => (sd > 1e-9 ? (x - mu) / sd : 0)); }
+const PLACES = () => Object.keys(QUOTA).filter((pos) => ROLE_STATS[roleOf(pos)]);
+// OS-1r the read of season n (its men's lines P, its table, its rosters R): for each team, each place's production (its
+// men's lines together, against the league's teams'), each place's importance in its conference (how its production
+// went with winning), and its wants, a list in order: the gap at each place to its winners (its division's, the
+// conference's at confW) times that place's importance; a place it led its winners at and still lost, a little below
+// nothing. Also the league's importance a place (all its teams: .league). null where the season's lines were not kept
+export function readSeason(n, P = SAVE.seasonProd(n), table = SAVE.tableOf(n), R = null) {
+  const N = GRID.length; if (!P || !table || [...Array(N).keys()].some((k) => !table[k])) return null; R ||= rostersFor(n);
+  const ids = [...Array(N).keys()], gOf = (k) => table[k].w + table[k].l + (table[k].t || 0), wp = (k) => (gOf(k) ? (table[k].w + (table[k].t || 0) / 2) / gOf(k) : 0.5), diff = (k) => table[k].pf - table[k].pa;
+  const TL = R.map((t, k) => { const o = {}; [...t.squad, ...t.bench].forEach((p, w) => { const x = P[k]?.[w]; if (!x) return; const L = (o[posKey(p.pos)] ||= {}); for (const [f, v] of Object.entries(x)) if (f !== 'g') L[f] = (L[f] || 0) + v; }); return o; });
+  const z = {}; for (const pos of PLACES()) z[pos] = composite(roleOf(pos), ids.map((k) => [TL[k][pos] || null, gOf(k)]));
   const pl = ids.map((k) => placeOf('gridiron', k, N)), divWin = (c, d) => ids.filter((k) => pl[k].conf === c && pl[k].div === d).sort((a, b) => wp(b) - wp(a) || diff(b) - diff(a))[0];
-  return ids.map((k) => { const { conf, div } = pl[k], cf = ids.filter((j) => pl[j].conf === conf), dw = divWin(conf, div), others = [...new Set(cf.map((j) => pl[j].div))].filter((d) => d !== div).map((d) => divWin(conf, d)), cw = OT().confW ?? 0.5, wants = {}, imp = {};
-    for (const m of Object.keys(MEAS)) { imp[m] = Math.max(0, corr(cf.map((j) => z[m][j]), cf.map(wp))); const ref = (z[m][dw] + cw * mean(others.map((j) => z[m][j]))) / (1 + cw), gap = ref - z[m][k];
-      const w = gap > 0 ? imp[m] * gap : wp(k) < 0.5 ? imp[m] * gap * 0.5 : 0; if (Math.abs(w) > 0.01) wants[m] = r3(Math.max(-1, Math.min(1.5, w))); } // (the losing way: strong at it and lost, it counts for less)
-    return { team: k, wp: r3(wp(k)), divWinner: dw, confWinners: others, wants, imp: Object.fromEntries(Object.entries(imp).map(([m, v]) => [m, r3(v)])), z: Object.fromEntries(Object.keys(MEAS).map((m) => [m, r3(z[m][k])])) }; });
+  const league = Object.fromEntries(PLACES().map((pos) => [pos, r3(Math.max(0, corr(z[pos], ids.map(wp))))]));
+  const reads = ids.map((k) => { const { conf, div } = pl[k], cf = ids.filter((j) => pl[j].conf === conf), dw = divWin(conf, div), others = [...new Set(cf.map((j) => pl[j].div))].filter((d) => d !== div).map((d) => divWin(conf, d)), cw = OT().confW ?? 0.5, wants = {}, imp = {};
+    for (const pos of PLACES()) { imp[pos] = r3(Math.max(0, corr(cf.map((j) => z[pos][j]), cf.map(wp)))); if (z[pos][k] == null) continue; /* (no lines of its own there: a need if anything, not a want) */ const W2 = [dw, ...others].filter((j) => z[pos][j] != null); if (!W2.length) continue; const zz = (j) => z[pos][j], refW = z[pos][dw] != null ? [[dw, 1], ...others.filter((j) => z[pos][j] != null).map((j) => [j, cw / Math.max(1, others.length)])] : others.filter((j) => z[pos][j] != null).map((j) => [j, 1]), ref = refW.reduce((a, [j, w]) => a + w * zz(j), 0) / refW.reduce((a, [, w]) => a + w, 0), gap = ref - zz(k);
+      const w = gap > 0 ? imp[pos] * gap : wp(k) < 0.5 ? imp[pos] * gap * 0.5 : 0; if (Math.abs(w) > 0.01) wants[pos] = r3(Math.max(-1, Math.min(2, w))); }
+    const list = Object.entries(wants).sort((a, b) => b[1] - a[1]);
+    return { team: k, wp: r3(wp(k)), divWinner: dw, confWinners: others, wants: Object.fromEntries(list), imp, z: Object.fromEntries(PLACES().map((pos) => [pos, z[pos][k] == null ? null : r3(z[pos][k])])) }; });
+  reads.league = league; return reads;
 }
-const a4m = (x) => (x ? (x.pow + x.agi + x.spd + x.tec) / 4 : 0.4);
-// OS-2 OS-3 how much a team wants a man: its wants through his place and his skill at what it wants (−1 … 1)
-const wantOf = (W, p) => { if (!W) return 0; const at = posKey(p.pos), v0 = Math.max(0.3, valueOf(p)); let w = 0;
-  for (const [m, x] of Object.entries(W)) { const c = MAP[m][at]; if (!c) continue; const sk = skillFor(m, p), fit = sk.reduce((a, k) => a + a4m(p.sk?.[k]), 0) / sk.length / v0; w += x * c * fit; } return Math.max(-1, Math.min(1, w)); };
-// OS-2 what a staff sees of a man: a young man's tape and tests (PD-3), another team's man from his film, its own a
-// little better; his growth to his prime (or his fall past it); his season against his position's
+// OS-3r how much a team wants a man: his place's spot on its list (the first counts most, each after it less: wantDecay),
+// a place it led at and lost with a little against (−1 … 1)
+const wantOf = (W, p) => { if (!W) return 0; const at = posKey(p.pos), x = W[at]; if (!x) return 0; const L = Object.entries(W).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]), top = L[0]?.[1] || 1;
+  if (x < 0) return Math.max(-1, (0.5 * x) / top); const rank = L.findIndex(([q]) => q === at); return Math.min(1, (x / top) * Math.pow(OT().wantDecay ?? 0.75, Math.max(0, rank))); };
+// OS-2r a man's season as the league saw it (his role's composite against the men at his place with three games or more)
+function prodOfMen(prev, PR) { const out = new Map(), by = {}; if (!PR) return out; prev.forEach((t, k) => [...t.squad, ...t.bench].forEach((p, w) => { const x = PR[k]?.[w]; if (!x?.g || x.g < 3) return; (by[posKey(p.pos)] ||= []).push([p, x]); }));
+  for (const [pos, L] of Object.entries(by)) composite(roleOf(pos), L.map(([, x]) => [x, x.g])).forEach((c, i) => { if (c != null) out.set(L[i][0], Math.max(-2, Math.min(2, c))); }); return out; }
 const shapeTests = (pos) => { const S = shapeOf(pos); return (S.spd + S.str + S.agi) / 3; };
 // OS-13 the front offices: each team's in three skills (scouting, planning, dealing), PAST as a man's, drawn for the
 // team and moved a little each season (orgDrift). Their off-season decisions are rolls through the matchup (gridmatch:
@@ -217,11 +242,11 @@ function seenBy(k, p, ctx) {
   const v = (rookie ? p.tape + 0.5 * (p.tests - shapeTests(p.pos)) : valueOf(p)) + err + (T.upside ?? 1) * grow + (T.prodW ?? 0.02) * (ctx.prod.get(p) ?? 0);
   M.set(p, v); return v;
 }
-// OS-14 pay: a man asks by his share of the league's men at his place (to payCurve), up to what the place's share of
-// winning is worth (its weight through the measures, OS-2, a man; the kickers least), more where the league wants
-const SHARE = (() => { const sh = {}, cnt = {}; for (const pos of SQUAD) cnt[posKey(pos)] = (cnt[posKey(pos)] || 0) + 1; for (const pos of Object.keys(QUOTA)) { let w = 0; for (const m of Object.keys(MAP)) w += MAP[m][pos] || 0; sh[pos] = w / (cnt[pos] || 1); } const mx = Math.max(...Object.values(sh)); for (const pos of Object.keys(sh)) sh[pos] = Math.max(0.2, sh[pos] / mx); return sh; })();
+// OS-14 pay: a man asks by his share of the league's men at his place (to payCurve), up to what the place is worth to
+// winning (OS-1r: the league's importance of it, the most important's 1, none below 0.2; all alike before any read), more
+// where the league wants
 function askOf(p, ctx) { const T = OT(), pos = posKey(p.pos), L = ctx.dist[pos] || [], v = valueOf(p), min = T.payMin ?? 0.8; let lo = 0, hi = L.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (L[mid] < v) lo = mid + 1; else hi = mid; }
-  const q = L.length ? lo / L.length : 0.5; return r3(Math.max(min, (min + ((T.payTop ?? 30) * SHARE[pos] - min) * Math.pow(q, T.payCurve ?? 3)) * (1 + (T.payLean ?? 0.5) * (ctx.lw?.[pos] || 0)) * (p.age > 31 ? 0.85 : 1))); }
+  const q = L.length ? lo / L.length : 0.5; return r3(Math.max(min, (min + ((T.payTop ?? 30) * (ctx.share?.[pos] ?? 1) - min) * Math.pow(q, T.payCurve ?? 3)) * (1 + (T.payLean ?? 0.5) * (ctx.lw?.[pos] || 0)) * (p.age > 31 ? 0.85 : 1))); }
 // (the terms: the office against his asking, a better man's harder: won, under it; countered, over it)
 const termsOf = (ctx, k, p) => { const a = askOf(p, ctx), res = orgRoll(ctx, 'terms', k, thing('dealing', 0.4 + 0.3 * Math.min(1, a / ((OT().payTop ?? 30) * 0.5))), seedOf(k, p.salt, p.age, ctx.n, 3)); return r3(a * (res === 'win' ? 0.9 : res === 'rev' ? 1.15 : 1)); };
 // (what a team owes for its 53: its men under a real contract, and the least for each place it has not filled)
@@ -236,7 +261,8 @@ const dimOf = (c, typ) => (c < typ ? 1 : Math.pow(OT().balance ?? 0.9, c - typ +
 const countAt = (men, pos) => men.reduce((a, p) => a + (posKey(p.pos) === pos ? 1 : 0), 0);
 // (a man's worth against his place's: the ratings are not alike across places (a kicker's run higher than a lineman's), so
 // each against the league's men at his place last season)
-const scoreOf = (k, p, men, ctx, size, extra = 0) => ((boardOf(k, p, ctx) + extra) / (ctx.norm?.[posKey(p.pos)] || 0.65)) * dimOf(countAt(men, posKey(p.pos)), typical(posKey(p.pos), size));
+// (OS-17 a need: a place short of its usual number, or of what it must cover, is filled first: needW)
+const scoreOf = (k, p, men, ctx, size, extra = 0) => { const pos = posKey(p.pos), c = countAt(men, pos), short = c < Math.max(MUST[pos] || 0, typical(pos, 53)); return ((boardOf(k, p, ctx) + extra) / (ctx.norm?.[pos] || 0.65)) * dimOf(c, typical(pos, size)) * (short ? 1 + (OT().needW ?? 0.15) : 1); };
 // (the places a roster must cover: the squad's, a second passer, the long snapper)
 const MUST = (() => { const o = {}; for (const pos of SQUAD) o[posKey(pos)] = (o[posKey(pos)] || 0) + 1; o.QB += 1; o.OL += 2; o.LS = 1; return o; })(); // (the squad's places, a second passer, two linemen behind the five, the long snapper)
 const rec = (p, k, extra = {}) => ({ id: p.id, name: p.name, pos: p.pos, age: p.age, team: k, v: r3(valueOf(p)), ...extra });
@@ -249,10 +275,8 @@ function campPhase(prev, n, table) {
   SERIAL = 0; const T = OT(), rng = new RNG((n * 0x9e3779b1) >>> 0), N = prev.length, log = { season: n, reads: null, plans: [], orgs: [], cap: 0, payroll: [], lean: {}, classMix: {}, retired: [], expired: [], resigned: [], signed: [], trades: [], picks: [], udfa: [], cut: [], ps: [], poolEnd: {}, poolRetired: [], boards: {} };
   const teams = prev.map((t, k) => [...t.squad, ...t.bench].map((p) => { const q = { ...p, team: k }; delete q.ir; delete q.signed; return q; }));
   // (OS-2 last season's lines, by the men as they were: each against his position's)
-  const prodRaw = new Map(), PR = SAVE.seasonProd(n - 1);
-  if (PR) prev.forEach((t, k) => [...t.squad, ...t.bench].forEach((p, w) => { const x = PR[k]?.[w]; if (!x?.g) return; const g = GROUP(p.pos), per = g === 'qb' ? x.pyd + 20 * x.td : ['rb', 'wr', 'te'].includes(g) ? x.ryd + x.cyd + 20 * x.td : ['dl', 'lb', 'db'].includes(g) ? x.tkl + 4 * x.sk + 5 * x.pick + 2 * x.pd + x.tfl : null; if (per != null) prodRaw.set(teams[k][w], [g, per / x.g]); }));
-  const prod = new Map(), byG = {}; for (const [p, [g, v]] of prodRaw) (byG[g] ||= []).push([p, v]);
-  for (const L of Object.values(byG)) { const mu = mean(L.map((x) => x[1])), sd = Math.sqrt(mean(L.map((x) => (x[1] - mu) ** 2))) || 1; for (const [p, v] of L) prod.set(p, Math.max(-2, Math.min(2, (v - mu) / sd))); }
+  // (OS-2r last season's lines, by the men as they were: each against the men at his place)
+  const prod0 = prodOfMen(prev, SAVE.seasonProd(n - 1)), prod = new Map(); prev.forEach((t, k) => [...t.squad, ...t.bench].forEach((p, w) => { if (prod0.has(p)) prod.set(teams[k][w], prod0.get(p)); }));
   const norm = {}; for (const [pos, L] of Object.entries(teams.flat().reduce((o, p) => { (o[posKey(p.pos)] ||= []).push(valueOf(p)); return o; }, {}))) norm[pos] = mean(L);
   const wpOf = (k) => { const x = table?.[k]; const g = x ? x.w + x.l + (x.t || 0) : 0; return g ? (x.w + (x.t || 0) / 2) / g : 0.5; };
   const orgs = prev.map((_, k) => orgOf(k, n)), na = prev.map((_, k) => 1 + (T.tryHarder ?? 0.1) * Math.max(0, 0.5 - wpOf(k)) * 2);
@@ -262,12 +286,14 @@ function campPhase(prev, n, table) {
   // OS-15 the plan: every team re-reads the season (OS-1), but planning takes time: its office against how far the
   // league has turned from its plan (won: the new read; escaped: halfway; countered: last year's plan again)
   const reads = readSeason(n - 1), raw = reads ? reads.map((r) => r.wants) : null, old = SAVE.planOf(n - 1); log.reads = reads;
+  // (OS-14 a place's pay ceiling: the league's importance of it, the most important's 1)
+  if (reads?.league) { const mx = Math.max(0.01, ...Object.values(reads.league)); ctx.share = Object.fromEntries(Object.keys(QUOTA).map((pos) => [pos, Math.max(0.2, (reads.league[pos] ?? 0) / mx)])); log.importance = reads.league; }
   ctx.wants = prev.map((_, k) => { if (!raw) return old?.[k] ?? null; if (!old?.[k]) return raw[k]; const ms = [...new Set([...Object.keys(raw[k]), ...Object.keys(old[k])])], turn = ms.reduce((a, m) => a + Math.abs((raw[k][m] || 0) - (old[k][m] || 0)), 0);
     const res = orgRoll(ctx, 'plan', k, thing('reading', cl(0.3 + 0.15 * turn, 0.3, 0.85)), seedOf(k, n, 7)), plan = res === 'win' ? raw[k] : res === 'rev' ? old[k] : Object.fromEntries(ms.map((m) => [m, r3(((raw[k][m] || 0) + (old[k][m] || 0)) / 2)]).filter(([, v]) => Math.abs(v) > 0.01));
     log.plans.push({ team: k, turn: r3(turn), res, plan }); return plan; });
   if (ctx.wants.some(Boolean)) SAVE.savePlan(n, ctx.wants); else ctx.wants = null;
   // (OS-6a OS-14 what the league wants, a place: its teams' plans through the places)
-  const lw = {}; for (const pos of Object.keys(QUOTA)) { lw[pos] = ctx.wants ? r3(Math.max(0, Math.min(1, mean(ctx.wants.map((W) => { let w = 0; for (const [m, x] of Object.entries(W || {})) w += x * (MAP[m][pos] || 0); return Math.max(0, w); }))))) : 0; }
+  const lw0 = Object.fromEntries(Object.keys(QUOTA).map((pos) => [pos, ctx.wants ? mean(ctx.wants.map((W) => Math.max(0, W?.[pos] || 0))) : 0])), lwMax = Math.max(1e-9, ...Object.values(lw0)), lw = Object.fromEntries(Object.entries(lw0).map(([pos, v]) => [pos, r3(v / lwMax)]));
   ctx.lw = lw; log.lean = lw;
   // OS-14 every man's pay (the league as written's, and anyone without: his asking); the cap, the average team's asking
   for (const p of teams.flat()) if (p.pay == null) p.pay = askOf(p, ctx);
@@ -284,6 +310,8 @@ function campPhase(prev, n, table) {
         if (want && fits(ctx, [...keep, ...men.filter((x) => x.yrs > 0 && !keep.includes(x))], pay)) { p.pay = pay; p.yrs = p.age < 27 ? 3 + rng.int(3) : p.age < 31 ? 2 + rng.int(2) : 1; keep.push(p); log.resigned.push(rec(p, k, { pay })); }
         else { log.expired.push(rec(p, k, { why: want ? 'cap' : 'board', ask: pay })); p.team = -1; pool.push(p); } }); }
     teams[k] = keep; });
+  // OS-17 each team's needs after its men left: the places short of their usual number or of what they must cover
+  log.needs = teams.map((men) => Object.keys(QUOTA).filter((pos) => countAt(men, pos) < Math.max(MUST[pos] || 0, typical(pos, 53))).map((pos) => [pos, Math.max(MUST[pos] || 0, typical(pos, 53)) - countAt(men, pos)]));
   const order = draftOrder(teams, table), size = T.campN ?? 90, first = size - 20;
   // OS-7 the veterans' market: in turns by the draft's order, each team the free agent its board scores best, to 70
   const sign = (k, p, pay, why) => { pool.splice(pool.indexOf(p), 1); p.team = k; p.pay = pay; p.yrs = p.age < 29 ? 1 + rng.int(3) : 1 + rng.int(2); teams[k].push(p); log.signed.push(rec(p, k, { why, pay })); };
@@ -301,8 +329,9 @@ function campPhase(prev, n, table) {
   const lvl = (t) => (t === 'star' ? TIERS.star : t === 'starter' ? TIERS.starter : t === 'role' ? TIERS.role : t === 'depth' ? TIERS.depth - 0.03 + 0.1 * rng.next() : TIERS.ps - 0.05 + 0.1 * rng.next());
   // OS-16 … within the league's own range at each place (the league as written's: no class better than the best there
   // has been, nor worse than the worst), the lift too
-  const RG = rangeOf(), within = (pos, f) => { let p = youngMan(pos, f, rng, n), v = valueOf(p); const [lo, hi] = RG[posKey(pos)] || [0, 1]; for (let t = 0; t < 4 && (v > hi || v < lo); t++) { f *= (v > hi ? hi - 0.005 : lo + 0.005) / v; p = youngMan(pos, f, rng, n); v = valueOf(p); } return p; };
-  const draft = tiers.map((t, i) => { const pos0 = slots[i % slots.length], p = within(pos0 === 'OL' ? OL[i % 5] : pos0, lvl(t) + (T.draftLift ?? 0.03) * (lw[pos0] || 0)); p.tier = t; p.team = -1; log.classMix[pos0] = (log.classMix[pos0] || 0) + 1; return p; });
+  const RG = rangeOf(), vs = (p) => valueOf(SAVE.asSaved(p)), within = (pos, f, tier) => { const mk = (ff) => { const q = youngMan(pos, ff, rng, n); q.tier = tier; return q; }; let p = mk(f), v = vs(p); const [lo, hi] = RG[posKey(pos)] || [0, 1]; for (let t = 0; t < 16 && (v > hi || v < lo); t++) { f *= Math.pow((v > hi ? hi - 0.005 : lo + 0.005) / v, 1 + t / 4); p = mk(f); v = vs(p); }
+    for (let t = 0; t < 8 && v > hi; t++) { const r = Math.pow((hi - 0.005) / v, 1 + t / 2); for (const k of KEYS) if (typeof p[k] === 'number') p[k] *= r; if (p.acc != null) p.acc *= r; p.sk = skillsOf(p, p.salt); v = vs(p); } /* (still above, as the save will have him: his numbers brought inside the range) */ return p; };
+  const draft = tiers.map((t, i) => { const pos0 = slots[i % slots.length], p = within(pos0 === 'OL' ? OL[i % 5] : pos0, lvl(t) + (T.draftLift ?? 0.03) * (lw[pos0] || 0), t); p.team = -1; log.classMix[pos0] = (log.classMix[pos0] || 0) + 1; return p; });
   for (const p of draft) { p.tape = valueOf(p) + (rng.next() - 0.5) * 0.06; p.tests = (p.spd + p.str + p.agi) / 3 + (rng.next() - 0.5) * 0.02; }
   // (OS-11 each team's board as the draft opens: its top twenty)
   order.forEach((k) => { log.boards[k] = draft.slice().sort((a, b) => boardOf(k, b, ctx) - boardOf(k, a, ctx)).slice(0, 20).map((p) => rec(p, k, { board: r3(boardOf(k, p, ctx)), want: r3(wantOf(ctx.wants?.[k], p)) })); });

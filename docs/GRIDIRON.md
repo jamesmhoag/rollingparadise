@@ -1678,6 +1678,18 @@ each man has an id. The league server plays camp with the 90 and writes `seasons
 `campW`, `tradeMax`, `tradeEdge` and `poolPer`. The A/B (OS-12) is the data repo's `ab.yml`, read out by
 `tools/league/compare.mjs`.
 
+## Stage 90 — importance from the players' own lines (19 December)
+
+The requirements are OS-1r, OS-2r, OS-3r and OS-17 in `docs/GRIDIRON-OFFSEASON-PROPOSAL.md`. The hand-written table of
+positions behind each team measure is gone:
+- **Importance from the players.** Each role has its own stats, each counted once by the man who did it. A position's
+  importance is how its men's production went with winning.
+- **Wants and needs.** Wants are a ranked list, and needs (roster holes) are filled first.
+- **New counts.** The game counts new lines without changing the play: air yards and yards after the catch, placement,
+  the pocket's clean time, pressures and sacks charged to the beaten blocker, block steps won, lost and downhill,
+  pancakes, run stops, the cover's targets, catches, yards, scores and picks against, routes covered, punts' net.
+- **Tuning:** `wantDecay` and `needW`.
+
 ## Stage 89 — front offices, the salary cap, plans, the class's range (19 December)
 
 The requirements are OS-13 to OS-16 in `docs/GRIDIRON-OFFSEASON-PROPOSAL.md`, the owner's answers to the A/B:

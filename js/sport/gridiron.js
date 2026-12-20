@@ -11,6 +11,7 @@
 // side attacks in a quarter is dirOf(): the picture turns a side's yards into the field's.
 // simulate() plays a game from a seed; script() is the game a bet watches; broadcast() lays a game out as timed beats.
 import { GRID, QB, RB, WR1, WR2, WR3, TE, K_AT, P_AT, BENCH_FOR, GROUP } from '../content/gridteams.js';
+const OLPOS = new Set(['LT', 'LG', 'C', 'RG', 'RT']);
 import { motionOf, frameShare } from './gridbody.js';
 import { TUNING } from '../content/tuning.js';
 import { ANIMALS } from '../content/packers.js';
@@ -118,7 +119,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     const from = lu[k].findIndex((x, p2) => p2 !== place && x === idx), still = lu[k].findIndex((x, p2) => p2 !== place && x === out);
     if (still >= 0) wind[k][still] = Math.min(wind[k][still], wind[k][place]); else { if (wind[k][place] < (T.spent ?? 0.7)) resting[k].add(out); windMan[k].set(out, wind[k][place]); }
     lu[k][place] = idx; wind[k][place] = from >= 0 ? wind[k][from] : windMan[k].get(idx) ?? 1; windMan[k].delete(idx); };
-  const PL = TM.map((tm) => [...tm.squad, ...tm.bench].map(() => ({ att: 0, cmp: 0, pyd: 0, ptd: 0, int: 0, car: 0, ryd: 0, rtd: 0, rec: 0, tgt: 0, cyd: 0, ctd: 0, tkl: 0, tfl: 0, sk: 0, pick: 0, pd: 0, ff: 0, fgm: 0, fga: 0, xp: 0, prs: 0, qbh: 0, bt: 0, yco: 0, mt: 0 })));
+  const PL = TM.map((tm) => [...tm.squad, ...tm.bench].map(() => ({ att: 0, cmp: 0, pyd: 0, ptd: 0, int: 0, car: 0, ryd: 0, rtd: 0, rec: 0, tgt: 0, cyd: 0, ctd: 0, tkl: 0, tfl: 0, sk: 0, pick: 0, pd: 0, ff: 0, fgm: 0, fga: 0, xp: 0, prs: 0, qbh: 0, bt: 0, yco: 0, mt: 0, ay: 0, yac: 0, plw: 0, plo: 0, pst: 0, pkt: 0, pa: 0, sa: 0, bst: 0, bw: 0, bl: 0, b2: 0, pan: 0, stop: 0, tgtA: 0, cmpA: 0, ydsA: 0, tdA: 0, intA: 0, rcv: 0, pun: 0, pny: 0 }))); /* (OS-2r each role's own: the passer's air yards and placement; the catch's yards after; the line's pocket, pressures and sacks given up, its blocks; run stops; the cover's targets, catches, yards, scores and picks against; routes covered; the punter's net) */
   let q = 1, t = 0, off = 0, yl = 25, down = 1, togo = 10, w = MID, running = false, warned = false, hurry = false, otPoss = [0, 0], over = false, lastScore = -1, pc = 40, ran = false, tempo = 'huddle', setPc = 16, admin = false, pc0 = 40;
   const lateHalf = () => (q === 2 && left() <= 120) || (q >= 4 && left() <= 300);
   const flagOf = (x) => (x ? { ref: x.ref, ft: x.ft, fd: x.fd, fw: x.fw } : {});
@@ -726,8 +727,16 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     // (GS-13 a backward pass is a run: thrown level with or behind where the passer let it go, it counts as a carry for
     // the man it went to, its yards rushing, never an attempt or a catch)
     const bw = thrown && r.thr.tgt >= 0 && r.thr.res !== 'away' && r.thr.to[0] <= r.thr.from[0]; if (bw) e.bw = true;
-    if (thrown && !bw) { ps(k, QB).att++; if (r.thr.tgt >= 0) ps(k, r.thr.tgt).tgt++; }
-    if (r.tk >= D && !turned) ps(dk, r.tk).tkl++;
+    if (thrown && !bw) { ps(k, QB).att++; if (r.thr.tgt >= 0) ps(k, r.thr.tgt).tgt++;
+      if (r.thr.tgt >= 0) { if (r.thr.pl === 'win') ps(k, QB).plw++; if (r.thr.on === false) ps(k, QB).plo++; /* (OS-2r placed: the passer won the placement against the man on it; off: not on the man) */
+        if (r.thr.cv >= D) { const c = ps(dk, r.thr.cv); c.tgtA++; if (r.caught) { c.cmpA++; c.ydsA += Math.round(r.d); if (r.td === 0) c.tdA++; } if (r.thr.res === 'int') c.intA++; } } }
+    // (OS-2r the protection on a drop-back: each lineman on it his snap, the clean time to the first pressure; a pressure
+    // or a sack given up, the blocker the rusher beat; every blocker's block steps, won, lost and downhill; his pancakes)
+    if (r.kind === 'pass' || r.kind === 'sack' || r.kind === 'scramble') { for (let i = 0; i < D; i++) if (OLPOS.has(pl(k, i)?.pos)) { const x = ps(k, i); x.pst++; x.pkt += Math.round(Math.min(6, r.pocket ?? 0) * 10); }
+      for (const b of r.pa || []) if (b >= 0 && b < D) ps(k, b).pa++; if (r.kind === 'sack' && r.sa >= 0 && r.sa < D) ps(k, r.sa).sa++; }
+    (r.bk || []).forEach((b, i) => { if (b && i < D) { const x = ps(k, i); x.bst += b[0]; x.bw += b[1]; x.bl += b[2]; x.b2 += b[3]; } });
+    for (const m of r.moves || []) { if (m.kind === 'pancake' && m.of >= 0 && m.of < D) ps(k, m.of).pan++; if (m.kind === 'readr' && m.by >= D && m.res && m.res !== 'win' && r.thr?.tgt !== m.of) ps(dk, m.by).rcv++; }
+    if (r.tk >= D && !turned) { ps(dk, r.tk).tkl++; if (r.kind === 'run' && r.res !== 'inc' && r.d <= 2) ps(dk, r.tk).stop++; } /* (OS-2r a run stop: the run held to two yards) */
     // (GS-8 a tackle for loss: the man with it brought down behind the line, a sack among them, as the league counts it; a
     // pass defensed: broken up, tipped or picked)
     if (r.tk >= D && !turned && r.res !== 'inc' && r.d < 0) ps(dk, r.tk).tfl++;
@@ -751,7 +760,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     else {
       if (r.kind === 'run' || r.kind === 'scramble' || (bw && r.caught)) { ps(k, e.car).car++; ps(k, e.car).ryd += yds; ST[k].rush += yds; }
       if (r.kind === 'sack') { ST[dk].sacks++; if (r.tk >= D) ps(dk, r.tk).sk++; ST[k].pass += yds; }
-      if (r.kind === 'pass' && r.caught && !bw) { ps(k, QB).cmp++; ps(k, QB).pyd += yds; ps(k, e.car).rec++; ps(k, e.car).cyd += yds; ST[k].pass += yds; }
+      if (r.kind === 'pass' && r.caught && !bw) { ps(k, QB).cmp++; ps(k, QB).pyd += yds; ps(k, e.car).rec++; ps(k, e.car).cyd += yds; ST[k].pass += yds; const ay = Math.min(yds, Math.round(r.thr?.to?.[0] ?? 0)); ps(k, QB).ay += ay; ps(k, e.car).yac += yds - ay; /* (OS-2r the air the passer's, the rest the catcher's) */ }
       ST[k].yds += yds; e.yds = yds;
       const td = yl + yds >= 100 || r.td === 0;
       if (td) {
@@ -860,6 +869,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     if (e.safety) { points(rk, 2); fin(e); if (q >= 5 && otDone()) { over = true; return; } off = k; kickoff(k, 'free', 20); return; } // (blocked, and his side fell on it in its own end zone: a safety)
     if ((res === 'muff' && wins(tr('scramble', pl(k, 19), pl(rk, who)))) || (e.fum && td !== 1)) { off = k; yl = clamp(Math.round(100 - start), 1, 99); down = 1; togo = Math.min(10, 100 - yl); running = false; fin(e); return; } // (muffed or fumbled, and the cover fell on it)
     if (td === 1) { off = k; yl = 100; points(k, 6); ST[k].td++; fin(e); tryAfter(k, e); return; }
+    { const pp = ps(k, P_AT); pp.pun++; pp.pny += Math.round(100 - start - yl); } /* (OS-2r the punter's net: from the line to where they start) */
     turnover(start, nw);
     if (td) { yl = 100; points(rk, 6); ST[rk].td++; fin(e); tryAfter(rk, e); return; }
     fin(e);
