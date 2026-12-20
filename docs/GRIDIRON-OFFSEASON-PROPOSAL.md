@@ -1,6 +1,6 @@
 # Grid Iron — the off-season as a market (proposal, for review)
 
-19 December. Status: **agreed and built (Stage 88, docs/GRIDIRON.md)**, with the owner's addition to OS-6 (the draft
+19 December. Status: **agreed and built (Stage 88; OS-13 … OS-16 Stage 89, docs/GRIDIRON.md)**, with the owner's addition to OS-6 (the draft
 class leans toward what the league wants). The A/B (OS-12) is the next step. Requirements OS-1 … OS-12; the questions at
 the end are answered there with the defaults taken.
 
@@ -234,6 +234,51 @@ Nothing is tuned to hit a number. The comparison decides whether the market stay
 - **The free-agency turns and the trade checks:** small next to the games.
 - **The save:** rosters of 90 in the off-season. The pins are already compact.
 - **The browser:** off-seasons happen only on the server (see LEAGUE-SERVER.md). The browser reads the results.
+
+## 2b. After the A/B: front offices, the cap, plans, the class's range (the owner, 19 December; built, Stage 89)
+
+The A/B (docs/reports/grid-offseason-ab.md) found the market made turnover but not stories. Teams were even and got
+more even, and the league's starters inflated. The owner's answers:
+
+**OS-13 Front offices roll.** Each team has a front office with PAST in three skills, as a man has:
+- scouting
+- planning
+- dealing
+
+The numbers are drawn for the team and move a little each season (`orgDrift`). The point isn't lasting bad teams.
+Its off-season decisions are rolls through the same matchup resolver as a man's on the field (the gridmatch tables
+`scout`, `plan`, `deal`, `terms`):
+- **Reading a man:** its scouting against how hard he is to read. A rookie is hardest, another team's man next, its
+  own easiest. Won, the board sees him close to what he is. Escaped, about as its film has it. Countered, a misread
+  either way.
+- **A trade:** its dealing against the other office's. Won, the deal closes even if it costs the other a little.
+  Escaped, it closes only if both gain. Countered, no deal.
+- **A contract:** its dealing against the man's asking. Won, he signs under his ask; escaped, at it; countered, over
+  it.
+
+**OS-14 A salary cap.** Every man has a pay and contract years.
+- **The asking.** A man asks by his share of the league's men at his place, to a curve. It runs up to what the place
+  is worth to winning: its weight through the measures (OS-2), divided by its men on the field, with the kickers
+  least. A place the league wants pays more (`payLean`).
+- **Rookies** are paid on a scale by pick. The undrafted and the free agents left get the least, and practice squads
+  half of it.
+- **The cap** defaults to the average team's asking. Re-signings and signings must fit under it, and the cutdown
+  keeps a man only if his pay fits with the least for every place still to fill.
+- **What a winner faces:** it can't keep everyone, and a man let go under contract is a release.
+
+**OS-15 Plans that take time.** Every team re-reads the season (OS-1), but a team's wants are now a plan it keeps
+from year to year. Its planning rolls against how far the league has turned from that plan:
+- won: it takes the new read
+- escaped: it goes halfway
+- countered: it keeps last year's plan
+
+A team that lost last season tries harder: its office brings more to every off-season roll (`tryHarder`, up to
+twice it at no wins).
+
+**OS-16 The class in the league's range.** No young man comes in above the best, or below the worst, of the league as
+written at his place, and the lean's lift stays inside that range. The talent coming in is Stage 33's class: 10 a team
+in the league's spread. The rest of the class are camp bodies below a practice squad's level, so the larger class adds
+bodies to camp, not talent to the league.
 
 ## 4. As built (Stage 88)
 

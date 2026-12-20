@@ -838,6 +838,14 @@ export const TUNING = {
     tradeMax: 12, // OS-8 trades in an off-season, at most (a team one)
     tradeEdge: 0.01, // OS-8 … each side must gain this much on its own board
     poolPer: 10, // OS-7 the free agents left at a position after the off-season (the best; the rest mostly retire)
+    orgDrift: 0.03, // OS-13 a front office's numbers (scouting, planning, dealing) move this much each season
+    tryHarder: 0.1, // OS-15 a team that lost last season brings this much more to its off-season's rolls (none won: twice it)
+    cap: 0, // OS-14 the salary cap a 53 (0: the league's, the average team's asking)
+    payMin: 0.8, // OS-14 the least a man is paid
+    payTop: 30, // OS-14 what the best man at the place that counts most asks
+    payCurve: 3, // OS-14 the asking by a man's share of the league's men at his place, to this power
+    payLean: 0.5, // OS-14 a place the league wants pays more, by this times the want
+    rookieTop: 8, // OS-14 the first pick's pay (the rest falling to the least by the third round)
     closeGain: 2.5, // GM-14 … his won ground, times this, against the gap to the ball
     styleLean: 0.6, // GM-21 how much an aggressive man leans to power and an elusive one to agility and speed
     clockLean: 1.5, // GK-6 how hard a runner goes for the sideline (chasing) or stays off it (protecting)

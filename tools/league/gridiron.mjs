@@ -77,7 +77,7 @@ for (let s = 0; s < Number(NSEASONS); s++) {
     const maps = GY.cutdown(n, (ti, i) => rel[ti][i]); maps.forEach((m, ti) => remapSeen(ti, m));
     GI.setSeason(n); for (let ti = 0; ti < N; ti++) runWhole(preseason(ti, 3, SEED));
   } else { GI.setSeason(n); for (let ti = 0; ti < N; ti++) { unfix(ti); runWhole(camp(ti, CAMP, SEED)); runWhole(preseason(ti, 3, SEED)); } }
-  { const L = GY.offseasonLog(n), man = (p, k, where, i) => ({ id: p.id ?? `b${k}.${i}`, name: p.name, pos: p.pos, age: p.age, exp: p.exp, yrs: p.yrs, num: p.num, v: Math.round(GY.valueOf(p) * 1000) / 1000, drafted: p.drafted ?? null, where });
+  { const L = GY.offseasonLog(n), man = (p, k, where, i) => ({ id: p.id ?? `b${k}.${i}`, name: p.name, pos: p.pos, age: p.age, exp: p.exp, yrs: p.yrs, num: p.num, v: Math.round(GY.valueOf(p) * 1000) / 1000, pay: p.pay ?? null, drafted: p.drafted ?? null, where });
     writeFileSync(join(out, 'offseason.json'), JSON.stringify({ season: n, market: !!L, ...(L || {}), rosters: GRID.map((t, k) => ({ team: k, name: t.name, men: [...t.squad.map((p, i) => man(p, k, 'squad', i)), ...t.bench.map((p, i) => man(p, k, 'bench', 100 + i)), ...t.ps.map((p, i) => man(p, k, 'ps', 200 + i))] })) })); }
   process.stderr.write(`season ${n}: camp and preseason ${((Date.now() - t0) / 1000).toFixed(0)} s\n`);
   const sched = weeksOf(n), days = [], results = [], T = GRID.map(() => ({ w: 0, l: 0, t: 0, pf: 0, pa: 0, g: 0 })), P = new Map();

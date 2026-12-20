@@ -334,6 +334,13 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
     ok(L && L.picks.length === 7 * 24 && L.cut.length === 24 * ((T.campN ?? 90) - 53) && Object.values(L.poolEnd).every((c) => c <= (T.poolPer ?? 10) + 4) && L.boards && Object.keys(L.boards).length === 24, `OS-5 OS-6 OS-7 OS-11 the off-season written down: seven rounds (${L?.picks.length} picks), cut from ${T.campN ?? 90} to 53 (${L?.cut.length}), the pool left about ${T.poolPer ?? 10} a position`);
     const mk = (k) => ({ g: 14, own: { att: 400, cmp: 290, pyd: 3000 + (k % 4 === 0 ? 900 : 0), car: 420, ryd: 2000, to: 15, sacks: 20, prs: 50, pick: 6, ff: 5, tfl: 90, third: 80, thirdAtt: 190, pts: 350 }, vs: { att: 400, cmp: 290, pyd: 3000, car: 420, ryd: 2000, to: 15, sacks: 20, prs: 50, pick: 6, ff: 5, tfl: 90, third: 80, thirdAtt: 190, pts: 350 } });
     const S = {}, TB = {}; for (let k = 0; k < 24; k++) { S[k] = mk(k); TB[k] = { w: k % 4 === 0 ? 11 : 6, l: k % 4 === 0 ? 3 : 8, pf: 300, pa: 300, t: 0 }; }
+    // OS-13 … OS-16 the front offices (three skills, PAST as a man's, rolled through the matchup), the cap (no team's
+    // 53 paid past it; every man paid), the class in the league's range
+    const o = Y.orgOf(3, 2), RG = {}; for (const t of Y.rostersFor(0)) for (const p of [...t.squad, ...t.bench, ...t.ps]) { const kk = olk(p), v = Y.valueOf(p), x = (RG[kk] ||= [v, v]); x[0] = Math.min(x[0], v); x[1] = Math.max(x[1], v); }
+    ok(['scouting', 'planning', 'dealing'].every((sk) => ['pow', 'agi', 'spd', 'tec'].every((m) => o.sk[sk][m] >= 0.3 && o.sk[sk][m] <= 0.9)) && L.orgs.length === 24 && L.trades.every((t) => ['win', 'hold', 'nil'].includes(t.res)), 'OS-13 each front office its PAST in scouting, planning and dealing; a trade closes only on a roll its office did not lose');
+    ok(L.cap > 0 && L.payroll.every((x) => x <= L.cap + (T.payMin ?? 0.8)) && R2.every((t) => [...t.squad, ...t.bench].every((p) => p.pay > 0)), `OS-14 every 53 within the cap (${L.cap}: ${Math.min(...L.payroll).toFixed(0)}–${Math.max(...L.payroll).toFixed(0)}), every man paid`);
+    const rookies = R2.flatMap((t) => [...t.squad, ...t.bench, ...t.ps]).filter((p) => p.drafted?.season === 2);
+    ok(rookies.length && rookies.every((p) => { const x = RG[olk(p)]; return !x || (Y.valueOf(p) <= x[1] + 0.02); }), 'OS-16 no young man drafted above the league\'s own range at his place');
     const rd = Y.readSeason(0, S, TB), loser = rd.find((r) => r.wp < 0.5);
     ok(rd.length === 24 && loser.wants.ypa > 0 && Object.keys(loser.wants).every((m) => m === 'ypa'), 'OS-1 a team reads how its winners won (they threw for more): it wants that, and nothing it was level on'); }
   // GL-4 practice: camp chooses the book from the reps, the preseason swaps only a few

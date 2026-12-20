@@ -12,6 +12,7 @@ import { RNG } from '../util.js';
 import * as SAVE from './gridsave.js';
 import { TUNING } from '../content/tuning.js';
 import { placeOf } from '../content/conferences.js';
+import { trialOf, thing } from './gridsim.js';
 
 const OL = ['LT', 'LG', 'C', 'RG', 'RT'];
 const posKey = (pos) => (OL.includes(pos) ? 'OL' : pos); // (a lineman is a lineman: the depth chart puts him at a spot)
@@ -73,7 +74,7 @@ SAVE.onInjured((n, ti, who, weeks) => {
   let fa; if (at.length) { fa = at[0]; P.splice(P.indexOf(fa), 1); SAVE.savePool(n, P); fa.pos = pos; fa.sk = skillsOf(fa, fa.salt ?? 0); }
   else { const street = [0, 1, 2].map(() => youngMan(pos, TIERS.depth - 0.03 + 0.1 * rng.next(), rng, n, 24 + rng.int(6))); fa = street.sort((a, b) => tests(b) - tests(a))[0]; fa.id = `s${n}.${ti}.${who}.${team.bench.length}`; }
   const names = new Set(all.map((x) => x.name)); while (names.has(fa.name)) fa.name = fa.name.slice(0, 8) + (1 + rng.int(9));
-  fa.yrs = 1; fa.exp = Math.max(fa.exp || 0, 1, fa.age - 22); fa.signed = n; fa.bench = posKey(pos); fa.num = 0; for (let x = 1; x <= 99; x++) if (!all.some((y) => y.num === x)) { fa.num = x; break; }
+  fa.yrs = 1; fa.pay = TUNING.gridiron.payMin ?? 0.8; fa.exp = Math.max(fa.exp || 0, 1, fa.age - 22); fa.signed = n; fa.bench = posKey(pos); fa.num = 0; for (let x = 1; x <= 99; x++) if (!all.some((y) => y.num === x)) { fa.num = x; break; }
   team.bench.push(fa); SAVE.saveRosters(n, R); if (n === ON) { const t = GRID[ti]; t.squad = team.squad; t.bench = team.bench; t.ps = team.ps; delete t._depth; } // (the teams everything reads: this season's)
 });
 // one off-season, from last season's rosters to this one's (GL-1 … GL-3)
@@ -99,7 +100,7 @@ function offseasonOld(prev, n, table = null) {
   const MIX = { star: 3, starter: 21, role: 6, depth: 23, ps: 16 }, mixN = Object.values(MIX).reduce((a, b) => a + b, 0), CLASS = 24 * 10;
   const tiers = rng.shuffle(Object.entries(MIX).flatMap(([t, c]) => Array(Math.round((c / mixN) * CLASS)).fill(t)));
   const qN = Object.values(QUOTA).reduce((a, b) => a + b, 0), slots = rng.shuffle(Object.entries(QUOTA).flatMap(([pos, c]) => Array(Math.max(1, Math.round((c / qN) * CLASS))).fill(pos)));
-  const lvl = (t) => (t === 'star' ? TIERS.star : t === 'starter' ? TIERS.starter : t === 'role' ? TIERS.role : t === 'depth' ? TIERS.depth - 0.03 + 0.1 * rng.next() : TIERS.ps - 0.05 + 0.1 * rng.next());
+  const lvl = (t) => (t === 'star' ? TIERS.star : t === 'starter' ? TIERS.starter : t === 'role' ? TIERS.role : t === 'depth' ? TIERS.depth - 0.03 + 0.1 * rng.next() : t === 'ps' ? TIERS.ps - 0.05 + 0.1 * rng.next() : TIERS.ps - 0.12 + 0.08 * rng.next());
   const draft = tiers.map((t, i) => { const pos0 = slots[i % slots.length], p = youngMan(pos0 === 'OL' ? OL[i % 5] : pos0, lvl(t), rng, n); p.tier = t; return p; });
   // PD-3 what a team sees of a young man: his tape (what he did in college: how good he is at his trade, give or take a
   // season's luck and the men he played) and his tests (speed, strength and agility, measured); never his numbers. Each
@@ -193,12 +194,41 @@ const wantOf = (W, p) => { if (!W) return 0; const at = posKey(p.pos), v0 = Math
 // OS-2 what a staff sees of a man: a young man's tape and tests (PD-3), another team's man from his film, its own a
 // little better; his growth to his prime (or his fall past it); his season against his position's
 const shapeTests = (pos) => { const S = shapeOf(pos); return (S.spd + S.str + S.agi) / 3; };
-function seenBy(k, p, ctx) {
-  const T = OT(), key = p.salt ?? 0, base = p.tape != null ? p.tape + 0.5 * (p.tests - shapeTests(p.pos)) + (hash01(k + 1, key) - 0.5) * 0.04
-    : valueOf(p) + (hash01(k + 7, key + 13 * (p.age || 0)) - 0.5) * 2 * (T.tapeVet ?? 0.04) * (p.team === k ? 0.5 : 1);
-  const pk = peakOf(p), grow = 0.015 * Math.min(3, Math.max(0, pk - p.age)) - 0.015 * Math.max(0, p.age - pk - 2);
-  return base + (T.upside ?? 1) * grow + (T.prodW ?? 0.02) * (ctx.prod.get(p) ?? 0);
+// OS-13 the front offices: each team's in three skills (scouting, planning, dealing), PAST as a man's, drawn for the
+// team and moved a little each season (orgDrift). Their off-season decisions are rolls through the matchup (gridmatch:
+// scout, plan, deal, terms), the same mechanism as a man's on the field; a team that lost tries harder (tryHarder)
+const TR4 = ['pow', 'agi', 'spd', 'tec'], ORG_SK = ['scouting', 'planning', 'dealing'], cl = (v, a, b) => Math.max(a, Math.min(b, v));
+export function orgOf(k, n) {
+  const r = new RNG(((k + 1) * 0x5bd1e995) >>> 0), o = {};
+  for (const sk of ORG_SK) { const base = 0.45 + 0.3 * r.next(); o[sk] = Object.fromEntries(TR4.map((m) => [m, base + (r.next() - 0.5) * 0.16])); }
+  for (let i = 1; i <= n; i++) { const d = new RNG((((k + 1) * 0x9e3779b1) ^ (i * 0x85ebca6b)) >>> 0); for (const sk of ORG_SK) for (const m of TR4) o[sk][m] = cl(o[sk][m] + (d.next() - 0.5) * 2 * (OT().orgDrift ?? 0.03), 0.3, 0.9); }
+  return { org: k, sk: o };
 }
+const seedOf = (...xs) => xs.reduce((h, x) => Math.imul(h ^ (((x ?? 0) | 0) + 0x9e3779b9), 0x85ebca6b) >>> 0, 0x2545f491);
+const orgRoll = (ctx, kind, k, B, seed) => trialOf(new RNG(seed), TUNING.gridiron, kind, ctx.orgs[k], B, null, null, ctx.na[k], B?.org != null ? ctx.na[B.org] : 1).res;
+// OS-2 OS-13 what a staff sees of a man: its office's read of him (won: close to what he is; escaped: as its film has
+// it; countered: a misread, either way) from his worth as a young man's tape and tests show it, or as he plays; his
+// growth to his prime (or his fall past it); his season against his position's
+function seenBy(k, p, ctx) {
+  const M = (ctx.seen[k] ||= new Map()); if (M.has(p)) return M.get(p);
+  const T = OT(), rookie = p.tape != null, own = p.team === k, seed = seedOf(k, p.salt, p.age, ctx.n, rookie ? 1 : 2), res = orgRoll(ctx, 'scout', k, thing('reading', rookie ? 0.6 : own ? 0.35 : 0.5), seed);
+  const r = new RNG(seed ^ 0x51ed27), e = r.next() * 2 - 1, base = rookie ? 0.06 : (T.tapeVet ?? 0.04) * (own ? 0.5 : 1), err = res === 'win' ? 0.25 * base * e : res === 'rev' ? Math.sign(e || 1) * (1 + r.next()) * base : base * e;
+  const pk = peakOf(p), grow = 0.015 * Math.min(3, Math.max(0, pk - p.age)) - 0.015 * Math.max(0, p.age - pk - 2);
+  const v = (rookie ? p.tape + 0.5 * (p.tests - shapeTests(p.pos)) : valueOf(p)) + err + (T.upside ?? 1) * grow + (T.prodW ?? 0.02) * (ctx.prod.get(p) ?? 0);
+  M.set(p, v); return v;
+}
+// OS-14 pay: a man asks by his share of the league's men at his place (to payCurve), up to what the place's share of
+// winning is worth (its weight through the measures, OS-2, a man; the kickers least), more where the league wants
+const SHARE = (() => { const sh = {}, cnt = {}; for (const pos of SQUAD) cnt[posKey(pos)] = (cnt[posKey(pos)] || 0) + 1; for (const pos of Object.keys(QUOTA)) { let w = 0; for (const m of Object.keys(MAP)) w += MAP[m][pos] || 0; sh[pos] = w / (cnt[pos] || 1); } const mx = Math.max(...Object.values(sh)); for (const pos of Object.keys(sh)) sh[pos] = Math.max(0.2, sh[pos] / mx); return sh; })();
+function askOf(p, ctx) { const T = OT(), pos = posKey(p.pos), L = ctx.dist[pos] || [], v = valueOf(p), min = T.payMin ?? 0.8; let lo = 0, hi = L.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (L[mid] < v) lo = mid + 1; else hi = mid; }
+  const q = L.length ? lo / L.length : 0.5; return r3(Math.max(min, (min + ((T.payTop ?? 30) * SHARE[pos] - min) * Math.pow(q, T.payCurve ?? 3)) * (1 + (T.payLean ?? 0.5) * (ctx.lw?.[pos] || 0)) * (p.age > 31 ? 0.85 : 1))); }
+// (the terms: the office against his asking, a better man's harder: won, under it; countered, over it)
+const termsOf = (ctx, k, p) => { const a = askOf(p, ctx), res = orgRoll(ctx, 'terms', k, thing('dealing', 0.4 + 0.3 * Math.min(1, a / ((OT().payTop ?? 30) * 0.5))), seedOf(k, p.salt, p.age, ctx.n, 3)); return r3(a * (res === 'win' ? 0.9 : res === 'rev' ? 1.15 : 1)); };
+// (what a team owes for its 53: its men under a real contract, and the least for each place it has not filled)
+const PMIN = () => OT().payMin ?? 0.8, real = (p) => (p.pay ?? PMIN()) > PMIN() * 1.5;
+const owed = (men) => { const R = men.filter(real); return R.reduce((a, p) => a + p.pay, 0) + PMIN() * Math.max(0, 53 - R.length); };
+const fits = (ctx, men, pay) => owed(men) + pay - (pay > PMIN() * 1.5 ? PMIN() : 0) <= ctx.cap + 1e-9;
+const rookiePay = (pick) => r3(PMIN() + ((OT().rookieTop ?? 8) - PMIN()) * Math.max(0, 1 - (pick - 1) / 64) ** 2);
 const boardOf = (k, p, ctx) => seenBy(k, p, ctx) * (1 + (OT().chase ?? 0.08) * wantOf(ctx.wants?.[k], p));
 // OS-4 balance: the usual number at a place (the 53's and, at camp, the 90's), each man past it worth less
 const typical = (pos, size) => Math.max(1, Math.round((QUOTA[pos] || 1) * size / 53));
@@ -210,11 +240,13 @@ const scoreOf = (k, p, men, ctx, size, extra = 0) => ((boardOf(k, p, ctx) + extr
 // (the places a roster must cover: the squad's, a second passer, the long snapper)
 const MUST = (() => { const o = {}; for (const pos of SQUAD) o[posKey(pos)] = (o[posKey(pos)] || 0) + 1; o.QB += 1; o.OL += 2; o.LS = 1; return o; })(); // (the squad's places, a second passer, two linemen behind the five, the long snapper)
 const rec = (p, k, extra = {}) => ({ id: p.id, name: p.name, pos: p.pos, age: p.age, team: k, v: r3(valueOf(p)), ...extra });
+// OS-16 the league as written's range at each place (lowest and highest worth among its men)
+let RANGE = null; const rangeOf = () => { if (RANGE) return RANGE; RANGE = {}; for (const t of baseOf()) for (const p of [...t.squad, ...t.bench, ...t.ps]) { const k = posKey(p.pos), v = valueOf(p), x = (RANGE[k] ||= [v, v]); x[0] = Math.min(x[0], v); x[1] = Math.max(x[1], v); } return RANGE; };
 const LOG = new Map(); export const offseasonLog = (n) => LOG.get(n) || null;
 const PHASE = new Map();
 // OS-1 … OS-8 to camp: → { R (each team's 90, seated: squad and a long bench), pool, street, ctx, log }
 function campPhase(prev, n, table) {
-  SERIAL = 0; const T = OT(), rng = new RNG((n * 0x9e3779b1) >>> 0), N = prev.length, log = { season: n, reads: null, lean: {}, classMix: {}, retired: [], expired: [], resigned: [], signed: [], trades: [], picks: [], udfa: [], cut: [], ps: [], poolEnd: {}, poolRetired: [], boards: {} };
+  SERIAL = 0; const T = OT(), rng = new RNG((n * 0x9e3779b1) >>> 0), N = prev.length, log = { season: n, reads: null, plans: [], orgs: [], cap: 0, payroll: [], lean: {}, classMix: {}, retired: [], expired: [], resigned: [], signed: [], trades: [], picks: [], udfa: [], cut: [], ps: [], poolEnd: {}, poolRetired: [], boards: {} };
   const teams = prev.map((t, k) => [...t.squad, ...t.bench].map((p) => { const q = { ...p, team: k }; delete q.ir; delete q.signed; return q; }));
   // (OS-2 last season's lines, by the men as they were: each against his position's)
   const prodRaw = new Map(), PR = SAVE.seasonProd(n - 1);
@@ -222,7 +254,24 @@ function campPhase(prev, n, table) {
   const prod = new Map(), byG = {}; for (const [p, [g, v]] of prodRaw) (byG[g] ||= []).push([p, v]);
   for (const L of Object.values(byG)) { const mu = mean(L.map((x) => x[1])), sd = Math.sqrt(mean(L.map((x) => (x[1] - mu) ** 2))) || 1; for (const [p, v] of L) prod.set(p, Math.max(-2, Math.min(2, (v - mu) / sd))); }
   const norm = {}; for (const [pos, L] of Object.entries(teams.flat().reduce((o, p) => { (o[posKey(p.pos)] ||= []).push(valueOf(p)); return o; }, {}))) norm[pos] = mean(L);
-  const reads = readSeason(n - 1), ctx = { wants: reads ? reads.map((r) => r.wants) : null, prod, norm }; log.reads = reads;
+  const wpOf = (k) => { const x = table?.[k]; const g = x ? x.w + x.l + (x.t || 0) : 0; return g ? (x.w + (x.t || 0) / 2) / g : 0.5; };
+  const orgs = prev.map((_, k) => orgOf(k, n)), na = prev.map((_, k) => 1 + (T.tryHarder ?? 0.1) * Math.max(0, 0.5 - wpOf(k)) * 2);
+  const dist = {}; for (const p of teams.flat()) (dist[posKey(p.pos)] ||= []).push(valueOf(p)); for (const L of Object.values(dist)) L.sort((a, b) => a - b);
+  const ctx = { n, wants: null, prod, norm, orgs, na, dist, seen: [], lw: {}, cap: 0 };
+  log.orgs = orgs.map((o, k) => ({ team: k, ...Object.fromEntries(ORG_SK.map((sk) => [sk, r3(mean(TR4.map((m) => o.sk[sk][m])))])), tryHarder: r3(na[k]) }));
+  // OS-15 the plan: every team re-reads the season (OS-1), but planning takes time: its office against how far the
+  // league has turned from its plan (won: the new read; escaped: halfway; countered: last year's plan again)
+  const reads = readSeason(n - 1), raw = reads ? reads.map((r) => r.wants) : null, old = SAVE.planOf(n - 1); log.reads = reads;
+  ctx.wants = prev.map((_, k) => { if (!raw) return old?.[k] ?? null; if (!old?.[k]) return raw[k]; const ms = [...new Set([...Object.keys(raw[k]), ...Object.keys(old[k])])], turn = ms.reduce((a, m) => a + Math.abs((raw[k][m] || 0) - (old[k][m] || 0)), 0);
+    const res = orgRoll(ctx, 'plan', k, thing('reading', cl(0.3 + 0.15 * turn, 0.3, 0.85)), seedOf(k, n, 7)), plan = res === 'win' ? raw[k] : res === 'rev' ? old[k] : Object.fromEntries(ms.map((m) => [m, r3(((raw[k][m] || 0) + (old[k][m] || 0)) / 2)]).filter(([, v]) => Math.abs(v) > 0.01));
+    log.plans.push({ team: k, turn: r3(turn), res, plan }); return plan; });
+  if (ctx.wants.some(Boolean)) SAVE.savePlan(n, ctx.wants); else ctx.wants = null;
+  // (OS-6a OS-14 what the league wants, a place: its teams' plans through the places)
+  const lw = {}; for (const pos of Object.keys(QUOTA)) { lw[pos] = ctx.wants ? r3(Math.max(0, Math.min(1, mean(ctx.wants.map((W) => { let w = 0; for (const [m, x] of Object.entries(W || {})) w += x * (MAP[m][pos] || 0); return Math.max(0, w); }))))) : 0; }
+  ctx.lw = lw; log.lean = lw;
+  // OS-14 every man's pay (the league as written's, and anyone without: his asking); the cap, the average team's asking
+  for (const p of teams.flat()) if (p.pay == null) p.pay = askOf(p, ctx);
+  ctx.cap = T.cap > 0 ? T.cap : r3(mean(teams.map((men) => men.slice().sort((a, b) => valueOf(b) - valueOf(a)).slice(0, 53).reduce((a, p) => a + askOf(p, ctx), 0)))); log.cap = ctx.cap;
   // a year older; the old and the slowed retire (GL-2)
   teams.forEach((men, k) => { for (const p of men) older(p, rng); teams[k] = men.filter((p) => { if (!retires(p)) return true; log.retired.push(rec(p, k)); return false; }); });
   // OS-7 last season's free agents still about: a year older, and the old of them retire
@@ -231,34 +280,39 @@ function campPhase(prev, n, table) {
   // his place (and he is not about to go), else he is a free agent
   teams.forEach((men, k) => { const byPos = {}; for (const p of men) (byPos[posKey(p.pos)] ||= []).push(p); const keep = [];
     for (const [pos, list] of Object.entries(byPos)) { list.sort((a, b) => boardOf(k, b, ctx) - boardOf(k, a, ctx));
-      list.forEach((p, i) => { p.yrs -= 1; if (p.yrs > 0) return keep.push(p); if (i < (QUOTA[pos] || 1) && p.age < OLDEST[GROUP(p.pos)] - 1) { p.yrs = p.age < 27 ? 3 + rng.int(3) : p.age < 31 ? 2 + rng.int(2) : 1; keep.push(p); log.resigned.push(rec(p, k)); } else { log.expired.push(rec(p, k)); p.team = -1; pool.push(p); } }); }
+      list.forEach((p, i) => { p.yrs -= 1; if (p.yrs > 0) return keep.push(p); const pay = termsOf(ctx, k, p), want = i < (QUOTA[pos] || 1) && p.age < OLDEST[GROUP(p.pos)] - 1;
+        if (want && fits(ctx, [...keep, ...men.filter((x) => x.yrs > 0 && !keep.includes(x))], pay)) { p.pay = pay; p.yrs = p.age < 27 ? 3 + rng.int(3) : p.age < 31 ? 2 + rng.int(2) : 1; keep.push(p); log.resigned.push(rec(p, k, { pay })); }
+        else { log.expired.push(rec(p, k, { why: want ? 'cap' : 'board', ask: pay })); p.team = -1; pool.push(p); } }); }
     teams[k] = keep; });
   const order = draftOrder(teams, table), size = T.campN ?? 90, first = size - 20;
   // OS-7 the veterans' market: in turns by the draft's order, each team the free agent its board scores best, to 70
-  const sign = (k, p, why) => { pool.splice(pool.indexOf(p), 1); p.team = k; p.yrs = 1 + rng.int(2); teams[k].push(p); log.signed.push(rec(p, k, { why })); };
-  for (let more = true; more;) { more = false; for (const k of order) { if (teams[k].length >= first || !pool.length) continue; let best = null, bs = -1; for (const p of pool) { const sc = scoreOf(k, p, teams[k], ctx, size); if (sc > bs) { bs = sc; best = p; } } if (best) { sign(k, best, 'market'); more = true; } } }
+  const sign = (k, p, pay, why) => { pool.splice(pool.indexOf(p), 1); p.team = k; p.pay = pay; p.yrs = p.age < 29 ? 1 + rng.int(3) : 1 + rng.int(2); teams[k].push(p); log.signed.push(rec(p, k, { why, pay })); };
+  for (let more = true; more;) { more = false; for (const k of order) { if (teams[k].length >= first || !pool.length) continue; let best = null, bs = -1, bp = 0; for (const p of pool) { const sc = scoreOf(k, p, teams[k], ctx, size); if (sc <= bs) continue; const pay = termsOf(ctx, k, p); if (!fits(ctx, teams[k], pay)) continue; bs = sc; best = p; bp = pay; } if (best) { sign(k, best, bp, 'market'); more = true; } } }
   // OS-8 trades: a man for a man, each side better by its own board (its wants and its balance), one a team
   trade(teams, ctx, log, size);
   // OS-6 the draft class: the league's own spread of men, more of them where the league wants (its teams' wants through
   // the places), and those a little better (the fudge: young men grow into the roles that pay)
-  const lw = {}; for (const pos of Object.keys(QUOTA)) { lw[pos] = ctx.wants ? r3(Math.max(0, Math.min(1, mean(ctx.wants.map((W) => { let w = 0; for (const [m, x] of Object.entries(W)) w += x * (MAP[m][pos] || 0); return Math.max(0, w); }))))) : 0; }
-  log.lean = lw;
   const MIX = { star: 3, starter: 21, role: 6, depth: 23, ps: 16 }, mixN = Object.values(MIX).reduce((a, b) => a + b, 0), CLASS = N * (T.classPer ?? 40), TOP = N * 10;
-  const tiers = rng.shuffle([...['star', 'starter', 'role'].flatMap((t) => Array(Math.round((MIX[t] / mixN) * TOP)).fill(t)), ...(() => { const rest = CLASS - ['star', 'starter', 'role'].reduce((a, t) => a + Math.round((MIX[t] / mixN) * TOP), 0); const d = Math.round(rest * MIX.depth / (MIX.depth + MIX.ps)); return [...Array(d).fill('depth'), ...Array(rest - d).fill('ps')]; })()]);
+  // (OS-16 the talent coming in as Stage 33's class had it: its 10 a team in the league's spread; the rest of the class
+  // camp bodies, below a practice squad's, so a larger class adds bodies to camp, not talent to the league)
+  const tiers = rng.shuffle([...Object.keys(MIX).flatMap((t) => Array(Math.round((MIX[t] / mixN) * TOP)).fill(t)), ...Array(Math.max(0, CLASS - TOP)).fill('body')]);
   const wsum = Object.entries(QUOTA).map(([pos, c]) => [pos, c * (1 + (T.draftLean ?? 0.5) * lw[pos])]), wtot = wsum.reduce((a, [, w]) => a + w, 0);
   const slots = rng.shuffle(wsum.flatMap(([pos, w]) => Array(Math.max(1, Math.round((w / wtot) * CLASS))).fill(pos)));
   const lvl = (t) => (t === 'star' ? TIERS.star : t === 'starter' ? TIERS.starter : t === 'role' ? TIERS.role : t === 'depth' ? TIERS.depth - 0.03 + 0.1 * rng.next() : TIERS.ps - 0.05 + 0.1 * rng.next());
-  const draft = tiers.map((t, i) => { const pos0 = slots[i % slots.length], p = youngMan(pos0 === 'OL' ? OL[i % 5] : pos0, lvl(t) + (T.draftLift ?? 0.03) * (lw[pos0] || 0), rng, n); p.tier = t; p.team = -1; log.classMix[pos0] = (log.classMix[pos0] || 0) + 1; return p; });
-  for (const p of draft) { p.tape = valueOf(p) + (rng.next() - 0.5) * 0.12; p.tests = (p.spd + p.str + p.agi) / 3 + (rng.next() - 0.5) * 0.02; }
+  // OS-16 … within the league's own range at each place (the league as written's: no class better than the best there
+  // has been, nor worse than the worst), the lift too
+  const RG = rangeOf(), within = (pos, f) => { let p = youngMan(pos, f, rng, n), v = valueOf(p); const [lo, hi] = RG[posKey(pos)] || [0, 1]; for (let t = 0; t < 4 && (v > hi || v < lo); t++) { f *= (v > hi ? hi - 0.005 : lo + 0.005) / v; p = youngMan(pos, f, rng, n); v = valueOf(p); } return p; };
+  const draft = tiers.map((t, i) => { const pos0 = slots[i % slots.length], p = within(pos0 === 'OL' ? OL[i % 5] : pos0, lvl(t) + (T.draftLift ?? 0.03) * (lw[pos0] || 0)); p.tier = t; p.team = -1; log.classMix[pos0] = (log.classMix[pos0] || 0) + 1; return p; });
+  for (const p of draft) { p.tape = valueOf(p) + (rng.next() - 0.5) * 0.06; p.tests = (p.spd + p.str + p.agi) / 3 + (rng.next() - 0.5) * 0.02; }
   // (OS-11 each team's board as the draft opens: its top twenty)
   order.forEach((k) => { log.boards[k] = draft.slice().sort((a, b) => boardOf(k, b, ctx) - boardOf(k, a, ctx)).slice(0, 20).map((p) => rec(p, k, { board: r3(boardOf(k, p, ctx)), want: r3(wantOf(ctx.wants?.[k], p)) })); });
   // seven rounds, each team its own picks, the man its board scores best with the roster it has
   for (let round = 0; round < 7; round++) order.forEach((k, slot) => { let best = null, bs = -1; for (const p of draft) { const sc = scoreOf(k, p, teams[k], ctx, size); if (sc > bs) { bs = sc; best = p; } } if (!best) return;
-    draft.splice(draft.indexOf(best), 1); best.drafted = { season: n, round: round + 1, pick: round * N + slot + 1 }; best.team = k; teams[k].push(best); log.picks.push(rec(best, k, { round: round + 1, pick: round * N + slot + 1, want: r3(wantOf(ctx.wants?.[k], best)) })); });
+    draft.splice(draft.indexOf(best), 1); best.drafted = { season: n, round: round + 1, pick: round * N + slot + 1 }; best.team = k; best.pay = rookiePay(round * N + slot + 1); best.yrs = 4; teams[k].push(best); log.picks.push(rec(best, k, { round: round + 1, pick: round * N + slot + 1, want: r3(wantOf(ctx.wants?.[k], best)) })); });
   // the undrafted and the rest of the market to 90, in turns
   const cands = [...draft, ...pool];
   for (let more = true; more;) { more = false; for (const k of order) { if (teams[k].length >= size || !cands.length) continue; const short = Object.keys(MUST).find((pos) => countAt(teams[k], pos) < MUST[pos] && cands.some((p) => posKey(p.pos) === pos)); let best = null, bs = -1; for (const p of cands) { if (short && posKey(p.pos) !== short) continue; const sc = scoreOf(k, p, teams[k], ctx, size); if (sc > bs) { bs = sc; best = p; } } if (!best) continue;
-    cands.splice(cands.indexOf(best), 1); if (pool.includes(best)) pool.splice(pool.indexOf(best), 1); best.team = k; best.yrs = best.tape != null ? 2 + rng.int(2) : 1; teams[k].push(best); log.udfa.push(rec(best, k, { rookie: best.tape != null })); more = true; } }
+    cands.splice(cands.indexOf(best), 1); if (pool.includes(best)) pool.splice(pool.indexOf(best), 1); best.team = k; best.yrs = best.tape != null ? 2 + rng.int(2) : 1; best.pay = PMIN(); teams[k].push(best); log.udfa.push(rec(best, k, { rookie: best.tape != null })); more = true; } }
   const street = cands.filter((p) => !pool.includes(p)); // (the young men nobody took)
   const R = teams.map((men, k) => seat(men, k, [], rng, n, true));
   return { R, pool, street, ctx, log, order };
@@ -269,10 +323,14 @@ function trade(teams, ctx, log, size) {
   const T = OT(), max = T.tradeMax ?? 12, edge = T.tradeEdge ?? 0.01, done = new Set();
   const offers = (k) => teams[k].filter((p) => countAt(teams[k], posKey(p.pos)) > typical(posKey(p.pos), 53) && wantOf(ctx.wants?.[k], p) <= 0).sort((a, b) => valueOf(b) - valueOf(a)).slice(0, 4);
   const gain = (k, give, get) => { const men = teams[k].filter((x) => x !== give); return scoreOf(k, get, men, ctx, size) - scoreOf(k, give, men, ctx, size); };
-  const all = []; for (let a = 0; a < teams.length; a++) for (let b = a + 1; b < teams.length; b++) for (const x of offers(a)) for (const y of offers(b)) { if (posKey(x.pos) === posKey(y.pos)) continue; const ga = gain(a, x, y), gb = gain(b, y, x); if (ga > edge && gb > edge) all.push([Math.min(ga, gb), a, b, x, y, ga, gb]); }
+  const payOk = (k, give, get) => (get.pay ?? PMIN()) <= (give.pay ?? PMIN()) || owed(teams[k].filter((x) => x !== give).concat(get)) <= ctx.cap;
+  // (OS-13 a team takes a swap to the other that it gains from; the other's office may give a little (won), take only a
+  // fair one (escaped) or turn it down (countered))
+  const all = []; for (let a = 0; a < teams.length; a++) for (let b = 0; b < teams.length; b++) if (a !== b) for (const x of offers(a)) for (const y of offers(b)) { if (posKey(x.pos) === posKey(y.pos)) continue; const ga = gain(a, x, y), gb = gain(b, y, x); if (ga > edge && gb > -edge && payOk(a, x, y) && payOk(b, y, x)) all.push([ga + Math.min(0, gb), a, b, x, y, ga, gb]); }
   all.sort((p, q) => q[0] - p[0]);
-  for (const [, a, b, x, y, ga, gb] of all) { if (log.trades.length >= max) break; if (done.has(a) || done.has(b)) continue; done.add(a); done.add(b);
-    teams[a].splice(teams[a].indexOf(x), 1, y); teams[b].splice(teams[b].indexOf(y), 1, x); x.team = b; y.team = a; log.trades.push({ a, b, gave: rec(x, a), got: rec(y, b), gainA: r3(ga), gainB: r3(gb) }); }
+  for (const [, a, b, x, y, ga, gb] of all) { if (log.trades.length >= max) break; if (done.has(a) || done.has(b)) continue;
+    const res = orgRoll(ctx, 'deal', a, ctx.orgs[b], seedOf(a, b, x.salt, y.salt, ctx.n)); if (res === 'rev' || (res !== 'win' && gb <= edge)) continue; done.add(a); done.add(b);
+    teams[a].splice(teams[a].indexOf(x), 1, y); teams[b].splice(teams[b].indexOf(y), 1, x); x.team = b; y.team = a; log.trades.push({ a, b, res, gave: rec(x, a), got: rec(y, b), gainA: r3(ga), gainB: r3(gb) }); }
 }
 // OS-5 OS-7 the cutdown: each team keeps 53 (the places it must cover first, then its board with what camp showed and
 // the roster's balance); the young men let go make the practice squads; the free agents left mostly retire
@@ -280,18 +338,22 @@ function cutPhase(n, ph, campSig = null) {
   const T = OT(), rng = new RNG((n * 0x85ebca6b + 17) >>> 0), { R, pool, ctx, log } = ph, released = [], kept = [];
   R.forEach((t, k) => { const men = [...t.squad, ...t.bench], ev = new Map(men.map((p, i) => [p, campSig ? (T.campW ?? 0.4) * (campSig(k, i, p) || 0) : 0])), keep = [], left = men.slice();
     const pick = (p) => { left.splice(left.indexOf(p), 1); keep.push(p); };
-    for (const [pos, c] of Object.entries(MUST)) for (let j = countAt(keep, pos); j < c; j++) { const at = left.filter((p) => posKey(p.pos) === pos); if (!at.length) break; pick(at.sort((a, b) => boardOf(k, b, ctx) + ev.get(b) - boardOf(k, a, ctx) - ev.get(a))[0]); }
-    while (keep.length < 53 && left.length) { let best = null, bs = -Infinity; for (const p of left) { const sc = scoreOf(k, p, keep, ctx, 53, ev.get(p)); if (sc > bs) { bs = sc; best = p; } } pick(best); }
-    for (const p of left) { log.cut.push(rec(p, k, { rookie: p.drafted?.season === n || p.tape != null })); p.team = -1; released.push(p); }
+    // OS-14 the cap: a man is kept only if what he is paid fits with the least for every place still to fill (when
+    // none fits, the cheapest); a man under contract let go is a release
+    const paid = () => keep.reduce((a, p) => a + (p.pay ?? PMIN()), 0), can = (p) => paid() + (p.pay ?? PMIN()) + PMIN() * Math.max(0, 53 - keep.length - 1) <= ctx.cap + 1e-9, cheapest = (L) => L.slice().sort((a, b) => (a.pay ?? 0) - (b.pay ?? 0))[0];
+    for (const [pos, c] of Object.entries(MUST)) for (let j = countAt(keep, pos); j < c; j++) { const at = left.filter((p) => posKey(p.pos) === pos); if (!at.length) break; const ok = at.filter(can).sort((a, b) => boardOf(k, b, ctx) + ev.get(b) - boardOf(k, a, ctx) - ev.get(a)); pick(ok[0] || cheapest(at)); }
+    while (keep.length < 53 && left.length) { let best = null, bs = -Infinity; for (const p of left) { if (!can(p)) continue; const sc = scoreOf(k, p, keep, ctx, 53, ev.get(p)); if (sc > bs) { bs = sc; best = p; } } pick(best || cheapest(left)); }
+    log.payroll[k] = r3(paid());
+    for (const p of left) { log.cut.push(rec(p, k, { rookie: p.drafted?.season === n || p.tape != null, pay: p.pay ?? null, release: real(p) })); p.team = -1; released.push(p); }
     kept.push(keep); });
   for (const p of [...released, ...ph.street]) { delete p.tape; delete p.tests; }
   for (const men of kept) for (const p of men) { delete p.tape; delete p.tests; }
   // the practice squads from the young men let go and those nobody took (seat: by its places, the best first)
   const street = [...released, ...ph.street].filter((p) => p.age <= 25).sort((a, b) => valueOf(b) - valueOf(a));
-  const out = kept.map((men, k) => { const r = seat(men, k, street, rng, n); for (const p of r.ps) { p.team = k; log.ps.push(rec(p, k)); } return r; });
+  const out = kept.map((men, k) => { const r = seat(men, k, street, rng, n); for (const p of r.ps) { p.team = k; p.pay = r3(PMIN() / 2); p.yrs = 1; log.ps.push(rec(p, k)); } return r; });
   // OS-7 the free agents left: by their worth at each place, the best poolPer mostly stay; the rest mostly retire
   const onPs = new Set(out.flatMap((r) => r.ps)), fa = [...pool, ...released, ...ph.street].filter((p) => !onPs.has(p)), byPos = {}; for (const p of fa) (byPos[posKey(p.pos)] ||= []).push(p);
-  const left = []; for (const [pos, L] of Object.entries(byPos)) { L.sort((a, b) => valueOf(b) - valueOf(a)); L.forEach((p, r) => { const stay = r < (T.poolPer ?? 10) ? 0.92 - 0.04 * Math.max(0, p.age - 31) : 0.01; if (rng.next() < stay) { p.team = -1; p.yrs = 1; left.push(p); } else log.poolRetired.push(rec(p, -1, { rank: r })); }); }
+  const left = []; for (const [pos, L] of Object.entries(byPos)) { L.sort((a, b) => valueOf(b) - valueOf(a)); L.forEach((p, r) => { const stay = r < (T.poolPer ?? 10) ? 0.92 - 0.04 * Math.max(0, p.age - 31) : 0.01; if (rng.next() < stay) { p.team = -1; p.yrs = 1; p.pay = PMIN(); left.push(p); } else log.poolRetired.push(rec(p, -1, { rank: r })); }); }
   for (const p of left) log.poolEnd[posKey(p.pos)] = (log.poolEnd[posKey(p.pos)] || 0) + 1;
   for (const r of out) for (const p of [...r.squad, ...r.bench, ...r.ps]) delete p.team;
   for (const p of left) delete p.team;

@@ -1678,6 +1678,27 @@ each man has an id. The league server plays camp with the 90 and writes `seasons
 `campW`, `tradeMax`, `tradeEdge` and `poolPer`. The A/B (OS-12) is the data repo's `ab.yml`, read out by
 `tools/league/compare.mjs`.
 
+## Stage 89 — front offices, the salary cap, plans, the class's range (19 December)
+
+The requirements are OS-13 to OS-16 in `docs/GRIDIRON-OFFSEASON-PROPOSAL.md`, the owner's answers to the A/B:
+- **Front offices.** Each team has an office with PAST in scouting, planning and dealing. Its reads of men, trades and
+  contracts are rolls through the matchup: the new gridmatch tables `scout`, `deal` and `terms`.
+- **A salary cap.** Asks come from a man's share of the league at his place, rookies are paid on a scale by pick, and
+  the cap is the average team's asking. Teams re-sign, sign and cut within it.
+- **Plans.** Each team keeps a plan from year to year and re-reads it on a planning roll (`plan`); a losing team tries
+  harder.
+- **The class's range.** No young man comes in above the league's own range, and the rest of a larger class are camp
+  bodies.
+
+Tuning: `orgDrift`, `tryHarder`, `cap`, `payMin`, `payTop`, `payCurve`, `payLean` and `rookieTop`.
+
+Twenty-four off-seasons without games:
+- **Starters' rating.** It settles at about 0.675 by season 12 (Stage 33's: about 0.665), from 0.658 as written. That
+  comes from selection (the best of 90 each year, the free agents left retiring), not from the class, which stays in
+  range.
+- **Turnover.** 67–70% of men stay with their team, and a stint that ended lasted 2 seasons at the median (3.0 mean).
+- **Pay.** Payrolls run 128–185 under a cap of 187.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
