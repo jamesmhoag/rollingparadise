@@ -30,14 +30,16 @@ export function epaOf(ev) {
   });
   return out;
 }
-// (into each man's line: epa, the plays he was in on (epaN); the passer's own: qbEpa, qbN)
-export function epaInto(ev, PL) {
-  const E = epaOf(ev);
-  for (const [e, v] of E) { const inv = e.inv; if (!inv) continue; const k = e.off;
-    for (const ri of inv[0]) { const x = PL[k]?.[ri]; if (x) { x.epa += v; x.epaN++; } }
-    for (const ri of inv[1]) { const x = PL[1 - k]?.[ri]; if (x) { x.epa -= v; x.epaN++; } }
+// (into each man's line: epa, the plays he was in on (epaN); the passer's own: qbEpa, qbN. With the game (m: its ev,
+// score and winner), each play's win probability added too (wpa: the chance of winning it moved, 0 … 1, the offence's
+// for and the defence's against, as EPA): what the play was worth in wins, the clock and the score in it (wpaOf))
+export function epaInto(ev, PL, m = null) {
+  const E = epaOf(ev), W = m ? wpaOf(m) : null;
+  for (const [e, v] of E) { const inv = e.inv; if (!inv) continue; const k = e.off, w = W?.get(e), u = w ? (k === 0 ? 1 : -1) * (w.w1 - w.w0) : 0;
+    for (const ri of inv[0]) { const x = PL[k]?.[ri]; if (x) { x.epa += v; x.epaN++; x.wpa = (x.wpa || 0) + u; } }
+    for (const ri of inv[1]) { const x = PL[1 - k]?.[ri]; if (x) { x.epa -= v; x.epaN++; x.wpa = (x.wpa || 0) - u; } }
     if (e.kind === 'pass' || e.kind === 'sack' || e.kind === 'scramble' || (e.kind === 'run' && e.qbRun)) { const qb = PL[k]?.[e.qbI ?? 0]; if (qb) { qb.qbEpa += v; qb.qbN++; } } }
-  for (const L of PL) for (const x of L) { x.epa = Math.round(x.epa * 100) / 100; x.qbEpa = Math.round(x.qbEpa * 100) / 100; }
+  for (const L of PL) for (const x of L) { x.epa = Math.round(x.epa * 100) / 100; x.qbEpa = Math.round(x.qbEpa * 100) / 100; x.wpa = Math.round((x.wpa || 0) * 10000) / 10000; }
 }
 // the QBR (ours, as ESPN's is built: on the passer's EPA a play): 0 … 100, 50 at the league's own passers' average
 // (QBR_MU, content/gridep.js) and 75 a game's spread better (QBR_S)

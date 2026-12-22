@@ -72,6 +72,54 @@ sum. The rating is the NFL's passer rating. QBR is ours, built as ESPN's is on t
   The kicker's extra points no longer count a touchdown again.
 - **On average:** a pass adds +0.32 here and a run +0.01, so passing is worth far more than running in this league.
 
+**WN-7b WPA beside EPA (the owner's follow-up, 21 December).**
+- *The note:* a run's value in points (EPA) is real, but its value to the defence, and to winning, shifts with the
+  situation and the score. Teams want to win games and control the clock, not only to score.
+- *The league's own answer:* 60 games, every run and pass (WPA: the change in the offence's chance of winning).
+
+  | Play · situation | Plays | EPA a play | WPA a play |
+  |-|-|-|-|
+  | Pass · rest of game | 2,955 | +0.57 | +0.83% |
+  | Run · rest of game | 2,994 | +0.23 | +0.07% |
+  | Pass · last 8 min, ahead | 160 | +0.22 | −0.13% |
+  | Run · last 8 min, ahead | 251 | +0.06 | +0.02% |
+  | Pass · last 8 min, behind | 428 | −0.02 | +0.03% |
+  | Run · last 8 min, behind | 103 | +0.08 | −0.12% |
+
+  Ahead late, passes gain points but cost wins; runs add a little. Behind late, runs cost wins. The late rows are
+  small samples.
+- *Built:*
+  - **Every man's WPA.** Each snap's WPA goes to the men in on it, as EPA does (the offence's for, the defence's
+    against). It is kept in the season's lines (`wpa`, in thousandths).
+  - **The off-season read uses both.** A place's importance is the average of how its EPA a game and its WPA a game
+    went with winning. A team's gap to its winners, and a man's production on the board (his EPA and his WPA a play,
+    each against the men at his place), are averaged the same way. A season kept before WPA reads by EPA alone.
+- *How the two read the places* (one simulated season, 24 teams, correlation of a place's per-game value with win %;
+  the schedule was uneven, 7 or 21 games a team, so it is noisy):
+
+  | Place | EPA r | WPA r |
+  |-|-|-|
+  | CB | 0.60 | 0.73 |
+  | RB | 0.53 | 0.51 |
+  | QB | 0.38 | 0.37 |
+  | DT | 0.19 | 0.36 |
+  | MLB | 0.10 | 0.31 |
+  | FS | 0.11 | 0.30 |
+  | TE | 0.20 | 0.28 |
+  | DE | 0.27 | 0.19 |
+  | OLB | 0.16 | 0.24 |
+  | WR | 0.19 | 0.22 |
+  | SS | 0.11 | 0.17 |
+  | OL | 0.14 | 0.16 |
+  | NT | 0.02 | 0.15 |
+  | FB | −0.16 | −0.16 |
+
+  By wins, the middle of the defence (DT, MLB, FS) counts about twice what it does by points: stops that hold a lead
+  or get the ball back late are worth more in wins than in points.
+- *Sources:* nflWAR (Yurko, Ventura, Horowitz, 2018) credits players with both EPA and WPA; win probability added as
+  nflfastR computes it.
+- *Still to come (not built):* play calling that weighs WPA late in a game.
+
 **WN-3 A replay covers the whole play.** The instant replay now runs from the snap through the end of the play. It
 used to start just before the throw or the handoff, under an earlier rule against showing the wait at the line. Only
 a very long play, a return back and forth past 14 seconds, starts later, and never past its biggest moment. The

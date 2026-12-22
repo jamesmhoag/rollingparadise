@@ -352,7 +352,11 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
     const rookies = R2.flatMap((t) => [...t.squad, ...t.bench, ...t.ps]).filter((p) => p.drafted?.season === 2);
     ok(rookies.length && rookies.every((p) => { const x = RG[olk(p)]; return !x || (Y.valueOf(p) <= x[1] + 0.03); }), 'OS-16 no young man drafted above the league\'s own range at his place (within what his number moves him: skillsOf seeds by it)');
     const rd = Y.readSeason(0, PP, TB, R0, null), loser = rd.find((r) => r.wp < 0.5);
-    ok(rd.length === 24 && rd.league.QB > 0.5 && loser.wants.QB > 0 && Object.keys(loser.wants)[0] === 'QB' && Object.keys(loser.wants).every((m) => m === 'QB'), 'OS-1r OS-3r WN-7 importance from what the men\'s plays were worth: the winners\' passers added more, so the passer matters, and a loser wants him first and nothing it was level on'); }
+    ok(rd.length === 24 && rd.league.QB > 0.5 && loser.wants.QB > 0 && Object.keys(loser.wants)[0] === 'QB' && Object.keys(loser.wants).every((m) => m === 'QB'), 'OS-1r OS-3r WN-7 importance from what the men\'s plays were worth: the winners\' passers added more, so the passer matters, and a loser wants him first and nothing it was level on');
+    // (WN-8 the same read by wins: every man's EPA alike, the winners' passers in on plays worth more in wins (WPA))
+    const PW = {}; for (let k = 0; k < 24; k++) { const win = k % 4 === 0; PW[k] = {}; [...R0[k].squad, ...R0[k].bench].forEach((p, w) => { PW[k][w] = p.pos === 'QB' && w === 0 ? { g: 14, epa: 20, epaN: 500, wpa: win ? 3 : 0.5 + (k % 3) * 0.1 } : { g: 14, epa: (w % 5) - 2, epaN: 60, wpa: ((w % 5) - 2) * 0.01 }; }); }
+    const rw = Y.readSeason(0, PW, TB, R0, null), lw = rw.find((r) => r.wp < 0.5);
+    ok(rw.league.QB > 0.4 && Object.keys(lw.wants)[0] === 'QB' && rw[0].wpa.QB > 0, `WN-8 the read weighs a place by its wins (WPA) too: QB ${rw.league.QB}`); }
   // GL-4 practice: camp chooses the book from the reps, the preseason swaps only a few
   const PR = await import('../js/sport/gridpractice.js'), b0 = new Set(GS.teamBook(3).off); PR.runWhole(PR.camp(3, 2)); const b1 = new Set(GS.teamBook(3).off); PR.runWhole(PR.preseason(3, 1)); const b2 = GS.teamBook(3);
   ok([...b1].some((x) => !b0.has(x)) && [...b2.off].filter((x) => !b1.has(x)).length <= T.preSwaps && b2.off.size <= GS.BOOK_MAX, 'GL-4 camp reshapes the book from its reps; the preseason changes only a few plays');

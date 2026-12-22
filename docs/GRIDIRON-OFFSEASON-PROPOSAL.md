@@ -282,7 +282,8 @@ bodies to camp, not talent to the league.
 
 *21 December: OS-1r's stat sets are replaced by EPA (docs/GRIDIRON-WATCHING-NOTES.md, WN-7): a place's importance is
 what its men's plays were worth, read across the league over two seasons. The stats below are kept, in the box
-score and the leaders.*
+score and the leaders. Later that day WPA (win probability added) joined EPA: each place's importance, each team's
+gaps and each man's production are the average of the two readings (WN-7b).*
 
 ## 2c. Importance from the players' own lines (the owner, 19 December; built, Stage 90)
 

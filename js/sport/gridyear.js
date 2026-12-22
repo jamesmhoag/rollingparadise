@@ -177,9 +177,9 @@ const PLACES = () => Object.keys(QUOTA).filter((pos) => pos !== 'LS');
 function placesOf(P, table, R) {
   const N = GRID.length; if (!P || !table || !R || [...Array(N).keys()].some((k) => !table[k])) return null;
   const gOf = (k) => table[k].w + table[k].l + (table[k].t || 0), wp = [...Array(N).keys()].map((k) => (gOf(k) ? (table[k].w + (table[k].t || 0) / 2) / gOf(k) : 0.5));
-  const at = R.map((t, k) => { const o = {}; [...t.squad, ...t.bench].forEach((p, w) => { const x = P[k]?.[w]; if (!x?.epaN) return; const L = (o[posKey(p.pos)] ||= { epa: 0, n: 0 }); L.epa += x.epa || 0; L.n += x.epaN; }); return o; });
-  const v = {}; for (const pos of PLACES()) v[pos] = at.map((o, k) => (o[pos] && o[pos].n >= 20 ? o[pos].epa / Math.max(1, gOf(k)) : null));
-  return { v, wp, table };
+  const at = R.map((t, k) => { const o = {}; [...t.squad, ...t.bench].forEach((p, w) => { const x = P[k]?.[w]; if (!x?.epaN) return; const L = (o[posKey(p.pos)] ||= { epa: 0, wpa: 0, n: 0 }); L.epa += x.epa || 0; L.wpa += x.wpa || 0; L.n += x.epaN; }); return o; });
+  const v = {}, vw = {}; for (const pos of PLACES()) { v[pos] = at.map((o, k) => (o[pos] && o[pos].n >= 20 ? o[pos].epa / Math.max(1, gOf(k)) : null)); vw[pos] = at.map((o, k) => (o[pos] && o[pos].n >= 20 ? o[pos].wpa / Math.max(1, gOf(k)) : null)); }
+  return { v, vw, wp, table };
 }
 // OS-1r the read of season n (its men's lines P, its table, its rosters R): each place's importance (its EPA a game
 // against win %, the league's teams this season and the one before), and each team's wants, a list in order: its gap
@@ -190,15 +190,20 @@ export function readSeason(n, P = SAVE.seasonProd(n), table = SAVE.tableOf(n), R
   const now = placesOf(P, table, R); if (!now) return null;
   const was = prior !== undefined ? prior : n > 0 ? placesOf(SAVE.seasonProd(n - 1), SAVE.tableOf(n - 1), SAVE.seasonProd(n - 1) ? rostersFor(n - 1) : null) : null;
   const ids = [...Array(N).keys()], wp = (k) => now.wp[k], diff = (k) => table[k].pf - table[k].pa;
-  const league = Object.fromEntries(PLACES().map((pos) => [pos, r3(Math.max(0, corr([...now.v[pos], ...(was?.v[pos] || [])], [...now.wp, ...(was?.wp || [])])))]));
-  const z = {}; for (const pos of PLACES()) { const L = now.v[pos].filter((x) => x != null), mu = mean(L), sd = Math.sqrt(mean(L.map((x) => (x - mu) ** 2))); z[pos] = now.v[pos].map((x) => (x == null || sd < 1e-9 ? null : (x - mu) / sd)); }
+  // (WN-8 by both: its points (EPA) and its wins (WPA, which counts the clock and the score), each read the same way
+  // and the two averaged; a season kept before WPA was, by EPA alone)
+  const hasW = (o) => !!o?.vw && PLACES().some((pos) => o.vw[pos].some((x) => x)), useW = hasW(now), wasW = useW && hasW(was);
+  const imp = (key, pos, w) => Math.max(0, corr([...now[key][pos], ...(w ? was[key][pos] : [])], [...now.wp, ...(w ? was.wp : [])]));
+  const league = Object.fromEntries(PLACES().map((pos) => { const e = imp('v', pos, !!was), w = useW ? imp('vw', pos, wasW) : e; return [pos, r3((e + w) / 2)]; }));
+  const zOf = (V) => { const L = V.filter((x) => x != null), mu = mean(L), sd = Math.sqrt(mean(L.map((x) => (x - mu) ** 2))); return V.map((x) => (x == null || sd < 1e-9 ? null : (x - mu) / sd)); };
+  const z = {}; for (const pos of PLACES()) { const ze = zOf(now.v[pos]), zw = useW ? zOf(now.vw[pos]) : ze; z[pos] = ze.map((x, k) => (x == null ? zw[k] : zw[k] == null ? x : (x + zw[k]) / 2)); /* (either alone where the other has no spread) */ }
   const pl = ids.map((k) => placeOf('gridiron', k, N)), divWin = (c, d) => ids.filter((k) => pl[k].conf === c && pl[k].div === d).sort((a, b) => wp(b) - wp(a) || diff(b) - diff(a))[0];
   const reads = ids.map((k) => { const { conf, div } = pl[k], cf = ids.filter((j) => pl[j].conf === conf), dw = divWin(conf, div), others = [...new Set(cf.map((j) => pl[j].div))].filter((d) => d !== div).map((d) => divWin(conf, d)), cw = OT().confW ?? 0.5, wants = {};
     for (const pos of PLACES()) { if (z[pos][k] == null) continue; /* (no plays of its own there: a need if anything, not a want) */ const refW = [[dw, 1], ...others.map((j) => [j, cw / Math.max(1, others.length)])].filter(([j]) => z[pos][j] != null); if (!refW.length) continue;
       const ref = refW.reduce((a, [j, w]) => a + w * z[pos][j], 0) / refW.reduce((a, [, w]) => a + w, 0), gap = ref - z[pos][k], imp = league[pos];
       const w = gap > 0 ? imp * gap : wp(k) < 0.5 ? imp * gap * 0.5 : 0; if (Math.abs(w) > 0.01) wants[pos] = r3(Math.max(-1, Math.min(2, w))); }
     const list = Object.entries(wants).sort((a, b) => b[1] - a[1]);
-    return { team: k, wp: r3(wp(k)), divWinner: dw, confWinners: others, wants: Object.fromEntries(list), epa: Object.fromEntries(PLACES().map((pos) => [pos, now.v[pos][k] == null ? null : r3(now.v[pos][k])])) }; });
+    return { team: k, wp: r3(wp(k)), divWinner: dw, confWinners: others, wants: Object.fromEntries(list), epa: Object.fromEntries(PLACES().map((pos) => [pos, now.v[pos][k] == null ? null : r3(now.v[pos][k])])), wpa: Object.fromEntries(PLACES().map((pos) => [pos, now.vw[pos][k] == null ? null : r3(now.vw[pos][k])])) }; });
   reads.league = league; return reads;
 }
 // OS-3r how much a team wants a man: his place's spot on its list (the first counts most, each after it less: wantDecay),
@@ -207,8 +212,10 @@ const wantOf = (W, p) => { if (!W) return 0; const at = posKey(p.pos), x = W[at]
   if (x < 0) return Math.max(-1, (0.5 * x) / top); const rank = L.findIndex(([q]) => q === at); return Math.min(1, (x / top) * Math.pow(OT().wantDecay ?? 0.75, Math.max(0, rank))); };
 // OS-2r WN-7 a man's season as the league saw it: the EPA a play of the plays he was in on (twenty or more), against
 // the men at his place
-function prodOfMen(prev, PR) { const out = new Map(), by = {}; if (!PR) return out; prev.forEach((t, k) => [...t.squad, ...t.bench].forEach((p, w) => { const x = PR[k]?.[w]; if (!x?.epaN || x.epaN < 20) return; (by[posKey(p.pos)] ||= []).push([p, x.epa / x.epaN]); }));
-  for (const L of Object.values(by)) { if (L.length < 3) continue; const mu = mean(L.map((q) => q[1])), sd = Math.sqrt(mean(L.map((q) => (q[1] - mu) ** 2))); if (sd < 1e-9) continue; for (const [p, v] of L) out.set(p, Math.max(-2, Math.min(2, (v - mu) / sd))); } return out; }
+function prodOfMen(prev, PR) { const out = new Map(), by = {}; if (!PR) return out; prev.forEach((t, k) => [...t.squad, ...t.bench].forEach((p, w) => { const x = PR[k]?.[w]; if (!x?.epaN || x.epaN < 20) return; (by[posKey(p.pos)] ||= []).push([p, x.epa / x.epaN, (x.wpa || 0) / x.epaN]); }));
+  // (WN-8 his EPA a play and his WPA a play, each against the men at his place, averaged; EPA alone where none had WPA)
+  const zs = (L, i) => { const mu = mean(L.map((q) => q[i])), sd = Math.sqrt(mean(L.map((q) => (q[i] - mu) ** 2))); return sd < 1e-9 ? null : L.map((q) => (q[i] - mu) / sd); };
+  for (const L of Object.values(by)) { if (L.length < 3) continue; const ze = zs(L, 1), zw = zs(L, 2); if (!ze && !zw) continue; L.forEach(([p], i) => out.set(p, Math.max(-2, Math.min(2, ze && zw ? (ze[i] + zw[i]) / 2 : (ze || zw)[i])))); } return out; }
 const shapeTests = (pos) => { const S = shapeOf(pos); return (S.spd + S.str + S.agi) / 3; };
 // OS-13 the front offices: each team's in three skills (scouting, planning, dealing), PAST as a man's, drawn for the
 // team and moved a little each season (orgDrift). Their off-season decisions are rolls through the matchup (gridmatch:
