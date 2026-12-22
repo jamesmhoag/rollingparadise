@@ -189,8 +189,10 @@ closing on a carrier), where attributes act continuously, not through a roll who
      spread the high-leverage defensive positions better, which lowers every offence's yards.
    - Running more doesn't hurt passing: teams that run more average *more* yards an attempt (+0.38, +0.24).
 3. **Talent stopped predicting wins.**
-   - Kickers: in the control their spread between teams carries much of the link; in the market every team has an
-     elite one.
+   - *(Withdrawn 22 December: I had put this on the kickers. Their own rating goes with winning at −0.04, and they only
+     loomed large as a fifth of the spread in my flat roster average. See docs/GRIDIRON-LEVERAGE-PROPOSAL.md, F1.)*
+   - The real cause: no place's own rating goes with winning above about 0.27, because the matchup roll is blind to
+     level (GRIDIRON-LEVERAGE-PROPOSAL.md, F2).
    - The roster's mean rating weighs every position alike, though only three move games (A). A team's quality is
      mostly its OLB, CB and MLB, which a flat mean dilutes.
    - With kickers left out, it predicts weakly in both leagues (+0.02 market, +0.18 control).
