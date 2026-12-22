@@ -99,6 +99,129 @@ game's team lines and the off-season rosters (market against control).
 7. **Takeaways stopped marking winners in both leagues** (live S0–4 +0.40; S11–14 +0.24 market, +0.21 control).
    That's the engine, not the off-season.
 
+## Why: the counter-results investigated (22 December)
+
+The owner asked whether my read was a guess that met reality, or a defect in how the defence is valued. It's both: a
+defect in how positions are valued (for every position, not only the defence), and a property of the engine that
+makes most positions matter less than football says they should. Evidence below; the scripts are
+`tools/grid-leverage.mjs` and the read-outs in this report.
+
+### A. The ground truth: what a position is worth to winning, measured directly
+
+`tools/grid-leverage.mjs` takes one team's starters at a position, swaps them for the league's best men there (by
+rating), then its worst, and plays the same 60 games both ways: same seeds, same opponents, the staffs reset each
+game. The change in point margin is that position's real leverage. The league as written, 24 teams:
+
+| Position | Rating range swapped | Margin a game, best − worst | Wins |
+|-|-|-|-|
+| OLB | 0.60 → 0.73 | **+9.8 ± 2.7** | +22% |
+| CB | 0.62 → 0.81 | **+9.1 ± 2.9** | +24% |
+| MLB | 0.61 → 0.78 | **+5.0 ± 3.4** | −3% |
+| K | 0.56 → 0.89 | +2.4 ± 2.7 | −1% |
+| WR (all three) | 0.65 → 0.80 | +2.4 ± 2.8 | +8% |
+| FS | 0.62 → 0.74 | +1.7 ± 2.7 | +4% |
+| RB | 0.66 → 0.82 | +1.3 ± 2.6 | +3% |
+| OL (all five) | 0.45 → 0.69 | +0.2 ± 2.9 | +1% |
+| QB | 0.68 → 0.93 | −1.2 ± 2.6 | +5% |
+| TE | 0.53 → 0.68 | −1.4 ± 2.7 | −1% |
+| SS | 0.62 → 0.72 | −1.5 ± 2.5 | −12% |
+| DT | 0.50 → 0.65 | −2.1 ± 2.9 | −8% |
+| DE | 0.60 → 0.76 | −2.7 ± 2.5 | +1% |
+
+(No team starts a fullback or nose tackle; the punter's run didn't finish in time.)
+
+**Only the linebackers and corners move games by much.** Quarterback, the line on both sides, the backs and the
+receivers move them by less than the noise, across the league's whole range. My one-season study's top position
+(CB) was right; the league's read (QB, RB, WR) was the furthest from it.
+
+The swap does reach the game. A quarterback with every attribute cut to a tenth collapses (3–33, 37 passing yards),
+so attributes matter at the extremes. Across the range real players span, at most positions, they barely do.
+
+### B. Why the read was wrong: it measured who was credited, not what mattered
+
+1. **Importance tracks credit volume.** Across positions, how many plays a position gets credited on a game predicts
+   its importance at **0.84–0.90** (both leagues, S6–14). The QB (25 a game) and RB (34) are in on nearly everything;
+   their EPA is the team's offence. A team's offence going with winning made them "important", whatever caused it.
+2. **The credit misses what the high-leverage positions do.**
+   - OLBs are credited on 17 plays a game at about 0 EPA a play: tackles after gains, coverage when thrown at.
+   - Their value (rushing the passer, coverage that makes a quarterback look elsewhere, pursuit that closes a run
+     down) is mostly uncredited.
+   - Linemen are credited almost only when beaten (OL: 1.2 plays a game at −0.71 a play).
+   - Kickers and punters are never credited: kicks aren't snaps with men on them.
+3. **A player's EPA is mostly not him.** The same man's EPA a play from one season to the next carries only 0.05–0.20
+   at every position (QB 0.17, RB 0.20, CB 0.18, OLB 0.05). Within a season, a starter's rating goes with his own
+   EPA a play at only 0.05–0.45. The read bought last season's luck.
+4. **One season of 24 teams is noise.** A position's importance moves 0.10–0.26 (sd) from season to season, as big
+   as the differences between positions.
+
+So the read was a defect in the valuation method. Positions are judged by the team results that flow through the
+credited men (correlation), not by what their talent does to results (cause).
+
+### C. Why most positions matter so little: the duel roll
+
+The block, rush and many other contests are settled by the matchup roll (`matchup.js`, MX-7 … MX-9):
+- Each side picks a trait (power, agility, speed, technique), weighted toward its best.
+- The pair of traits settles it, rock-paper-scissors style: a quarter won, a half escaped, a quarter countered.
+- The skill gap counts only when the two traits are opposites (one pair in four). Even then it moves the result one
+  step, with a chance equal to the gap.
+
+So the size of the gap barely changes who wins:
+- **A line cut to a tenth of its blocking** (skill 0.05 against starters around 0.6) still wins 22% of its block
+  steps and loses 22%, against 30% and 18% at full strength.
+- **It allows 3.9 pressures a game against 3.1, and no more sacks** (1.1 against 1.3). Its run game collapses (187
+  → 76 yards), because a run needs many blocks to hold at once.
+- **Rushers cut to a tenth** do get almost no sacks (2.0 → 0.1). The rush goes through more rolls (a rusher must win
+  through to the passer), and each one shaves his chances.
+
+The positions with leverage (OLB, CB, MLB) do their work mostly by movement (speed to the ball, staying with a man,
+closing on a carrier), where attributes act continuously, not through a roll whose pairing decides it.
+
+### D. Each counter-result, explained
+
+1. **The defence came last.** The read rewarded credit volume (B1) and last season's luck (B3), and the offence
+   holds both. The defence's leverage is real (A) but sits in uncredited work (B2).
+2. **Passing stayed worse though the lines recovered.**
+   - The lines barely matter to passing (A: OL +0.2; C: pressure hardly moves with blocking).
+   - The gap itself is small: yards an attempt 8.62 against 8.78 over S6–14, split between shorter throws (air yards
+     4.67 against 4.72) and less after the catch (5.30 against 5.42).
+   - In the market, the CB and OLB starters rate 0.733 against 0.720 and 0.658 against 0.653 by S14. The market
+     spread the high-leverage defensive positions better, which lowers every offence's yards.
+   - Running more doesn't hurt passing: teams that run more average *more* yards an attempt (+0.38, +0.24).
+3. **Talent stopped predicting wins.**
+   - Kickers: in the control their spread between teams carries much of the link; in the market every team has an
+     elite one.
+   - The roster's mean rating weighs every position alike, though only three move games (A). A team's quality is
+     mostly its OLB, CB and MLB, which a flat mean dilutes.
+   - With kickers left out, it predicts weakly in both leagues (+0.02 market, +0.18 control).
+4. **Clock control didn't become an edge.** The off-season changes rosters, not play calling (OS-10), so nothing
+   could make a team control the clock. Time of possession goes with winning equally in both leagues.
+5. **Turnover "reversed".** A cohort effect, not a change in churn.
+   - The first market off-seasons cleared out the old men at once: S6 had 310 expiring contracts and 28% rookies on
+     the 53s.
+   - That young cohort is still in the league and ageing together. The mean age went 24.9 → 25.6, rookies 28% →
+     20%, retirements 27 → 1 a season.
+   - The share kept by their team stayed flat (68%). Years in the league will plateau once that cohort starts to
+     retire.
+6. **No stories.**
+   - The cap prices a man by his share of the league at his position. A team with many top men can't keep them, so
+     good teams are pulled back: a team's rating change next season goes against its level at −0.31, against the
+     control's −0.20.
+   - Payroll barely buys rating (+0.20).
+   - The market also buys the wrong things (B), so money doesn't gather the talent that wins either.
+7. **Takeaways stopped marking winners.** They're luck: a team's takeaways a game carry to its next season at −0.03
+   (market) and +0.11 (control). The live league's +0.40 over five seasons, against +0.21–0.24 here, is within that
+   noise.
+
+### E. What it points to (for the owner to decide; nothing changed)
+
+1. **Value positions by leverage, not credit.** The off-season could measure what a position is worth the way A
+   does: what better men there do to a team's results (the league's own games, or a swap test each off-season). The
+   alternative is crediting more of the work (pressure, coverage that turned a throw away, gap fits) and reading it
+   over several seasons.
+2. **The duel roll's sensitivity to skill is a design question.** As built (MX-7 … MX-9), a block is mostly the pick
+   of traits. If linemen and quarterbacks should matter as they do in football, the skill gap needs to count on
+   every pairing, not only opposites. This is an engine change, to be agreed first.
+
 ## To check (oddities, not findings)
 
 - **Kickers and punters:** starters rated 0.817 and 0.787 at S14 under the market, against 0.728 and 0.699 under the
