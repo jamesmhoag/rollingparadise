@@ -117,6 +117,7 @@ game. The change in point margin is that position's real leverage. The league as
 | OLB | 0.60 → 0.73 | **+9.8 ± 2.7** | +22% |
 | CB | 0.62 → 0.81 | **+9.1 ± 2.9** | +24% |
 | MLB | 0.61 → 0.78 | **+5.0 ± 3.4** | −3% |
+| P | 0.53 → 0.87 | +2.7 ± 2.5 | +4% |
 | K | 0.56 → 0.89 | +2.4 ± 2.7 | −1% |
 | WR (all three) | 0.65 → 0.80 | +2.4 ± 2.8 | +8% |
 | FS | 0.62 → 0.74 | +1.7 ± 2.7 | +4% |
@@ -128,7 +129,7 @@ game. The change in point margin is that position's real leverage. The league as
 | DT | 0.50 → 0.65 | −2.1 ± 2.9 | −8% |
 | DE | 0.60 → 0.76 | −2.7 ± 2.5 | +1% |
 
-(No team starts a fullback or nose tackle; the punter's run didn't finish in time.)
+(No team starts a fullback or nose tackle.)
 
 **Only the linebackers and corners move games by much.** Quarterback, the line on both sides, the backs and the
 receivers move them by less than the noise, across the league's whole range. My one-season study's top position
