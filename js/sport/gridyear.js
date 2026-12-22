@@ -162,62 +162,53 @@ let ON = 0;
 // wants) and the undrafted take each team to 90 for camp; the cutdown keeps 53 by the board, what camp showed and the
 // roster's balance; what is left of the free agents mostly retires. Every step is written down (offseasonLog).
 const OT = () => TUNING.gridiron;
-// OS-1r OS-2r each role's own stats, each counted once by the man who did it (the passer's air yards, the catcher's
-// yards after; pass defence as the cover's targets against and the routes he took away, not again as yards a pass): a
-// role with more to show shows more, and its importance is what its men's season did beside their team's record
-const per = (f) => (x, g) => (g > 0 ? (x[f] || 0) / g : null), rate = (a, b, min = 1) => (x) => ((x[b] || 0) >= min ? (x[a] || 0) / x[b] : null);
-const rating = (x) => { const n = x.tgtA || 0; if (n < 5) return null; const c = (v) => Math.max(0, Math.min(2.375, v)); return ((c(((x.cmpA || 0) / n - 0.3) * 5) + c(((x.ydsA || 0) / n - 3) * 0.25) + c(((x.tdA || 0) / n) * 20) + c(2.375 - ((x.intA || 0) / n) * 25)) / 6) * 100; };
-const FRONT = [['sacks', per('sk')], ['pressures', per('prs')], ['QB hits', per('qbh')], ['run stops', per('stop')], ['tackles for loss', per('tfl')], ['forced fumbles', per('ff')], ['passes defensed', per('pd')]];
-const COVER = [['passer rating against', rating, -1], ['routes covered', per('rcv')], ['interceptions', per('pick')]];
-export const ROLE_STATS = {
-  QB: [['completion %', rate('cmp', 'att', 10)], ['air yards an attempt', rate('ay', 'att', 10)], ['TDs to picks', (x) => ((x.att || 0) >= 10 ? ((x.ptd || 0) + 1) / ((x.int || 0) + 1) : null)], ['placement', rate('plw', 'att', 10)]],
-  BACK: [['rushing yards', per('ryd')], ['yards after the catch', per('yac')], ['broken tackles', per('bt')], ['yards after contact', per('yco')], ['touchdowns', (x, g) => (g > 0 ? ((x.rtd || 0) + (x.ctd || 0)) / g : null)]],
-  REC: [['receptions', per('rec')], ['yards after the catch', per('yac')], ['broken tackles', per('bt')], ['touchdowns', per('ctd')]],
-  OL: [['clean pocket', rate('pkt', 'pst', 5)], ['pressures allowed', rate('pa', 'pst', 5), -1], ['sacks allowed', per('sa'), -1], ['blocks won', rate('bw', 'bst', 10)], ['blocks lost', rate('bl', 'bst', 10), -1], ['downhill', per('b2')], ['pancakes', per('pan')]],
-  FRONT, LB: [...FRONT, ...COVER], DB: [...COVER, ['passes defensed', per('pd')], ['run stops', per('stop')], ['sacks', per('sk')], ['forced fumbles', per('ff')], ['missed tackles', per('mt'), -1]],
-  K: [['field goal %', rate('fgm', 'fga', 1)], ['field goals', per('fgm')], ['extra points', per('xp')]], P: [['net a punt', rate('pny', 'pun', 1)]],
-};
-export const roleOf = (pos) => (pos === 'RB' || pos === 'FB' ? 'BACK' : pos === 'WR' || pos === 'TE' ? 'REC' : OL.includes(pos) || pos === 'OL' ? 'OL' : ['DE', 'DT', 'NT'].includes(pos) ? 'FRONT' : ['OLB', 'MLB'].includes(pos) ? 'LB' : ['CB', 'FS', 'SS'].includes(pos) ? 'DB' : pos);
+// WN-7 (replacing OS-1r's stat sets) what a place is worth is what its men's plays were worth: each play's EPA (expected
+// points added, sport/gridepa.js) goes to the men in on it, the offence's for, the defence's against, so a place's
+// production is the EPA its men were in on, a game. Its importance is how that went with winning, read across the
+// league's teams over the last two seasons (one conference of one season is too few to say: the third A/B); a team's
+// wants, its gap to its winners (its division's, the conference's at confW) at each place, by that importance
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 const corr = (x, y) => { const P2 = x.map((v, i) => [v, y[i]]).filter(([v]) => v != null); if (P2.length < 6) return 0; /* (a place too few teams show: no importance) */ const X = P2.map((q) => q[0]), Y = P2.map((q) => q[1]), mx = mean(X), my = mean(Y); let sxy = 0, sx = 0, sy = 0; X.forEach((v, i) => { sxy += (v - mx) * (Y[i] - my); sx += (v - mx) ** 2; sy += (Y[i] - my) ** 2; }); return sx && sy ? sxy / Math.sqrt(sx * sy) : 0; };
-// (a role's composite for each of a set of lines ([line, games]) against the set: each stat's standing, the mean of
-// them; null where none of its stats has enough to say)
-function composite(role, L) {
-  const S = ROLE_STATS[role]; if (!S) return L.map(() => null); const out = L.map(() => []);
-  for (const [, f, sign = 1] of S) { const v = L.map(([x, g]) => (x ? f(x, g) : null)), ok = v.filter((x) => x != null && Number.isFinite(x)); if (ok.length < 3) continue; const mu = mean(ok), sd = Math.sqrt(mean(ok.map((x) => (x - mu) ** 2))); if (sd < 1e-9) continue;
-    v.forEach((x, i) => { if (x != null && Number.isFinite(x)) out[i].push((sign * (x - mu)) / sd); }); }
-  return out.map((z) => (z.length ? mean(z) : null));
-}
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const hash01 = (a, b) => ((((a * 2654435761) ^ (b * 40503)) >>> 0) % 10007) / 10007;
 const peakOf = (p) => PEAK[GROUP(p.pos)] + (p.pos === 'NT' || OL.includes(p.pos) ? 1 : 0);
-const PLACES = () => Object.keys(QUOTA).filter((pos) => ROLE_STATS[roleOf(pos)]);
-// OS-1r the read of season n (its men's lines P, its table, its rosters R): for each team, each place's production (its
-// men's lines together, against the league's teams'), each place's importance in its conference (how its production
-// went with winning), and its wants, a list in order: the gap at each place to its winners (its division's, the
-// conference's at confW) times that place's importance; a place it led its winners at and still lost, a little below
-// nothing. Also the league's importance a place (all its teams: .league). null where the season's lines were not kept
-export function readSeason(n, P = SAVE.seasonProd(n), table = SAVE.tableOf(n), R = null) {
+const PLACES = () => Object.keys(QUOTA).filter((pos) => pos !== 'LS');
+// (a season's places: each team's EPA at each place a game (null where its men were in on too few plays), and its win %)
+function placesOf(P, table, R) {
+  const N = GRID.length; if (!P || !table || !R || [...Array(N).keys()].some((k) => !table[k])) return null;
+  const gOf = (k) => table[k].w + table[k].l + (table[k].t || 0), wp = [...Array(N).keys()].map((k) => (gOf(k) ? (table[k].w + (table[k].t || 0) / 2) / gOf(k) : 0.5));
+  const at = R.map((t, k) => { const o = {}; [...t.squad, ...t.bench].forEach((p, w) => { const x = P[k]?.[w]; if (!x?.epaN) return; const L = (o[posKey(p.pos)] ||= { epa: 0, n: 0 }); L.epa += x.epa || 0; L.n += x.epaN; }); return o; });
+  const v = {}; for (const pos of PLACES()) v[pos] = at.map((o, k) => (o[pos] && o[pos].n >= 20 ? o[pos].epa / Math.max(1, gOf(k)) : null));
+  return { v, wp, table };
+}
+// OS-1r the read of season n (its men's lines P, its table, its rosters R): each place's importance (its EPA a game
+// against win %, the league's teams this season and the one before), and each team's wants, a list in order: its gap
+// to its winners at each place (in the league's spread there) times that place's importance; a place it led its
+// winners at and still lost, a little below nothing. Also .league: the importance a place. null where not kept
+export function readSeason(n, P = SAVE.seasonProd(n), table = SAVE.tableOf(n), R = null, prior = undefined) {
   const N = GRID.length; if (!P || !table || [...Array(N).keys()].some((k) => !table[k])) return null; R ||= rostersFor(n);
-  const ids = [...Array(N).keys()], gOf = (k) => table[k].w + table[k].l + (table[k].t || 0), wp = (k) => (gOf(k) ? (table[k].w + (table[k].t || 0) / 2) / gOf(k) : 0.5), diff = (k) => table[k].pf - table[k].pa;
-  const TL = R.map((t, k) => { const o = {}; [...t.squad, ...t.bench].forEach((p, w) => { const x = P[k]?.[w]; if (!x) return; const L = (o[posKey(p.pos)] ||= {}); for (const [f, v] of Object.entries(x)) if (f !== 'g') L[f] = (L[f] || 0) + v; }); return o; });
-  const z = {}; for (const pos of PLACES()) z[pos] = composite(roleOf(pos), ids.map((k) => [TL[k][pos] || null, gOf(k)]));
+  const now = placesOf(P, table, R); if (!now) return null;
+  const was = prior !== undefined ? prior : n > 0 ? placesOf(SAVE.seasonProd(n - 1), SAVE.tableOf(n - 1), SAVE.seasonProd(n - 1) ? rostersFor(n - 1) : null) : null;
+  const ids = [...Array(N).keys()], wp = (k) => now.wp[k], diff = (k) => table[k].pf - table[k].pa;
+  const league = Object.fromEntries(PLACES().map((pos) => [pos, r3(Math.max(0, corr([...now.v[pos], ...(was?.v[pos] || [])], [...now.wp, ...(was?.wp || [])])))]));
+  const z = {}; for (const pos of PLACES()) { const L = now.v[pos].filter((x) => x != null), mu = mean(L), sd = Math.sqrt(mean(L.map((x) => (x - mu) ** 2))); z[pos] = now.v[pos].map((x) => (x == null || sd < 1e-9 ? null : (x - mu) / sd)); }
   const pl = ids.map((k) => placeOf('gridiron', k, N)), divWin = (c, d) => ids.filter((k) => pl[k].conf === c && pl[k].div === d).sort((a, b) => wp(b) - wp(a) || diff(b) - diff(a))[0];
-  const league = Object.fromEntries(PLACES().map((pos) => [pos, r3(Math.max(0, corr(z[pos], ids.map(wp))))]));
-  const reads = ids.map((k) => { const { conf, div } = pl[k], cf = ids.filter((j) => pl[j].conf === conf), dw = divWin(conf, div), others = [...new Set(cf.map((j) => pl[j].div))].filter((d) => d !== div).map((d) => divWin(conf, d)), cw = OT().confW ?? 0.5, wants = {}, imp = {};
-    for (const pos of PLACES()) { imp[pos] = r3(Math.max(0, corr(cf.map((j) => z[pos][j]), cf.map(wp)))); if (z[pos][k] == null) continue; /* (no lines of its own there: a need if anything, not a want) */ const W2 = [dw, ...others].filter((j) => z[pos][j] != null); if (!W2.length) continue; const zz = (j) => z[pos][j], refW = z[pos][dw] != null ? [[dw, 1], ...others.filter((j) => z[pos][j] != null).map((j) => [j, cw / Math.max(1, others.length)])] : others.filter((j) => z[pos][j] != null).map((j) => [j, 1]), ref = refW.reduce((a, [j, w]) => a + w * zz(j), 0) / refW.reduce((a, [, w]) => a + w, 0), gap = ref - zz(k);
-      const w = gap > 0 ? imp[pos] * gap : wp(k) < 0.5 ? imp[pos] * gap * 0.5 : 0; if (Math.abs(w) > 0.01) wants[pos] = r3(Math.max(-1, Math.min(2, w))); }
+  const reads = ids.map((k) => { const { conf, div } = pl[k], cf = ids.filter((j) => pl[j].conf === conf), dw = divWin(conf, div), others = [...new Set(cf.map((j) => pl[j].div))].filter((d) => d !== div).map((d) => divWin(conf, d)), cw = OT().confW ?? 0.5, wants = {};
+    for (const pos of PLACES()) { if (z[pos][k] == null) continue; /* (no plays of its own there: a need if anything, not a want) */ const refW = [[dw, 1], ...others.map((j) => [j, cw / Math.max(1, others.length)])].filter(([j]) => z[pos][j] != null); if (!refW.length) continue;
+      const ref = refW.reduce((a, [j, w]) => a + w * z[pos][j], 0) / refW.reduce((a, [, w]) => a + w, 0), gap = ref - z[pos][k], imp = league[pos];
+      const w = gap > 0 ? imp * gap : wp(k) < 0.5 ? imp * gap * 0.5 : 0; if (Math.abs(w) > 0.01) wants[pos] = r3(Math.max(-1, Math.min(2, w))); }
     const list = Object.entries(wants).sort((a, b) => b[1] - a[1]);
-    return { team: k, wp: r3(wp(k)), divWinner: dw, confWinners: others, wants: Object.fromEntries(list), imp, z: Object.fromEntries(PLACES().map((pos) => [pos, z[pos][k] == null ? null : r3(z[pos][k])])) }; });
+    return { team: k, wp: r3(wp(k)), divWinner: dw, confWinners: others, wants: Object.fromEntries(list), epa: Object.fromEntries(PLACES().map((pos) => [pos, now.v[pos][k] == null ? null : r3(now.v[pos][k])])) }; });
   reads.league = league; return reads;
 }
 // OS-3r how much a team wants a man: his place's spot on its list (the first counts most, each after it less: wantDecay),
 // a place it led at and lost with a little against (−1 … 1)
 const wantOf = (W, p) => { if (!W) return 0; const at = posKey(p.pos), x = W[at]; if (!x) return 0; const L = Object.entries(W).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]), top = L[0]?.[1] || 1;
   if (x < 0) return Math.max(-1, (0.5 * x) / top); const rank = L.findIndex(([q]) => q === at); return Math.min(1, (x / top) * Math.pow(OT().wantDecay ?? 0.75, Math.max(0, rank))); };
-// OS-2r a man's season as the league saw it (his role's composite against the men at his place with three games or more)
-function prodOfMen(prev, PR) { const out = new Map(), by = {}; if (!PR) return out; prev.forEach((t, k) => [...t.squad, ...t.bench].forEach((p, w) => { const x = PR[k]?.[w]; if (!x?.g || x.g < 3) return; (by[posKey(p.pos)] ||= []).push([p, x]); }));
-  for (const [pos, L] of Object.entries(by)) composite(roleOf(pos), L.map(([, x]) => [x, x.g])).forEach((c, i) => { if (c != null) out.set(L[i][0], Math.max(-2, Math.min(2, c))); }); return out; }
+// OS-2r WN-7 a man's season as the league saw it: the EPA a play of the plays he was in on (twenty or more), against
+// the men at his place
+function prodOfMen(prev, PR) { const out = new Map(), by = {}; if (!PR) return out; prev.forEach((t, k) => [...t.squad, ...t.bench].forEach((p, w) => { const x = PR[k]?.[w]; if (!x?.epaN || x.epaN < 20) return; (by[posKey(p.pos)] ||= []).push([p, x.epa / x.epaN]); }));
+  for (const L of Object.values(by)) { if (L.length < 3) continue; const mu = mean(L.map((q) => q[1])), sd = Math.sqrt(mean(L.map((q) => (q[1] - mu) ** 2))); if (sd < 1e-9) continue; for (const [p, v] of L) out.set(p, Math.max(-2, Math.min(2, (v - mu) / sd))); } return out; }
 const shapeTests = (pos) => { const S = shapeOf(pos); return (S.spd + S.str + S.agi) / 3; };
 // OS-13 the front offices: each team's in three skills (scouting, planning, dealing), PAST as a man's, drawn for the
 // team and moved a little each season (orgDrift). Their off-season decisions are rolls through the matchup (gridmatch:

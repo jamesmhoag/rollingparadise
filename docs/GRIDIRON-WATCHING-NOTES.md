@@ -1,6 +1,6 @@
 # Grid Iron — the owner's watching notes, 20–21 December (WN-1 … WN-14)
 
-Status: **two fixed (WN-5, WN-13); the rest proposed for review.** Each note is in the owner's words, with what the code
+Status: **fixed: WN-4, WN-5, WN-13; built: WN-6, WN-7 (21 December); the rest to come, in the agreed order.** Each note is in the owner's words, with what the code
 does today and what I'd do.
 
 ## Fixed (21 December)
@@ -18,6 +18,59 @@ does today and what I'd do.
 - *The fix:* he's now in the offensive backfield across from the referee, as in the NFL since 2010. A side judge and
   a field judge stand downfield on the sidelines, making the NFL's crew of seven.
 - *Not yet:* the NFL moves the umpire back to the defensive side in the last two minutes of each half and inside the 5.
+
+## Built (21 December)
+
+**WN-4 With the clock stopped, the snap waits for the offence.**
+- *Before:* a team bleeding the clock still ran the play clock down when the game clock was stopped, and the snap
+  was pulled forward only for a normal huddle.
+- *Now:* once the offence is set and done at the line (its shifts, checks and motion), it snaps after a cadence of
+  1–2 seconds, whatever its tempo. The snap now comes a median 3.5 seconds after the set.
+
+**WN-6 The box score.** The game now also counts:
+- solo and assisted tackles (every tackler in the pile)
+- fumbles by the man who put it on the ground, and lost ones
+- recoveries, and fumble-return and pick-six TDs
+- sacks taken and their yards
+- the longest pass, run, catch and field goal
+- extra points tried
+- punts' gross yards and those inside the 20
+
+SportNet's game page (players) shows Grid Iron's own box score. Each board is a table of the men on it:
+
+| Board | Columns |
+|-|-|
+| Passing | C/ATT, PCT, YDS, TD, INT, SCK, SYDS, LNG, RTG, QBR |
+| Rushing | CAR, YDS, AVG, LNG, TD |
+| Receiving | REC, TGT, YDS, AVG, LNG, TD |
+| Defence | TOT, SOLO, AST, TFL, SCK, PRS, QBH, PD, INT, TD |
+| Fumbles | FUM, LOST, FF, REC, TD |
+| Kicking | XP, FG, LNG, PTS |
+| Punting | NO, YDS, AVG, NET, IN20 |
+
+The season's passing leaders show RTG and QBR, there's a punting board, and a season's longest is its longest, not a
+sum. The rating is the NFL's passer rating. QBR is ours, built as ESPN's is on the passer's EPA a play (WN-7):
+- **50** is the league's own average passer (+0.37 a play)
+- **75** is a game's spread better
+
+**WN-7 EPA.**
+- **The model:** expected points are fitted from 240 of the league's games (28,267 plays, `tools/grid-ep.mjs` into
+  `content/gridep.js`). For each down, a smooth fit in the spot and the distance. Examples: 1st & 10 on the own 25,
+  1.20; at midfield, 2.68; on the other side's 20, 4.57. They run a little above the NFL's because this league scores
+  more.
+- **A play's EPA** (`sport/gridepa.js`) is the expected points it left less those it began from. A score counts as its
+  points, with the try; the half's end counts as nothing; a play into a punt or a field goal ends at that fourth down.
+- **Who gets it:** each play's EPA goes to the men in on it. On the offence: the passer, the target, the carrier, a
+  blocker beaten. On the defence, the other way round: the tackler and those with him, the man in cover, the sacker,
+  the rushers who got there, the hand on the ball, the interceptor.
+- **The off-season's read** now runs on EPA, replacing OS-1r's stat sets:
+  - a place's importance is how its men's EPA a game went with winning, across the league's teams over the last two
+    seasons (one conference of one season was too few: the third A/B)
+  - a team's wants are its gap to its winners there
+  - a man's production on the board is his EPA a play against the men at his place
+
+  The kicker's extra points no longer count a touchdown again.
+- **On average:** a pass adds +0.32 here and a run +0.01, so passing is worth far more than running in this league.
 
 ## Proposed
 

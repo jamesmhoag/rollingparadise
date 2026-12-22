@@ -125,7 +125,7 @@ function gridBox(bc, who) {
   const sheet = statsOf('gridiron', m, { teams }), cols = COLS.gridiron;
   const cell = (l) => ({ pass: l.att ? `${l.cmp || 0}/${l.att} ${l.pyd || 0}` : '', rush: l.car ? `${l.car}/${l.ryd || 0}` : '', recv: l.rec ? `${l.rec}/${l.cyd || 0}` : '', def: l.tkl || l.sk || l.pick ? `${l.tkl || 0}T${l.sk ? ` ${l.sk}S` : ''}${l.pick ? ` ${l.pick}I` : ''}` : '', kick: l.fga ? `${l.fgm || 0}/${l.fga}` : '', td: (l.ptd || 0) + (l.rtd || 0) + (l.ctd || 0) });
   const worth = (l) => (l.pyd || 0) / 25 + (l.ryd || 0) / 10 + (l.cyd || 0) / 10 + ((l.ptd || 0) + (l.rtd || 0) + (l.ctd || 0)) * 6 + (l.tkl || 0) * 0.5 + (l.sk || 0) * 3 + (l.pick || 0) * 4 + (l.fgm || 0) * 2;
-  const players = [0, 1].map((t) => (sheet?.players?.[t] || []).map((p) => ({ name: p.name, num: p.num, cells: cell(p.line), w: worth(p.line) })).filter((p) => cols.some(([k]) => p.cells[k])).sort((a, c) => c.w - a.w));
+  const players = [0, 1].map((t) => (sheet?.players?.[t] || []).map((p) => ({ name: p.name, num: p.num, line: p.line, cells: cell(p.line), w: worth(p.line) })) /* (WN-6 the man's whole line, for the box score's boards) */.filter((p) => cols.some(([k]) => p.cells[k])).sort((a, c) => c.w - a.w));
   return { sport: 'gridiron', heads: [...Array(periods).keys()].map((i) => per(i + 1)), line, total: m.score.slice(), scoring, players, cols };
 }
 

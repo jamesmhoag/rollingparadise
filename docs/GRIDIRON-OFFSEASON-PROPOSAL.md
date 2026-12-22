@@ -280,6 +280,10 @@ written at his place, and the lean's lift stays inside that range. The talent co
 in the league's spread. The rest of the class are camp bodies below a practice squad's level, so the larger class adds
 bodies to camp, not talent to the league.
 
+*21 December: OS-1r's stat sets are replaced by EPA (docs/GRIDIRON-WATCHING-NOTES.md, WN-7): a place's importance is
+what its men's plays were worth, read across the league over two seasons. The stats below are kept, in the box
+score and the leaders.*
+
 ## 2c. Importance from the players' own lines (the owner, 19 December; built, Stage 90)
 
 The owner rejected the table of positions behind each team measure (OS-2's map). Under it, the line, quarterback and

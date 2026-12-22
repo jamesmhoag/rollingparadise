@@ -7577,6 +7577,8 @@ export default {
   "net.lead.gridiron.receiving": "Receiving",
   "net.lead.gridiron.defense": "Defense",
   "net.lead.gridiron.kicking": "Kicking",
+  "net.lead.gridiron.punting": "Punting",
+  "net.lead.gridiron.fumbles": "Fumbles",
   "net.lead.globall.scoring": "Scoring",
   "net.lead.globall.playmaking": "Playmaking",
   "net.lead.globall.defense": "Defense",

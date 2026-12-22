@@ -232,11 +232,12 @@ export function statsOf(sport, match, who = {}) {
 // Every player's numbers over every game played since (yours on the Book's TV and the league's), added up by team and
 // player, kept in this browser across runs like the records. A pure fold: the store is the caller's.
 // season: { [sport]: { [team]: { [player]: { gp, num, ...the line's numbers summed } } } }
+const LONGEST = new Set(['lngP', 'lngR', 'lngC', 'fgLng']);
 export function addSeason(season, sport, teams, sheet) {
   if (!sheet?.players) return season;
   const S = (season[sport] ||= {});
   sheet.players.forEach((list, t) => { const T = (S[teams[t]] ||= {}), won = sheet.winner == null ? null : sheet.winner === t, opp = teams[1 - t];
-    for (const p of list) { const x = (T[p.name] ||= { gp: 0 }); x.gp++; if (p.num != null) x.num = p.num; for (const [k, v] of Object.entries(p.line)) x[k] = (x[k] || 0) + v;
+    for (const p of list) { const x = (T[p.name] ||= { gp: 0 }); x.gp++; if (p.num != null) x.num = p.num; for (const [k, v] of Object.entries(p.line)) x[k] = LONGEST.has(k) ? Math.max(x[k] || 0, v) : (x[k] || 0) + v; /* (WN-6 a longest is the season's longest, not a sum) */
       // (DB-37: a DribbleHoops player's record, and their numbers against each side they have played)
       if (won != null) { x[won ? 'w' : 'l'] = (x[won ? 'w' : 'l'] || 0) + 1; const v = ((x.vs ||= {})[opp] ||= { gp: 0, w: 0, l: 0 }); v.gp++; v[won ? 'w' : 'l']++; for (const [k, n] of Object.entries(p.line)) v[k] = (v[k] || 0) + n; } } });
   return season;

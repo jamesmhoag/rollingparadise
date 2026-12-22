@@ -15,6 +15,7 @@ import { CONFERENCES, groupsOf, placeOf, playoffField } from './content/conferen
 import { TEAMS } from './content/teams.js';
 import { HOOPS } from './content/hoopteams.js';
 import { GRID } from './content/gridteams.js';
+import { ratingOf, qbrOf } from './sport/gridepa.js';
 import { DRIVERS } from './content/drivers.js';
 import { PACKERS, CLASSES } from './content/packers.js';
 import { BEASTS } from './content/beasts.js';
@@ -146,15 +147,16 @@ const per = (a, b) => (b ? a / b : 0);
 const everyPlayer = (teams) => Object.entries(teams).flatMap(([team, P]) => Object.entries(P).map(([name, x]) => ({ name, team, x }))); // (every player of a season's numbers, with his side)
 const pctOf = (a, b) => (b ? (a / b) * 100 : 0);
 // the leaders' boards, by sport: [id, sort by, [[column, key or (line) → value, format]], least games]
-const F0 = 0, F1 = 1, FP = 'p', FA = 'a', FE = 'e', FI = 'i'; // (how a number is shown: whole, one place, a percentage; baseball's average .312, ERA 3.18, innings 45.2)
+const F0 = 0, F1 = 1, FP = 'p', FA = 'a', FE = 'e', FI = 'i', FS = 's'; // (how a number is shown: whole, one place, a percentage; baseball's average .312, ERA 3.18, innings 45.2)
 const col = (label, v, f = F0) => ({ label, v: typeof v === 'function' ? v : (x) => x[v] || 0, f });
 export const LEADERS = {
   gridiron: [
-    ['passing', (x) => x.pyd, [col('CMP', 'cmp'), col('ATT', 'att'), col('YDS', 'pyd'), col('TD', 'ptd'), col('INT', 'int'), col('PCT', (x) => pctOf(x.cmp, x.att), FP)]],
+    ['passing', (x) => x.pyd, [col('CMP', 'cmp'), col('ATT', 'att'), col('YDS', 'pyd'), col('TD', 'ptd'), col('INT', 'int'), col('PCT', (x) => pctOf(x.cmp, x.att), FP), col('RTG', (x) => ratingOf(x.cmp || 0, x.att || 0, x.pyd || 0, x.ptd || 0, x.int || 0), F1), col('QBR', (x) => qbrOf(x.qbEpa || 0, x.qbN || 0), F1)]],
     ['rushing', (x) => x.ryd, [col('CAR', 'car'), col('YDS', 'ryd'), col('AVG', (x) => per(x.ryd, x.car), F1), col('TD', 'rtd'), col('YPG', (x) => per(x.ryd, x.gp), F1), col('YCO', (x) => per(x.yco, x.car), F1), col('BT', 'bt')]],
     ['receiving', (x) => x.cyd, [col('REC', 'rec'), col('TGT', 'tgt'), col('YDS', 'cyd'), col('AVG', (x) => per(x.cyd, x.rec), F1), col('TD', 'ctd')]],
     ['defense', (x) => (x.tkl || 0) + 3 * (x.sk || 0) + 4 * (x.pick || 0) + 2 * (x.pd || 0) + 3 * (x.ff || 0), [col('TKL', 'tkl'), col('TFL', 'tfl'), col('SK', 'sk'), col('PRS', 'prs'), col('QBH', 'qbh'), col('INT', 'pick'), col('PD', 'pd'), col('FF', 'ff')]],
     ['kicking', (x) => (x.fgm || 0) * 3 + (x.xp || 0), [col('FGM', 'fgm'), col('FGA', 'fga'), col('PCT', (x) => pctOf(x.fgm, x.fga), FP), col('XP', 'xp'), col('PTS', (x) => (x.fgm || 0) * 3 + (x.xp || 0))]],
+    ['punting', (x) => x.pun, [col('NO', 'pun'), col('YDS', 'pgy'), col('AVG', (x) => per(x.pgy, x.pun), F1), col('NET', (x) => per(x.pny, x.pun), F1), col('IN20', 'in20')]],
   ],
   globall: [
     ['scoring', (x) => (x.goals || 0) * 10 + (x.assists || 0), [col('G', 'goals'), col('A', 'assists'), col('SH', 'shots'), col('ON', 'on'), col('GP', 'gp')]],
@@ -175,7 +177,7 @@ export const LEADERS = {
     ['shooting', (x) => x.tpm, [col('3PM', 'tpm'), col('3PA', 'tpa'), col('3P%', (x) => pctOf(x.tpm, x.tpa), FP), col('GP', 'gp')]],
   ],
 };
-export const fmt = (v, f) => (f === F1 ? v.toFixed(1) : f === FP ? `${v.toFixed(0)}%` : f === FA ? avgStr(v) : f === FE ? v.toFixed(2) : f === FI ? ipStr(v) : String(Math.round(v)));
+export const fmt = (v, f) => (f === FS ? String(v ?? '') : v == null ? '-' : f === F1 ? v.toFixed(1) : f === FP ? `${v.toFixed(0)}%` : f === FA ? avgStr(v) : f === FE ? v.toFixed(2) : f === FI ? ipStr(v) : String(Math.round(v)));
 const boardHead = (sport, id, cols) => ({ id, title: t(`net.lead.${sport}.${id}`), cols: cols.map((c) => c.label) });
 export const ordinal = (n) => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`; };
 // each board's leaders (n a board): [{ id, title, cols, rows: [{ name, team, code, num, cells }] }]
@@ -185,9 +187,21 @@ export function leaders(sport, n = 10, day = today()) {
   return { since, boards: B.map(([id, key, cols]) => ({ ...boardHead(sport, id, cols),
     rows: all.filter((p) => key(p.x) > 0).sort((a, b) => key(b.x) - key(a.x)).slice(0, n).map((p) => ({ name: p.name, team: p.team, code: codeOf(sport, p.team), num: p.x.num, cells: cols.map((c) => fmt(c.v(p.x), c.f)), lead: key(p.x) })) })) };
 }
-// a game's players, in the leaders' columns: each side's, every board a player has a number on → [[{ board, cols, rows }]]
+// WN-6 a Grid Iron game's box score: each man's line in the game, board by board (the passer's rating and QBR, the
+// longest of each, the defence's tackles solo and assisted, the fumbles and who forced and came up with them, the kicks)
+const ma = (m, a) => (x) => `${x[m] || 0}/${x[a] || 0}`;
+export const GRID_BOX = [
+  ['passing', (x) => x.att, [col('C/ATT', ma('cmp', 'att'), FS), col('PCT', (x) => pctOf(x.cmp, x.att), FP), col('YDS', 'pyd'), col('TD', 'ptd'), col('INT', 'int'), col('SCK', 'sckd'), col('SYDS', 'sky'), col('LNG', 'lngP'), col('RTG', (x) => ratingOf(x.cmp || 0, x.att || 0, x.pyd || 0, x.ptd || 0, x.int || 0), F1), col('QBR', (x) => qbrOf(x.qbEpa || 0, x.qbN || 0), F1)]],
+  ['rushing', (x) => x.car, [col('CAR', 'car'), col('YDS', 'ryd'), col('AVG', (x) => per(x.ryd, x.car), F1), col('LNG', 'lngR'), col('TD', 'rtd')]],
+  ['receiving', (x) => x.tgt, [col('REC', 'rec'), col('TGT', 'tgt'), col('YDS', 'cyd'), col('AVG', (x) => per(x.cyd, x.rec), F1), col('LNG', 'lngC'), col('TD', 'ctd')]],
+  ['defense', (x) => (x.tkl || 0) + (x.sk || 0) + (x.prs || 0) + (x.qbh || 0) + (x.pd || 0) + (x.pick || 0) + (x.ff || 0) + (x.fr || 0), [col('TOT', 'tkl'), col('SOLO', 'solo'), col('AST', 'ast'), col('TFL', 'tfl'), col('SCK', 'sk'), col('PRS', 'prs'), col('QBH', 'qbh'), col('PD', 'pd'), col('INT', 'pick'), col('TD', 'intTd')]],
+  ['fumbles', (x) => (x.fum || 0) + (x.ff || 0) + (x.fr || 0), [col('FUM', 'fum'), col('LOST', 'fumL'), col('FF', 'ff'), col('REC', 'fr'), col('TD', 'frTd')]],
+  ['kicking', (x) => (x.fga || 0) + (x.xpa || 0), [col('XP', ma('xp', 'xpa'), FS), col('FG', ma('fgm', 'fga'), FS), col('LNG', 'fgLng'), col('PTS', (x) => (x.fgm || 0) * 3 + (x.xp || 0))]],
+  ['punting', (x) => x.pun, [col('NO', 'pun'), col('YDS', 'pgy'), col('AVG', (x) => per(x.pgy, x.pun), F1), col('NET', (x) => per(x.pny, x.pun), F1), col('IN20', 'in20')]],
+];
+// a game's players, in the leaders' columns (Grid Iron's in its box score's): each side's, every board a player has a number on → [[{ board, cols, rows }]]
 export function boxBoards(sport, players) {
-  const B = LEADERS[sport]; if (!B || !players) return [];
+  const B = sport === 'gridiron' ? GRID_BOX : LEADERS[sport]; if (!B || !players) return [];
   return players.map((list) => B.map(([id, key, cols]) => ({ ...boardHead(sport, id, cols),
     rows: list.filter((p) => key({ ...p.line, gp: 1 }) > 0).sort((a, b) => key({ ...b.line, gp: 1 }) - key({ ...a.line, gp: 1 })).map((p) => ({ name: p.name, num: p.num, cells: cols.map((c) => fmt(c.v({ ...p.line, gp: 1 }), c.f)) })) })).filter((b) => b.rows.length));
 }

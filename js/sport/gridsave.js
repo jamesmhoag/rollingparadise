@@ -65,12 +65,13 @@ export const LINE = ['att', 'cmp', 'pyd', 'car', 'ryd', 'to', 'sacks', 'prs', 'p
 export function seasonStats(n) { const S = read().seasons[n]?.st; if (!S) return null; const ob = (a) => Object.fromEntries(LINE.map((k, i) => [k, a[i] || 0]));
   return Object.fromEntries(Object.entries(S).map(([ti, [g, own, vs]]) => [ti, { g, own: ob(own), vs: ob(vs) }])); }
 // OS-2 each man's season (what the league saw him do): { [team]: { [roster index]: { g, pyd, ryd, cyd, td, tkl, sk, pick, pd, tfl } } }
-export const PROD = ['g', 'att', 'cmp', 'pyd', 'ptd', 'int', 'car', 'ryd', 'rtd', 'rec', 'tgt', 'cyd', 'ctd', 'tkl', 'tfl', 'sk', 'pick', 'pd', 'ff', 'fgm', 'fga', 'xp', 'prs', 'qbh', 'bt', 'yco', 'mt', 'ay', 'yac', 'plw', 'plo', 'pst', 'pkt', 'pa', 'sa', 'bst', 'bw', 'bl', 'b2', 'pan', 'stop', 'tgtA', 'cmpA', 'ydsA', 'tdA', 'intA', 'rcv', 'pun', 'pny']; // (OS-2r every line a man keeps)
-export function seasonProd(n) { const S = read().seasons[n]?.pp; if (!S) return null; return Object.fromEntries(Object.entries(S).map(([ti, M]) => [ti, Object.fromEntries(Object.entries(M).map(([w, a]) => [w, Object.fromEntries(PROD.map((k, i) => [k, a[i] || 0]))]))])); }
+export const PROD = ['g', 'att', 'cmp', 'pyd', 'ptd', 'int', 'car', 'ryd', 'rtd', 'rec', 'tgt', 'cyd', 'ctd', 'tkl', 'tfl', 'sk', 'pick', 'pd', 'ff', 'fgm', 'fga', 'xp', 'prs', 'qbh', 'bt', 'yco', 'mt', 'ay', 'yac', 'plw', 'plo', 'pst', 'pkt', 'pa', 'sa', 'bst', 'bw', 'bl', 'b2', 'pan', 'stop', 'tgtA', 'cmpA', 'ydsA', 'tdA', 'intA', 'rcv', 'pun', 'pny', 'epa', 'epaN', 'qbEpa', 'qbN']; // (OS-2r every line a man keeps; WN-7 his EPA and the passer's, in tenths)
+const TENTHS = new Set(['epa', 'qbEpa']);
+export function seasonProd(n) { const S = read().seasons[n]?.pp; if (!S) return null; return Object.fromEntries(Object.entries(S).map(([ti, M]) => [ti, Object.fromEntries(Object.entries(M).map(([w, a]) => [w, Object.fromEntries(PROD.map((k, i) => [k, (a[i] || 0) / (TENTHS.has(k) ? 10 : 1)]))]))])); }
 // (a game's team lines and its men's lines, kept compact: OS-1, OS-2)
 const lineOf = (m, k) => { const P = m.players?.[k] || [], D = m.players?.[1 - k] || [], sum = (L, f) => L.reduce((a, x) => a + (x[f] || 0), 0), st = m.stats?.[k] || {};
   return [sum(P, 'att'), sum(P, 'cmp'), sum(P, 'pyd'), sum(P, 'car'), sum(P, 'ryd'), st.to || 0, st.sacks || 0, st.prs || 0, sum(P, 'pick'), sum(P, 'ff'), sum(P, 'tfl'), st.third || 0, st.thirdAtt || 0, m.score?.[k] || 0]; };
-const prodOf = (m, k) => (m.players?.[k] || []).map((x, w) => [w, 1, ...PROD.slice(1).map((f) => Math.round(x[f] || 0))]).filter((a) => a.slice(2).some((v) => v)).map((a) => a.map(sn).join(':')).join(' ');
+const prodOf = (m, k) => (m.players?.[k] || []).map((x, w) => [w, 1, ...PROD.slice(1).map((f) => Math.round((x[f] || 0) * (TENTHS.has(f) ? 10 : 1)))]).filter((a) => a.slice(2).some((v) => v)).map((a) => a.map(sn).join(':')).join(' ');
 export function savedRosters(n) { const s = read().seasons[n]?.rosters; if (!s) return null; try { return decRosters(s); } catch { return null; } }
 export function saveRosters(n, R) {
   const sv = read(), S = (sv.seasons[n] ||= {}); S.rosters = encRosters(R);
