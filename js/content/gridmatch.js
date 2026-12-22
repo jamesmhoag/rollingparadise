@@ -18,7 +18,8 @@ export const GRID_MATCH = {
     { ...BASIC, pow: 'LEEE', agi: 'ELEE' }), // (balanced: a drive and a scoop with a man's weight behind them are only escaped, not turned round; a reach and leverage can be)
   passrush: mk('A pass rush: the rusher on his protector', 'defending', 'blocking',
     [['Bull', 'drives him back into the passer\'s lap'], ['Spin', 'spins off him inside or out'], ['Speed', 'runs the arc round him'], ['Hands', 'swats his hands down and slips by']],
-    [['Anchor', 'sits down on the bull rush and stops it dead, then turns him'], ['Mirror', 'slides with him, square, and rides him past'], ['Kick slide', 'gets depth and pushes the speed rush wide past the passer'], ['Punch', 'gets his hands on first and controls him']]),
+    [['Anchor', 'sits down on the bull rush and stops it dead, then turns him'], ['Mirror', 'slides with him, square, and rides him past'], ['Kick slide', 'gets depth and pushes the speed rush wide past the passer'], ['Punch', 'gets his hands on first and controls him']], 1,
+    { pow: 'LEEC', agi: 'ELCE', spd: 'ECLE', tec: 'CEEL' }), // (P2 pilot, docs/GRIDIRON-LEVERAGE-PROPOSAL.md: the opposite traits meet head on, an escape the stronger man turns his way (MX-9), so a better rusher wins more and a better blocker counters more; the counters on the unrelated traits: the punch on the bull, the kick slide on the spin, the mirror on the speed rush, the anchor on the hands. Even men still a quarter, a half, a quarter)
   tackle: mk('A tackle: the tackler on the man with the ball', 'tackling', 'carrying',
     [['Hit', 'a shoulder through him: stopped where he stands, driven back'], ['Strip', 'an arm at the ball as he wraps'], ['Dive', 'at the legs: down, falling forward'], ['Wrap', 'arms round him, a sure tackle']],
     [['Stiff arm', 'the arm in his face: out of it, the tackler on the grass'], ['Spin', 'spins out of the arms'], ['Sprint', 'outruns the angle'], ['Cut', 'a step one way and away the other']], 1,

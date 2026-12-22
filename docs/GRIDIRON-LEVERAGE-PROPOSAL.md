@@ -216,6 +216,79 @@ Not significant at all: DE, FS and K on every measure, and the QB (yards an atte
    table (route, the throw's place and ball, the catch's contest), each benched.
 3. Then come back to the size of a result (P1), with the cross-skill scale question answered.
 
+## The pass-rush pilot (22 December): kept
+
+**The change:** only the pass rush's grid (`gridmatch.js`), `{ pow: 'LEEC', agi: 'ELCE', spd: 'ECLE', tec: 'CEEL' }`.
+- The opposite traits (power–agility, speed–technique) meet head on as an escape, which MX-9's shift turns toward the
+  stronger man.
+- The counters move to the unrelated traits: the punch on the bull, the kick slide on the spin, the mirror on the
+  speed rush, the anchor on the hands.
+- Each row keeps one win, two escapes and one counter. The roll and its code are untouched. MATCHUPS.md MX-21 lists it
+  among the tables' exceptions.
+
+**The table.** Even men are unchanged: 27% won, 26% countered. A strong rusher on a weak blocker wins 49% of his steps
+(26% before); a strong blocker on a weak rusher counters 47% (26% before).
+
+**The line's own job** (best men against worst, 48 games, two sets of games):
+
+| | Before, set 1 | Pilot, set 1 | Before, set 2 | Pilot, set 2 |
+|-|-|-|-|-|
+| block steps won | +2.9 pts* | **+5.7 pts*** | +2.0* | **+6.2*** |
+| block steps lost | −2.7* | **−5.9*** | −1.9* | **−5.4*** |
+| sacks allowed a dropback | −15% | −2% | −10% | **−21%** (1.7 SE) |
+| pressures allowed a dropback | −17% | −1% | −8% | −11% |
+| team yards a carry | +12% | **+21%*** | −2% | +11% |
+
+(* beyond two standard errors)
+
+**The extreme case** (the team's own line at a tenth of its skill):
+
+| | Before | Pilot |
+|-|-|-|
+| pressures allowed a game | 3.9 against 3.1 | **5.5 against 3.4** |
+| sacks allowed | 1.1 against 1.3 | **2.5 against 1.1** |
+| QB hits | 2.1 against 2.1 | **3.8 against 1.9** |
+| pressures charged to its beaten blockers | 0.4 against 0.4 | **1.6 against 0.4** |
+
+Protection now carries the line's skill to the passer.
+
+**The ends** (their own defending, the rush's skill, ±15%): their sacks 0.036 against 0.018 a dropback (2×, as
+before), their pressures 0.086 against 0.040. The whole defence's sacks are +40% (+20% before).
+
+**The league as a whole** (the same 120 games before and after):
+
+| per team-game | Before | Pilot |
+|-|-|-|
+| points | 25.6 ± 0.7 | 27.1 ± 0.7 |
+| sacks a dropback | 0.057 | 0.058 |
+| pressures a dropback | 0.142 | 0.142 |
+| completion % | 74.5% | 74.7% |
+| yards an attempt | 8.74 | 8.59 |
+| yards a carry | 4.61 | 4.79 |
+
+The league's pressure and sack rates are untouched, as even men are. The rest is within about 1.5 errors. All Grid
+Iron tests pass.
+
+**What it found beyond the pilot:**
+- **Pressure is mostly not beaten blocks.** Only about 0.4 pressures a game are charged to beaten blockers; most come
+  from free rushers and the passer's clock. A better line's effect on pressure is therefore capped until those are
+  looked at.
+- **The ends' swap null was the rating, not the rush.** A DE's own pass-rush skill moves his sacks 2×, but the "best"
+  ends by rating didn't out-rush the worst.
+- **Reading runs backwards for a rushing DE.** More reading gives *fewer* sacks (0.023 against 0.033) and pressures
+  (0.063 against 0.082). He may be trading the rush for the run or the screen; it needs tracing with his run stops
+  beside it.
+- **Reading isn't in the rating at any position** (rating ↔ reading −0.14 to +0.15; the QB's rating is his passing
+  alone). If reading drives a job, the rating can't see it. This is P3's case: value has to come from each skill's
+  measured effect on the job, not from the rating formula.
+
+**Next (P2, continued):**
+1. The DE's reading (trace why it lowers the rush).
+2. Where pressure comes from (free rushers, the passer's clock).
+3. The same table treatment for the route, the throw (place and ball) and the catch, each benched the same way.
+4. A per-skill map for each position (P3's instrument): each skill ±15%, the job's response, so a man's value is what
+   his skills do.
+
 ## Order
 
 P0 → P1 → P2 (one position group at a time, each checked on P0) → P3 → P4 (independent of P1 to P3, can go any time)
