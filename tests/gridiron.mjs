@@ -8,7 +8,8 @@ import * as R from '../js/run.js';
 import * as D from '../js/data.js';
 import { screen, TV_W, TV_H, TONES } from '../js/ui/pix.js';
 import { gridStats } from '../js/sport/stats.js';
-import { momentsOf } from '../js/sport/highlights.js';
+import { momentsOf, gridCutOf, CUT_BAR, CUT_MAX } from '../js/sport/highlights.js';
+import { wpaOf, statesOf } from '../js/sport/gridepa.js';
 import { gridironChannel, gridironStudio, formation, _between, _playAt } from '../js/ui/channels/gridiron.js';
 import { GRID, OFFENCE, DEFENCE, SQUAD, SKILLS } from '../js/content/gridteams.js';
 import { KINDS as BEASTS } from '../js/content/beasts.js';
@@ -189,6 +190,15 @@ ok(Object.keys(T).every((k) => named(`tuner.gridiron.${k}`) && named(`help.tuner
 
 // ---------- the broadcast (Stage 22) ----------
 const bc = GI.broadcast(GI.script(11, [{ team: 2, p: 0.5 }, { team: 7, p: 0.5 }])), B = bc.beats, kinds = B.map((b) => b.kind);
+// WN-8 the win probability: each state's chance a number between 0 and 1, each play's after the next one's before, the
+// last the result; the full-game highlights in game order, each a swing at the bar but the game winner, no more than
+// CUT_MAX and the winner; no side kneels to end the first half in the other side's half
+{ const W = wpaOf(bc.match), S = statesOf(bc.match.ev).map((x) => W.get(x.e)), m = bc.match, end = m.score[0] === m.score[1] ? 0.5 : m.winner === 0 ? 1 : 0;
+  ok(S.length > 60 && S.every((w) => w.w0 > 0 && w.w0 < 1) && S.every((w, i) => i + 1 >= S.length || Math.abs(w.w1 - S[i + 1].w0) < 1e-12) && S.at(-1).w1 === end, 'WN-8 the win probability runs play to play to the result');
+  const mo = momentsOf('gridiron', bc), P = gridCutOf(bc, mo), win = mo.find((x) => x.kind === 'winner');
+  ok(P.length > 3 && P.length <= CUT_MAX + 1 && P.every((x, i) => i === 0 || x.tk >= P[i - 1].tk) && P.every((x) => x.kind === 'winner' || x.wp >= CUT_BAR) && (!win || P.some((x) => x.kind === 'winner')), `WN-8 the full-game highlights: ${P.length} plays by their swing, in order, the winner in`);
+  const kneels = [11, 12, 13, 14].flatMap((n) => GI.simulate(n, [0, 0], [n % 24, (n + 5) % 24]).ev.filter((e) => e.res === 'kneel' && e.q === 2 && e.yl >= 60));
+  ok(!kneels.length, `WN-8 no kneel to end the first half in the other side's half (${kneels.length})`); }
 // GM-30 bodies: nobody through anybody (two standing within half a yard of each other who are not in a matchup
 // together, hardly ever); those in one together a body apart; the meetings: rams, a runner into a block, hand-fights
 { const M = bc.match ?? GI.script(11, [{ team: 2, p: 0.5 }, { team: 7, p: 0.5 }]); let fr = 0, close = 0, pairs = 0, pd = 0;

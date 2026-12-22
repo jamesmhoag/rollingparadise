@@ -13,12 +13,12 @@ import * as KB from '../../sport/kickball.js';
 import * as DH from '../../sport/dribblehoops.js';
 import * as GI from '../../sport/gridiron.js';
 import { broadcast as pkBroadcast } from '../../sport/packing.js';
-import { momentsOf, recapOf, storyOf, matchReelOf, offerLegacy, legacyScore, LEGACY_MIN } from '../../sport/highlights.js';
+import { momentsOf, recapOf, storyOf, matchReelOf, offerLegacy, legacyScore, LEGACY_MIN, gridCutOf } from '../../sport/highlights.js';
 import { boxOf } from '../../sport/boxscore.js';
 import { statsOf } from '../../sport/stats.js';
 import { gridSheet } from './statnet.js';
 import { playerOfPlay, namesOf, cutShow, span } from './highlights.js';
-import { vaultPut } from '../../vault.js';
+import { vaultPut, vaultDel } from '../../vault.js';
 import { setDerive } from '../../run.js';
 import { WORK } from '../../sport/work.js';
 
@@ -39,6 +39,7 @@ export function deriveParts(rec) {
     return { kept: { ...rec, cut: show, moments, recap: recapOf(sport, show, undefined, moments) }, page: null, offer: { rec: { ...lib, match: rec.match }, moments, story, whos, clips } };
   }
   const cast = CAST[sport]; if (!cast || !rec.match?.ev) return null;
+  const parts0 = {};
   const show = cast(rec.match), moments = momentsOf(sport, show), recap = recapOf(sport, show, undefined, moments), story = storyOf(sport, show, moments);
   const m = show.match || rec.match, who = { ...(rec.who || {}), names: namesOf(rec) };
   // the page (SN-6): kept, so SportNet shows the game without it
@@ -48,17 +49,30 @@ export function deriveParts(rec) {
   const whos = {}, clips = {}; for (const x of moments) { whos[x.id] = playerOfPlay(rec, x); if (keepable(x)) clips[x.id] = { show: cutShow(show, [span(x)]) }; }
   // the run's: what the TV cuts from it
   const hl = HL[sport](show) || [], reel = matchReelOf(sport, show, moments);
-  const wins = [...(reel.clips || []).flatMap((c) => [{ t0: c.live[0], t1: c.live[1] }, ...(c.slow ? [{ t0: c.slow.slow[0], t1: c.slow.slow[1] }] : [])]),
+  // WN-8 the full-game highlights (Grid Iron): its plays chosen from the whole game, now (the cut keeps no plays), with
+  // their footage kept for SportNet (gcut:<key>) and the run's cut holding them too
+  const gcut = sport === 'gridiron' ? gridCutOf(show, moments) : null;
+  if (gcut?.length) parts0.gcut = { picks: gcut, story, show: cutShow(show, gcut.map(span)) };
+  const wins = [...(gcut || []).map(span), ...(reel.clips || []).flatMap((c) => [{ t0: c.live[0], t1: c.live[1] }, ...(c.slow ? [{ t0: c.slow.slow[0], t1: c.slow.slow[1] }] : [])]),
     ...(recap.clips || []).map(span), ...hl.map((c) => ({ t0: c.t0 - 1, t1: c.t1 + 1 })), ...moments.slice().sort((a, b) => (b.merit ?? 0) - (a.merit ?? 0)).slice(0, 6).map(span)];
-  return { kept: { sport, key: rec.key, who: rec.who, cut: { ...cutShow(show, wins), clips: show.clips }, moments, recap, hl, score: m.score }, page, offer: { rec: { ...lib, match: lean(rec) }, moments, story, whos, clips } };
+  return { kept: { sport, key: rec.key, who: rec.who, cut: { ...cutShow(show, wins), clips: show.clips }, moments, recap, hl, score: m.score, gcut: gcut || null }, page, offer: { rec: { ...lib, match: lean(rec) }, moments, story, whos, clips }, ...parts0 };
 }
 // What a game left, put where it is kept: its page into the vault, its plays into the library (each kept one's footage
 // into the vault); → the run's cut of it
 export function keepDerived(parts) {
   if (!parts) return null; const { page, offer } = parts, key = offer.rec.key;
   if (page) vaultPut(`page:${key}`, page);
+  if (parts.gcut) { vaultPut(`gcut:${key}`, parts.gcut); keepCut(key); }
   offerLegacy(offer.rec.sport, offer.rec, offer.moments, offer.story, undefined, (m) => offer.whos[m.id] || {}, (m, id) => offer.clips[String(id).slice(key.length + 1)] || null);
   return parts.kept;
+}
+// WN-8 a game's full-game highlights footage (about 3 MB) is kept for the GCUT_KEEP latest games, the oldest let go
+export const GCUT_KEEP = 40;
+function keepCut(key) {
+  let ks = []; try { ks = JSON.parse(localStorage.getItem('rp.gcut') || '[]'); } catch { return; }
+  ks = ks.filter((k) => k !== key).concat(key); const gone = ks.length > GCUT_KEEP ? ks.splice(0, ks.length - GCUT_KEEP) : [];
+  if (gone.length) vaultDel(gone.map((k) => `gcut:${k}`));
+  try { localStorage.setItem('rp.gcut', JSON.stringify(ks)); } catch { /* (none kept: nothing let go) */ }
 }
 export const deriveGame = (rec) => keepDerived(deriveParts(rec));
 setDerive(deriveGame, keepDerived);

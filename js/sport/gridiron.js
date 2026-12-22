@@ -628,7 +628,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     if (running && h2 && mins < 2.5 && tos[dk] > 0 && lead(dk) < 0 && lead(dk) >= -16) { tos[dk]--; running = false; fin(push('to', { team: dk, why: 'clock' })); }
     else if (running && h2 && mins < 0.9 && tos[k] > 0 && lead(k) <= 0) { tos[k]--; running = false; fin(push('to', { team: k, why: 'clock' })); }
     // kneel (GR-17): ahead, the clock able to run out before the other side gets it back
-    const canKneel = (q === 4 || q >= 5 || q === 2) && lead(k) > 0 && left() <= (5 - down) * 40 - tos[dk] * 40 + 2 && down <= 3;
+    const canKneel = (q === 4 || q >= 5) && lead(k) > 0 /* (WN-8: not to end the first half: there only the next rule, in its own end with seconds left; the win probability caught a side kneeling at the 3) */ && left() <= (5 - down) * 40 - tos[dk] * 40 + 2 && down <= 3;
     if (canKneel || (q === 2 && lead(k) >= 0 && left() < 25 && yl < 60 && down <= 3 && running)) {
       const e = push('snap', { o: 'kneel', def: 'zone', pc, ran, form: 'under', res: 'kneel', yds: -1, car: QB, path: [[0, ...at(-1, w)], [1, ...at(-1.5, w)]], rt: 1.6 });
       yl -= 1; tick(2); running = true; down++; togo++; if (down > 4) { fin(e); turnover(100 - yl); return; } fin(e); return;

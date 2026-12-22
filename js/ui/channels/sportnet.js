@@ -34,7 +34,7 @@ import { recOf } from './index.js';
 import { todayRec } from '../../today.js';
 import { boxOf } from '../../sport/boxscore.js';
 import { statsOf } from '../../sport/stats.js';
-import { storyOf, momentsOf, legacyOf, teamTop, gamePlays } from '../../sport/highlights.js';
+import { storyOf, momentsOf, legacyOf, teamTop, gamePlays, gridCutOf, cutReelOf } from '../../sport/highlights.js';
 import { vaultPeek, vaultGet } from '../../vault.js';
 import * as CAL from '../../content/calendar.js';
 
@@ -454,6 +454,17 @@ export function sportnetChannel(ctx = {}, open = null) {
     return out.length ? out : para(t('net.none'), E);
   }
   // the highlights: the top plays (each at speed, then slowed), the full game as it aired, and each top play on its own
+  // WN-8 the full-game highlights' segments: [] when there are none, null while its footage is read
+  function cutSegs(g, rd) {
+    let f = null; const k = `gcut:${rd.rec.key}`;
+    if (rd.kept) { f = vaultPeek(k); if (f === undefined) { vaultGet(k).then(() => { built = -1; }); return null; } if (!f?.picks?.length) return []; }
+    return lazy(`net:gcut:${g.id}`, () => {
+      const head = t('tv.hl.cut');
+      if (f) { const d = readGame({ ...rd.rec, key: k, footage: f, moments: f.picks, recap: { clips: f.picks, story: f.story } }, () => f.picks, f.show); return d ? matchSegs(d, null, { reel: cutReelOf(f.picks), head }) : []; }
+      const d = readGame(rd.rec); if (!d) return [];
+      const picks = rd.rec.gcut || (d.show?.match?.ev ? gridCutOf(d.show, d.moments) : []); return picks.length ? matchSegs(d, null, { reel: cutReelOf(picks), head }) : [];
+    })();
+  }
   function highlightRows(g, rd) {
     // (the run's games: their match reel, from the run's cut of them; earlier games: the plays the library kept of them,
     // each from its footage)
@@ -463,7 +474,11 @@ export function sportnetChannel(ctx = {}, open = null) {
     const btn = (label, sub, go2) => [row(2 * LH + 2, (scr, y) => { scr.rect(4, y - 1, PW - 8, 2 * LH, M); scr.rect(4, y - 1, 3, 2 * LH, W); text(scr, label, 12, y + 1, W, true, PW - 24); text(scr, sub, 12, y + LH, E, false, PW - 24); }, [{ x: 4, y: -1, w: PW - 8, h: 2 * LH, go: go2 }]), gap(4)];
     if (!segs) out.push(loading());
     else if (segs.length) { const total = segs.reduce((a, s) => a + s.dur, 0); out.push(...btn(`▶ ${t('net.top.plays')}`, `${segs.length - 2} plays · ${Math.round(total)}s`, () => play(t('net.top.plays'), { segs }, total))); }
-    const full = rd.show; if (full) out.push(...btn(`▶ ${t('net.full.game')}`, `${Math.round(full.total / 60)} min`, () => play(t('net.full.game'), { full: true, get: lazy(`net:full:${g.id}`, () => channelOf(rd.rec, full, null, { replay: true })) }, full.total)));
+    // WN-8 a Grid Iron game's full-game highlights: the run's own games from their playing or the run's cut of them,
+    // any other from its footage kept when it was played (gcut:<key>)
+    if (g.sport === 'gridiron') { const cut = cutSegs(g, rd); if (cut === null) out.push(loading()); else if (cut.length) { const total = cut.reduce((a, x) => a + x.dur, 0); out.push(...btn(`▶ ${t('net.game.cut')}`, `${cut.length - 2} plays · ${Math.round(total / 60)} min`, () => play(t('net.game.cut'), { segs: cut }, total))); } }
+    // (WN-8 the whole game again: only a game you watched live on a ticket of yours, the one you paid for)
+    const full = g.ev?.ticket != null ? rd.show : null; if (full) out.push(...btn(`▶ ${t('net.full.game')}`, `${Math.round(full.total / 60)} min`, () => play(t('net.full.game'), { full: true, get: lazy(`net:full:${g.id}`, () => channelOf(rd.rec, full, null, { replay: true })) }, full.total)));
     if (segs?.length) segs.forEach((s, i) => { if (s.kind !== 'clip') return; out.push(row(LH + 1, (scr, y) => { text(scr, `▶ ${s.label}`, 8, y, H, false, PW - 40); if (s.slowed) text(scr, 'SLO', PW - 24, y, E); }, [{ x: 0, y: -1, w: PW, h: LH + 1, go: () => play(s.label, { segs: [s] }, s.dur) }])); void i; });
     return out;
   }

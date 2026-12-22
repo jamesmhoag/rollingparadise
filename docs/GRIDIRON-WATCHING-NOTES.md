@@ -1,6 +1,6 @@
 # Grid Iron — the owner's watching notes, 20–21 December (WN-1 … WN-14)
 
-Status: **fixed or built (21 December): WN-1 … WN-7, WN-11, WN-13, and parts of WN-9 and WN-10; to come: WN-8, WN-12, the rest of WN-9 and WN-10.** Each note is in the owner's words, with what the code
+Status: **fixed or built (21 December): WN-1 … WN-8, WN-11, WN-13, and parts of WN-9 and WN-10; to come: WN-12, the rest of WN-9 and WN-10.** Each note is in the owner's words, with what the code
 does today and what I'd do.
 
 ## Fixed (21 December)
@@ -117,6 +117,32 @@ single frames changed 30–60% of the picture, against a play's usual 3–5%. Tw
 After both, 7 frames are flagged. They're the play-by-play caption coming up, and the play ending into the touchdown,
 not the camera.
 
+**WN-8 Highlights: the full game only on your ticket; every game's full-game highlights by win probability.**
+- *Win probability:* `tools/grid-wp.mjs` fits the chance that the side with the ball wins from 240 of the league's
+  games (52,544 states). It is a logistic on its lead, its ball's expected points, home, and both of those over
+  √(minutes left + 1). The result is `WP_FIT` in `content/gridep.js`, and kickoffs start at the 28 on average.
+  - Calibration: in each tenth from 0 to 1, predicted against actual is within 0.025 (0.028 → 0.023 … 0.972 → 0.978).
+  - Examples: 0-0 at the opening kickoff, home receiving 0.48; up 7 with 2 minutes left at your own 25 0.99; down 3
+    with 1 minute left, 1st & 10 at their 30 0.54.
+  - `gridepa.js`: `wpOf`, `statesOf`, and `wpaOf` (each play's home WP before and after it).
+- *Full-game highlights (`sport/highlights.js` gridCutOf):*
+  - Picks every play that swung the win probability 5 points or more: the biggest 18, within 5 minutes, in game
+    order. The game winner is always in, and the 3 biggest are slowed.
+  - A play that is already a highlight keeps its name. Any other is named by what it was: run, catch, field goal,
+    punt, return, incomplete, kneel-down.
+  - The plays are chosen when the game is played (`derive.js`).
+  - The footage (about 3 MB a game) goes in the vault for the latest 40 games.
+  - SportNet's highlights page offers it for every Grid Iron game, beside the top plays.
+- *Full game:* the whole-game replay is offered only for a game you had a ticket on (`ev.ticket`), not for a
+  stranger's ticket or a game you didn't pay for.
+- *A bug it found:* a side kneeled on 2nd & 3 at the other side's 3 with 38 seconds left in the half. The "ahead,
+  the clock can run out" kneel also fired at the end of the first half, anywhere on the field. It is now only for the
+  end of the game. At the half, the remaining rule kneels only in your own half with under 25 seconds left.
+- *Tests:*
+  - The WP runs play to play, ending at the result.
+  - The cut is in order, holds swings at the bar, and includes the winner.
+  - No kneel ends the first half in the other side's half.
+
 **WN-12 What's behind it.** Field goals and extra points are drawn from a scripted scene (`fgScene`), and punts and
 kickoffs from another (`kickScene`) until the catch; only the return is the engine's. So their lines don't block and
 rush as on a play. Making them real means the engine playing the kick's protection and rush, a larger piece of work;
@@ -173,7 +199,7 @@ or ESPN's QBR, which is built on EPA (WN-7).
 - This would replace OS-1r/OS-2r's composites in the off-season's read (and fix the kicker's double count found in
   the third A/B).
 
-**WN-8 Highlights.**
+**WN-8 Highlights.** (Built: see above.)
 - *Full game:* only for a live game the player paid for.
 - *Every other game:* its top plays, and a full-game highlights cut. That cut tells the game through its biggest
   plays: those that moved who would win the most, by win probability, a model alongside EPA.

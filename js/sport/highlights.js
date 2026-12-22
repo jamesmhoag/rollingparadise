@@ -15,6 +15,7 @@ import { orderAt as brOrderAt } from './beastrace-broadcast.js';
 import { inBox, phaseLen } from './globall.js';
 import { periodSecs } from './dribblehoops.js';
 import { K_AT } from '../content/gridteams.js';
+import { wpaOf } from './gridepa.js';
 import { archive } from '../archive.js';
 import { vaultPut, vaultDel } from '../vault.js';
 
@@ -410,6 +411,46 @@ export function matchReelOf(sport, show, moments = momentsOf(sport, show), budge
     keep = keep.filter((m) => m !== drop); clips = build();
   }
   return { clips, secs: secs(clips), story: storyOf(sport, show, moments) };
+}
+
+// WN-8 a Grid Iron game's full-game highlights: the game told through the plays that moved who would win the most (the
+// win probability, gridepa.js wpaOf, from the league's own games), in the order they came. Each play whose swing reaches
+// CUT_BAR is in, the biggest CUT_MAX of them, the game winner always; past CUT_SECS the smallest swings go first. The
+// CUT_SLOW biggest are shown again slowed. A play that is a highlight already (a touchdown, a pick …) is that moment;
+// any other is named by what it was (a run, a catch, a field goal, a punt, a return). Made from the whole game (its
+// plays: the cut that keeps a game has none). → the plays, each a moment with its swing (wp: 0 … 1) and the side it
+// favoured, in game order; [] without the plays
+export const CUT_BAR = 0.05, CUT_MAX = 18, CUT_SECS = 300, CUT_SLOW = 3;
+export function gridCutOf(show, moments = momentsOf('gridiron', show)) {
+  const B = show?.beats, m = show?.match; if (!B?.length || !m?.ev) return [];
+  const W = wpaOf(m), isPlay = (b) => !!b.e && (b.kind === b.e.act || b.kind === 'line'), out = [];
+  B.forEach((b, i) => {
+    const e = b.e; if (!e || b.kind !== e.act || b.rp) return; const w = W.get(e); if (!w) return;
+    const d = w.w1 - w.w0, wp = Math.abs(d); if (wp < CUT_BAR) return;
+    const t0 = playStart(B, i, isPlay, 4), ta = b.t + b.dur * 0.3, tk = b.t + b.dur * 0.85, t1 = endOf(b) + 1;
+    const at = moments.filter((x) => Math.abs(x.tk - tk) < 1e-6), had = at.find((x) => x.kind === 'winner') || at[0];
+    if (had) { out.push({ ...had, wp, wpSide: d > 0 ? 0 : 1 }); return; }
+    const lu = b.lu || [], sq = (k, place) => (place == null || place < 0 ? null : lu[k]?.[place] ?? place), dS = 1 - e.off;
+    const kind = e.act === 'kick' ? 'ret' : e.act === 'punt' ? 'punt' : e.act === 'fg' ? 'kick' : e.res === 'kneel' ? 'kneel' : e.o === 'spike' ? 'spike' : e.kind === 'pass' && e.res === 'inc' ? 'inc' : e.kind === 'pass' && e.res !== 'inc' && (e.car ?? e.runner) != null ? 'catch' : e.kind === 'run' || e.kind === 'scramble' ? 'run' : 'play';
+    const side = e.act === 'kick' ? e.rec ?? dS : e.act === 'punt' ? e.off : d > 0 ? 0 : 1;
+    const pl = e.act === 'kick' ? sq(e.rec ?? dS, e.car ?? e.runner) : e.act === 'fg' ? sq(e.off, K_AT) : kind === 'run' || kind === 'catch' ? sq(e.off, e.car ?? e.runner) : null;
+    out.push({ sport: 'gridiron', kind, w: 0, tags: [], side, pl, t0, ta, tk, t1, score: (B[i + 1]?.score || b.score || [0, 0]).slice(), id: `${kind}@${Math.round(tk * 10)}`, wp, wpSide: d > 0 ? 0 : 1 });
+  });
+  let pick = out.slice().sort((a, c) => c.wp - a.wp).slice(0, CUT_MAX);
+  const dec = moments.find((x) => x.kind === 'winner'); if (dec && !pick.some((x) => Math.abs(x.tk - dec.tk) < 1e-6)) pick.push({ ...dec, wp: 0, wpSide: dec.side });
+  const len = (xs) => xs.reduce((n, x) => { const r = replayOf(x); return n + r.live[1] - r.live[0]; }, 0);
+  while (len(pick) > CUT_SECS && pick.length > 1) { const drop = pick.filter((x) => x.kind !== 'winner').sort((a, c) => a.wp - c.wp)[0]; if (!drop) break; pick = pick.filter((x) => x !== drop); }
+  return pick.sort((a, c) => a.tk - c.tk);
+}
+// those plays as a reel (as matchReelOf's): each at speed, those near each other run together, the CUT_SLOW biggest
+// slowed after → { clips, secs }
+export function cutReelOf(picks) {
+  const clips = [];
+  for (const m of picks) { const live = replayOf(m).live, prev = clips.at(-1);
+    if (prev && live[0] <= prev.live[1] + MATCH_GAP) { prev.live[1] = Math.max(prev.live[1], live[1]); prev.ms.push(m); } else clips.push({ live: live.slice(), ms: [m] }); }
+  for (const c of clips) { c.m = c.ms.slice().sort((a, b) => b.wp - a.wp)[0]; c.slow = null; }
+  for (const c of clips.filter((c) => replayOf(c.m).slow).sort((a, b) => b.m.wp - a.m.wp).slice(0, CUT_SLOW)) { const r = replayOf(c.m); c.slow = { slow: r.slow, speed: r.speed, zoom: r.zoom }; }
+  return { clips, secs: clips.reduce((n, c) => n + c.live[1] - c.live[0] + (c.slow ? (c.slow.slow[1] - c.slow.slow[0]) / c.slow.speed : 0), 0) };
 }
 
 // ---------- the library: the legacy reel, every team's top plays, every player's (HL-6) ----------

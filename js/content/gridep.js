@@ -5,3 +5,7 @@ export const EP_FIT = [[0.939,5.412,0.676,-0.493],[0.519,5.014,1.153,-0.503],[-0
 // (QBR's centre and scale: the league's passers' EPA a play over 40 games with this fit, 0.368, at 50; a game's spread,
 // 0.49, from 50 to 75: so a passer's QBR says how he did against the league's own)
 export const QBR_MU = 0.368, QBR_S = 0.446;
+// WN-8 the win probability (tools/grid-wp.mjs: 240 games, 34344 states, seed 7): the chance the side with
+// the ball wins, a logistic on [1, home, margin, ep, margin/√τ, ep/√τ], τ the minutes left + 1. KO_YL: where a
+// kickoff's ball starts on average (2606 kickoffs).
+export const WP_FIT = [-0.0407,-0.1814,-0.0605,-0.0092,1.1532,0.8404], KO_YL = 28;

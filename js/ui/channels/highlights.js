@@ -344,11 +344,11 @@ function camsHave(slow, m) {
   if (!memo.has(k)) { turnPoint(); const ta = m.ta ?? m.tk - 0.5; memo.set(k, [ta - 0.2, ta, ta + 0.2].filter((x) => focusOf(slow, x, m).any).length >= 2); }
   return memo.get(k);
 }
-export function matchSegs(g, tag = null) {
-  const sport = g.rec.sport, mr = matchReelOf(sport, g.show, g.moments), cams = HAS_REPLAY_CAMS.has(sport);
+export function matchSegs(g, tag = null, o = {}) { // (o.reel: another reel of the game's plays, as WN-8's full-game highlights; o.head: its title)
+  const sport = g.rec.sport, mr = o.reel || matchReelOf(sport, g.show, g.moments), cams = HAS_REPLAY_CAMS.has(sport);
   const ranges = mr.clips.flatMap((c) => [{ t0: c.live[0] - 0.5, t1: c.live[1] + 0.5 }, ...(c.slow ? [{ t0: c.slow.slow[0] - 0.5, t1: c.slow.slow[1] + 0.5 }] : [])]);
   const live = g.chan(ranges, { replay: true, cams: false }), slow = cams ? g.chan(ranges, { replay: true, cams: true, ...(RACES.has(sport) ? { on: mr.clips.filter((c) => c.slow).map((c) => ({ t0: c.slow.slow[0] - 0.5, t1: c.slow.slow[1] + 0.5, car: c.m.side })) } : {}) }) : live, result = resultLine(g.rec, g);
-  const head = up(t('tv.hl.match')), hl = tag; // (the at-speed plays carry the channel's own Replay mark)
+  const head = up(o.head || t('tv.hl.match')), hl = tag; // (the at-speed plays carry the channel's own Replay mark)
   const segs = [fixed('title', MATCH_TITLE, (scr, into, sec) => titleCard(scr, into / MATCH_TITLE, sec, head, result))];
   for (const c of mr.clips) {
     // (HL-12: the replay's camera only where it has the action in it; else close up on the match camera, framed on it)
