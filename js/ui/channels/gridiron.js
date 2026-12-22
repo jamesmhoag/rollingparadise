@@ -868,7 +868,7 @@ export const STOP_BANK = { timeout: ['coach', 'huddle', 'crowd', 'other', 'their
 // (it follows the ball all the way to the pylon and into the end zone's back corners, and opens out a little there so the
 // sideline and the end line both stay in it)
 // (re: the same camera aimed dz yards further across, for the composition round the graphics, A-13)
-const mainCam = (bx, bz = 0, dz = 0, up = 0) => { const hi = clamp((up - 3) / 22, 0, 1); /* (a kick high in the air: the lens opens out a little, eased by the ball's own height: the ball may leave the top of the picture a moment, as on air) */ const x = clamp(bx, -57, 57), deep = clamp((Math.abs(x) - 40) / 17, 0, 1), lz = clamp(clamp(bz * 1.35, -32, 34) - 4 + dz, -40, 27), wide = Math.max(0, lz - 18) * 0.014; /* (GB-1b never looking straight down: toward the near sideline it tilts down only so far and opens out instead) */ const c = camera([x * 0.94, 12.5 + deep * 2.5, MID + 15 + deep * 3], [x, 0, lz], 0.6 + deep * 0.08 + wide + hi * 0.12); c.re = (d) => mainCam(bx, bz, dz + d, up); c.along = (d) => mainCam(bx + d, bz, dz, up); return c; };
+const mainCam = (bx, bz = 0, dz = 0, up = 0) => { const hi = clamp((up - 3) / 22, 0, 1); /* (a kick high in the air: the lens opens out a little, eased by the ball's own height: the ball may leave the top of the picture a moment, as on air) */ const x = clamp(bx, -57, 57), deep = clamp((Math.abs(x) - 40) / 17, 0, 1), lz = clamp(clamp(bz * 1.35, -32, 34) - 4 + dz, -40, 27), wide = Math.max(0, lz - 18) * 0.014; /* (GB-1b never looking straight down: toward the near sideline it tilts down only so far and opens out instead) */ const c = camera([x * 0.6, 30 + deep * 2.5, MID + 44 + deep * 3], [x, 0, lz], 0.4 + deep * 0.05 + wide * 0.6 + hi * 0.1); /* (WN-1 the network's main camera: high in the press box with a long lens, about 35 yards of field across the picture, the yard lines near parallel, all 22 in it) */ c.re = (d) => mainCam(bx, bz, dz + d, up); c.along = (d) => mainCam(bx + d, bz, dz, up); return c; };
 // A-13 the main camera frames the play clear of the graphics: everyone on the field (not the benches, nor the band) with
 // their head under the live tag and their feet over the bug and the feed. Anyone under the top and it aims further
 // across, so the picture comes down; anyone under the strip and it aims nearer; as little as it takes (found by halves),
@@ -877,23 +877,30 @@ const TOP_CLEAR = 9, BOT_CLEAR = SH - 26; // (GB-7c the bug and the feed are alo
 // (ball: the play is where the ball is: those round it, out of bounds or in the end zone too, are what must be clear of
 // the graphics, as a network frames a run to the sideline or a catch in the corner over its strip; the far side of a
 // wide field may go under the bug)
-function composed(c, A, ball = null) {
+// WN-2 sl: the shot's slew ({ key, sec }): the two nudges (along the field to keep the ball off the side edges, across to
+// keep the players clear of the graphics) are found afresh each frame, but within a shot move no faster than an
+// operator pans (SLEW_RATE yards a second), so a man crossing in or out of what is counted never jumps the picture
+const SLEW_RATE = 9;
+function composed(c, A, ball = null, sl = null) {
   if (!c.re) return c;
+  const c0 = c; let bA = 0;
   // (the ball never at the picture's side edge: a play running away from the camera's follow, a score in the corner,
   // brought back in toward the middle, a network's operator leading the play)
   if (ball && c.along) { const sx = (cam) => onScreen(cam, [ball[0], ball[2] ?? 0, ball[1]])?.[0] ?? cam.w / 2, M = 22, off = (cam) => { const x = sx(cam); return x < M ? x - M : x > cam.w - M ? x - (cam.w - M) : 0; };
-    const o = off(c); if (o) { const sg = Math.sign(o), bad = (d) => off(c.along(d)) * sg > 0; let a = 0, b = sg * 12; if (!bad(b)) { for (let n = 0; n < 7; n++) { const m = (a + b) / 2; if (bad(m)) a = m; else b = m; } } const c2 = c.along(b); c2.re = (d) => c.along(b).re(d); c = c2; } }
+    const o = off(c); if (o) { const sg = Math.sign(o), bad = (d) => off(c.along(d)) * sg > 0; let a = 0, b = sg * 12; if (!bad(b)) { for (let n = 0; n < 7; n++) { const m = (a + b) / 2; if (bad(m)) a = m; else b = m; } } bA = b; const c2 = c.along(b); c2.re = (d) => c.along(b).re(d); c = c2; } }
   const onField = (a) => Math.abs(a.at[1]) <= MID + 0.5 && Math.abs(a.at[0]) <= ENDL, round = (a) => !!ball && Math.hypot(a.at[0] - ball[0], a.at[1] - ball[1]) < 12 && Math.abs(a.at[1]) <= MID + 6 && Math.abs(a.at[0]) <= ENDL + 3, inPlay = (a) => onField(a) || round(a);
   const span = (cam) => { let lo = Infinity, hi = -Infinity; for (const a of A) { if (!(a.team >= 0) || a.raw || !inPlay(a) || (cam.only && !cam.only(a))) continue; // (only: who the shot is of)
     // (a figure is drawn standing up the picture from its feet, as tall as it is at that distance, whatever the camera's angle)
     const f = onScreen(cam, [a.at[0], 0, a.at[1]]); if (!f || f[0] < 0 || f[0] >= cam.w) continue; const h = f[1] - (cam.F * 2.05 * (a.size || 1)) / f[2]; if (h >= -3) lo = Math.min(lo, h); if (f[1] <= cam.h + 3) hi = Math.max(hi, f[1]); } return [lo, hi]; }; // (one cut by the picture's own edge, past it, is not under a graphic)
-  const [lo, hi0] = span(c), hi = c.topOnly ? -Infinity : hi0; if (lo >= TOP_CLEAR && hi <= BOT_CLEAR) return c; // (topOnly: a close camera, the feet out of the picture as framed)
+  const settle = (dR) => { if (sl) { const dt = sl.sec - (sl.last ?? -9); if (sl.key === sl.lastKey && dt > 0 && dt < 0.25) { const m = SLEW_RATE * dt; bA = sl.bA + clamp(bA - sl.bA, -m, m); dR = sl.dR + clamp(dR - sl.dR, -m, m); } sl.bA = bA; sl.dR = dR; sl.last = sl.sec; sl.lastKey = sl.key; }
+    const cb = bA && c0.along ? (() => { const c2 = c0.along(bA); c2.re = (d) => c0.along(bA).re(d); return c2; })() : c0; return dR ? cb.re(dR) : cb; };
+  const [lo, hi0] = span(c), hi = c.topOnly ? -Infinity : hi0; if (lo >= TOP_CLEAR && hi <= BOT_CLEAR) return settle(0); // (topOnly: a close camera, the feet out of the picture as framed)
   let bad = lo < TOP_CLEAR ? (d) => span(c.re(d))[0] < TOP_CLEAR : (d) => span(c.re(d))[1] > BOT_CLEAR, sg = lo < TOP_CLEAR ? -1 : 1;
-  if (c.topOnly && sg > 0) return c;
+  if (c.topOnly && sg > 0) return settle(0);
   if (c.both) { bad = (d) => { const [l, h2] = span(c.re(d)); return l < TOP_CLEAR || h2 > BOT_CLEAR; }; sg = -1; } // (both: re opens the shot out, every way at once)
-  let a = 0, b = sg * (c.reach ?? 9); if (bad(b)) return c.re(b);
+  let a = 0, b = sg * (c.reach ?? 9); if (bad(b)) return settle(b);
   for (let n = 0; n < 7; n++) { const m = (a + b) / 2; if (bad(m)) a = m; else b = m; }
-  return c.re(b);
+  return settle(b);
 }
 // behind the end zone the play is going toward, up high, looking up the field at the ball
 // (GB-4: further back and higher than the end line, sliding across with the ball as far as the pylons, wide enough to
@@ -957,8 +964,9 @@ function bench3(scr, c, at, ax) {
 // draw the field from a camera with the people on it: A: [{ team (−1 the officials), i, at: [x, z], key, head: [x, z]
 // (what they face), look (else the kit), gear, v, up, size }]; ball: [x, z, height] or null
 // net: the kicking net raised at one end ({ sg: which end, hit: where a kick went into it, and when: kickNet })
+const SL = { key: null, sec: 0 }; // (WN-2 the live picture's slew: one shot at a time)
 function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null, net = null) {
-  c = composed(c, A, ball);
+  SL.key = b; SL.sec = sec; c = composed(c, A, ball, c.re ? SL : null);
   // (GA-5 eyes on the ball: every head turned to it on the neck, the body going where it goes)
   const eyes = ball ? [ball[0], ball[1]] : null;
   ground(scr, c, downLines(fieldTone(sd), b), standsTone(sd, sec, b.hype ?? 0.3, b.cheer ?? -1));
@@ -1274,7 +1282,7 @@ export function gridironChannel(bc, who, { replay = false, cams = replay, angle 
   // (GB-1a the camera leads a pass: from the moment the ball is thrown it goes for where the ball is going (the catch
   // point), not where it is, so a catch on the sideline or deep is in the picture when it is made; across the field it
   // moves quicker toward a sideline catch)
-  const leadNow = (sec) => { if (!bc.beats?.length) return null; const f = frame(bc, sec), b = f.b, e = b.e; if (e?.act === 'snap' && e.thr && e.thr.res !== 'away' && !b.rp && !b.line && !b.settle && !b.chor) { const tt = f.k * b.dur, th = e.thr; if (tt >= th.t - 0.2 && tt <= th.t + th.air + 0.3) { const to = cached(e, th.t + th.air), now = ballNow(sec) || to; return [now[0] + (to[0] - now[0]) * 0.6, now[1] + (to[1] - now[1]) * 0.6]; } } return ballNow(sec); }; // (most of the way to the catch point, the ball and the man going to it still in the picture)
+  const leadNow = (sec) => { if (!bc.beats?.length) return null; const f = frame(bc, sec), b = f.b, e = b.e; if (e?.act === 'snap' && e.thr && e.thr.res !== 'away' && !b.rp && !b.line && !b.settle && !b.chor) { const tt = f.k * b.dur, th = e.thr; if (tt >= th.t - 0.2 && tt <= th.t + th.air + 0.3) { const to = cached(e, th.t + th.air), now = ballNow(sec) || to; const w = 0.6 * Math.min(clamp((tt - (th.t - 0.2)) / 0.5, 0, 1), clamp((th.t + th.air + 0.3 - tt) / 0.3, 0, 1)); /* (WN-2 eased into and out of: a jump in the aim the follow would take for a cut, a frame skipped mid-play) */ return [now[0] + (to[0] - now[0]) * w, now[1] + (to[1] - now[1]) * w]; } } return ballNow(sec); }; // (most of the way to the catch point, the ball and the man going to it still in the picture)
   tx = followTrackAhead((t2) => leadNow(t2)?.[0] ?? null, 0, bc.total, { dead: 4, vmax: 38, acc: 55, jump: 6, lo: -48, hi: 48 });
   tz = followTrackAhead((t2) => leadNow(t2)?.[1] ?? null, 0, bc.total, { dead: 5, vmax: 18, acc: 30, jump: 6 });
   const aimX = (sec) => tx(sec), aimZ = (sec) => tz(sec);

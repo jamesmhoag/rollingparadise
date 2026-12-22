@@ -1,6 +1,6 @@
 # Grid Iron — the owner's watching notes, 20–21 December (WN-1 … WN-14)
 
-Status: **fixed: WN-4, WN-5, WN-13; built: WN-6, WN-7 (21 December); the rest to come, in the agreed order.** Each note is in the owner's words, with what the code
+Status: **fixed or built (21 December): WN-1 … WN-7, WN-11, WN-13, and parts of WN-9 and WN-10; to come: WN-8, WN-12, the rest of WN-9 and WN-10.** Each note is in the owner's words, with what the code
 does today and what I'd do.
 
 ## Fixed (21 December)
@@ -94,6 +94,28 @@ front on his way somewhere at speed, he faces his way.
 - Grid Iron's pregame card: its lines are fitted between the two teams' marks (cards take a room).
 
 *Still to check:* the other stat pages, page by page.
+
+**WN-1 The main camera framed as the networks frame it.**
+- *Before:* 12.5 yards up and about 42 yards from the middle of the field, a wide lens. The yard lines converged
+  hard, the stands filled the top of the picture, and much of it was empty field in front.
+- *Now:* high in the press box (30 yards up, about 70 yards off the field's middle) with a long lens, about 35 yards
+  of field across the picture.
+  - The yard lines stay near parallel and the numbers are readable.
+  - All 22 are in the picture, and the crowd is a strip at the top.
+  - It stays nearer midfield and pans to the play (60% of the way), so away from midfield the yard lines slant as in
+    the owner's screenshot.
+
+**WN-2 The jarring moments.** Every live play of a game was drawn at 24 frames a second and the frames compared. 22
+single frames changed 30–60% of the picture, against a play's usual 3–5%. Two causes:
+- **Leading a pass.** When the ball was thrown, the aim leapt about 60% of the way to the catch point at once. The
+  follow (ui/follow.js) took any leap over 6 yards in a tenth of a second for a cut and snapped to it: a hard cut in
+  the middle of a play, the "frame skipped". The lead now eases in over half a second, and out again after the catch.
+- **The framing round the graphics.** The nudges that keep the ball off the side edges and everyone clear of the
+  graphics were found afresh every frame, so a man crossing in or out of what was counted moved the picture at once.
+  Within a shot they now move no faster than an operator pans (9 yards a second).
+
+After both, 7 frames are flagged. They're the play-by-play caption coming up, and the play ending into the touchdown,
+not the camera.
 
 **WN-12 What's behind it.** Field goals and extra points are drawn from a scripted scene (`fgScene`), and punts and
 kickoffs from another (`kickScene`) until the catch; only the return is the engine's. So their lines don't block and
