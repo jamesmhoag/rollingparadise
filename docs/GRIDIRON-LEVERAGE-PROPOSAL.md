@@ -144,6 +144,78 @@ response (his skills → his job stats). The job stats are worth what they add i
 - does the market's first round follow the solver's value?
 - do elites stay within their share?
 
+## P0 and P1, tried (22 December)
+
+**P0 is built:** `tools/grid-skilljob.mjs`.
+- Each position's starters on one team are swapped for the league's best men there, then its worst (or one skill is
+  raised and lowered 15%). The same games are played both ways.
+- It reports the position's own job stats, each with the standard error of the difference (a paired bootstrap over
+  the games).
+- 48 games a side resolve about a 10–15% change in the busier stats.
+
+**The baseline (before P1), significant at two standard errors:**
+- RB: every measure, yards a carry +44%.
+- MLB: run stops +60%, yards a target allowed −46%.
+- CB: yards a target allowed −28%, opponents' Y/A −19%.
+- SS: yards a target allowed −29%.
+- OLB: run stops +38%.
+- WR: catch rate +7%, yards a target +15%.
+- OL: block steps won +11%, lost −13%.
+- DT: TFL +50%.
+- P: gross +9%, net +5%.
+
+Not significant at all: DE, FS and K on every measure, and the QB (yards an attempt −10%, about two errors *worse*).
+
+**P1, a result sized by the winner's margin:**
+- At the contest level it does what it says. A weak man's win off a strong one now counts 0.05 (it was 0.60), the
+  strong man's win off the weak one still 0.60, even men unchanged at 0.15. The full Grid Iron suite passed.
+- **On the positions' jobs it is mixed.**
+  - Better:
+    - the QB is no longer worse with better passing: EPA a play −0.10 → +0.03, yards an attempt −0.94 → −0.39
+    - a better line allows significantly fewer sacks (−15% → −33%)
+    - broken tackles for a better back (+26% → +44%)
+    - the punter's net (+5% → +12%) and inside the 20 (+4% → +41%)
+    - on a second set of games, the corners: opponents' Y/A −1.26 and targets −1.19 against him, both significant,
+      against no effect before
+  - Worse, on both sets of games: **the MLB's coverage.** A better MLB's yards a target allowed went −46% → −2%, and
+    −3.2 → −1.2 on fresh games, losing significance both times.
+  - A likely part: a cover's number is set against the receiver's in a different skill. The MLB's defending (0.61)
+    sits near or below the backs' and tight ends' route running (0.65, 0.59), so his results squeeze toward the
+    0.05 floor. That doesn't explain why the best MLB gained so little over the worst; still open.
+- **Taken back**, since the live game shouldn't carry a mixed change. The finding stands for when P2 comes back to the
+  size of a result.
+
+**What the tables show (the lever inside the design).** Each table's response to skill, 6,000 trials a pairing:
+- **In 35 of the 44 tables, skill doesn't change who wins.** The engager wins about 26% whether he's 0.9 against 0.4
+  or 0.4 against 0.9. A much stronger engaged side counters no more than an even one (25–26%). A strong engager's
+  only gain is escaping counters (25% → 3%).
+- **The tables with written exceptions do respond**, because their opposite-trait pairing isn't a counter, so MX-9's
+  shift can move the result either way:
+  - the run block: 40% against 27% won
+  - the side and behind tackles: 49% against 27%
+  - the sack and the ball: 39% against 26%
+- **The pass rush as written**, against the same table with its opposite pairings written as escapes and its counters
+  on unrelated traits (still 4 L, 8 E, 4 C):
+
+  | Engager vs engaged | As written (won / escaped / countered) | Opposites as escapes |
+  |-|-|-|
+  | 0.6 vs 0.6 | 25 / 50 / 25 | 25 / 49 / 26 |
+  | 0.9 vs 0.4 | 25 / 63 / 12 | **38** / 36 / 26 |
+  | 0.4 vs 0.9 | 25 / 50 / 25 | 25 / 36 / **39** |
+  | 0.7 vs 0.6 | 25 / 52 / 23 | 27 / 47 / 26 |
+
+  Even men are unchanged, and the gap now moves the result both ways, the stronger side gaining in proportion. Nothing
+  changes in the roll or MX-9's code, only the table's grid (MX-12, MX-21: balance is made by editing a table).
+- **What it changes:** where the counter sits. In MX-7's basic pattern the opposite trait counters; here the opposite
+  meets the other man head-on (an escape the stronger can turn), and the counters move to unrelated traits. So it's a
+  change to the basic pattern's layout, the owner's to decide, though not to the roll or the 25/50/25.
+
+**Proposed next (P2, revised):** a pilot on the line's two tables, the pass rush and the run block's escape.
+1. Rewrite the pass rush's grid with opposites as escapes, and bench OL, DE and DT before and after.
+2. If the line's jobs respond in the right direction with no position becoming a sure thing, do the same table by
+   table (route, the throw's place and ball, the catch's contest), each benched.
+3. Then come back to the size of a result (P1), with the cross-skill scale question answered.
+
 ## Order
 
 P0 → P1 → P2 (one position group at a time, each checked on P0) → P3 → P4 (independent of P1 to P3, can go any time)

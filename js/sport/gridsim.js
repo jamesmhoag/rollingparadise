@@ -74,11 +74,10 @@ export function resolve(rng, T, kind, as, rs, skA, skB, numOf, lean = null) {
   const lead = (x, sk) => Object.fromEntries(MOVES.map((m) => [m, numOf(x, sk, m)]));
   const r = roll(rng, phaseOf(kind), { val: val(as, skA), lead: lead(as[0], skA), leads: as.slice(0, 2).map((x) => lead(x, skA)), n: as.length }, rs.length ? { val: val(rs, skB), lead: lead(rs[0], skB), leads: rs.slice(0, 2).map((x) => lead(x, skB)), n: rs.length } : null, { sharp: T.pickSharp, lean, shift: T.contest, each: true });
   const m = r.play.m, res = r.rel === LOSE ? 'win' : r.rel === COUNTER ? 'rev' : r.gap <= 0 ? 'hold' : 'nil';
-  // (MX-11, P1 of docs/GRIDIRON-LEVERAGE-PROPOSAL.md: a result's size is the winner's numbers over the loser's, so an
-  // elite man's wins count for more and a weaker man's win off him for less; the size had been the gap whoever won, so
-  // a weak man winning got the bigger result the further the other was ahead. An escape is nobody's: as it was)
-  const won = res === 'win' ? r.gap : res === 'rev' ? -r.gap : Math.abs(r.gap);
-  return { m, c: r.counter?.m, res, by: clamp(won + 0.15, 0.05, 0.6), shifted: r.shifted };
+  // (P1 of docs/GRIDIRON-LEVERAGE-PROPOSAL.md, tried 22 December and taken back: sizing a result by the winner's margin
+  // instead of the absolute gap made a better passer and a better line count for more, but took most of a better
+  // cover's edge away, measured twice; see the proposal's P1 result before trying it again)
+  return { m, c: r.counter?.m, res, by: clamp(Math.abs(r.gap) + 0.15, 0.05, 0.6), shifted: r.shifted };
 }
 
 // GM-29 a shoot between two men before the snap (the reads at the line: js/sport/gridiron.js), the same matchup (MX-7):

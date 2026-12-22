@@ -43,7 +43,7 @@ for (const place of places) {
     const keep = slots.map((j) => tm.squad[j]), n = slots.length;
     for (const [rows, men] of mode === 'swap' ? [[hi, all.slice(0, n).map((x) => x[0])], [lo, all.slice(-n).map((x) => x[0])]] : [[hi, keep.map((p) => scaled(p, mode, 1.15))], [lo, keep.map((p) => scaled(p, mode, 0.85))]]) {
       slots.forEach((j, q) => { tm.squad[j] = { ...men[q], pos: keep[q].pos }; }); resetStaff();
-      const m = GI.simulate(9100 + i * 17, [0, 0], [t, opp], true); slots.forEach((j, q) => { tm.squad[j] = keep[q]; });
+      const m = GI.simulate(9100 + (+process.env.GSJ_SEED || 0) + i * 17, [0, 0], [t, opp], true); slots.forEach((j, q) => { tm.squad[j] = keep[q]; });
       const P = m.players[0], Q = m.players[1], J = jobOf(place)(slots.map((j) => P[j]), P, Q);
       rows.push([...J.map(([, a, b]) => [a, b]), [m.score[0] - m.score[1], 1]]);
     }
