@@ -206,9 +206,9 @@ ok(first('pre') < first('runout') && first('runout') < first('toss') && first('t
 ok(B.filter((b) => b.kind === 'snap').every((b) => { const n = B.indexOf(b); return B[n - 1].kind === 'line'; }), 'GB-2 every snap is lined up first');
 ok(kinds.includes('huddle') && kinds.includes('caller'), 'GB-2 the huddle and the play caller between plays');
 ok(kinds.includes('replay') && B.filter((b) => b.kind === 'replay').every((b) => b.rp && (b.cam === 'endzone' || (b.cam === 'low' && (b.slow || b.earlier || b.drive)) || (b.cam === 'feet' && b.slow))), 'GB-4 replays from the end zone (their moments slowed, and earlier plays, from the field\'s level)');
-// GB-4h the replays are the action: none starts before the play's action does (the wait at the line, the drop before the throw), and slow motion is the smaller part of them
+// GB-4h WN-3 a replay covers the whole play: none starts before its window (the snap, but for a very long one), and slow motion is the smaller part of them
 { const R = B.filter((b) => b.kind === 'replay' && b.rp && b.e?.act === 'snap' && !b.slow && !b.earlier && !b.drive), early = R.filter((b) => b.rp.from < GI.replayWindow(b.e)[0] - 1e-6), rs = B.filter((b) => b.kind === 'replay').reduce((a, b) => a + b.dur, 0), sl = B.filter((b) => b.kind === 'replay' && b.slow).reduce((a, b) => a + b.dur, 0);
-  ok(R.length > 5 && !early.length && sl < rs * 0.3, `GB-4h replays from the start of the action to its end, slow motion under a third (${early.length} early of ${R.length}; slow ${sl.toFixed(0)} of ${rs.toFixed(0)} s)`); }
+  ok(R.length > 5 && !early.length && sl < rs * 0.3, `GB-4h WN-3 replays the whole play, from the snap to its end, slow motion under a third (${early.length} early of ${R.length}; slow ${sl.toFixed(0)} of ${rs.toFixed(0)} s)`); }
 // GB-4b after every play worth it: again at speed, then its moment slowed (from the field's level, at 0.4); after a
 // lesser one, a recent play worth it again, or a cut away (the stand, the other sideline); nothing shown again twice
 { const GIs = await import('../js/sport/gridiron.js'), bad = [], seenEarlier = new Set(); let slowed = 0, earlier = 0, away = 0;

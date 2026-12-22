@@ -368,7 +368,8 @@ export function sportnetChannel(ctx = {}, open = null) {
       const order = g.home === 0 ? [1, 0] : [0, 1];
       order.forEach((i, k) => { const n = g.pair[i], won = g.result?.w === i, left = k === 0, lx = left ? 6 : PW - 6 - BIG;
         if (team) mark(scr, g.sport, n, lx, y + 1, BIG);
-        const nameW = half - BIG - 40, nx = left ? lx + BIG + 5 : lx - 5 - Math.min(nameW, netWidth(n, 1, won)); text(scr, n, nx, y + 3, won ? W : H, won, nameW);
+        // (WN-9 the name kept clear of the score beside it: its room is what is left between the mark and the score's own width)
+        const scW = g.result ? netWidth(String(g.result.s[i]), 2, true) : 0, nameW = Math.max(20, half - BIG - 6 - 5 - 12 - scW - 4), nx = left ? lx + BIG + 5 : lx - 5 - Math.min(nameW, netWidth(n, 1, won)); text(scr, n, nx, y + 3, won ? W : H, won, nameW);
         text(scr, left ? t('net.away') : t('net.homeTeam'), left ? lx + BIG + 5 : lx - 5 - netWidth(left ? t('net.away') : t('net.homeTeam')), y + 3 + LH, E, false, nameW);
         if (g.result) { const sc = String(g.result.s[i]), sw = netWidth(sc, 2, true); netText(scr, sc, left ? half - 12 - sw : half + 12, y + 2, won ? W : H, 2, true); } });
       const sw = netWidth(st, 1, true); text(scr, st.toUpperCase(), half - sw / 2, y + BIG + 4, g.live ? W : E, true, 80); text(scr, when, 6, y + BIG + LH + 4, E, false, PW - 12); });

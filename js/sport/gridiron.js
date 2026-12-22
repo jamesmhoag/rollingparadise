@@ -1014,16 +1014,13 @@ export function keyPoints(e) {
   if (e.td) P.push({ tt: Math.max(rt - 1.2, ...P.map((x) => x.tt + 0.3), 0), kind: 'td', w: 3 });
   return P.sort((a, b) => a.tt - b.tt);
 }
-// the window a replay shows: the whole play when it is short; a long one from a beat before its first key point that
-// matters, on to how it ended (never cutting the biggest moment), so it is all action. → [from, to]
-export function replayWindow(e, longest = 9) {
-  // (GB-4h from the start of the action to its resolution: a pass from just before the throw, through the catch, to the
-  // tackle or the score; a run from the handoff to the tackle; a sack from the rush getting home; never the wait at the
-  // line before the snap, never the walking about after the whistle)
-  const rt = e.rt || 2, to = e.td ? Math.max(0.5, rt - 0.2) : rt + 0.4, K = keyPoints(e), mv = e.moves || [];
-  const start = e.thr?.t != null ? e.thr.t - 0.6 : e.act === 'snap' && RUNS.has(e.o) ? 0.25 : e.res === 'sack' ? Math.min(...mv.filter((m) => m.kind === 'sack' || m.kind === 'beat').map((m) => m.tt - 1), rt - 2) : 0;
-  let from = clamp(start, 0, Math.max(0, to - 1.5));
-  if (to - from > longest) { const must = Math.min(...K.filter((k) => k.w >= 3).map((k) => k.tt), to); from = Math.min(Math.max(from, to - longest), Math.max(0, must - 1)); } // (a long one: from later, never past the catch, the pick or the score)
+// the window a replay shows (WN-3, the owner: an instant replay covers the whole play): from the snap, the whole play
+// through how it ended; only a very long one (a return run back and forth) starts later, never past its biggest
+// moment. → [from, to]
+export function replayWindow(e, longest = 14) {
+  const rt = e.rt || 2, to = e.td ? Math.max(0.5, rt - 0.2) : rt + 0.4, K = keyPoints(e);
+  let from = 0;
+  if (to - from > longest) { const must = Math.min(...K.filter((k) => k.w >= 3).map((k) => k.tt), to); from = Math.min(to - longest, Math.max(0, must - 1)); }
   return [from, to];
 }
 export const isBig = (e) => (e.act === 'snap' && !e.try && (e.td || e.res === 'int' || e.res === 'fum' && e.lost || e.res === 'sack' || e.yds >= 15 || e.downs || e.safety)) || (e.act === 'kick' && (e.td || e.kind === 'onside')) || (e.act === 'punt' && (e.td || e.res === 'block' || e.res === 'muff')) || (e.act === 'fg' && e.kind === 'fg' && (e.dist >= 48 || e.blocked));

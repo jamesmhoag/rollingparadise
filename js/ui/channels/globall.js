@@ -2121,8 +2121,10 @@ function bar(scr, f, sd, stop, sec, replay, callT) {
 }
 // where a mark goes beside the REPLAY tag in the top corner (its box's left edge)
 const tagMark = (h) => SW - SAFE_X - textWidth(t('tv.replay').toUpperCase()) - 3 - 4 - (textWidth(h) + 6);
-export function card(scr, lines) {
-  // (BR-4 every card in the station's family: the logo in a band across its top, the lines under it)
+export function card(scr, lines, room = null) {
+  // (BR-4 every card in the station's family: the logo in a band across its top, the lines under it; WN-9 room: the
+  // width its lines may take (clear of the marks beside them), each fitted to it, never run under them)
+  if (room) lines = lines.map((l) => (textWidth(l) > room ? fitWords(l, Math.max(4, Math.floor((room + 1) / 4))) : l));
   const L = lockupSize('small'), top = L.h + 2, w = Math.min(152, Math.max(L.w + 10, ...lines.map((l) => textWidth(l))) + 12), x = Math.round((SW - w) / 2), h = top + lines.length * 7 + 6, y = Math.round(60 - h / 2);
   scr.tone(x + 2, y + 2, w, h, 1); scr.rect(x, y, w, h, K); scr.rect(x, y, w, 1, W); scr.rect(x, y + 1, w, 1, M); scr.rect(x, y + h - 1, w, 1, E);
   logo(scr, Math.round((SW - L.w) / 2), y + 2, 'small'); scr.rect(x + 4, y + top, w - 8, 1, S);

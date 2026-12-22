@@ -72,6 +72,34 @@ sum. The rating is the NFL's passer rating. QBR is ours, built as ESPN's is on t
   The kicker's extra points no longer count a touchdown again.
 - **On average:** a pass adds +0.32 here and a run +0.01, so passing is worth far more than running in this league.
 
+**WN-3 A replay covers the whole play.** The instant replay now runs from the snap through the end of the play. It
+used to start just before the throw or the handoff, under an earlier rule against showing the wait at the line. Only
+a very long play, a return back and forth past 14 seconds, starts later, and never past its biggest moment. The
+slowed look at the biggest moment is unchanged.
+
+**WN-10 (part) A full replay opens on the whole offence.** The replays' chase camera opened 11 yards behind the ball
+and 6 up. The bottom of its picture met the ground about 2½ yards behind the ball, so the passer and the backs were
+out of it. It now opens about 20 yards back and 10 up, with the backfield and the line in the picture. It holds that
+until the throw or the handoff, then eases into the chase over a second. *Still to do:* choosing the angle of a full
+replay (all-22, broadcast, offence, defence, home and away sideline close-ups).
+
+**WN-11 The linemen square to their blocks.** By default a man faced the ball, then where he was moving, then the
+man he was engaged with. On a pass the ball is behind the line, so a lineman in his set turned toward it, or along
+the line he slid. Now a lineman blocking faces up the field, turned only a little toward his man. When he's out in
+front on his way somewhere at speed, he faces his way.
+
+**WN-9 (part) Text kept to its room.**
+- SportNet's game header: each team's name now has the room between its mark and its score's own width, so it no
+  longer runs into the score.
+- Grid Iron's pregame card: its lines are fitted between the two teams' marks (cards take a room).
+
+*Still to check:* the other stat pages, page by page.
+
+**WN-12 What's behind it.** Field goals and extra points are drawn from a scripted scene (`fgScene`), and punts and
+kickoffs from another (`kickScene`) until the catch; only the return is the engine's. So their lines don't block and
+rush as on a play. Making them real means the engine playing the kick's protection and rush, a larger piece of work;
+proposed next.
+
 ## Proposed
 
 **WN-1 The broadcast's framing and scale (the standard NFL look).**
