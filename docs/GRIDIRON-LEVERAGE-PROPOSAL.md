@@ -289,6 +289,93 @@ Iron tests pass.
 4. A per-skill map for each position (P3's instrument): each skill ±15%, the job's response, so a man's value is what
    his skills do.
 
+## The DE's reading and where pressure comes from (22 December)
+
+**A better-reading DE makes fewer plays in games: real, not yet solved.**
+- Raising a DE's reading 15% against lowering it, on three sets of 48 games, gives fewer pressures (0.062 against
+  0.085 and 0.075 a dropback). He also makes fewer run stops (2.3 against 2.7 a game; 2.4 against 2.7) and fewer
+  tackles (5.6 against 6.4; 5.9 against 6.8). It isn't a trade-off.
+- **In isolated snaps, with the play and the call fixed, reading helps:** 211 pressures against 142 in 800 pass snaps,
+  97 tackles against 58. So the drop is at game level.
+- **Ruled out:**
+  - the staff's fit of men to places (reading isn't in it)
+  - flags (no difference)
+  - snaps on the field (99% either way)
+  - the offence reacting to his jumps (no such logic)
+- **Localised** (each part of reading ±25% alone, 32 games): its *speed* carries it. Raised, fewer pressures (0.052
+  against 0.067) and sacks (0.019 against 0.030), but more run stops (2.84 against 2.41). Its power goes the other way
+  on both.
+- With better-reading ends, the defence calls more blitzes (19.5% of snaps against 16.0%) and more dime.
+- **Leading lead, not a finding:** the defence's own calls shift with him and drop the ends into coverage.
+
+**Pressure comes from the line, and its amount from the coverage call.** 1,500 pass snaps, varied plays, calls and
+teams:
+- 94% of pressures are the defensive line's; blitzing linebackers and backs make 6%.
+- 3–10% of linemen are left unblocked on a snap (10% against a blitz), and those men make 26–37% of the line's
+  pressures. That's a free man getting home, as he should.
+- **The call sets the passer's clock, and the clock sets the pressure** (300 snaps each):
+
+  | Call | Pressured | Sacked | Mean release |
+  |-|-|-|-|
+  | zone | 34% | 20% | 2.62 s |
+  | blitz | 50% | 22% | 2.13 s |
+  | box | 5% | 3% | 2.17 s |
+  | man | 6% | 2% | 1.79 s |
+
+  The line's skill acts only inside the window the coverage opens. That's why a better line moves pressure so little
+  in the stats.
+- **To review (how the passer reads coverage, not skill):**
+  - He gets the ball out *faster* against man than zone; tight man coverage should make him hold it longer.
+  - A 20% sack rate against zone is far above the NFL's 6–7%. In games the calls mix, so the season rate is about
+    5.7%.
+
+## The passing tables, tried (22 December): taken back
+
+**The change:** route, place and contest given the pass rush's treatment, opposites as escapes. Place kept its own
+counts: 2 wins, 8 escapes, 6 counters. The ball table already responds and was left alone.
+
+**The tables:** even men unchanged (route 27/25, place 18/34, contest 27/26). The stronger side, either side, gains:
+- route: 48% won or 48% countered
+- place: 39% / 57%
+- contest: 49% / 47%
+
+A strong engager is now countered 25% of the time (it had been 3%) and wins 48% (26%). On balance the same, but more
+decisive; what's new is that the engaged's skill counts.
+
+**The positions' jobs** (best men against worst, 48 games, the current game with the pass rush's table as the
+baseline):
+
+| | Before | After |
+|-|-|-|
+| WR yards after the catch | +1.09* | **+1.51*** |
+| WR yards a target | +0.23 | +1.18 |
+| MLB yards a target allowed | **−3.71*** | −1.28 |
+| MLB pressures a game | **+0.23*** | −0.02 |
+| FS completion % allowed | **−13%*** | −10% |
+| CB yards a target allowed | −0.14 | +1.16 (wrong way) |
+| SS yards a target allowed | −3.31 | +2.70 (wrong way) |
+| QB EPA a play | +0.16 | −0.09 |
+
+(* beyond two standard errors)
+
+**The league** (the same 120 games):
+- pressures a game 4.16 → 3.59 (about 2.6 errors)
+- sacks a dropback 0.058 → 0.053
+- yards an attempt 8.59 → 8.39
+- interceptions an attempt 0.017 → 0.020
+- points unchanged
+
+Even men are unchanged, but covers and receivers aren't even (a corner's defending runs about 0.05 above a receiver's
+running), so the league moved.
+
+**Taken back.** The receivers gained, but coverage at MLB and FS lost its edge, corners and safeties leaned the wrong
+way, and the passer's edge went. In these contests a cover's *escapes* appear to have been doing his useful work
+(staying with his man), and a more decisive table took that away.
+
+**What it changes in the plan:** a table change should be tested by moving the skills that table uses (the cover's
+defending, the receiver's running), not by swapping men by rating, which mixes in every other skill. That's the
+per-skill map (next).
+
 ## Order
 
 P0 → P1 → P2 (one position group at a time, each checked on P0) → P3 → P4 (independent of P1 to P3, can go any time)
