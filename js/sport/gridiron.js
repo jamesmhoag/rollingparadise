@@ -753,6 +753,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       else { e.res = 'fum'; e.lost = true; const by = r.moves.find((m) => m.kind === 'fumble')?.by; if (by >= D) ps(dk, by).ff++; }
       ST[k].to++; e.yds = 0; mood[k] = Math.min(1, mood[k] + 0.15); mood[dk] = Math.max(0, mood[dk] - 0.1); e.recBy = dk;
       if (r.td === 1) { turnover(99); yl = 100; points(dk, 6); ST[dk].td++; e.td = true; if (e.res === 'int') e.pick6 = true; fin(e); tryAfter(dk, e); return; }
+      if (yl + r.d >= 100) { e.tb = true; turnover(20, endW); fin(e); return; } /* (downed in his own end zone, or out the back of it: a touchback, out to the 20) */
       turnover(100 - spot, endW); fin(e); return;
     }
     if (r.res === 'fum') { e.recBy = k; e.lost = false; const by = r.moves.find((m) => m.kind === 'fumble')?.by; if (by >= D) ps(dk, by).ff++; }

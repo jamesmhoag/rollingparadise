@@ -1,0 +1,109 @@
+# Grid Iron — the owner's watching notes, 20–21 December (WN-1 … WN-14)
+
+Status: **two fixed (WN-5, WN-13); the rest proposed for review.** Each note is in the owner's words, with what the code
+does today and what I'd do.
+
+## Fixed (21 December)
+
+**WN-5 Touchback after a turnover in the end zone.**
+- *The note:* a ball picked off in the end zone, the man out the back: a touchback, and the same if he downs it in
+  the end zone. It went to the 1.
+- *The cause:* the return's spot was clamped to the 1 (gridiron.js, the turnover).
+- *The fix:* a man downed in his own end zone, or out the back of it, after an interception or a fumble recovery, now
+  gives his team a touchback at the 20.
+
+**WN-13 Where the officials stand.**
+- *The note:* the officials seem to stand in the middle of the play, on the offensive and defensive sides.
+- *The cause:* the umpire stood 6 yards into the defence in the middle of the field, the pre-2010 spot.
+- *The fix:* he's now in the offensive backfield across from the referee, as in the NFL since 2010. A side judge and
+  a field judge stand downfield on the sidelines, making the NFL's crew of seven.
+- *Not yet:* the NFL moves the umpire back to the defensive side in the last two minutes of each half and inside the 5.
+
+## Proposed
+
+**WN-1 The broadcast's framing and scale (the standard NFL look).**
+- *The reference:* the owner's screenshot. A high sideline camera, about 35 yards of field across the frame, the line
+  of scrimmage a little left of centre with the offence going right, every one of the 22 in the frame, the players
+  small, the yard numbers readable.
+- *What I'd do:* compare our main camera's height, field of view and lead with that frame at the snap, and match it.
+  The camera follows the ball after the snap.
+
+**WN-2 Jarring camera transitions.**
+- *The note:* a frame seems skipped, or a cut in front of the camera, perhaps when the ball passes between players.
+- *What I'd do:* record the camera's aim and target frame by frame through a game, and find the frames where it jumps
+  rather than eases: likely a change of target at the handoff or the catch, or a cut between two cameras.
+
+**WN-3 A replay covers the whole play.**
+- *What I'd do:* the instant replay runs from before the snap to after the whistle, not a window round the key moment.
+
+**WN-4 With the clock stopped, the snap waits for the offence.**
+- *What I'd do:* the time between plays comes from the huddle, the walk up and the set at the line, not a set number
+  of seconds. The play clock runs down meanwhile, as it does now with the clock running.
+
+**WN-6 The box score in SportNet's game details.** The game is tracked play by play, so each man's line can be shown:
+- **Passing:** completions/attempts, completion %, yards, TDs, interceptions, sacks and sack yards, a rating.
+- **Rushing:** carries, yards, yards a carry, longest, TDs.
+- **Receiving:** receptions, targets, yards, TDs, longest.
+- **Defence:** total tackles, solo and assisted, tackles for loss, sacks, QB pressures, QB hits, passes defensed,
+  interceptions and pick-sixes, fumble recoveries and their TDs.
+- **Turnovers:** who fumbled, who forced it, who recovered it.
+- **Kicking:** extra points made/attempted, field goals made/attempted, longest.
+- **Punting:** punts, average distance, inside the 20.
+
+Today a game keeps team lines and each man's line, but not assisted tackles, fumbles by the carrier, who recovered,
+the longest, sack yards or punts inside the 20; those would be added. The rating would be the NFL's passer rating,
+or ESPN's QBR, which is built on EPA (WN-7).
+
+**WN-7 EPA (expected points added), and the value of a play.**
+- **Expected points:** for each down, distance and yard line, the points the next score is worth on average to the
+  side with the ball. It's fitted from the league's own plays, which the server plays thousands of a season.
+- **A play's EPA:** the expected points after it minus before it. Offence (OEPA) and defence (DEPA) are its two sides.
+- **Who gets it:**
+  - each play's EPA is credited to the men on it: the passer, the target, the carrier, the blocker beaten, the
+    defender who made the play
+  - a player's value is his EPA over his plays
+  - a position's importance is the EPA its men produce and allow
+  - play calling can follow which calls gain EPA in which situations
+- **What it replaces:** the season read's own definitions (a run stop is a run held to 2 yards, our stat sets for
+  each role). EPA puts each play's worth in points on the scoreboard, from the league itself. It answers the owner's
+  question: today's "quality" is our assumption; with EPA it's what the plays were worth.
+- This would replace OS-1r/OS-2r's composites in the off-season's read (and fix the kicker's double count found in
+  the third A/B).
+
+**WN-8 Highlights.**
+- *Full game:* only for a live game the player paid for.
+- *Every other game:* its top plays, and a full-game highlights cut. That cut tells the game through its biggest
+  plays: those that moved who would win the most, by win probability, a model alongside EPA.
+
+**WN-9 Text that overlaps.**
+- *The note:* scores and team names overwrite each other in SportNet's stat pages and the broadcasts' pregame stats,
+  and the same in Grid Iron's pregame stats.
+- *What I'd do:* every field gets a width, and text is fitted to it (shrunk to a floor, then cut short), checked by a
+  test that measures each field.
+
+**WN-10 The replay cameras.**
+- *The note:* a full replay opens so close on the ball at the snap that the quarterback and the back are out of the
+  frame (this is in the full replays, not the live broadcast).
+- *What I'd do:* a full replay opens from behind the offence with all of it in view.
+- *Angles the owner can choose for a full replay:* all-22, broadcast, offence, defence, home sideline close-up, away
+  sideline close-up.
+
+**WN-11 The line's facing in the close-up from behind.**
+- *The note:* the linemen turn near sideways to the camera, when they'd face forward to block.
+- *What I'd do:* find where a blocker's facing comes from (his move, or the man he's engaged with) and keep him square
+  to his block.
+
+**WN-12 The lines on a field goal and a punt.**
+- *The note:* they look completely different, as if faked.
+- *What I'd do:* check whether kicks are drawn from a simpler path than the play's blocks. If so, play the kick's
+  protection and rush through the same blocks as any play.
+
+**WN-14 The site's 503.** It was a passing GitHub Pages error. The site loaded normally on 21 December.
+
+## Questions
+
+1. **Order:** I'd take the game's rules and stats first (WN-4, WN-6), then EPA (WN-7, which WN-8's cut and the
+   off-season's read build on), then the broadcast and replays (WN-1, WN-2, WN-3, WN-10, WN-11, WN-12), then text
+   fitting (WN-9).
+2. **WN-6's rating:** the NFL's passer rating, ESPN's QBR from EPA, or both?
+3. **SportNet** has been the other session's. Should this session take its box score and text fitting?

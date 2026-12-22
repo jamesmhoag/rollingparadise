@@ -1109,7 +1109,8 @@ function sidelines(sd, sec, hype, cheer, only = null, ctx = null) {
 // the officials on a play: the white cap behind the offence, the line judges on the sidelines at the line
 // GA-1 their signals once a play is over: both arms straight up for a score, an arm out down the field for a first down
 // GB-18 the officials where the crew stands: the referee (the white cap) behind the quarterback and off to his side,
-// the umpire behind the defensive line, a judge on each sideline on the line of scrimmage, the back judge deep. In
+// the umpire in the offensive backfield across from him, a judge on each sideline on the line of scrimmage, the side and
+// field judges downfield on the sidelines, the back judge deep. In
 // the play the sideline judges run with the ball along their lines, and when it is down the one on the nearer side
 // runs in to where it stopped and marks it (an arm out at the spot), so where the ball got is plain to see. o: { los
 // ([x, z], the line), sgn (the way the offence goes), ball ([x, z], now), lag (the ball half a second ago), tt (s
@@ -1117,10 +1118,11 @@ function sidelines(sd, sec, hype, cheer, only = null, ctx = null) {
 function officials(cast, o) {
   const { los, sgn, sig = null } = o, key = sig === 'td' ? 'sigTD' : sig === 'first' ? 'sigFirst' : 'set', ball = o.ball || los, look = { look: REF, animal: cast.ref };
   const head = sig === 'first' ? [los[0] + sgn * 20, 0] : ball, deep = o.gun ? 5 : 1.2;
-  const ref = { team: -1, at: [los[0] - sgn * (deep + 5), los[1] + 3], key, head, ...look, gear: CAP[W] }, ump = { team: -1, at: [los[0] + sgn * 6, los[1] - 0.5], key: 'set', head: ball, ...look };
+  const ref = { team: -1, at: [los[0] - sgn * (deep + 5), los[1] + 3], key, head, ...look, gear: CAP[W] }, ump = { team: -1, at: [los[0] - sgn * (deep + 9), los[1] - 4], key: 'set', head: ball, ...look }; /* (the umpire in the offensive backfield, across from the referee: the NFL's crew since 2010, not in among the linebackers) */
   const lx = o.lag ? o.lag[0] : los[0], A = [ref, ump];
   for (const sd of [1, -1]) A.push({ team: -1, at: [lx, sd * (MID + 1.4)], key: 'set', head: ball, ...look });
-  A.push({ team: -1, at: [los[0] + sgn * 22, los[1] * 0.4], key: 'set', head: ball, ...look });
+  A.push({ team: -1, at: [los[0] + sgn * 24, los[1] * 0.4], key: 'set', head: ball, ...look }); // (the back judge deep in the middle)
+  for (const sd of [1, -1]) A.push({ team: -1, at: [los[0] + sgn * 18, sd * (MID - 2)], key: 'set', head: ball, ...look }); // (the side and field judges downfield on the sidelines: the seven of an NFL crew)
   if (o.tt != null && o.tt > 0 && (o.end == null || o.tt <= o.end)) for (const x of A) if (x.key === 'set') x.key = 'refReady'; // (the crew in the play: in their stance, watching it, never stood flat)
   if (o.tt != null && o.end != null && o.tt > o.end && o.spot) { // (the ball down: the nearer judge in to the spot to mark it)
     const sd = o.spot[1] >= 0 ? 1 : -1, j = A[sd > 0 ? 2 : 3], from = [j.at[0], j.at[1]], to = [o.spot[0], o.spot[1] + sd * 1.1], d = Math.hypot(to[0] - from[0], to[1] - from[1]), u = clamp(((o.tt - o.end) * 6.5) / Math.max(1, d), 0, 1);
