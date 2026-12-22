@@ -65,6 +65,40 @@ Read-out: `node tools/league/forward.mjs <folder> 5`. The full tables for both r
 4. **Faster turnover**, though drifting back up: years in the league 3.2 at S8, then 4.1 at S14. Still well under
    the control's 5.6.
 
+## Against my own hypotheses (checked 22 December)
+
+What the seasons did that my earlier explanations didn't predict. Figures are means over S6–10 and S11–14, from each
+game's team lines and the off-season rosters (market against control).
+
+1. **The defence came last, not first.** My one-season study put CB, DT, MLB and FS up by WPA. The league instead
+   chased QB, WR and RB for four seasons. The middle and back of the defence led the read only in S14.
+2. **Passing got worse even when the lines recovered.** I'd guessed the market passed worse because it let the lines
+   thin. In phase 2 it paid the OL 18.5% and the line's and DE's ratings came back (OL 0.568 → 0.583, DE 0.661 →
+   0.672). The QB and WR starters rate the same or higher than the control's. Still, yards an attempt in S14 were
+   8.43 against 9.02, and passer EPA 8.5 against 10.5.
+   - A line's rating doesn't predict its sacks allowed in either league (+0.17 / −0.01 market, +0.12 / +0.03
+     control: if anything, better lines allow more).
+   - The market's DBs did rate higher (0.707 vs 0.698), which would suppress passing league-wide. But a team's DB
+     rating doesn't predict the pass yards it allows (+0.07 / +0.01; control −0.34 / −0.02).
+   - **Unexplained.**
+3. **"Everyone buys what wins, so talent stops separating teams" is only part of it.**
+   - Without kickers and punters, the starters' rating goes with winning +0.02 against the control's +0.18 (S11–14).
+   - With them it's +0.07 against +0.32.
+   - In the control, the K/P spread between teams carries a good part of "talent wins". In the market every team has
+     a top kicker, so that spread is gone.
+   - Even in the control, the rest of the roster's rating predicts winning weakly. The rating (`valueOf`) is a poor
+     summary of what wins in both leagues.
+4. **Clock control didn't become a winning edge.** The 60-game study had runs adding wins late. Time of possession
+   goes with winning about equally in both leagues (+0.46 / +0.39 market, +0.49 / +0.34 control). Run share's link
+   to winning, high in phase 1 (+0.34), faded to +0.21, about the control's +0.17.
+5. **Turnover reversed.** Years in the league fell toward the owner's 2–3 (3.2 at S8), then climbed back to 4.1 by
+   S14, while the share kept by their team held at 68%. Men move between teams more but stay in the league longer;
+   the median stint rose from 1 to 4 seasons.
+6. **No stories.** The market was meant to let talent gather on some teams. The spread of starters' ratings between
+   teams never widened (0.007–0.009 in both), and records bunched closer than in the control.
+7. **Takeaways stopped marking winners in both leagues** (live S0–4 +0.40; S11–14 +0.24 market, +0.21 control).
+   That's the engine, not the off-season.
+
 ## To check (oddities, not findings)
 
 - **Kickers and punters:** starters rated 0.817 and 0.787 at S14 under the market, against 0.728 and 0.699 under the
