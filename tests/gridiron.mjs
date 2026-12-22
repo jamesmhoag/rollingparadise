@@ -126,6 +126,11 @@ ok(snaps.filter((e) => e.res === 'tackle' && !e.pen).every((e) => e.moves?.some(
   ok(best / N > 0.6, `MX-9 each side picks toward what it is good at, technique sharpening it (${(best / N * 100).toFixed(0)}% power)`);
   ok(tally(() => MX.roll(rng, ph, man(even, 2), man(even, 1), { shift: 1 })).counter === 0, 'MX-10 one man against two cannot counter-punch them');
   ok(MX.sideValue([0.6, 0.5], 0.5) > MX.sideValue([0.6], 0.5) && MX.sideValue([0.6, 0.5], 0.5) === 0.85, 'MX-10 each extra man raises his side\'s number');
+  // (MX-11, P1: a result's size is the winner's numbers over the loser's: a weak man's win off a strong one counts for
+  // little, a strong man's win off a weak one for a lot; even men as they were)
+  { const { resolve } = await import('../js/sport/gridsim.js'), r2 = new RNG(11), size = (a, b, res) => { let s2 = 0, n2 = 0; for (let i = 0; i < 3000; i++) { const x = resolve(r2, TUNING.gridiron, 'passrush', [{ v: a }], [{ v: b }], 'defending', 'blocking', (y) => y.v); if (x.res === res) { s2 += x.by; n2++; } } return n2 ? s2 / n2 : null; };
+    const strongWin = size(0.9, 0.4, 'win'), weakWin = size(0.4, 0.9, 'win'), strongRev = size(0.4, 0.9, 'rev'), weakRev = size(0.9, 0.4, 'rev'), evenWin = size(0.6, 0.6, 'win');
+    ok(strongWin > weakWin + 0.3 && strongRev > weakRev + 0.3 && Math.abs(evenWin - 0.15) < 0.01, `MX-11 P1 a result sized by the winner's margin (won: strong ${strongWin?.toFixed(2)}, weak ${weakWin?.toFixed(2)}; countered: strong ${strongRev?.toFixed(2)}, weak ${weakRev?.toFixed(2)}; even ${evenWin?.toFixed(2)})`); }
   const GM = TUNING.gridMatch, TR4 = ['pow', 'agi', 'spd', 'tec'];
   ok(Object.values(GM).every((tb) => TR4.every((m) => tb.plays[m]?.name && tb.plays[m]?.does && tb.counters[m]?.name && tb.counters[m]?.does && /^[LEC]{4}$/.test(tb.rel[m] ?? '')) && tb.phases >= 1 && tb.a && tb.b), 'MX-21 every Grid Iron matchup has four plays and four counters, each named and saying what it does, and every counter set against every play (L, E or C)');
   const tp = MX.tablePhase(GM.runblock); ok(tp.plays.length === 4 && tp.counters.length === 4 && tp.rel({ m: 'spd' }, { m: 'tec' }) === MX.COUNTER && tp.rel({ m: 'pow' }, { m: 'pow' }) === MX.LOSE, 'MX-21 a phase made from its table: its relations are the table\'s'); }
