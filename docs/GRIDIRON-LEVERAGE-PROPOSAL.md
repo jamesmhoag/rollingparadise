@@ -376,6 +376,51 @@ way, and the passer's edge went. In these contests a cover's *escapes* appear to
 defending, the receiver's running), not by swapping men by rating, which mixes in every other skill. That's the
 per-skill map (next).
 
+## The per-skill map (22 December)
+
+**How it was run:** each position, each skill its job uses, raised 15% against lowered 15% on a team's own men, the
+same 48 games both ways (`tools/grid-skilljob.mjs`, run on GitHub, `bench.yml` in the data repo, branches
+`bench/skills2-*`). Plus the swap of the league's best men against its worst, for comparison. The current game: the
+pass rush's new table, the rest as written.
+
+**What reaches the job**, significant at two standard errors, the right way:
+
+| Position | Skill | What it moves |
+|-|-|-|
+| RB | carrying | yards a carry +42%, broken tackles +29%, yards after contact +79%, EPA |
+| WR | running | catch rate +10%, yards a target +31% |
+| WR | carrying | yards after the catch +54%, yards a target +18% |
+| QB | passing | sacks −37% (the release only) |
+| OL | blocking | block steps won +15%, lost −14% |
+| TE | blocking | block steps won +8%, lost −33% |
+| DE | defending | pressures +53%, sacks +82%, TFL +49% |
+| DE | tackling / chasing | run stops +37% / +29% |
+| DT | defending | pressures +67% |
+| OLB | tackling | run stops +57% |
+| OLB | defending | yards a target allowed −22% |
+| MLB | tackling | run stops +41% |
+| MLB | defending | yards a target allowed −40% |
+| CB | defending | targets against −22% (only) |
+
+**What doesn't reach the job** (the gaps to trace, each a specific path):
+1. **Catching does nothing:** WR (every stat flat), TE, RB. For the back, catching even lowers his yards a carry
+   (−16%) and after contact (−23%), both significant the wrong way.
+2. **The passer's throw:** passing moves only his release (sacks). Completion %, yards an attempt and EPA don't move
+   significantly. Reading moves nothing (interceptions −38%, not significant).
+3. **The deep defence's coverage:** for CB, FS and SS, defending doesn't move completion % or yards allowed, where the
+   linebackers' defending does (−22%, −40%). The backs' coverage runs through a path that ignores their skill.
+4. **Reading moves nothing at any position** (QB, OL, DE, DT, OLB, MLB, CB, FS, SS).
+5. **Kicking moves nothing for K or P.** Distance and range come from the *leg* attribute directly. Accuracy is the
+   field-goal roll against the kick's difficulty, one of the tables blind to skill. The swap's effect (FG% +23%, punts
+   +11%) is the leg.
+6. **The line's blocking stops at its steps:** pressures allowed, sacks allowed and yards a carry don't move with it.
+   Pressure is set by the coverage call and the passer's clock (above).
+7. **FS and SS:** no skill moves any of their stats.
+
+**Next:** trace each gap's path in the code (as done for the rush and the kick), fix it within the design (the
+tables, MX-11's sizes, or the attribute that bypasses the skill), and re-run the map. Every fix is judged by this map
+and the league sample.
+
 ## Order
 
 P0 → P1 → P2 (one position group at a time, each checked on P0) → P3 → P4 (independent of P1 to P3, can go any time)
