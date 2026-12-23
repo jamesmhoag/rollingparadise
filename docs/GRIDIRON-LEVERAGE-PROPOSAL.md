@@ -526,6 +526,41 @@ for the owner:
 - **(b)** The route table with opposites as escapes. Tried once, before the throw was fixed: receivers gained,
   coverage lost.
 
+
+**Chosen: (a), the mirror (kept, 22 December).** A new table, `mirror`, in the basic pattern: in press and in man
+coverage the cover engages his receiver (jam on power, mirror on agility, trail on speed, read on technique) against
+the receiver's release, break, stem and craft. In zone the receiver still engages (the route table). The result is
+read back as the route's result, so nothing downstream changed.
+
+Bench (48 games a side, same seeds both ways; skills6):
+
+| Position, skill | Stat | Before the mirror | With the mirror |
+|-|-|-|-|
+| CB defending | yards allowed / passes defensed | −13% / +26% | −10% / +19% (neither significant) |
+| CB swap (best vs worst) | opponent's yards an attempt | −13% | **−11%*** |
+| OLB defending | completion % / yards allowed | — | **−10%*** / **−33%*** |
+| WR running | yards a target / yards after catch | — | **+23%*** / **+36%*** |
+| QB passing | EPA a dropback | right way, not significant | −6% (not significant) |
+
+League (120 games): completion 64.4%, yards an attempt 7.32, interceptions 2.8%, pressures 0.138 a dropback. All
+Grid Iron tests pass. Calls on pass snaps in those games: man 150, blitz 137, zone 226, box 26 (of 540).
+
+The receivers and the linebackers now read clearly; the corners improved only at the swap (the best corner against the
+worst). The corner's skill moves his numbers in the right direction but not beyond the noise at 48 games.
+
+**Next experiment: the contest dial (MX-9).** Every opposite pairing in every table shifts the stronger man's way with
+chance |gap| × `contest` (2.2). At a typical starter-to-starter gap of 0.05 that is an 11% shift, so most of a better
+man's edge disappears into the even 25/50/25 (MX-7 is kept: even men are untouched by the dial). Raised to 4 for a
+trial (skills7: every position's main skill). League sample at 4 (120 games): completion 67.5%, yards an attempt
+7.62, interceptions 2.05%, sacks 0.066 a dropback, yards a carry 4.90, points 24.4. All tests pass.
+
+**Found on the way: a replay defect (GL-7, fixed).** The trial first failed GL-7 (a kept game plays again exactly from
+its pin). Cause: the league as written had no salt on its men, and a man's body (height, reach) comes from his name
+and salt. When an injury sent a man to injured reserve, the street signing put season 0's copies (salted) on the
+teams, so every man had a different build from then on, and a game played before that did not play again the same.
+The dial only exposed it (that game had a long injury). Now the league as written carries the same salt as its
+season-0 copies. A man put on injured reserve in season 0 was also marked with 0, which read as no mark.
+
 ## Order
 
 P0 → P1 → P2 (one position group at a time, each checked on P0) → P3 → P4 (independent of P1 to P3, can go any time)
