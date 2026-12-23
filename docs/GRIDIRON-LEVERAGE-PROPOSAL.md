@@ -421,6 +421,47 @@ pass rush's new table, the rest as written.
 tables, MX-11's sizes, or the attribute that bypasses the skill), and re-run the map. Every fix is judged by this map
 and the league sample.
 
+## Catching and kicking, fixed (22 December): kept
+
+**Catching.** A catch nobody contested was made with no matchup (`catchIt(r, false)` at the end of the ball's
+arrival), so a man's hands never counted on a routine ball.
+- **The fix:** a new table, `hands`. The receiver's catching against the ball as it comes, a thing whose number is how
+  hard the catch is: 0.3, plus up to 0.35 for how far he has to reach for it, plus 0.1 with a man at his back. Basic
+  pattern; a drop when the ball beats him (MX-22: a matchup, not a chance). Under MX-13, better hands get out of the
+  ball's counter.
+- **Two rolls were tried first** (as the returner's): drops 0.4% of throws, too few for hands to count. One roll:
+  3.7% at the snap level, near the NFL's 3–5% (a signal, not a target).
+  - Receivers with hands of 0.70 or better drop 3.7%, the rest 4.6%.
+  - Tight ends drop 6.3%.
+
+**Kicking.** A kick's distance and range read the raw leg attribute. The kicking skill (made from the leg and the aim,
+and trained) was left out.
+- **The fix (MX-2, MX-1):** distance and range from the kicking skill's speed, a punt's hang from its power.
+- The skill's speed sits close to the leg (0.66 against 0.65 for a typical kicker), so the league's kicking isn't
+  moved on average.
+
+**The bench** (each skill ±15%, 48 games, `bench/skills3-*`), against the first map:
+
+| | First map | Now |
+|-|-|-|
+| P kicking: gross / net a punt | +1% / −1% | **+7%* / +7%*** |
+| K kicking: FG% / tries | +7% / −11% | +16% / +30% |
+| RB catching: yards a carry | **−16% (wrong way)*** | −8% |
+| TE catching: catch rate / yards a target | −3% / −6% | +12% / +45% |
+| WR catching: catch rate | −1% | +4% |
+
+Drops are a small share of incompletions, so hands move a receiver's catch rate by about a point. Most incompletions
+are coverage and the throw (gaps 2 and 3).
+
+**The league** (the same 120 games):
+- completion % 74.7% → **68.6%**
+- yards an attempt 8.59 → 8.09
+- points 27.1 → 25.5
+- the rest within noise
+
+That's toward the NFL's 65–67%, and the passing game's richness that MATCHUPS.md left open (completions about 71%).
+All Grid Iron tests pass.
+
 ## Order
 
 P0 → P1 → P2 (one position group at a time, each checked on P0) → P3 → P4 (independent of P1 to P3, can go any time)
