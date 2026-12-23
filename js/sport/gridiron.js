@@ -12,7 +12,7 @@
 // simulate() plays a game from a seed; script() is the game a bet watches; broadcast() lays a game out as timed beats.
 import { GRID, QB, RB, WR1, WR2, WR3, TE, K_AT, P_AT, BENCH_FOR, GROUP } from '../content/gridteams.js';
 const OLPOS = new Set(['LT', 'LG', 'C', 'RG', 'RT']);
-import { epaInto } from './gridepa.js';
+import { epaInto, secsLeft } from './gridepa.js';
 import { motionOf, frameShare } from './gridbody.js';
 import { TUNING } from '../content/tuning.js';
 import { ANIMALS } from '../content/packers.js';
@@ -139,7 +139,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const was = new Map(), credit = () => { const e = ev[ev.length - 1]; if (!e) return; const d = []; PL.forEach((side, k) => side.forEach((x, w2) => { for (const st in x) { const key = `${k}.${w2}.${st}`, v = x[st], b = was.get(key) ?? 0; if (v !== b) { d.push([k, w2, st, v - b]); was.set(key, v); } } })); if (d.length) e.cr = (e.cr || []).concat(d); };
   const today = SR.newToday(); // (GK-40 this game's own film and outcomes, both sides)
   const push = (act, o = {}) => { credit(); const e = { act, q, t, dt: 0, rt: 0, off, down, togo, yl, w, ...o }; ev.push(e); return e; };
-  const fin = (e) => { if (e.act === 'snap' && !e.try && e.pid && e.dplay && e.res !== 'pen') { SR.noteSnap(today, e.off, sitClass(e), playOf(e.pid), defById(e.dplay), e.yds, e.down, e.togo); { const big = !(e.picked >= 0) && (e.yds ?? 0) >= (RUNS.has(e.o) ? 10 : 20); if (!big) crossed[e.off].add(e.pid); else dcross[1 - e.off].add(e.dplay); } /* (GK-48 a big play: the offence can go back to it, the defence that gave it up cannot) */ const xv = reads[e.off]?.vals?.find((v) => v[0] === e.pid); if (xv) { e.xw = xv[1]; e.xr = reads[e.off].br; e.xp = reads[e.off].bp; } } /* (GK-40 what both staffs have seen today; GS-7e what the staff expected the call to be worth, beside what it got) */ if (e.q === q) { const ran2 = Math.max(0, Math.floor((t - e.t) * 10 + 1e-9) / 10); e.dt = e.dt ? Math.min(e.dt, ran2) : ran2; } /* (never more than the clock ran: it stops at the two-minute warning) */ e.score = score.slice(); e.tos = tos.slice(); e.spot = yl; e.next = off; e.nw = w; e.down1 = down; e.togo1 = togo; return e; };
+  const fin = (e) => { if (e.act === 'snap' && !e.try && e.pid && e.dplay && e.res !== 'pen') { SR.noteSnap(today, e.off, sitClass(e), playOf(e.pid), defById(e.dplay), e.yds, e.down, e.togo, { to: e.poss === 1 || !!e.downs, deep: e.deep, secs: e.dt ?? 0, runs: running }); { const big = !(e.picked >= 0) && (e.yds ?? 0) >= (RUNS.has(e.o) ? 10 : 20); if (!big) crossed[e.off].add(e.pid); else dcross[1 - e.off].add(e.dplay); } /* (GK-48 a big play: the offence can go back to it, the defence that gave it up cannot) */ const xv = reads[e.off]?.vals?.find((v) => v[0] === e.pid); if (xv) { e.xw = xv[1]; e.xr = reads[e.off].br; e.xp = reads[e.off].bp; } } /* (GK-40 what both staffs have seen today; GS-7e what the staff expected the call to be worth, beside what it got) */ if (e.q === q) { const ran2 = Math.max(0, Math.floor((t - e.t) * 10 + 1e-9) / 10); e.dt = e.dt ? Math.min(e.dt, ran2) : ran2; } /* (never more than the clock ran: it stops at the two-minute warning) */ e.score = score.slice(); e.tos = tos.slice(); e.spot = yl; e.next = off; e.nw = w; e.down1 = down; e.togo1 = togo; return e; };
   const points = (k, n) => { score[k] += n; lines[k][q - 1] = (lines[k][q - 1] || 0) + n; lastScore = k; };
   const tire = (k, idx, amt) => { for (const i of idx) wind[k][i] = Math.max(0.35, wind[k][i] - amt / (0.6 + 0.8 * pl(k, i).stam)); };
   const rest = (amt) => { for (const k of [0, 1]) { wind[k] = wind[k].map((x) => Math.min(1, x + amt)); for (const [i, x] of windMan[k]) windMan[k].set(i, Math.min(1, x + amt)); } }; // (the men off the field rest too)
@@ -172,6 +172,8 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     return 40 - (tempo === 'bleed' ? 0.6 + rng.next() * 0.8 : 1 + rng.next() * 5); // (the snap in the last seconds; the clock's last one when bleeding it)
   };
   const bleed = () => q >= 4 && lead(off) > 0 && left() < 300;
+  // (CI-3 the seconds the clock takes between snaps when it runs, at the tempo the offence is in: runoff()'s own means)
+  const runMean = () => { const tp = bleed() ? 'bleed' : hurry ? 'hurry' : pace[off] ?? 'huddle'; return tp === 'bleed' ? 39 : tp === 'huddle' ? 36.5 : T.hurrySet + 3.25; };
   const tick = (secs) => {
     const before = left(); t = Math.min(quarterSecs(q), t + secs); ST[off].top += Math.min(secs, before);
     if (!warned && (q === 2 || q === 4) && before > 120 && left() <= 120) { t = quarterSecs(q) - 120; warned = 'due'; }
@@ -191,7 +193,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const situ = () => {
     const k = off, m = lead(k), mins = left() / 60, late = q >= 5 ? 1 : q === 4 ? clamp(1 - mins / 8, 0, 1) : q === 2 ? clamp(1 - mins / 2, 0, 1) * 0.6 : 0;
     const zone = yl < 10 ? 'goal' : yl < 40 ? 'own' : yl <= 60 ? 'mid' : yl < 80 ? 'theirs' : 'red';
-    return { m, late, zone, protect: m > 0 && late > 0.55 && q >= 4, chase: m < 0 && late > 0.4 && q >= 4, down, togo, yl };
+    return { m, late, zone, protect: m > 0 && late > 0.55 && q >= 4, chase: m < 0 && late > 0.4 && q >= 4, down, togo, yl, secs: secsLeft(q, t, quarterSecs), home: k === 0 ? 1 : -1, runoff: runMean() };
   };
   // ---- the calls (GK-13, GK-14: docs/GRIDIRON.md Stage 29) ----
   // The situation filters the playbook (content/gridplaybook.js fits): what is a good thing to do on this down, at this
@@ -270,10 +272,17 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     if (S.protect) return run || (p.o === 'quick' && S.down >= 3); // (ahead late: the clock has to run)
     return true; };
   const offRead = (S, k) => { const dk = 1 - k, plan = planOf(teams[k], teams[dk]), rd = plan?.read, cls = sitClass(S), says = downSays(S), fams = SR.FAMS.filter((f) => defFits(f, S));
-    return { cls, db: SR.dbOf(S.down, S.togo), P: SR.expected(rd?.film?.def, today.def[dk], SR.famPrior(says, fams), cls), ov: rd?.ov, tov: today.ovs[k], toc: today.ocs[k], ob: rd?.ob, tob: today.obs[k], plan }; };
-  const playWorth = (p, R, k) => { // (its worth against the defence expected: each family's chance times its worth against it, at this down and distance)
-    const kind = SR.kindAt(R.ob, R.tob, `${p.o}|${R.db}`), base = (kind ?? 0.55) + 0.6 * (ability(k, p) - 0.5) + (R.plan?.off?.[p.id] ?? 0) * 0.5, key = p.concept || p.sim; // (the kind of play's own record here, the men it is for, the week's grade of it)
-    let v = 0; for (const [f, pr] of Object.entries(R.P)) v += pr * SR.worthToday(R.ov, R.tov, `${key}|${f}|${R.db}`, R.toc?.[key], base + SR.PRIOR_EDGE * SR.edgeOf(p.call, f)); return v; }; /* (GK-42b and the call's own snaps today, on any down against anything) */
+    return { S, cls, db: SR.dbOf(S.down, S.togo), P: SR.expected(rd?.film?.def, today.def[dk], SR.famPrior(says, fams), cls), ov: rd?.ov, tov: today.ovs[k], toc: today.ocs[k], ob: rd?.ob, tob: today.obs[k], plan }; };
+  // CI-3 a play's worth: the win chance it is expected to add against the defence expected (each family's chance times
+  // its worth against it), its record (the week's practice against this family at this down and distance, today's snaps
+  // against it here, and the call's own snaps today on any down against anything: GK-42b) played from the game as it
+  // stands; with few reps, over a prior: the kind of play's own record here, moved by the men it is for, the week's grade
+  // of it and the call table's word, each read on what making the down is worth here (downSwing). CI-5 the staff weighs
+  // the spread of what it nets by its nerve: a bold staff likes the upside, a careful one how sure it is
+  const playWorth = (p, R, k) => {
+    const S = R.S, kw = SR.downSwing(S), kindRec = SR.sumNets(R.ob?.[`${p.o}|${R.db}`], R.tob?.[`${p.o}|${R.db}`]), kind = SR.netWorth(kindRec, S, SR.wpAfter(S, 0.4 * S.togo, false, 5 + 0.5 * S.runoff) - SR.wpNow(S)).mean;
+    const base = kind + kw * (0.6 * (ability(k, p) - 0.5) + (R.plan?.off?.[p.id] ?? 0) * 0.5), key = p.concept || p.sim, nerve = (TM[k].aggr - 0.5) * (T.callNerve ?? 1);
+    let v = 0; for (const [f, pr] of Object.entries(R.P)) { if (!pr) continue; const w2 = SR.netWorth(SR.sumNets(R.ov?.[`${key}|${f}|${R.db}`], R.tov?.[`${key}|${f}|${R.db}`], R.toc?.[key]), S, base + kw * SR.PRIOR_EDGE * SR.edgeOf(p.call, f)); v += pr * (w2.mean + nerve * w2.sd); } return v; };
   const sheets = [null, null], reads = [null, null], crossed = [new Set(), new Set()], dcross = [new Set(), new Set()]; /* (GK-48 each staff's sheet for the game: what is crossed out, by side) */
   const offCall = (S) => {
     const k = off, own = teamBook(teams[k]).off, R = offRead(S, k), L = learnOf(teams[k]), cls = R.cls;
@@ -282,32 +291,18 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     let pool = playsFor(S).length ? playbook().filter((p) => (own.has(p.id) || !p.gen || p.every) && allowedOff(p, S) && (!p.qbRun || ['runner', 'mobile'].includes(pl(k, QB).legs)) && (!(S.pers || S.persOn) || p.pers === (S.pers || S.persOn)) && persOk(k, p.pers, p)) : []; /* (GK-38 the passer's own runs only for a passer who can run) */
     if (!pool.length) pool = callable(S, k, S.pers || S.persOn); if (!pool.length) pool = callable(S, k);
     { const ok = (p) => !L?.bad?.[p.id]?.includes(cls); if (L && pool.some(ok)) pool = pool.filter(ok); } // (GK-37 not a play the staff has seen lose ground here, if it has others)
-    // GK-46 the kind of play the situation wants: its kinds in order; a kind with nothing allowed, or whose every play is
-    // beaten by what the defence is expected to call (the call table's word, weighed by how likely each family is), is
-    // passed over, and so is one that is failing today at this down and distance (its snaps' worth, over the prior every
-    // kind starts from, under that prior: doing worse than a play is expected to); the first that is neither is called
-    // (the run, and with nothing there play action, and if that is working, more of it); all failing, the one doing best. With the run or the blitz expected (the likeliest family),
-    // a plain drop-back is the quick game (three steps at most): play action and the screen are the ways to throw on it
+    // CI-4 no kind of play is ordered (GK-46 retired, 23 December): the sheet is the plays worth most, run or pass.
+    // GK-46b with the run or the blitz the likeliest family, a plain drop-back is the quick game (three steps at most).
+    // GK-48 a play called and run is crossed out for the game unless it went for a big play; with all of them out the
+    // crossed-out plays come back (cx: what the call came from)
     { const press = Object.entries(R.P).sort((x, y) => y[1] - x[1])[0]?.[0], hot = press === 'box' || press === 'blitz';
       const stepsOf = (p) => { const ps = p.design?.pass; return ps ? (p.form === 'gun' || p.form === 'pistol' ? ps.drop + 2 : ps.drop) : 0; };
-      const okP = (p) => !(hot && (p.o === 'quick' || p.o === 'deep') && stepsOf(p) > 3);
-      const edgeP = (p) => SR.edgeOf(p.call, press); /* (beaten: the call table's word against the family they are likeliest to call) */
-      const ev = (kd) => { let s2 = 0, n2 = 0; for (const o of SR.KIND_OS[kd]) { const x = today.obs[k]?.[`${o}|${R.db}`]; if (x) { s2 += x[0]; n2 += x[1]; } } return (s2 + 0.55 * SR.PRIOR_REPS) / (n2 + SR.PRIOR_REPS); };
-      // (failing: its snaps today here under what a play is expected to give by more than the spread of this offence's
-      // snaps today allows for that many (one standard error): one bad play is one play; a run of them is a trend)
-      const all = Object.values(today.obs[k] || {}).reduce((a, x) => [a[0] + x[0], a[1] + x[1], a[2] + (x[2] ?? 0)], [0, 0, 0]), sd = all[1] >= 2 ? Math.sqrt(Math.max(0, all[2] / all[1] - (all[0] / all[1]) ** 2)) : Infinity;
-      const failing = (kd) => { let s2 = 0, n2 = 0; for (const o of SR.KIND_OS[kd]) { const x = today.obs[k]?.[`${o}|${R.db}`]; if (x) { s2 += x[0]; n2 += x[1]; } } return n2 > 0 && (s2 / n2 - 0.55) * Math.sqrt(n2) < -sd; };
-      // GK-48 the coordinator's sheet for the game: a play called and run is crossed out (it did what was expected or it
-      // did not: either way it has been shown), unless it went for a big play; a kind whose plays are all crossed out is
-      // out for the game, and with every kind out the crossed-out plays come back (cx: what the call came from)
-      const liveOf = (P2) => SR.intent(S).map((kd) => { const L = P2.filter((p) => SR.kindOf(p) === kd && okP(p)), Lok = L.filter((p) => edgeP(p) >= 0); return { kd, L: Lok.length ? Lok : L, beaten: L.length > 0 && !Lok.length }; }).filter((x) => x.L.length && !x.beaten);
-      const fresh = pool.filter((p) => !crossed[k].has(p.id)), liveAll = liveOf(pool); let live = liveOf(fresh), cx = 'fresh';
-      if (!live.length) { live = liveAll; cx = 'reuse'; } else if (liveAll.length && liveAll[0].kd !== live[0].kd) cx = 'kindOut';
-      if (live.length) { const pick = live.find((x) => !failing(x.kd)) || live.slice().sort((x, y) => ev(y.kd) - ev(x.kd))[0]; pool = pick.L; S.kindWas = pick.kd; } else if (fresh.length) pool = fresh; S.cx = cx; }
+      const okP = (p) => !(hot && (p.o === 'quick' || p.o === 'deep') && stepsOf(p) > 3), fit = pool.filter(okP), base = fit.length ? fit : pool;
+      const fresh = base.filter((p) => !crossed[k].has(p.id)); S.cx = fresh.length ? 'fresh' : 'reuse'; pool = fresh.length ? fresh : base; }
     // (each personnel group's best four, the group with the best four on; all four from it: one personnel on for the snap)
     const val = new Map(pool.map((p) => [p, playWorth(p, R, k)])), by = new Map(); for (const p of pool) { const g = p.pers || '11'; if (!by.has(g)) by.set(g, []); by.get(g).push([p, val.get(p), p.concept || p.sim]); }
-    let best = null; for (const [g, list] of by) { const top = SR.bestFour(list), score = top.reduce((a, x) => a + x[1], 0) / Math.max(1, top.length) - (top.length < 4 ? 0.02 * (4 - top.length) : 0); if (!best || score > best.score) best = { g, top, score }; }
-    const top = best ? best.top.map((x) => x[0]) : pool.slice(0, 4); sheets[k] = top; reads[k] = { cx: S.cx, P: R.P, vals: best ? best.top.map((x) => [x[0].id, Math.round(x[1] * 100) / 100]) : [], br: Math.max(-9, ...pool.filter((p) => RUNS.has(p.o)).map((p) => val.get(p))), bp: Math.max(-9, ...pool.filter((p) => !RUNS.has(p.o)).map((p) => val.get(p))) };
+    let best = null; const kw4 = SR.downSwing(R.S); for (const [g, list] of by) { const top = SR.bestFour(list), score = top.reduce((a, x) => a + x[1], 0) / Math.max(1, top.length) - (top.length < 4 ? 0.02 * kw4 * (4 - top.length) : 0); if (!best || score > best.score) best = { g, top, score }; }
+    const top = best ? best.top.map((x) => x[0]) : pool.slice(0, 4); sheets[k] = top; reads[k] = { cx: S.cx, P: R.P, vals: best ? best.top.map((x) => [x[0].id, Math.round(x[1] * 10000) / 10000]) : [], br: Math.max(-9, ...pool.filter((p) => RUNS.has(p.o)).map((p) => val.get(p))), bp: Math.max(-9, ...pool.filter((p) => !RUNS.has(p.o)).map((p) => val.get(p))) };
     return top.length ? top[rng.int(top.length)] : pickPlay(S, k, downSays(S)); // (one of the four: each expected to work against what is coming)
   };
   // the defence's: its personnel against the offence's (GK-27), its book's calls that fit the situation, what it expects
@@ -319,12 +314,10 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // today's snaps, the call table until there are reps); the best four (each its own front and cover) of the packages
   // that answer the personnel, one of them called ----
   const OS_PRIOR = new Map();
-  const offPrior = (S, pers) => { const key = `${sitKey(S)}|${pers}|${SR.intent(S).join()}`; let o = OS_PRIOR.get(key); if (o) return o; o = Object.fromEntries(SR.OS.map((x) => [x, 0]));
+  const offPrior = (S, pers) => { const key = `${sitKey(S)}|${pers}`; let o = OS_PRIOR.get(key); if (o) return o; o = Object.fromEntries(SR.OS.map((x) => [x, 0]));
     const L = playsFor(S).filter((p) => p.pers === pers), M = L.length ? L : playsFor(S), has = {}; for (const p of M) has[p.o] = (has[p.o] || 0) + 1;
-    // (GK-46 the defence reads the situation as the offence does, and knows the offence calls the first kind the
-    // situation wants unless something stops it: that kind, across its families by what that personnel has of them;
-    // what the offence has really called, on film and today, moves it from there)
-    for (const kd of SR.intent(S).slice(0, 1)) { const os = SR.KIND_OS[kd].filter((x) => has[x]), tot = os.reduce((a, x) => a + has[x], 0); for (const x of os) o[x] += has[x] / tot; }
+    // (CI-4 no order of kinds to expect: what the league's book has for this situation in that personnel; what the
+    // offence has really called, on film and today, moves it from there)
     if (!Object.values(o).some((v) => v > 0)) { for (const p of M) o[p.o] = (o[p.o] || 0) + 1; if (!M.length) for (const x of SR.OS) o[x] = 1; } OS_PRIOR.set(key, o); return o; };
   const defCall = (S, opers = '11', canSub = true, pkgOn = null) => {
     const dk = 1 - off, k = off, pks = (pkgOn ? [pkgOn] : canSub || !lastDPers[dk] ? packagesFor(opers, S) : [lastDPers[dk]]).filter((pk) => fillDef(dk, pk)), dps = pks.length ? pks : ['base43'];
@@ -334,7 +327,9 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     const ok = (x) => SR.FAMS.includes(x.call) && (x.call !== 'prevent' || defFits('prevent', S)) && !(S.last && 100 - S.yl > 25 && x.call !== 'prevent'); // (prevent for the clock and the heave; the heave only prevent)
     const ownD = teamBook(teams[dk]).def, all0 = defenceBook().filter((x) => dps.includes(x.pkg) && ok(x)), own0 = all0.filter((x) => ownD.has(x.id)), drawn = SR.FAMS.flatMap((f) => defDesigns(f)).filter(ok).map((x) => ({ ...x, pkg: 'base43', pers: 'base43' }));
     const mine0 = [...(own0.length >= 4 ? own0 : all0), ...(dps.includes('base43') ? drawn : [])], mine1 = mine0.filter((x) => !dcross[dk].has(x.id)), mine = mine1.length ? mine1 : mine0; /* (GK-48 a call that gave up a big play is crossed out for the game) */
-    const db = SR.dbOf(S.down, S.togo), callWorth = (x) => { const g = (plan?.def?.[x.id] ?? 0) * 0.5; let v = 0; for (const [o, pr] of Object.entries(P)) { const kind = SR.kindAt(rd?.dob, today.obs[k], `${o}|${db}`) ?? 0.55; v += pr * SR.worthToday(rd?.dv, today.dvs[dk], `${x.cover || x.call}|${o}|${db}`, today.dcs[dk]?.[x.cover || x.call], g - kind - SR.PRIOR_EDGE * SR.edgeOf(SR.O_TRAIT[o], x.call)); } return v; }; // (the defence's worth: what it takes off the offence's at this down and distance)
+    const db = SR.dbOf(S.down, S.togo), callWorth = (x) => { const kw = SR.downSwing(S), g = (plan?.def?.[x.id] ?? 0) * 0.5, nerve = (TM[dk].aggr - 0.5) * (T.callNerve ?? 1), base0 = SR.wpAfter(S, 0.4 * S.togo, false, 5 + 0.5 * S.runoff) - SR.wpNow(S); let v = 0;
+      for (const [o, pr] of Object.entries(P)) { if (!pr) continue; const kind = SR.netWorth(SR.sumNets(rd?.dob?.[`${o}|${db}`], today.obs[k]?.[`${o}|${db}`]), S, base0).mean, cv = x.cover || x.call;
+        const w2 = SR.netWorth(SR.sumNets(rd?.dv?.[`${cv}|${o}|${db}`], today.dvs[dk]?.[`${cv}|${o}|${db}`], today.dcs[dk]?.[cv]), S, kind - kw * g + kw * SR.PRIOR_EDGE * SR.edgeOf(SR.O_TRAIT[o], x.call)); v += pr * (-w2.mean + nerve * w2.sd); } return v; }; // (CI-3 the defence's worth: the win chance it takes off the offence's, its records the offence's outcomes against it; CI-5 by its own nerve)
     const top = SR.bestFour(mine.map((x) => [x, callWorth(x), `${x.front}/${x.cover}`])), pickD = top.length ? top[rng.int(top.length)][0] : null;
     sheets[dk] = top.map((x) => x[0]); reads[dk] = { P, vals: top.map((x) => [x[0].id, Math.round(x[1] * 100) / 100]) };
     if (pickD) sheets[dk] = [pickD, ...sheets[dk].filter((x) => x !== pickD)]; // (the one called first, so it is the one played: defDesignFor takes the sheet's own of the family)
@@ -804,7 +799,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // tracks the picture plays back (GM-18)
   const outcome = (r) => {
     const fum = r.moves.find((m) => m.kind === 'fumble'), lostBy = r.poss === 1 ? (r.thr?.res === 'int' ? QB : fum ? fum.of : QB) : r.car;
-    return { play: r.play, kind: r.kind, res: r.res, d: r.d, w: r.w, tt: r.tt, car: lostBy, carSide: r.carSide, runner: r.car, poss: r.poss, tk: fum && r.res === 'fum' ? fum.by : r.tk, thr: r.thr, moves: r.moves.filter((m) => CALLED.has(m.kind) || m.miss), picked: r.picked, caught: r.caught,
+    return { play: r.play, kind: r.kind, deep: r.deep, res: r.res, d: r.d, w: r.w, tt: r.tt, car: lostBy, carSide: r.carSide, runner: r.car, poss: r.poss, tk: fum && r.res === 'fum' ? fum.by : r.tk, thr: r.thr, moves: r.moves.filter((m) => CALLED.has(m.kind) || m.miss), picked: r.picked, caught: r.caught,
       tracks: r.tracks, states: r.states, links: r.links, ball: r.ball, aims: r.aims, reads: r.reads, rings: r.rings,
       bplan: globalThis.RUNPLAN ? globalThis.LASTPLAN : undefined, rolls: globalThis.SNAPLOG ? globalThis.LASTLOG : undefined, offb: globalThis.SNAPLOG ? r.moves.filter((m) => m.kind === 'offblock') : undefined, legs: globalThis.SNAPLOG ? wind.map((w) => w.map((x) => Math.round(x * 100) / 100)) : undefined,       rn: r.rn && Object.keys(r.rn).length ? r.rn : undefined, /* (the route each receiver ran: for the passing report) */ pres: r.pres?.length ? r.pres : undefined, qbh: r.qbh?.length ? r.qbh : undefined, bt: r.bt || undefined, mt: r.mt?.length ? r.mt : undefined, yac: r.ctD != null && r.poss === 0 ? Math.round((r.d - r.ctD) * 10) / 10 : undefined, ctD: r.ctD ?? undefined, ctBy: r.ctBy >= 0 ? r.ctBy : undefined, ctT: r.ctT ?? undefined }; // (GS-9 who pressured the passer and who hit him; the man with it: tackles broken, yards after the first contact)
   };

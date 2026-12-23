@@ -23,6 +23,7 @@ import { TUNING } from '../content/tuning.js';
 import { RNG } from '../util.js';
 import { seasonOn } from './gridyear.js';
 import { tapeOf, snapsOf } from './gridsave.js';
+import { addNet, roundNet, isNet } from './gridread.js';
 
 export const SNAPS_A_GAME = 65;
 const T = () => TUNING.gridiron;
@@ -47,7 +48,7 @@ function rep(rng, to, p, td, d, n, info = null, offTi = -1, defTi = -1) {
     const dNeed = dz.kind === 'run' ? 'vsRun' : 'vsPass', needOf = (i) => (i < 11 ? placeNeed(dz, i)?.need ?? null : dNeed); // (PU-1 kept by what his place did on this play)
     for (const x of log) { const vA = x.res === 'win' ? 1 : x.res === 'rev' ? -1 : 0; for (const i of x.a) { const [ti, ix] = who(i); sawRoll(ti, ix, x.ka, vA, needOf(i)); } for (const i of x.b) { const [ti, ix] = who(i); sawRoll(ti, ix, x.kb, -vA, needOf(i)); } } }
   const yds = r.poss === 1 ? -10 : r.td === 0 ? 25 : Math.max(-8, Math.min(25, r.d)), need = S.down === 1 ? 0.4 * S.togo : S.down === 2 ? 0.6 * S.togo : S.togo;
-  if (info) { info.cls = sitClass(S); info.lost = yds < 0; } // (GK-37 where it was run, and whether it lost ground)
+  if (info) { info.cls = sitClass(S); info.lost = yds < 0; const to = r.poss === 1; info.net = { yds: to ? 0 : Math.min(100 - S.yl, r.d), togo: S.togo, to, deep: r.deep, secs: r.tt, runs: !to && r.td !== 0 && r.res !== 'oob' && !(r.thr && r.thr.res !== 'catch' && r.res !== 'sack') }; } // (GK-37 where it was run, and whether it lost ground; CI-2 what it netted, the clock with it)
   return (yds >= need ? 1 : 0) + yds / 20;
 }
 // a session of reps: offence plays × defence calls, n reps, the offence's team and the defence's; → a step(ms) that does
@@ -59,7 +60,7 @@ function session(seed, offTi, offPlays, defTi, defCalls, n) {
       (tally.off[pid] ||= [0, 0]); tally.off[pid][0] += v; tally.off[pid][1]++; (tally.def[d.id] ||= [0, 0]); tally.def[d.id][0] -= v; tally.def[d.id][1]++;
       const sk = `${pid}|${info.cls}`; (tally.sit[sk] ||= [0, 0]); tally.sit[sk][0]++; if (info.lost) tally.sit[sk][1]++;
       // (GK-40 the matchup's own outcome: the offence's concept against the defence's family, the defence's cover against the play's family)
-      const db = `${info.cls.split(':')[0]}${info.cls.split(':')[1]}`, ok2 = `${p.concept || p.sim}|${d.call}|${db}`, dk2 = `${d.cover || d.call}|${p.o}|${db}`, ob2 = `${p.o}|${db}`; for (const [M2, key2, v2] of [[tally.ovs, ok2, v], [tally.dvs, dk2, -v], [tally.obs, ob2, v]]) { (M2[key2] ||= [0, 0]); M2[key2][0] += v2; M2[key2][1]++; } i++; } return i >= n; };
+      const db = `${info.cls.split(':')[0]}${info.cls.split(':')[1]}`, ok2 = `${p.concept || p.sim}|${d.call}|${db}`, dk2 = `${d.cover || d.call}|${p.o}|${db}`, ob2 = `${p.o}|${db}`; for (const [M2, key2] of [[tally.ovs, ok2], [tally.dvs, dk2], [tally.obs, ob2]]) addNet(M2, key2, info.net); i++; } return i >= n; }; /* (CI-2 the matchups' records: what each netted, the defence's the offence's outcomes against it) */
   return { step, tally, done: () => i >= n };
 }
 // tallies → grades (each its worth over the rest's, scaled to sit beside the men's fit; a play with few reps counts for less)
@@ -95,7 +96,7 @@ const callsOwn = (ti) => { const M = byId(); return [...teamBook(ti).def].map((i
 // GK-40 the read's tallies as means ({ key: [mean worth, reps] }, two places), and the other side's film by the kind of
 // situation: its defence's families ({ cls: { family: times } }), its offence's play families ({ cls: { o: times } }) and
 // the same by the personnel it had on ({ 'cls|pers': { o: times } })
-const means = (T2) => Object.fromEntries(Object.entries(T2).map(([k, [s2, n]]) => [k, [Math.round((s2 / n) * 100) / 100, n]]));
+const means = (T2) => Object.fromEntries(Object.entries(T2).map(([k, x]) => [k, isNet(x) ? roundNet(x) : [Math.round((x[0] / x[1]) * 100) / 100, x[1]]])); /* (CI-2 a record kept as it is, to a tenth) */
 export function filmByCls(ti) { const M = byId(), def = {}, off = {}, offP = {}, inc = (O, k, x) => { (O[k] ||= {})[x] = (O[k][x] || 0) + 1; };
   for (const e of snapsOf(ti)) { const cls = sitClass(e); if (e.mine === 'def') { const d = M.get(e.dcall); if (d?.call) inc(def, cls, d.call); } else { const p = M.get(e.call); if (p?.o) { inc(off, cls, p.o); if (p.pers) inc(offP, `${cls}|${p.pers}`, p.o); } } }
   return { def, off, offP }; }

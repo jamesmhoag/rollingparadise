@@ -16,6 +16,8 @@
 import { TUNING } from '../content/tuning.js';
 import { GRID_MATCH } from '../content/gridmatch.js';
 import { DEF_BOOK } from '../content/gridplaybook.js';
+import { epOf, wpOf } from './gridepa.js';
+import { KO_YL } from '../content/gridep.js';
 
 export const FAMS = ['box', 'zone', 'man', 'blitz', 'prevent'], OS = ['in', 'out', 'quick', 'deep', 'screen', 'pa'];
 // (the kind of play each family of plays mostly is in the call table: the inside run downhill, the outside run and the
@@ -47,6 +49,41 @@ export function intent(S) {
 // (the families of play (OS) a kind is)
 export const KIND_OS = { run: ['in', 'out'], draw: ['in'], pa: ['pa'], quick: ['quick'], deep: ['deep'], screen: ['screen'] };
 
+// ---- CI-1 … CI-3 (docs/GRIDIRON-CALLING-PROPOSAL.md): a call is worth what it nets ----
+// CI-1 what a snap nets, read off the field's levels: 0 a turnover, 1 a loss, 2 an incremental gain (short of the line
+// to gain), 3 a chunk (the line to gain or past it), 4 a shot (to where the deepest man played at the snap, or past it)
+export const LEVELS = ['to', 'loss', 'inc', 'chunk', 'shot'];
+export const levelOf = (o) => (o.to ? 0 : (o.yds ?? 0) < 0 ? 1 : o.deep != null && o.yds >= Math.max(o.togo ?? 10, o.deep) ? 4 : o.yds >= (o.togo ?? 10) ? 3 : 2);
+// CI-2 a play's record: its snaps, and for each level [snaps, yards, seconds the play ran, snaps the clock ran on after]
+// (a flat array: [n, then the five levels' four each]); an older record (a mean and its reps) is no record
+export const isNet = (x) => Array.isArray(x) && x.length === 21;
+export function addNet(M, key, o) { let x = M[key]; if (!isNet(x)) x = M[key] = Array(21).fill(0); const b = 1 + 4 * levelOf(o); x[0]++; x[b]++; x[b + 1] += o.yds ?? 0; x[b + 2] += o.secs ?? 0; x[b + 3] += o.runs ? 1 : 0; }
+export const sumNets = (...xs) => { const L = xs.filter(isNet); if (!L.length) return null; const o = Array(21).fill(0); for (const x of L) for (let i = 0; i < 21; i++) o[i] += x[i]; return o; };
+export const roundNet = (x) => x.map((v, i) => (i % 4 === 2 || i % 4 === 3 ? Math.round(v * 10) / 10 : v)); /* (to keep: the yards and seconds to a tenth) */
+// CI-3 the win chance of the game as it stands, for the side with the ball (S: down, togo, yl, m its lead, secs left
+// in the game, home +1 or −1), and after a snap that netted yds (to: the ball lost) and took secs off the clock
+export const wpNow = (S) => wpOf(S.m ?? 0, epOf(S.down, S.togo, S.yl), S.secs ?? 1800, S.home ?? 0);
+export function wpAfter(S, yds, to, secs) {
+  const s1 = Math.max(0, (S.secs ?? 1800) - secs), yl1 = S.yl + yds, H = S.home ?? 0, m = S.m ?? 0, them = (lead, yl) => 1 - wpOf(-lead, epOf(1, 10, Math.max(1, Math.min(99, yl))), s1, -H);
+  if (to) return them(m, 100 - yl1); // (theirs where it was lost)
+  if (yl1 >= 100) return them(m + 7, KO_YL); // (a touchdown and its try, then their ball off the kickoff)
+  if (yl1 <= 0) return them(m - 2, KO_YL + 10); // (a safety, then the free kick)
+  if (yds >= S.togo) return wpOf(m, epOf(1, Math.min(10, 100 - yl1), yl1), s1, H);
+  if (S.down >= 4) return them(m, 100 - yl1); // (on downs)
+  return wpOf(m, epOf(S.down + 1, S.togo - yds, yl1), s1, H);
+}
+// (what making the down is worth here, against not: the scale the men's fit, the week's grade and the call table's word
+// are read on when there is no record to say)
+export const downSwing = (S) => { const d = 5 + 0.5 * (S.runoff ?? 30); return wpAfter(S, S.togo, false, d) - wpAfter(S, 0, false, d); };
+// a record's worth from the game as it stands: each level's snaps at their mean yards and seconds (and the time the
+// clock takes between snaps, S.runoff, on the share it ran on after), over the prior (a worth with no reps) for
+// PRIOR_REPS; → { mean, sd } of the win chance it adds (sd: its snaps' spread, the record's own)
+export function netWorth(x, S, prior) {
+  const w0 = wpNow(S); let n = 0, s = 0, s2 = 0;
+  if (isNet(x)) for (let l = 0; l < 5; l++) { const b = 1 + 4 * l, c = x[b]; if (!c) continue; const v = wpAfter(S, x[b + 1] / c, l === 0, x[b + 2] / c + (x[b + 3] / c) * (S.runoff ?? 30)) - w0; n += c; s += c * v; s2 += c * v * v; }
+  return { mean: (s + prior * PRIOR_REPS) / (n + PRIOR_REPS), sd: n ? Math.sqrt(Math.max(0, s2 / n - (s / n) ** 2)) * (n / (n + PRIOR_REPS)) : 0 };
+}
+
 // ---- 1. what they will call ----
 // film: { [cls]: { [thing]: times } } (theirs, from the tape); today: the same from this game; prior: { [thing]: weight }
 // → { [thing]: share } over the things the prior allows
@@ -74,14 +111,14 @@ export function bestFour(cands) { const seen = new Set(), top = []; for (const c
 // (the down and the distance band an outcome belongs to: a run's worth on 1st and 10 says little of 3rd and 9)
 export const dbOf = (down, togo) => `${Math.min(3, down ?? 1)}${(togo ?? 10) <= 3 ? 's' : (togo ?? 10) <= 7 ? 'm' : 'l'}`;
 export const newToday = () => ({ off: [{}, {}], def: [{}, {}], ovs: [{}, {}], dvs: [{}, {}], obs: [{}, {}], pers: [{}, {}], ocs: [{}, {}], dcs: [{}, {}] });
-export function noteSnap(td, k, cls, p, dcall, yds, down, togo) {
-  if (!p || !dcall) return; const dk = 1 - k, o = p.o, fam = dcall.call, w = worthOf(yds, down, togo), db = dbOf(down, togo), add = (M, key, v) => { const x = (M[key] ||= [0, 0, 0]); x[0] += v; x[1]++; x[2] += v * v; }; /* (and the squares: the spread of the snaps, GK-46) */
+export function noteSnap(td, k, cls, p, dcall, yds, down, togo, net = {}) {
+  if (!p || !dcall) return; const dk = 1 - k, o = p.o, fam = dcall.call, db = dbOf(down, togo), out = { yds: yds ?? 0, togo, to: !!net.to, deep: net.deep, secs: net.secs ?? 0, runs: !!net.runs }, add = (M, key) => addNet(M, key, out); /* (CI-2 what it netted, by level) */
   ((td.off[k][cls] ||= {})[o] = (td.off[k][cls][o] || 0) + 1); ((td.pers[k][`${cls}|${p.pers}`] ||= {})[o] = (td.pers[k][`${cls}|${p.pers}`][o] || 0) + 1);
   ((td.def[dk][cls] ||= {})[fam] = (td.def[dk][cls][fam] || 0) + 1);
-  add(td.ovs[k], `${p.concept || p.sim}|${fam}|${db}`, w); add(td.dvs[dk], `${dcall.cover || fam}|${o}|${db}`, -w); add(td.obs[k], `${o}|${db}`, w); add(td.obs[dk], `${o}|${db}`, w);
+  add(td.ovs[k], `${p.concept || p.sim}|${fam}|${db}`); add(td.dvs[dk], `${dcall.cover || fam}|${o}|${db}`); add(td.obs[k], `${o}|${db}`); add(td.obs[dk], `${o}|${db}`); /* (the defence's are the offence's outcomes too: its worth is what they take off it) */
   // GK-42b the call itself today, whatever the down and whatever it met: the concept's own snaps (the offence), the
   // cover's own (the defence)
-  add(td.ocs[k], p.concept || p.sim, w); add(td.dcs[dk], dcall.cover || fam, -w);
+  add(td.ocs[k], p.concept || p.sim); add(td.dcs[dk], dcall.cover || fam);
 }
 // GK-42b a call's worth with today in it: the practice reps against this family at this down and distance (vs), the
 // game's own snaps of it against this family here (today), and every snap of it today on any down against anything

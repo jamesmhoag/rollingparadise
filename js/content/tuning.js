@@ -816,6 +816,7 @@ export const TUNING = {
     awayBall: 1.5, // RD-3 a ball he doubted goes this far away from the man (yards, less the better his touch)
     throwHard: 60, // (MX-4 a throw nobody can get to is the passer against the throw: its hardness 0.15 and one more for every this many yards it travels, to 0.9)
     feelBase: 1, // (PE-2 the pocket's feel: how far past a rusher's reach the passer feels him coming, in yards, before his reading)
+    callNerve: 0.5, // (CI-5 how much a staff's nerve weighs the spread of what a call nets: a bold staff (its aggression over a half) likes the upside, a careful one how sure it is)
     feelArc: 3, // (PE-2 and this many yards more for a passer whose reading is all speed and technique, in proportion)
     placeEdge: 4, // (the throw escaped, GM-12k's way: placed this many yards × the passer's number over the cover's away from the cover, or toward him when the cover is the better; at most 1.5 yards)
     readCost: 0.45, // RD-6 a man reading the passer is this much slower on his man (a share, less the better his technique)

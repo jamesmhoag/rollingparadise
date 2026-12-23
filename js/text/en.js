@@ -7088,6 +7088,8 @@ export default {
   "help.tuner.gridiron.awayBall": "A throw to a man the passer doubted goes this many yards away from the nearest defender (less the better his touch).",
   "tuner.gridiron.throwHard": "A throw's own difficulty",
   "help.tuner.gridiron.throwHard": "A throw no defender can get to is still the passer against the throw: its difficulty starts at 0.15 and rises by one for every this many yards the ball travels (to 0.9 at most). Off it, the ball is off his man by as much as the throw beat him.",
+  "tuner.gridiron.callNerve": "A staff's nerve in its calls",
+  "help.tuner.gridiron.callNerve": "How much a staff's nerve (its aggression) weighs the spread of what a call nets against its mean (CI-5): a bold staff likes the upside of a play, a careful one how sure it is.",
   "tuner.gridiron.feelBase": "The pocket's feel",
   "help.tuner.gridiron.feelBase": "How far past a rusher's reach (in yards) every passer feels him coming, blocked or not: inside it the passer reads the pressure (his duress matchup) and can step up, slide, get out or get rid of it.",
   "tuner.gridiron.feelArc": "A good feel's reach",

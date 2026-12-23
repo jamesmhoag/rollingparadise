@@ -1722,6 +1722,20 @@ From the owner's notes on why a passer cannot escape (docs/GRIDIRON-LEVERAGE-PRO
 | PE-2 | **The pocket's feel is a read** (the `feel` table: his reading against the situation). It covers each man coming at him, free or driving his block back at him, in an area round him wider than his reach: `feelBase` yards past the rusher's reach, plus up to `feelArc` more by his reading's speed and technique. Some passers hear it coming. Read in time, he steps up from an edge rush, slides along the pocket away from it, gets out by the best way open, or hangs in on his read. Read late, he does it a beat later; misread, he does nothing. Once a man. The duress matchup (GM-13g) stays at its own range, and a pressure (GS-9) is still a man on him. | Auto · Report |
 | PE-3 | **A rusher in a block is in the race from when he can get off it** (his recovery), not as a free man. | Report |
 
+## A call is worth what it nets (23 December)
+
+From the owner's direction (docs/GRIDIRON-CALLING-PROPOSAL.md). GK-46 (the kind of play in a fixed order, its gates
+"beaten" and "failing") is retired; GK-46b (a plain drop-back is three steps at most when the run or the blitz is
+expected) and GK-48 (the crossed-out sheet) stay.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| CI-1 | **What a snap nets, read off the field's levels**: a turnover, a loss, an incremental gain (short of the line to gain), a chunk (the line to gain or past it), a shot (to where the deepest man played at the snap, or past it). | Auto |
+| CI-2 | **A play's record is its outcomes**: for each level, its snaps, yards, the seconds the plays ran and how often the clock ran on after. Kept against each defensive family and down-and-distance class, from practice and today, for both staffs (the defence's records are the offence's outcomes against its calls). | Auto |
+| CI-3 | **A play's worth is the win chance it is expected to add**: its record played from the game as it stands (down, distance, spot, margin, seconds left, home) through the EP and WP models, the clock taking its runoff on the snaps it ran on after; with few reps, over a prior (the kind of play's record here, moved by the men it is for, the week's grade and the call table's word, read on what making the down is worth here). The defence's worth of a call is the win chance it takes off. | Auto |
+| CI-4 | **No kind of play is ordered**: the sheet is the plays worth most, run or pass. The defence expects what the league's book has for the situation in that personnel, moved by film and today. | Auto |
+| CI-5 | **A staff weighs what a call nets by its nerve** (its aggression): the spread of a call's win chance counts for it with a bold staff and against it with a careful one (`callNerve`). | Report |
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
