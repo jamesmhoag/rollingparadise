@@ -35,6 +35,7 @@ const KINDS = {
   tackle: { a: 'tackling', b: 'carrying', secs: 0.3 },
   wrapped: { a: 'tackling', b: 'carrying', secs: 0.3 }, // (MX-8 a tackle's second phase: his arms round him, the runner can escape it, driving his legs, but not turn it round)
   route: { a: 'running', b: 'defending', secs: 0.35 },
+  mirror: { a: 'defending', b: 'running', secs: 0.35 }, // (a cover in press or in man engaging his man (the owner, 22 December))
   sack: { a: 'defending', b: 'passing', secs: 0.35 },
   ball: { a: 'defending', b: 'catching', secs: 0.25 },
   scramble: { a: 'carrying', b: 'carrying', secs: 0.3 },
@@ -53,7 +54,7 @@ const skillName = (x) => TY_SKILL[x] ?? x;
 export const MOVE_NAMES = {
   runblock: { pow: 'drive', spd: 'reach', agi: 'scoop', tec: 'leverage' }, passrush: { pow: 'bull', spd: 'speed', agi: 'spin', tec: 'hands' },
   tackle: { pow: 'hit', spd: 'dive', agi: 'strip', tec: 'wrap' }, carry: { pow: 'stiff', spd: 'sprint', agi: 'spin', tec: 'cut' },
-  route: { pow: 'release', spd: 'stem', agi: 'break', tec: 'craft' }, sack: { pow: 'bull', spd: 'chase', agi: 'swipe', tec: 'contain' },
+  route: { pow: 'release', spd: 'stem', agi: 'break', tec: 'craft' }, mirror: { pow: 'jam', agi: 'mirror', spd: 'trail', tec: 'read' }, sack: { pow: 'bull', spd: 'chase', agi: 'swipe', tec: 'contain' },
   pocket: { pow: 'stepup', spd: 'rollout', agi: 'slide', tec: 'getitout' }, ball: { pow: 'hit', spd: 'undercut', agi: 'rake', tec: 'highpoint' },
 };
 const SKILL_POS = new Set(['QB', 'RB', 'WR', 'TE']);
@@ -244,6 +245,15 @@ export function playSnap(ctx) {
     if (ctx.log) ctx.log.push({ t, kind, a: as.map((x) => x.i), b: rs.map((x) => x.i), ka, kb, m: s.m, c: s.c, res: s.res, by: s.by != null ? Math.round(s.by * 100) / 100 : null, at: [Math.round(as[0].d * 10) / 10, Math.round(as[0].w * 10) / 10] }); // (PS-3 the play sim's log: every roll, who, what each brought, and where)
     return s; };
   const duel = (a, b, kind, lean = null) => step({ kind, as: [a], rs: [b], lean });
+  // (the owner, 22 December: a route's meeting with the man on him. In press or in man the cover engages (the mirror
+  // table), so his edge acts as the engager's does (MX-13); in zone the receiver engages (the route table). Either way
+  // the result is told from the receiver's side, as the route's code reads it: the cover's win is the receiver's counter,
+  // his counter the receiver's win, and the two escapes trade places with the stronger man)
+  const routeDuel = (r, c, lean, press = false) => {
+    if (!press && !(c.job === 'man' && c.mark === r)) return duel(r, c, 'route', lean);
+    const s = duel(c, r, 'mirror', lean), res = s.res === 'win' ? 'rev' : s.res === 'rev' ? 'win' : s.res === 'hold' ? 'nil' : s.res === 'nil' ? 'hold' : s.res;
+    return { ...s, res, m: s.c ?? OPP[s.m], c: s.m, gap: s.gap != null ? -s.gap : s.gap, mirror: true };
+  };
   // MX-21 a matchup played out at once, its table's phases in a row (the engager must win every one); ta, tb: the
   // skills the two bring when the table's are not theirs (a man slipping a block is not carrying)
   const trial = (as, rs, kind, ta = null, tb = null, lean = null) => { let s0 = null; for (const k of progression(kind)) { s0 = step({ kind: k, as, rs, ...(ta ? { ta } : {}), ...(tb ? { tb } : {}), lean }); if (s0.res !== 'win' && s0.res !== 'through') return s0; } return s0; };
@@ -774,7 +784,7 @@ export function playSnap(ctx) {
   function press(r, a) {
     if (r.d > 5 || threw) { a.pressDone = true; return; }
     if (t < (a.pressAt ?? 0) || dist(a, r) > reachOf(a) + body(r)) return;
-    a.pressAt = t + KINDS.route.secs; const s2 = duel(r, a, 'route', { pow: 1.6, spd: 1.2 }); moves.push({ tt: t, kind: 'press', by: a.i, of: r.i, res: s2.res, m: s2.m });
+    a.pressAt = t + KINDS.route.secs; const s2 = routeDuel(r, a, { pow: 1.6, spd: 1.2 }, true); moves.push({ tt: t, kind: 'press', by: a.i, of: r.i, res: s2.res, m: s2.m });
     if (s2.res === 'win' || s2.res === 'through') { a.pressDone = true; a.state = 'k'; a.beatTo = t + rec(a) * (0.6 + s2.by); return; }
     if (s2.res === 'nil') { r.vd *= 0.6; r.vw *= 0.6; a.vd *= 0.6; a.vw *= 0.6; return; }
     r.vd *= 0.3; r.vw *= 0.3; if (s2.res === 'rev') r.w = clamp(r.w + (Math.sign(r.w - a.w) || 1) * a.sh, 1, WID - 1);
@@ -1238,7 +1248,7 @@ export function playSnap(ctx) {
   // reversed, he is under the route. Between shoots a man behind closes the gap by how much quicker he is (defenceJob)
   function routeStep(a, stage) {
     const c = D.find((x) => (x.mark === a && x.job === 'man') || (x.job === 'zone' && x.zoneOn === a)); if (!c || dist(a, c) > lookOf(c)) return;
-    const s = duel(a, c, 'route', stage === 'release' ? { pow: 1.6, spd: 1.2 } : { agi: 1.5, tec: 1.3 }), m = s.res === 'rev' ? OPP[s.m] : s.m, k = (0.6 + s.by) * (s.res === 'nil' ? 0.45 : 1);
+    const s = routeDuel(a, c, stage === 'release' ? { pow: 1.6, spd: 1.2 } : { agi: 1.5, tec: 1.3 }), m = s.res === 'rev' ? OPP[s.m] : s.m, k = (0.6 + s.by) * (s.res === 'nil' ? 0.45 : 1);
     const gain = (x, y) => (m === 'pow' ? T.gPow * x.ef.pow * (1 - T.powHold * y.ef.pow) : m === 'spd' ? T.gSpd * x.ef.spd * (1 - T.spdHold * y.ef.spd) : m === 'agi' ? T.gAgi * x.ef.agi * (1 - T.agiHold * y.ef.agi) : 0.5 * (T.gSpd + T.gAgi) * x.ef.tec * (1 - 0.5 * y.ef.tec));
     if (s.res === 'win' && c.job === 'man' && c.disc < 0.5) { const g = trial([c], [a], 'grab', 'defending', 'running'); if (g.res === 'win') { if (g.m !== 'tec' && seenBy(c, a)) pens.push({ ...seen, kind: 'dhold', who: c.i, side: 1 }); moves.push({ tt: t, kind: 'grab', by: c.i, of: a.i }); return; } } /* (missed his grab: the route's ground stands) */ // (beaten, the cover grabs him: the ground not given up, if nobody sees it)
     if (s.res === 'win') { c.trail = Math.min(5, c.trail + gain(a, c) * k * T.routeSep); if (c.job === 'man') { c.state = 'k'; c.beatTo = t + rec(c) * (0.6 + s.by); } } /* (GM-14c beaten at the break, a man cover stumbles: the ground is what his legs lose meanwhile) */

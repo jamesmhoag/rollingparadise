@@ -42,6 +42,12 @@ export const GRID_MATCH = {
   wrapped: mk('A tackle\'s second phase: the runner wrapped up, still going', 'tackling', 'carrying',
     [['Drive down', 'puts him on the ground'], ['Twist', 'turns him down'], ['Trip', 'takes the legs'], ['Roll', 'rolls him over']],
     [['Leg drive', 'drives on for more ground, then out of it'], ['Twist out', 'twists free'], ['Lunge', 'lunges on and away'], ['Balance', 'keeps his feet and goes on']]),
+  // (the owner, 22 December, docs/GRIDIRON-LEVERAGE-PROPOSAL.md: in press and in man the cover is the one who engages,
+  // he jams and he mirrors (MX-4: anyone can be either), so his own edge acts as a route's receiver's does (MX-13): a
+  // better corner gets out of being beaten. In zone the receiver engages: the route, below)
+  mirror: mk('A cover on his man, in press and in man: he engages (the jam at the line, then staying on him at each break)', 'defending', 'running',
+    [['Jam', 'gets hands on him and knocks him off his line'], ['Mirror', 'turns with him at the break'], ['Trail', 'runs with him, on his hip'], ['Read', 'reads the route and sits on it']],
+    [['Release', 'rips through the jam'], ['Break', 'cuts away at the break'], ['Stem', 'runs by him'], ['Craft', 'sells one way, goes the other']]),
   route: mk('A route against the man covering it, at the release and each break', 'running', 'defending',
     [['Release', 'through the jam'], ['Break', 'cuts away at the break'], ['Stem', 'runs past him'], ['Craft', 'sells one way, goes the other']],
     [['Jam', 'gets hands on and knocks him off his line'], ['Undercut', 'jumps the break and sits under the route'], ['Trail', 'runs with him step for step'], ['Read', 'reads the route and is there first']]),
