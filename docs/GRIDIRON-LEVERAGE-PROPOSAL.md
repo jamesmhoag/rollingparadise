@@ -551,8 +551,34 @@ worst). The corner's skill moves his numbers in the right direction but not beyo
 **Next experiment: the contest dial (MX-9).** Every opposite pairing in every table shifts the stronger man's way with
 chance |gap| × `contest` (2.2). At a typical starter-to-starter gap of 0.05 that is an 11% shift, so most of a better
 man's edge disappears into the even 25/50/25 (MX-7 is kept: even men are untouched by the dial). Raised to 4 for a
-trial (skills7: every position's main skill). League sample at 4 (120 games): completion 67.5%, yards an attempt
+trial (skills7: every position's main skill), then taken back (below). League sample at 4 (120 games): completion 67.5%, yards an attempt
 7.62, interceptions 2.05%, sacks 0.066 a dropback, yards a carry 4.90, points 24.4. All tests pass.
+
+**The dial's result (skills7, taken back).** Before → with the dial at 4 (48 games a side; * beyond two standard
+errors; "before" is each cell's latest earlier bench):
+
+| Position, skill | Stat | Before | Dial 4 |
+|-|-|-|-|
+| OL blocking | pressures / sacks allowed a dropback | −8% / −11% | **−26%*** / **−32%*** |
+| OL swap | pressures / sacks allowed a dropback | −1% / +1% | **−27%*** / **−32%*** |
+| RB carrying | yards after contact a carry | **+41%*** | **+130%*** |
+| MLB, OLB defending | pressures a game | +33%, +61% | **+110%***, **+125%*** |
+| QB swap | EPA a play | +442% (n.s.) | **+110%*** |
+| OLB defending | yards a target allowed | **−33%*** | −0% |
+| MLB swap | yards a target allowed | **−38%*** | +15% |
+| WR running | yards a target / after the catch | **+23%*** / **+36%*** | +7% / −6% |
+| CB swap | their yards an attempt | **−11%*** | +14% |
+| DE defending | pressures a dropback | **+53%*** | +14% |
+
+The line, the backs and the blitzers gained clearly; the coverage lost every signal it had, and the receivers'
+route running went quiet. League at 4: completion 67.5% (from 64.4%), interceptions 2.05% (from 2.8%). One global
+dial moves every table at once, and the front's tables (opposites as escapes, MX-21) gain from it at the coverage's
+cost, so it is the wrong lever. The dial is back at 2.2. If the coverage tables need a stronger shift, that belongs in
+those tables (a table's own shift, MX-21: balance by tables), as the owner's call.
+
+**Also found: the win probability saturated (WN-8, fixed).** In a 44–2 game the late states' win probability came
+out exactly 1 in floating point (the logistic saturates past a 40-point lead), which reads as a game decided before
+its end. It is now held just inside 0 and 1.
 
 **Found on the way: a replay defect (GL-7, fixed).** The trial first failed GL-7 (a kept game plays again exactly from
 its pin). Cause: the league as written had no salt on its men, and a man's body (height, reach) comes from his name

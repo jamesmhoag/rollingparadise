@@ -55,7 +55,7 @@ export const ratingOf = (cmp, att, yds, td, int) => { if (!att) return null; con
 export const secsLeft = (q, t, qs) => (q <= 4 ? (4 - q) * qs(1) + Math.max(0, qs(q) - (t || 0)) : Math.max(0, qs(q) - (t || 0)));
 export const wpOf = (margin, ep, secs, home) => {
   const b = WP_FIT, r = 1 / Math.sqrt(secs / 60 + 1), z = b[0] + b[1] * home + b[2] * margin + b[3] * ep + b[4] * margin * r + b[5] * ep * r;
-  return 1 / (1 + Math.exp(-z));
+  return Math.min(1 - 1e-9, Math.max(1e-9, 1 / (1 + Math.exp(-z)))); // (a 40-point lead late saturates the logistic to exactly 1 in floating point: no game is decided before its end)
 };
 // → [{ e, i, k (the side with the ball), margin (k's lead), ep, secs, home (+1 k is at home, −1 not) }] in order
 export function statesOf(ev, qs = QS) {
