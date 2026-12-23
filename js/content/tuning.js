@@ -806,7 +806,7 @@ export const TUNING = {
     square: 0.35, // GM-3 a holder who reads the move squares up again: this much of the ground taken back (yards along, and the part of it beside)
     routeSep: 3, // GM-14 a route's won ground is this much separation, times
     recover: 1.2, // GM-14 a cover behind closes the gap (yards a second, by how much quicker he is)
-    contest: 2.2, // GM-2 a wrong read: how much the gap in their numbers decides it
+    contest: 4, // GM-2 a wrong read: how much the gap in their numbers decides it (MX-9: the chance an opposite pairing goes the stronger man's way, per point of gap; 2.2 until 22 December, raised so an elite man's edge shows: docs/GRIDIRON-LEVERAGE-PROPOSAL.md)
     crowdShare: 0.35, // GM-5 the others on a side of a matchup add this part of their number to its best man's
     downEdge: 10, // GM-10e going down: the runner's number over the tackler's, times this, is his share of the most he can get on (owner's calibration: a tenth ahead gets it all)
     spent: 0.7, // PU-3 a man whose wind is under this comes off when anyone else can play the place

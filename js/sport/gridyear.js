@@ -50,8 +50,14 @@ function youngMan(pos, f, rng, season, age = 21 + rng.int(2)) {
 }
 // season 0: the league as written (its men copied, so the teams can be given another season's and back)
 let BASE = null;
+const stamp = (p, k, i) => { p.salt ??= k * 37 + i; p.steady ??= 0; p.id ??= `b${k}.${i}`; };
 const copy = (p, k, i) => ({ ...p, sk: p.sk, salt: p.salt ?? k * 37 + i, steady: p.steady ?? 0, id: p.id ?? `b${k}.${i}` }); // (OS-11 his own id: the league as written's men by team and place)
 const baseOf = () => (BASE ||= GRID.map((t, k) => ({ squad: t.squad.map((p, i) => copy(p, k, i)), bench: t.bench.map((p, i) => copy(p, k, 100 + i)), ps: (t.ps || []).map((p, i) => copy(p, k, 200 + i)) })));
+// (GL-7 the league as written wears the same salt, id and steadiness as its copy for season 0: before any season is put
+// on the teams, the men everything reads are these, and a man's body comes from his name and salt (gridbody.js), so
+// without them he was a different build until something (an injury's signing) put season 0's copies on the teams, and a
+// game played before that was not the game played again from its pin)
+GRID.forEach((t, k) => { t.squad.forEach((p, i) => stamp(p, k, i)); t.bench.forEach((p, i) => stamp(p, k, 100 + i)); (t.ps || []).forEach((p, i) => stamp(p, k, 200 + i)); });
 const SEASONS = new Map();
 // GL-5 the rosters of a season: [{ squad, bench, ps }] in the league's order
 // GL-6 from the browser's save where it has them (the men as they were made here); else made from last season's (as this
@@ -68,7 +74,7 @@ const DRAFTS = new Map(); export const draftOf = (n) => DRAFTS.get(n) || null; /
 // tests best (his speed, strength and agility: what a staff sees of a man it has never had, PD-3), signed for the year
 SAVE.onInjured((n, ti, who, weeks) => {
   if (weeks < (TUNING.gridiron.irWeeks ?? 4)) return;
-  const R = rostersFor(n), team = R[ti], all = [...team.squad, ...team.bench], p = all[who]; if (!p || p.ir) return; p.ir = n;
+  const R = rostersFor(n), team = R[ti], all = [...team.squad, ...team.bench], p = all[who]; if (!p || p.ir != null) return; p.ir = n; /* (season 0 is a season: != null) */
   const rng = new RNG((n * 7919 + ti * 131 + who * 17 + team.bench.length * 7) >>> 0), pos = p.pos;
   const tests = (x) => (x.spd + x.str + x.agi) / 3, P = SAVE.poolOf(n), at = (P || []).filter((x) => posKey(x.pos) === posKey(pos)).sort((a, b) => valueOf(b) - valueOf(a)); // (OS-7 the season's free agents first: the best left at his position)
   let fa; if (at.length) { fa = at[0]; P.splice(P.indexOf(fa), 1); SAVE.savePool(n, P); fa.pos = pos; fa.sk = skillsOf(fa, fa.salt ?? 0); }
