@@ -753,6 +753,53 @@ ways out had first run to the line of scrimmage, and they never opened. Then cou
 15% of dropbacks scrambles. Each is now as in PE-1 and PE-2. A lower bar for feeling a block driven back did not
 help either.
 
+
+**Why half the plays are runs (23 December, the owner's question).** Measured in 48 games of the current engine:
+
+| Down and distance | Plays | Pass share | NFL (rough, a signal) |
+|-|-|-|-|
+| 1st & 10 | 2,322 | 39% | about half |
+| 2nd & 8+ | 1,193 | 63% | about 60% |
+| 2nd & 4–7 | 598 | 32% | about half |
+| 2nd & 1–3 | 206 | 25% | about a third |
+| 3rd & 1–2 | 173 | 14% | under half |
+| 3rd & 3–6 | 445 | 77% | about 80% |
+| 3rd & 7+ | 797 | 80% | about 90% |
+
+The early downs and the short ones are where the passes are missing. The cause is **GK-46**, the kind of play the
+situation wants, in order (`gridread.js` intent):
+- 1st and 10, 2nd and up to 7, and 3rd and up to 2 all list the run first.
+- The coordinator calls the first kind in that list unless its every play is beaten by the defence's likeliest family
+  (the call table), or it has been failing today at that down and distance.
+- The staff's own worth of each play, its practice against this defence and today's snaps, chooses only *within* the
+  kind.
+
+The first kind was called on 72% of first downs, 81% of 2nd and 4–7, and 92% of 3rd and 1–2. On 761 of the 1,518
+first-down runs, by the staff's own numbers, a pass kind was worth more than the best run.
+
+What the plays really did (the same 48 games; success is the down's share of the distance, as practice scores it):
+
+| | Runs: yards, success | Passes: yards, success |
+|-|-|-|
+| 1st & 10 | 5.1, 35% | 4.3, 40% |
+| 2nd & 4–7 | 4.8, 37% | 4.1, 42% |
+| 2nd & 8+ | 5.6, 24% | 5.8, 31% |
+| 3rd & 1–2 | 4.9, 67% | 6.3, 76% |
+| 3rd & 7+ | 5.5, 13% | 6.7, 25% |
+
+Passes succeed a little more often at every down and distance, but the order keeps calling the run. (Pass yards
+include the sacks, 9% of dropbacks.)
+
+If the kind followed the staff's own worth instead of the order, the first downs would be about 61% passes, 2nd and
+4–7 about 51%, and 3rd and 1–2 about 40%. 3rd and 7+ would fall to about 65%. The staff's worths run about 1.6 times
+what plays really return, and they rate a run on 3rd and long near a deep ball. That calibration is a question of its
+own.
+
+**Proposed, for the owner:** the kind is chosen by the staff's worth, like the play within it. The situation stops
+ordering the kinds and only says what a play is worth there (the down's success, as now). "Beaten" and "failing today"
+become part of that worth, not gates on a fixed order. Then the worths' calibration: practice against what the games
+really give.
+
 ## Order
 
 P0 → P1 → P2 (one position group at a time, each checked on P0) → P3 → P4 (independent of P1 to P3, can go any time)
