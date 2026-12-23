@@ -462,6 +462,70 @@ are coverage and the throw (gaps 2 and 3).
 That's toward the NFL's 65–67%, and the passing game's richness that MATCHUPS.md left open (completions about 71%).
 All Grid Iron tests pass.
 
+## The throw, fixed (22 December): kept
+
+**What was wrong:**
+1. **The cover brought his catching to the throw, not his coverage.** The kind was declared
+   `place: { a: 'passing', b: 'catching' }`, from when the engaged was the receiver. Covers' catching (0.53–0.58) sits
+   far below their coverage (0.65–0.75) and the passer's passing (0.79), so the passer nearly always out-ranked the
+   cover, and how good the cover was never showed.
+2. **A countered throw was off by the absolute gap**, so a great passer's rare misses were the biggest.
+3. **An escaped throw** (the common case with a cover in reach) was the same catchable ball whoever was better.
+4. **A throw nobody could reach went through untouched (MX-4)**, so on most throws the passer's skill never entered.
+
+**The fixes, each within the design:**
+1. The cover brings his *defending* (MX-18: the cover reads where it's going).
+2. A countered throw is off by the cover's own margin (MX-11), in the throw only (P1 elsewhere stays out).
+3. An escaped throw lands a little away from the cover when the passer is the better man, a little toward him when the
+   cover is: GM-12k's way. The lever is `placeEdge` (4 yards a point, at most 1.5).
+4. A throw nobody can reach is the passer against the throw's own difficulty (MX-4, as a kick against its distance):
+   0.15 plus one for every `throwHard` (60) yards it travels, to 0.9. Countered, it's off by as much as the throw beat
+   him.
+
+**The bench** (48 games; skills ±15% and the best men against the worst):
+
+| | Before (first map) | After fix 1 | After all four |
+|-|-|-|-|
+| QB swap: yards an attempt | +4% | −5% | **+14%*** |
+| QB swap: air yards | −0% | −9% | **+25%*** |
+| QB swap: EPA a play | +141%* | −6% | **+494%*** |
+| QB passing: air yards / EPA | −6% / +20% | **−21%✗ / −79%✗** | +13% / +292% |
+| QB passing: interceptions | +9% | −14% | −30% |
+| QB reading: completion % / interceptions | +2% / −38% | +4% / **−60%*** | **+5%*** / −7% |
+| WR catching: catch rate | −1% | — | **+10%*** |
+| CB defending: passes defensed | −10% | **+91%*** | +26% |
+| CB swap: yards a target allowed | +18% | **−35%*** | −13% |
+| FS swap: yards a target allowed | −14% | +9% | **−38%*** |
+
+(* beyond two standard errors; ✗ significant the wrong way)
+
+The passer's skill now points the right way on every stat, and the best passer clearly beats the worst. The corners
+read clearer after fix 1 than after all four; at 48 games the difference is within the noise between runs. The strong
+safety still shows nothing.
+
+**The league** (the same 120 games):
+
+| | Catching and kicking | Fix 1 | All four | NFL (a signal) |
+|-|-|-|-|-|
+| completion % | 68.6% | 69.1% | **63.4%** | about 65% |
+| yards an attempt | 8.09 | 8.12 | **7.51** | about 7.0 |
+| interceptions an attempt | 1.6% | 1.9% | **2.6%** | about 2.3% |
+| points | 25.5 | 25.2 | 24.4 | about 22–23 |
+| pressures a dropback | 0.139 | 0.136 | 0.149 | |
+
+All Grid Iron tests pass.
+
+**The corners' remaining gap: the route (MX-13's asymmetry).** In a route the receiver is the engager and the cover
+the engaged. Under MX-13 only the engager's edge acts: a stronger receiver escapes the cover's counters, and the
+cover's numbers matter only while the receiver is ahead of him. Linebackers (coverage 0.61) usually cover backs and
+tight ends level with them (route running 0.59–0.65), so their skill decides it. Corners (0.75) usually cover
+receivers behind them (0.70), so a better corner gets nothing more out of being better. Either fix is a design choice
+for the owner:
+- **(a)** In press and man coverage the *cover* is the engager (he jams, he mirrors). Who engages is data (MX-4:
+  anyone can be either).
+- **(b)** The route table with opposites as escapes. Tried once, before the throw was fixed: receivers gained,
+  coverage lost.
+
 ## Order
 
 P0 → P1 → P2 (one position group at a time, each checked on P0) → P3 → P4 (independent of P1 to P3, can go any time)
