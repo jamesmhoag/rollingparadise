@@ -42,7 +42,7 @@ const KINDS = {
   adjust: { a: 'catching', b: 'passing', secs: 0 }, // (a receiver getting to a ball thrown off him, against the throw)
   eyes: { a: 'passing', b: 'reading', secs: 0 }, // (GM-25 a defender reading the passer's eyes and his throw at a distance)
   pick: { a: 'catching', b: 'defending', secs: 0 }, // (GM-27, GM-28 a ball off the receiver toward the cover: the receiver going back for it, the defender playing it)
-  place: { a: 'passing', b: 'catching', secs: 0 }, // (GM-28 the throw: the passer's placement against the receiver expecting it)
+  place: { a: 'passing', b: 'defending', secs: 0 }, // (GM-28 the throw: the passer's placement against the cover who can get to where it is going (MX-18), with his covering: it had been his catching, from when the engaged was the receiver, so a cover's coverage never came into the throw)
   read: { a: 'reading', b: 'defending', secs: 0 }, // (MX-5 the passer reading a route against its cover: what he sees)
 };
 // GM-20 the intents a read at a distance is between, and the skill each brings to it
@@ -77,7 +77,7 @@ export function resolve(rng, T, kind, as, rs, skA, skB, numOf, lean = null) {
   // (P1 of docs/GRIDIRON-LEVERAGE-PROPOSAL.md, tried 22 December and taken back: sizing a result by the winner's margin
   // instead of the absolute gap made a better passer and a better line count for more, but took most of a better
   // cover's edge away, measured twice; see the proposal's P1 result before trying it again)
-  return { m, c: r.counter?.m, res, by: clamp(Math.abs(r.gap) + 0.15, 0.05, 0.6), shifted: r.shifted };
+  return { m, c: r.counter?.m, res, by: clamp(Math.abs(r.gap) + 0.15, 0.05, 0.6), gap: r.gap, shifted: r.shifted };
 }
 
 // GM-29 a shoot between two men before the snap (the reads at the line: js/sport/gridiron.js), the same matchup (MX-7):
@@ -969,7 +969,7 @@ export function playSnap(ctx) {
     thr = { t: Math.round(t * 100) / 100, from: [QB.d, QB.w], to: lead.map((x) => Math.round(x * 10) / 10), air: Math.round(air * 100) / 100, tgt: r.i, read: QB.reads?.indexOf(r) ?? -1, need: Math.round(hyp(lead[0] - r.d, lead[1] - r.w) * 10) / 10, can: Math.round(groundTo(r, lead, air) * 10) / 10, on: !off, open: !off && !!cov && s0.res === 'win', res: null, by: -1, away: awayB || undefined, pl: s0.res, cv: cov ? cov.i : (D.find((x) => x.mark === r || x.zoneOn === r)?.i ?? -1) }; /* (OS-2r the man on it at the throw: the one at the ball, else the one whose man or area it is) */
     if (forced) moves.push({ tt: t, kind: 'hurried', by: rusher?.i ?? -1, of: QB.i, m: sh?.m });
     if (forced && sh?.m === 'pow') { thr.duck = true; moves.push({ tt: t, kind: 'armhit', by: rusher.i, of: QB.i, m: 'pow', res: 'duck' }); lead = [QB.d + (lead[0] - QB.d) * 0.55, QB.w + (lead[1] - QB.w) * 0.55]; air *= 1.35; thr.air = Math.round(air * 100) / 100; thr.to = lead.map((x) => Math.round(x * 10) / 10); } // (a duck: short of him and hanging)
-    else if (off) { thr.miss = true; const g = sh ? (forced ? sh.m : s0.m) : s0.m, by = forced ? (sh ? sh.by : 0.6) : s0.by, /* (GM-13g turned round under duress: off by the most a shoot's margin can be) */ yd = vmax(r) * air * by * (starIn(QB.p, ['acc', 'arm']) ? 1 - (T.starPlace ?? 0.25) : 1); /* (RD-4 a star arm's miss is a smaller one) */
+    else if (off) { thr.miss = true; const g = sh ? (forced ? sh.m : s0.m) : s0.m, by = forced ? (sh ? sh.by : 0.6) : s0.res === 'rev' && s0.gap != null ? clamp(0.15 - s0.gap, 0.05, 0.6) : s0.by, /* (MX-11 read by the cover, it is off by as much as the cover had on him: his number over the passer's, not the gap whoever won, so a great passer's miss is not the biggest) */ /* (GM-13g turned round under duress: off by the most a shoot's margin can be) */ yd = vmax(r) * air * by * (starIn(QB.p, ['acc', 'arm']) ? 1 - (T.starPlace ?? 0.25) : 1); /* (RD-4 a star arm's miss is a smaller one) */
       const v = hyp(lead[0] - r.d, lead[1] - r.w) > 0.5 ? [(lead[0] - r.d), (lead[1] - r.w)] : [1, 0], vl = hyp(v[0], v[1]), u = [v[0] / vl, v[1] / vl], inw = Math.sign(MID - lead[1]) || 1;
       const tc = !forced && cov ? [cov.d - lead[0], cov.w - lead[1]] : null, tl = tc ? hyp(tc[0], tc[1]) : 0;
       const dir = tl > 0.3 ? [tc[0] / tl, tc[1] / tl] : g === 'spd' ? u : g === 'pow' ? [-u[0], -u[1]] : g === 'agi' ? [0, inw] : [0, -inw]; /* (read: off toward the man who read it) */
