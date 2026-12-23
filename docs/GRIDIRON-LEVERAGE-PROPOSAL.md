@@ -681,6 +681,46 @@ separate lever, and it was already there: it was hidden while the rush was cripp
 2. Then bring sacks per pressure down through the passer's own answer to pressure. That would be his reading and
    passing against the rusher, his escape and his throwaway, as matchups (MX-22), not a percentage.
 
+
+**Why the passer cannot escape (22 December, the owner's question).** The owner rejected bringing sacks down with
+throwaways. A throwaway is already gated, and throwing it up or a pump-fake are the more common answers. A bad
+throw can be as costly as a sack, so it must not be a die roll that takes the stat away. The question is why a passer
+under pressure does not get out. Measured in 24 games of the current engine (1,475 dropbacks, every snap as played):
+
+1. **He almost never takes off: 0.2% of dropbacks** (the NFL's passers scramble on a few percent). His lane test
+   (GM-13l) is a running back's. It asks for a straight line to the line of scrimmage, straight up or on an angle to a
+   gap within 8 yards either side, that no rusher can reach first at any point. Every rusher counts, including one
+   still in a block. With the line engaged at the line of scrimmage, such a lane almost never exists. Nothing looks
+   out the side of the pocket or back and then up.
+2. **He feels pressure only in arm's reach.** The duress check (GM-13g) fires when a rusher is within about his
+   reaction time times the closing speed, a yard or two. The pocket escape (GM-13b) fired with the nearest defender
+   0.97 yards away. In two sacks in three he had "escaped", and he had moved 0.33 yards across before he went down:
+   the sack matchup starts in the same tick.
+3. **He holds and stays in his box.** The pocket keeps him between his set depth and 2.5 yards up, within 3 yards of
+   his spot, at under half speed (GM-13p). Of dropbacks still going at 5 seconds, 45% end in a sack. Of the sacks
+   where the sacker was blocked first (50 of 77), the sacker came free at 5.8 s on average, 2.1 yards from the passer.
+   33 of those 50 were within 2 yards: the block was driven back into him while he stood there. The other 27 sacks were
+   rushers never blocked, on him at 2.6 s, a protection question of its own.
+
+| Ball out or down | Share | Thrown | Sacked | Ran | Left the pocket |
+|-|-|-|-|-|-|
+| under 2 s | 56% | 100% | 0% | 0% | 1% |
+| 2–3 s | 24% | 95% | 5% | 0% | 26% |
+| 3–4 s | 11% | 84% | 12% | 1% | 48% |
+| 4–5 s | 4% | 84% | 9% | 4% | 59% |
+| 5 s and on | 5% | 55% | 45% | 0% | 83% |
+
+**Proposed (for review, nothing changed yet):**
+- **(q1) The passer feels the pocket by what he sees, not by contact.** A rusher come free, or winning his block and
+  driving it back, is pressure once the time until he arrives is within the passer's reaction and a step. The duress
+  matchup stays as it is (MX-22); it is only triggered by what is coming, early enough to act on.
+- **(q2) Escape is any gap round the pocket.** Out either side, up into the pocket, or back and out, chosen by the
+  same race the lane test runs (who gets to each yard of it first), toward where the rush is not. Once outside, the
+  existing scramble mode takes over: look down the field, throw it, or run.
+- **(q3) A rusher in a block is in the race only from when he can get off it** (by the block's state, as a man on the
+  ground counts from when he is up), not as a free man.
+- No throwaway is added or changed.
+
 ## Order
 
 P0 → P1 → P2 (one position group at a time, each checked on P0) → P3 → P4 (independent of P1 to P3, can go any time)
