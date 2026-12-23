@@ -640,6 +640,47 @@ not carry into the games either. Two things are different in games:
 
 The second is the next thing to look into.
 
+
+**Found: the designed rush walks to the line (GK-17b).** Played again one snap at a time with each piece of the
+game's context taken away in turn, the one that takes the ends' pressure away is the defence's drawn-up call. With
+it, the ends make 0.036 pressures a dropback; without it, 0.149, about what they make from the gun at the harness.
+Inside the call, the cause is one step (`gridsim.js`, the rush case):
+
+> a designed rusher goes to his gap **at the line** (0.3 yards off the ball) for his first 0.45 s plus his reaction,
+> then rushes the passer.
+
+Nine snaps in ten the drawn-up calls give the ends the C gap, just outside the tackle (3.6 yards from the ball). An
+end lined up 5.4 yards out spends his get-off walking 1.8 yards inside along the line, straight into the tackle's set:
+his runs into a body (`ram`) double, and he is a yard and a half shallower after a second than without the step.
+Only then does the edge rush (GM-12b) send him back round the outside. GK-17b says "a rush **through** a gap": the
+step stops at the line instead of going through it.
+
+A trial of the step as written, through the gap (to his gap's width a yard and a half into the backfield, then at
+the passer):
+
+| | Now | Through the gap | NFL (a signal) |
+|-|-|-|-|
+| pressures a dropback | 0.140 | 0.239 | about 0.30 |
+| sacks a dropback | 0.059 | **0.094** | about 0.065–0.07 |
+| sacks per pressure | 42% | 39% | about 20% |
+| yards an attempt | 7.46 | 6.99 | about 7.0 |
+| completion % | 64.2% | 65.0% | about 65% |
+| points | 25.1 | 22.9 | about 22–23 |
+
+(120 games, the same both ways.) The ends' skill shows twice as much in the games:
+
+| Ends, ±15% (96 team-games) | Now | Through the gap |
+|-|-|-|
+| defending: their pressures a dropback | 0.058 → 0.092 (+0.034) | 0.111 → 0.172 (+0.061) |
+| reading: their pressures a dropback | 0.069 → 0.058 (wrong way, within the noise) | 0.129 → 0.149 (right way) |
+
+Everything moves toward the field except the sacks. Those overshoot because four pressures in ten become a sack,
+twice the NFL's share. A passer under pressure escapes, throws it away or gets it out too rarely. That is a second,
+separate lever, and it was already there: it was hidden while the rush was crippled. **Proposed, for the owner:**
+1. Make the designed rush go through its gap, as GK-17b says.
+2. Then bring sacks per pressure down through the passer's own answer to pressure. That would be his reading and
+   passing against the rusher, his escape and his throwaway, as matchups (MX-22), not a percentage.
+
 ## Order
 
 P0 → P1 → P2 (one position group at a time, each checked on P0) → P3 → P4 (independent of P1 to P3, can go any time)
