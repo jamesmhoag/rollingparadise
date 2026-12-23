@@ -1685,6 +1685,10 @@ export function playSnap(ctx) {
       if (there && thr.open) { x.beatTo = t + rec(x); there = false; } // (thrown him open: away from the man, GM-28)
       if (there) { const mu = engage('ball', x, [r], { flight: f }); const two = D.find((y) => y !== x && !y.eng && t >= y.downTo && dist(y, r) < reachOf(y) + body(r) + leap(y, f.to)); if (two) join(mu, two); mu.at = t; settle(mu, step(mu)); return; } // (a second man there too: a double at the catch point)
     }
+    // (catching: nobody on the ball, it is still a catch to make: his hands against the ball as it comes, a drop when the
+    // ball beats him; the harder the further he has to reach for it and with a man at his back)
+    { const hard = clamp(0.3 + 0.35 * clamp((thr.far ?? 0) / Math.max(0.5, thr.grab ?? 1.5), 0, 1) + (D.some((x) => !x.eng && dist(x, r) < 3) ? 0.1 : 0), 0.15, 0.9);
+      if (situ(r, 'hands', hard).res === 'rev') { thr.drop = true; moves.push({ tt: t, kind: 'drop', of: r.i }); endPlay('inc'); return; } }
     catchIt(r, false);
   }
   function fumble(r, by) { car = null; ballLoose = { d: r.d, w: r.w, h: 1, vd: r.vd * 0.6 + sign() * (1 + rng.next() * 3), vw: r.vw * 0.6 + (rng.next() - 0.5) * 6, vh: 1 + rng.next() * 2.5 }; r.state = 'd'; r.downTo = t + 1.5; for (const x of A) if (x.eng) release(x.eng); moves.push({ tt: t, kind: 'fumble', by: by.i, of: r.i }); }

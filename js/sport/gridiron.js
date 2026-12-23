@@ -526,6 +526,9 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // MX-21 a kick at the posts: the kicker against the kick (its distance his numbers have to beat); missed only when
   // the kick counters him (short, hooked, pushed, off the upright), not when nobody wins it. f: his numbers as he
   // comes into it (iced)
+  // (MX-2 a kick is the kicker's kicking, made from his leg and his aim and trained: its speed how far it goes in a line,
+  // its power how high it hangs (MX-1); the leg read on its own had left the kicking skill out of the kick)
+  const kickSpd = (p) => p?.sk?.kicking?.spd ?? p?.leg ?? 0.5, kickPow = (p) => p?.sk?.kicking?.pow ?? p?.leg ?? 0.5;
   const kickGood = (k, dist, f = 1) => tr('fieldGoal', pl(k, K_AT), thing('kicking', clamp((dist - 18) / 45, 0.05, 0.98)), null, null, f).res !== 'rev';
   // a return (GM-19): the receiving side's return unit (the returner first) against the kicking side's cover unit,
   // played by the engine from the catch. → { start (the receiving side's yard line where it ends), ret (the ball's path
@@ -561,11 +564,11 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       if (got) { off = k; yl = Math.round(100 - land); } else { off = rk; yl = Math.round(land); } down = 1; togo = 10; w = MID; running = false; return fin(e);
     }
     if (kind === 'free') { // after a safety: a punt from the 20 (GR-2b)
-      land = clamp(100 - from - (38 + pl(k, P_AT).leg * 14 + (rng.next() - 0.5) * 10), 5, 40); res = 'ret';
+      land = clamp(100 - from - (38 + kickSpd(pl(k, P_AT)) * 14 + (rng.next() - 0.5) * 10), 5, 40); res = 'ret';
     } else {
       // (MX-21 the kick: his play against the kick's own going wrong (short, wide, out, hanging); won, where he meant it)
       const K = pl(k, K_AT), kr = tr('kick', K, thing('kicking', 0.4)), by = { pow: 5, agi: 0, spd: -3, tec: 1 }[kr.m] ?? 0, miss = kr.res === 'rev' ? kr.c : null;
-      const aim = 100 - from - (52 + K.leg * 14 + by - (miss === 'pow' ? 12 : miss === 'tec' ? 5 : 0)) + (koc?.aim || 0); // (the receiving side's yard line where it comes down; a sky kick or a squib shorter)
+      const aim = 100 - from - (52 + kickSpd(K) * 14 + by - (miss === 'pow' ? 12 : miss === 'tec' ? 5 : 0)) + (koc?.aim || 0); // (the receiving side's yard line where it comes down; a sky kick or a squib shorter)
       land = aim; res = aim < 0 ? 'tb' : aim > 20 ? 'short' : 'ret';
       if (miss === 'spd') res = 'oob';
     }
@@ -639,7 +642,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     if (running && h2 && mins < 2 && lead(k) < 0 && tos[k] > 0 && ev.at(-1)?.first) { tos[k]--; running = false; fin(push('to', { team: k, why: 'clock' })); }
     // GK-9 the last play of a half: in range, the kick (to win, tie or for three at the half), on any down; out of it,
     // and needing a touchdown or with nothing to lose at the half, the heave to the end zone
-    const lastPlay = (q === 2 || q === 4) && left() <= T.lastPlay, fgD = 100 - yl + 17, fgIn = fgD <= T.fgRange + pl(k, K_AT).leg * 8;
+    const lastPlay = (q === 2 || q === 4) && left() <= T.lastPlay, fgD = 100 - yl + 17, fgIn = fgD <= T.fgRange + kickSpd(pl(k, K_AT)) * 8;
     if (lastPlay && fgIn && down <= 4 && (q === 2 ? lead(k) > -99 : lead(k) <= 0 && lead(k) >= -3)) return fieldGoal(fgD);
     const hail = lastPlay && !fgIn && yl >= 40 && (q === 2 || (lead(k) <= 0 && lead(k) >= -8));
     // GK-8 the spike: chasing with the clock running and no timeout to stop it, the ball snapped and thrown straight
@@ -650,7 +653,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     }
     // fourth down (GR-8)
     if (down === 4) {
-      const dist = 100 - yl + 17, inRange = dist <= T.fgRange + pl(k, K_AT).leg * 8, behind = -lead(k), endGame = q >= 4 && mins < 3;
+      const dist = 100 - yl + 17, inRange = dist <= T.fgRange + kickSpd(pl(k, K_AT)) * 8, behind = -lead(k), endGame = q >= 4 && mins < 3;
       const goFor = (togo <= 2 && yl > 40 && TM[k].aggr >= T.goAggr) || (endGame && behind > 0 && !(inRange && behind <= 3)) || (togo <= 1 && yl > 55 && TM[k].aggr >= T.goAggr * 0.6); // (a side bold enough goes for it short; any side, behind late)
       // GK-35 the kicking unit's call and the return's (or the block's): a fake when its staff wins the read of a return
       // team not playing safe; the fake is a snap, the punt or the kick team's men in the up-back's set
@@ -833,7 +836,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
        from closer in, dropped inside the ten (the 9) so it is downed or fair caught there, never boomed through the end
        zone. His leg is how far he can get it; his matchup with the kick how close he comes: won, where he aimed; nothing
        in it, long by what his technique leaves; the kick turning on him, its own way (short, hooked, got away) */
-    maxD = 36 + Pp.leg * 16 + (pc2.dist || 0) + ({ pow: 5, agi: -2, spd: 2, tec: 0 }[pk.m] ?? 0), aimAt = pc2.coffin ? 6 : pc2.pooch ? 8 : 100 - yl - maxD < 9 ? 9 : null,
+    maxD = 36 + kickSpd(Pp) * 16 + (pc2.dist || 0) + ({ pow: 5, agi: -2, spd: 2, tec: 0 }[pk.m] ?? 0), aimAt = pc2.coffin ? 6 : pc2.pooch ? 8 : 100 - yl - maxD < 9 ? 9 : null,
     dist = (aimAt != null ? Math.min(maxD, Math.max(15, 100 - yl - aimAt)) : maxD) + (pk.res === 'nil' ? 6 * (1 - (Pp.tec ?? 0.5)) : 0) - (pmiss === 'pow' ? (aimAt != null ? 8 : 10) : pmiss === 'tec' ? 4 : 0), land = /* (GK-35 the coffin corner and the pooch aimed inside the ten) */ /* (MX-21 his play against the kick going wrong: a boom, a hook, a line drive, placement; short, wide, out, hanging) */ 100 - yl - dist; // (the receiving side's yard line)
     let res, start, ret = null, who = retOf(rk), by = -1, td = false, nw = MID, gap = 99;
     if (blocked) { res = 'block'; const bAt = yl - blockAt; start = 100 - bAt; if (bAt <= 0) { td = wins(tr('scramble', blocker, Pp)); start = 99; e.safety = !td; } else start = Math.min(99, Math.round(start)); e.land = Math.round((100 - bAt) * 10) / 10; e.dt = 4; e.rt = 3; }
@@ -844,7 +847,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       if (pc2.dir || pc2.coffin) { nw = e.t % 2 < 1 ? (pk.res === 'win' ? 6 : 11) : WID - (pk.res === 'win' ? 6 : 11); e.lw = Math.round(nw * 10) / 10; }
       // GR-14 the gunners: how far off the spot they are as it comes down (how far they got in the ball's hang time, by
       // their speed, against the jammers holding them up)
-      gap = Math.max(1, dist - (4.9 + Pp.leg * 0.9 + (rng.next() - 0.5) * 0.8) * (6.4 + pl(k, 19).spd * 2.6) * (0.62 + rng.next() * 0.38)) + (speedP ? 5 : 0); // (max protect: one gunner, released late)
+      gap = Math.max(1, dist - (4.9 + kickPow(Pp) * 0.9 + (rng.next() - 0.5) * 0.8) * (6.4 + pl(k, 19).spd * 2.6) * (0.62 + rng.next() * 0.38)) + (speedP ? 5 : 0); // (max protect: one gunner, released late)
       // GR-14a the returner reads where it is coming down (his reading: the sharper, the truer). Deep in his own end
       // (inside his 10) he lets it go for the chance of a touchback; with the gunners there and it no deeper than his 5,
       // he may wave for it instead rather than have them down it at the 2. Let go, it bounces by the punter's spin

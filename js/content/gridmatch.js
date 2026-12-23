@@ -159,6 +159,14 @@ export const GRID_MATCH = {
   catchKick: mk('A returner under a punt: the hang and the spin against his hands (three phases: a muff only when he loses all three)', 'kicking', 'catching',
     [['Hang', 'hangs up there forever'], ['Knuckle', 'knuckles as it comes down'], ['Spiral', 'a tight spiral that turns over'], ['Spin', 'spinning away from him']],
     [['Basket', 'basket catch, body behind it'], ['Hands', 'snatches it'], ['Step up', 'steps up to it early'], ['Watch it in', 'watches it all the way in']], 3),
+  // (catching, docs/GRIDIRON-LEVERAGE-PROPOSAL.md: a catch nobody contests was made without a matchup, so a man's hands
+  // never counted on it. The receiver's hands against the ball as it comes, a thing whose number is how hard a catch it
+  // is (how far he has to reach for it, a man on his back), one roll: dropped when the ball beats him (two rolls, as the
+  // returner's, dropped 0.4% of throws, so few that hands hardly counted). The basic pattern: the better hands get out of
+  // the ball's counter (MX-9, MX-13))
+  hands: mk('A catch: the receiver\'s hands against the ball as it comes (dropped when the ball beats him)', 'catching', 'passing',
+    [['Body', 'takes it into his body'], ['Snatch', 'snatches it out of the air'], ['Late hands', 'hands up late, as it arrives'], ['Look it in', 'watches it all the way in']],
+    [['Fastball', 'comes in hot, off his chest'], ['Behind him', 'thrown behind him: he has to turn for it'], ['Off his reach', 'at the end of his reach'], ['Wobble', 'a wobbler, turning as it comes']], 1),
   cadence: mk('The snap count: the passer\'s cadence against a lineman across from him (five phases: early only if he loses all five)', 'passing', 'reading',
     [['Hard count', 'a sudden bark: he jumps'], ['Stutter', 'a broken rhythm'], ['Quick', 'the ball out on the first sound'], ['Rhythm', 'the same every time, then not']],
     [['Ball', 'watches the ball, not the man'], ['Patience', 'sits on it'], ['Get-off', 'a perfect jump at the snap'], ['Tell', 'reads the center\'s tell']], 5),
