@@ -1711,6 +1711,17 @@ Twenty-four off-seasons without games:
 - **Turnover.** 67–70% of men stay with their team, and a stint that ended lasted 2 seasons at the median (3.0 mean).
 - **Pay.** Payrolls run 128–185 under a cap of 187.
 
+## The pocket: its feel, its ways out, and the designed rush (22 December)
+
+From the owner's notes on why a passer cannot escape (docs/GRIDIRON-LEVERAGE-PROPOSAL.md, "Why the passer cannot escape").
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GK-17b (fixed) | **A designed rush goes through its gap**: to his gap's width a yard and a half past the line, then at the passer. It had stopped at the line, walking an end in along it into the tackle's set. | Report |
+| PE-1 | **The ways out of the pocket**: six, each a path. Forward left and right go up into the pocket either side of the rush. Out the side goes left or right. Back and round rolls out the back, left or right. Each is open when he gets to every yard of it before any man after him (the lane test's race). He takes the most open; out of the pocket he keeps the one he is on while it holds. He runs only through a lane to the line (GM-13l). With no way open he stays in the pocket. | Auto · Report |
+| PE-2 | **The pocket's feel is a read** (the `feel` table: his reading against the situation). It covers each man coming at him, free or driving his block back at him, in an area round him wider than his reach: `feelBase` yards past the rusher's reach, plus up to `feelArc` more by his reading's speed and technique. Some passers hear it coming. Read in time, he steps up from an edge rush, slides along the pocket away from it, gets out by the best way open, or hangs in on his read. Read late, he does it a beat later; misread, he does nothing. Once a man. The duress matchup (GM-13g) stays at its own range, and a pressure (GS-9) is still a man on him. | Auto · Report |
+| PE-3 | **A rusher in a block is in the race from when he can get off it** (his recovery), not as a free man. | Report |
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
@@ -1785,3 +1796,4 @@ The odds are calibrated (`node tools/calibrate-book.mjs 800 gridiron`): a side p
 - No season numbers per player on the introductions' cards yet (the props have them: docs/BOOK.md BK-19), and no post-game player of the game sheet
   beyond the box score (GB-12).
 - The equipment staff and the camera crew (GF-4) are in the sideline crowd, not their own figures.
+

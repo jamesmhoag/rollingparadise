@@ -56,6 +56,9 @@ export const GRID_MATCH = {
   // read), spooked (the throw to the read he is on, whatever is there), stay in it and keep reading (the throw-away in
   // its place only through his reads with the drive not on the line, GM-13h). The situation's ways are what the
   // pressure turns out to be; nothing he decides changes it
+  feel: mk('The pocket\'s feel: the passer reading the rush coming at him (a man free, or a block driven back at him) in the area round him, before it is on him (against the situation)', 'reading', 'reading',
+    [['Step up', 'up into the pocket, away from it'], ['Slide', 'along the pocket, away from it'], ['Out', 'out of the pocket by the best way open: up the field, out the side or round the back'], ['Hang in', 'feels it and stays, on his read']],
+    [['Bears down', 'it comes straight on'], ['Wraps round', 'it comes round the edge of the pocket'], ['Gets there', 'it is on him sooner than it felt'], ['Unseen', 'it comes from where he is not looking']], 1),
   duress: mk('The passer feeling the pressure: a rusher on his way, or a block pushed into him (against the situation)', 'passing', 'reading',
     [['Tuck it', 'out of the pocket a little way, still looking to throw'], ['Away from it', 'a step away from it for his next read'], ['Spooked', 'throws to the read he is on, whatever is there'], ['Stay in it', 'keeps reading (through his reads: throws it away)']],
     [['Bears down', 'it comes straight on'], ['Wraps round', 'it comes round the edge of the pocket'], ['Gets there', 'it is on him sooner than it looked'], ['Hangs', 'it sits there, in his eyes']], 1,

@@ -815,6 +815,8 @@ export const TUNING = {
     starPlace: 0.25, // RD-4 a star arm's miss is this much smaller (a share)
     awayBall: 1.5, // RD-3 a ball he doubted goes this far away from the man (yards, less the better his touch)
     throwHard: 60, // (MX-4 a throw nobody can get to is the passer against the throw: its hardness 0.15 and one more for every this many yards it travels, to 0.9)
+    feelBase: 1, // (PE-2 the pocket's feel: how far past a rusher's reach the passer feels him coming, in yards, before his reading)
+    feelArc: 3, // (PE-2 and this many yards more for a passer whose reading is all speed and technique, in proportion)
     placeEdge: 4, // (the throw escaped, GM-12k's way: placed this many yards × the passer's number over the cover's away from the cover, or toward him when the cover is the better; at most 1.5 yards)
     readCost: 0.45, // RD-6 a man reading the passer is this much slower on his man (a share, less the better his technique)
     rested: 0.85, // PU-3 a man who came off spent goes back on only once his wind is back to this

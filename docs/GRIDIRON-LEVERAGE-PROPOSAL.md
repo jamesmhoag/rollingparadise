@@ -721,6 +721,38 @@ under pressure does not get out. Measured in 24 games of the current engine (1,4
   ground counts from when he is up), not as a free man.
 - No throwaway is added or changed.
 
+
+**Built and measured: the designed rush through its gap, the pocket's feel and its ways out (22 December, late).**
+Built from the owner's answers. GK-17b is fixed; PE-1, PE-2 and PE-3 are in docs/GRIDIRON.md. No throwaway was added
+or changed. 120 games, the same each way:
+
+| | Before | The rush fixed only | The pocket only | Both (built) | NFL (a signal) |
+|-|-|-|-|-|-|
+| sacks a dropback | 0.059 | 0.094 | 0.059 | 0.099 | about 0.065–0.07 |
+| pressures a dropback | 0.140 | 0.239 | 0.144 | 0.237 | about 0.30 |
+| the passer takes off | 0.2% | — | — | 5.0% (4.3 yd) | a few percent |
+| completion % | 64.2% | 65.0% | 65.2% | 64.1% | about 65% |
+| yards an attempt | 7.46 | 6.99 | 7.58 | 7.23 | about 7.0 |
+| interceptions an attempt | 2.7% | 2.75% | 2.1% | 2.95% | about 2.3% |
+| points | 25.1 | 22.9 | 23.8 | 23.0 | about 22–23 |
+
+The passer now gets out. He takes off on 5% of dropbacks, and an escape rarely ends in a sack: 5 of about 116 in 24
+games, against 50 of 77 sacks before. But the sacks did not come down, because they now come from where the passer
+has no time:
+- **Rushers nobody blocked: half the sacks** (59 of 116), on him at 2.2 s. In the NFL an unblocked sack is perhaps a
+  fifth of them. Rushing through their gaps, the designed rushes find the protection's holes, so the protection is
+  the next thing to look at.
+- **Blocked rushers who shed their man within 2 yards of the passer** (31 of the 57 blocked). A block driven back
+  slowly is not felt until the man is off it.
+- Once a rusher is on him, the sack matchup makes it a sack about half the time (139 of 268), close to the NFL's
+  share of sacks among sacks and hits.
+
+Tried and taken back on the way: the feel triggering the duress matchup itself. Felt further out, every pass-blocked
+snap made the passer "spooked", interceptions went to 3.4% and every felt rusher counted as a pressure. The forward
+ways out had first run to the line of scrimmage, and they never opened. Then counting a forward way as a run made
+15% of dropbacks scrambles. Each is now as in PE-1 and PE-2. A lower bar for feeling a block driven back did not
+help either.
+
 ## Order
 
 P0 → P1 → P2 (one position group at a time, each checked on P0) → P3 → P4 (independent of P1 to P3, can go any time)
