@@ -587,6 +587,59 @@ teams, so every man had a different build from then on, and a game played before
 The dial only exposed it (that game had a long injury). Now the league as written carries the same salt as its
 season-0 copies. A man put on injured reserve in season 0 was also marked with 0, which read as no mark.
 
+
+**The corners at the snap (22 December, evening).** One play at a time, the same seeds both ways, the defence's
+corners' defending ×1.15 against ×0.85 (2,400 snaps a call; throws whose cover is a corner):
+
+| Call | Air yards | Yards after the catch | Completion % | Yards a target (from those) | Interceptions |
+|-|-|-|-|-|-|
+| man, better corners | 14.0 | 6.0 | 56% | about 11.2 | 5% |
+| man, worse corners | 16.3 | 8.8 | 56% | about 14.1 | 3% |
+| zone, better corners | 4.0 | 4.1 | 71% | about 5.8 | 2% |
+| zone, worse corners | 4.9 | 4.6 | 70% | about 6.6 | 2% |
+
+So a corner's skill does act: about −20% yards a target in man and −12% in zone. Against worse corners the passer
+throws sooner (1.89 s against 2.16 s) and deeper. In zone the corners are thrown at only short (4 yards in the air): the
+deep balls in zone are the safeties'. A corner sees about 40% of his team's targets, so the effect on the team's yards
+an attempt is about −5%. That is the size the games showed (−5%, not significant at 48 games). The question is
+whether the effect is real but small, or missing. The 192-game bench of the corners alone (cb192) settles it:
+
+| Corners | Yards a target allowed | Targets against a game | Their yards an attempt | Margin a game |
+|-|-|-|-|-|
+| defending ×1.15 against ×0.85 | −10% (1.5 SE) | −9% (2.0 SE) | −5% (1.5 SE) | +3.0 points (2.0 SE) |
+| the best against the worst | **−14%*** (2.4 SE) | −5% | −7% (1.8 SE) | **+5.5 points*** (2.9 SE) |
+
+Every cell points the right way, and the swap is clearly beyond the noise. **The corners' skill is working, at about
+half the size of a back's.** They were not missing; 48 games could not see an effect this size. Whether a corner
+should count for more is a question of how big an elite corner's edge ought to be, not a defect.
+
+**The passer's clock by coverage: the earlier flag was a sampling artefact.** The earlier "zone 20% sacks at 2.62 s, man
+2% at 1.79 s" came from a harness that tied each coverage call to a fixed six of the 24 offences. Run with every call
+against every offence and play (1,200 snaps a call):
+
+| Call | Sacks | Pressured | Thrown at | Thrown away |
+|-|-|-|-|-|
+| zone | 9.2% | 19% | 2.12 s | 10.6% |
+| man | 5.3% | 14% | 1.96 s | 3.5% |
+| blitz | 20.3% | 45% | 1.93 s | 2.5% |
+| box | 2.8% | 6% | 2.07 s | 15.7% |
+
+Zone holds the ball a little longer than man, as coverage sacks would. What stands out is the throwaways in zone and
+box (10–16%; the NFL's are a few percent of dropbacks) and the blitz's sacks (20%; the NFL's are under 10% when
+blitzing). Both are noted, not yet changed.
+
+**The ends' reading, measured again.** At the snap, better reading in the ends brings more of their pressure:
++27% in zone and +38% in man, with blitz unchanged (the ends rarely get home on a blitz). In whole games (three runs:
+48, 96 and 96 team-games), the ends' own pressures a dropback were +10%, −25% and +13%. Pooled, there is no
+difference (0.066 against 0.070). The earlier "wrong way, replicated" is not borne out. But the snap's effect does
+not carry into the games either. Two things are different in games:
+- **Noise.** A paired game diverges from its first roll, so the pairing does not cancel the game-to-game spread. Runs
+  of 48 to 96 games move about ±15% between them.
+- **The ends' share.** In games they make 0.067 pressures a dropback, against about 0.2 at the snap from the gun. The
+  game's protections, formations and quick throws take most of the rush away.
+
+The second is the next thing to look into.
+
 ## Order
 
 P0 → P1 → P2 (one position group at a time, each checked on P0) → P3 → P4 (independent of P1 to P3, can go any time)
