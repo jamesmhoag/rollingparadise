@@ -718,7 +718,7 @@ function blendOf(from, to) {
   if ((from === 'run') !== (to === 'run')) return 0.2;
   return BLEND;
 }
-function blended(a, sec, n) { const o = a.po || {}, now = poseOf(a.key, sec, n, a.v ?? 6, a.dist ?? 0, o); return o.from && o.from.w < 1 ? mix(poseOf(o.from.key, sec, n, a.v ?? 6, a.dist ?? 0, { ...o, from: null, pre: o.pre || o.from.pre }), now, smooth(o.from.w)) : now; } // (from the stance he held set, at the snap)
+function blended(a, sec, n) { const o = a.po || {}, now = poseOf(a.key, sec, n, a.v ?? 6, a.dist ?? 0, o); if (!(o.from && o.from.w < 1)) return now; const oo = { ...o, from: null, pre: o.pre || o.from.pre }; let was = poseOf(o.from.key, sec, n, a.v ?? 6, a.dist ?? 0, oo); if (o.from.gw != null) was = mix(poseOf('set', sec, n, a.v ?? 6, a.dist ?? 0, oo), was, smooth(o.from.gw)); return mix(was, now, smooth(o.from.w)); } // (from.gw: he was between stood and going, AN-49) // (from the stance he held set, at the snap)
 // a pose for a key at this moment (n: who, so no two move in step; v: how fast they are going; o: { role ('line',
 // 'qb', 'back'), pass (a passing play), u (how far into a throw or a tackle, 0 … 1), ball (carrying it), stiff (a
 // stiff arm thrown) })
@@ -1336,7 +1336,12 @@ export function gridironChannel(bc, who, { replay = false, cams = replay, angle 
   for (const team of [0, 1]) for (const p of sd.c[team].squad) bakeSoon(printFor(sd.c[team], p, sd.kit[team].suit === W));
   const focus = (sec) => (ballNow(sec) ? [aimX(sec), aimZ(sec)] : null);
   // the play from a camera (the main one, or another for a replay or a celebration)
-  const field = (scr, b, k, sec, e, tt, camFor, sceneAt = (x) => playAt(e, x, e.q), sceneKey = null) => {
+  // AN-5 / AN-49 nobody turns faster than a body can: each man's facing worked out again (without drawing) on a grid of
+  // twelfths of a second over the last 0.6 s, remembered per scene, and his facing carried along it turned no faster than
+  // TURN_RATE toward where each moment would have him face; so a flip in what he faces becomes a turn
+  const HEADS = new Map(), TURN_RATE = (480 * Math.PI) / 180, TURN_G = 12, TURN_WIN = 0.6;
+  const wrapA = (d) => { while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
+  const field = (scr, b, k, sec, e, tt, camFor, sceneAt = (x) => playAt(e, x, e.q), sceneKey = null, dry = false) => {
     // (AN-49 a man stood facing the ball turns to it with his body as it goes, a beat behind (where it has been over the
     // last 0.3 s), never swung round in a frame as it flies past him; his head is on it this frame, paint's eyes)
     const s = sceneAt(tt), lag = !sceneKey && tt > 0.1 && !b.line ? [0, 0.1, 0.2, 0.3].map((d) => (d ? (e.act === 'snap' ? ballAt(e, Math.max(0, tt - d), e.q) : sceneAt(Math.max(0, tt - d)).ball) : s.ball)).reduce((q, p) => [q[0] + p[0] / 4, q[1] + p[1] / 4], [0, 0]) : [s.ball[0], s.ball[1]];
@@ -1365,7 +1370,7 @@ export function gridironChannel(bc, who, { replay = false, cams = replay, angle 
     const s2 = sceneAt(tt + 0.15), sB = tt > 0.05 || sceneKey ? sceneAt(tt - 0.2) : null, PH = phasesAt(sceneKey ?? e, sceneAt, tt); s.list.forEach((a, n) => { const p2 = s2.list[n].at, dx = p2[0] - a.at[0], dz = p2[1] - a.at[1], v = Math.hypot(dx, dz) / 0.15;
       const pB = sB?.list[n]?.at, vs = pB ? Math.hypot(p2[0] - pB[0], p2[1] - pB[1]) / 0.35 : v; // (his pace over the last fifth and the next sixth of a second: what he is doing, for how far he is into going or stopping)
       A[n].vq = v; A[n].ph = PH[n] ?? 0;
-      if (v > 0.35) { const gw = smooth01((Math.min(v, vs) - 0.35) / 2.2), hw = smooth01((Math.min(v, vs) - 0.35) / 3.4), h0 = A[n].head ?? [s.ball[0], s.ball[1]], go = [a.at[0] + dx * 10, a.at[1] + dz * 10]; A[n].head = hw < 1 ? turnTo(a.at, h0, go, hw) : go; /* (the turn to his way a little behind the pose's change, so a half turn takes a third of a second or more at a sprinter's start: AN-5) */ A[n].v = clamp(v, 1, 10); A[n].dist = ((PH[n] ?? 0) * cycleM(A[n].v * 0.9144)) / 0.9144; if (A[n].key === 'set' || A[n].key === 'run') { if (gw < 1) A[n].gw = gw; A[n].key = 'run'; }
+      if (Math.max(v, vs) > 0.35) { const gw = smooth01((vs - 0.35) / 2.2), hw = smooth01((vs - 0.35) / 3.4), h0 = A[n].head ?? [s.ball[0], s.ball[1]], wd = pB && vs > v ? [p2[0] - pB[0], p2[1] - pB[1]] : [dx, dz], wl = Math.hypot(wd[0], wd[1]) || 1, go = [a.at[0] + (wd[0] / wl) * 10, a.at[1] + (wd[1] / wl) * 10]; A[n].head = hw < 1 ? turnTo(a.at, h0, go, hw) : go; /* (the turn to his way a little behind the pose's change, so a half turn takes a third of a second or more at a sprinter's start: AN-5) */ A[n].v = clamp(vs, 1, 10); /* (AN-49 his run's lean and stride by his pace over the last fifth and next sixth of a second: by this instant's, the lean snapped forward in a few frames off the snap) */ A[n].dist = ((PH[n] ?? 0) * cycleM(A[n].v * 0.9144)) / 0.9144; if (A[n].key === 'set' || A[n].key === 'run') { if (gw < 1) A[n].gw = gw; A[n].key = 'run'; }
         // (10 of the catalog: a defensive back or a backer dropping into coverage early in a pass play backpedals, facing
         // the line, at no more than a little over half speed; going faster, or later, he turns and runs)
         if (e.act === 'snap' && n >= 15 && n <= 21 && tt > 0) { const fr = (dx * sgn) / (Math.hypot(dx, dz) || 1), pw = Math.min(smooth01((2.2 - tt) / 0.3), smooth01((5.5 - v) / 1.2), smooth01((fr - 0.7) / 0.2)); /* (AN-49 out of the backpedal his hips open and he turns to run over a few frames, by how near he is to going too fast, too late or the wrong way to keep it up: he spun round in a frame) */
@@ -1421,6 +1426,16 @@ export function gridironChannel(bc, who, { replay = false, cams = replay, angle 
       if (po.mv?.k === 'hurdle') A[n].up = Math.max(A[n].up || 0, 0.55 * Math.sin(Math.PI * clamp(po.mv.u, 0, 1)));
       if (po.adj?.m === 'spd' || po.adj?.m === 'pow') A[n].up = Math.max(A[n].up || 0, (po.adj.m === 'spd' ? 0.35 : 0.5) * Math.sin(Math.PI * clamp(po.adj.u, 0, 1)));
       A[n].po = po; });
+    if (dry) return s.list.map((a, n) => { const h = A[n].head ?? [s.ball[0], s.ball[1]]; return Math.hypot(h[0] - a.at[0], h[1] - a.at[1]) > 0.05 ? Math.atan2(h[1] - a.at[1], h[0] - a.at[0]) : NaN; });
+    { const lo = b.line || sceneKey ? tt - TURN_WIN : Math.max(0, tt - TURN_WIN), g0 = Math.ceil(lo * TURN_G), g1 = Math.floor(tt * TURN_G - 1e-9);
+      if (g1 > g0) {
+        const key = sceneKey ? b : e; let M = HEADS.get(key); if (!M) { if (HEADS.size > 300) HEADS.clear(); M = new Map(); HEADS.set(key, M); }
+        const H = (g) => { let v = M.get(g); if (!v) { v = field(null, b, k, sec, e, g / TURN_G, camFor, sceneAt, sceneKey, true); M.set(g, v); } return v; };
+        const cur = H(g0).slice(), m = TURN_RATE / TURN_G, step = (want, mm) => { for (let n = 0; n < cur.length; n++) { const w = want[n]; if (!Number.isFinite(w)) continue; if (!Number.isFinite(cur[n])) { cur[n] = w; continue; } const d = wrapA(w - cur[n]); cur[n] += Math.max(-mm, Math.min(mm, d)); } };
+        for (let g = g0 + 1; g <= g1; g++) step(H(g), m);
+        const now = s.list.map((a, n) => { const h = A[n].head ?? [s.ball[0], s.ball[1]]; return Math.hypot(h[0] - a.at[0], h[1] - a.at[1]) > 0.05 ? Math.atan2(h[1] - a.at[1], h[0] - a.at[0]) : NaN; });
+        step(now, TURN_RATE * (tt - g1 / TURN_G));
+        s.list.forEach((a, n) => { if (n >= A.length || LYING.has(a.key) || A[n].po?.mv?.k === 'spin' || !Number.isFinite(cur[n]) || !Number.isFinite(now[n]) || Math.abs(wrapA(cur[n] - now[n])) < 1e-3) return; A[n].head = [a.at[0] + Math.cos(cur[n]) * 10, a.at[1] + Math.sin(cur[n]) * 10]; }); } }
     // WEIGHT in every pose (weight.js, docs/ANIMATION.md "Weight in every pose"): his heft; how athletic he stands; what
     // moves him (his acceleration a moment either side, forward and to his side); in contact, which way the ground is
     // going and his own rhythm in it; down on the grass, how long since he hit it and how hard. And turning means his
@@ -1463,8 +1478,8 @@ export function gridironChannel(bc, who, { replay = false, cams = replay, angle 
     const back = Math.min(BLEND_MAX, Math.max(0, tt)), s0 = back > 0.01 ? sceneAt(tt - back) : null;
     if (s0) s.list.forEach((a, n) => { let was = s0.list[n]?.key; const t0 = tt - back; if (!was || was === a.key || n >= A.length) return; if ((was === 'set' || was === 'run') && (a.key === 'set' || a.key === 'run') && (A[n].gw != null || A[n].key === 'run')) return; /* (AN-49 stood and going are mixed by his pace already (gw): not blended over again from the other) */
       let lo = t0, hi = tt; for (let r = 0; r < 5; r++) { const m = (lo + hi) / 2; if (sceneAt(m).list[n].key === a.key) hi = m; else lo = m; }
-      if (was === 'set' || was === 'run') { const p0 = sceneAt(Math.max(0, lo - 0.08)).list[n]?.at, p1 = sceneAt(lo + 0.07).list[n]?.at; if (p0 && p1) was = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / 0.15 > 0.8 ? 'run' : 'set'; } // (AN-49 out of the move he was drawn in: the scene's stood is a run when he was on his way, as the picture has it)
-      const pre0 = hi <= 0.02, dl = pre0 ? 0.03 + 0.11 * hash(n * 13.7 + (e.t | 0) * 0.31) : 0, bl = blendOf(was, a.key), w = clamp((tt - hi - dl) / bl, 0, 1); if (w < 1) A[n].po.from = { key: was, w, pre: pre0 }; }); // (off the snap each man by his own reaction: never a unit out of its stance on the same frame)
+      let gw0 = null; if (was === 'set' || was === 'run') { const p0 = sceneAt(Math.max(0, lo - 0.2)).list[n]?.at, p1 = sceneAt(lo + 0.15).list[n]?.at; if (p0 && p1) { const vs0 = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / 0.35; was = vs0 > 0.8 ? 'run' : 'set'; if (vs0 > 0.8 && vs0 < 2.55) gw0 = smooth01((vs0 - 0.35) / 2.2); } } // (AN-49 out of the move he was drawn in: stood, going, or the mix of the two his pace had him in, as the picture has it)
+      const pre0 = hi <= 0.02, dl = pre0 ? 0.03 + 0.11 * hash(n * 13.7 + (e.t | 0) * 0.31) : 0, bl = blendOf(was, a.key), w = clamp((tt - hi - dl) / bl, 0, 1); if (w < 1) A[n].po.from = { key: was, w, pre: pre0, ...(gw0 != null ? { gw: gw0 } : {}) }; }); // (off the snap each man by his own reaction: never a unit out of its stance on the same frame)
     const cr = s.car != null ? A.slice(0, s.list.length).find((a) => a.i === s.car && a.team === (s.carTeam ?? s.team)) : null; if (cr && !LYING.has(cr.key)) cr.carry = true; // (down with it: the ball is under him, on the grass)
     if (s.ball) { const nb = sceneAt(tt + 0.05).ball, v = [(nb[0] - s.ball[0]) / 0.05, (nb[2] - s.ball[2]) / 0.05, (nb[1] - s.ball[1]) / 0.05], sp = Math.hypot(...v), air = s.ball[2] > 0.6 && !cr && sp > 3;
       const kicked = e.act === 'kick' || e.act === 'punt' || e.act === 'fg', hv = Math.hypot(v[0], v[2]) || 1, fw = [v[0] / hv, 0, v[2] / hv];
