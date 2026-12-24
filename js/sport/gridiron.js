@@ -1151,8 +1151,16 @@ export function broadcast(m) {
         const t0 = t, snapAt = t0 + ln, sc = ln / Math.max(0.01, (e.setPc ?? 0) - (e.pc ?? 0)), cuts = [[ln, e.hail ? { key: 'tv.gi.call.hail', team: k } : null]];
         for (const x of e.pre || []) { const c = PRE_CALL(e, x); if (c) cuts.push([clamp(x.s * sc, Math.min(0.3, ln), ln), c]); } // (a call at the snap itself: just before it)
         cuts.sort((a, b2) => b2[0] - a[0]);
+        // (ED-2 a long wait at the line is not held wide: after its first seconds, the quarterback close at the line, and
+        // wide again well before the snap (3 s or more), so the snap is always seen on the main camera with the whole formation)
+        let pre = 0; for (let j = beats.length - 1; j >= 0 && beats[j].scene === 'field' && (beats[j].cam ?? 'main') === 'main' && !beats[j].rp && ['back', 'walkup', 'after', 'line'].includes(beats[j].kind); j--) pre += beats[j].dur; // (the wide shot already running into the wait)
+        const wins = []; { let pos = ln - Math.max(0.8, 4.4 - pre); for (let n = 0; n < 4 && pos >= 4.5; n++) { const end = Math.max(3, pos - 3.2); if (pos - end < 1.5) break; wins.push([end, pos, n % 2 ? 'endzone' : 'qb']); pos = end - clamp(end - 3 - 2.4, 2.5, 4.5); } }
+        const qb = wins.length ? wins : null, camAt = (m) => (qb || []).find((w) => m > w[0] && m < w[1])?.[2];
         cuts.forEach(([from, c], n) => { const to = n + 1 < cuts.length ? cuts[n + 1][0] : 0; if (from - to < 0.25 && n + 1 < cuts.length) return;
-          add('line', Math.max(0.05, snapAt - to - t), { e, i, ...before(e), ...(tick ? ticking(e, snapAt - t, Math.max(0.05, snapAt - to - t)) : {}), hype: e.hail ? 0.7 : 0.35, line: true, snapAt, sc, call: c }); }); // (nothing to call: the bar clear)
+          const edges = [from, ...(qb ? qb.flatMap((w) => [w[1], w[0]]).filter((x) => x < from - 0.05 && x > to + 0.05).sort((p2, q2) => q2 - p2) : []), to];
+          for (let j = 0; j + 1 < edges.length; j++) { const a = edges[j], z = edges[j + 1], mid = (a + z) / 2, end = j + 2 === edges.length;
+            const dur = end ? Math.max(0.05, snapAt - z - t) : a - z;
+            add('line', dur, { e, i, ...before(e), ...(tick ? ticking(e, snapAt - t, dur) : {}), hype: e.hail ? 0.7 : 0.35, line: true, snapAt, sc, call: c, ...(camAt(mid) ? { cam: camAt(mid) } : {}) }); } }); // (nothing to call: the bar clear)
       };
       // GB-17 the time between plays, shown as it passes: from the end of the last play (if it was this side's snap,
       // and nothing came between) the sides walk back, huddle, walk up and set, the clocks running as they do, the
@@ -1185,11 +1193,18 @@ export function broadcast(m) {
         const back = Math.max(1.5, real - spent - hd - walk - ln), t0 = walkNow ? a0.t : a0.t + a0.dur, after = walkNow ? 0 : a0.dur, brk = t + back + hd - t0, line = brk + walk;
         const chor = { p: pi, t0, after, brk, line }; if (walkNow) { a0.chor = chor; a0.next = e; } // (next: the play they are walking back for)
         // (the walk back on the main camera; a long wait cut with the callers on the sidelines and the side waiting)
-        const wide = Math.min(back, 9), rest = back - wide; add('back', wide, { e, i, chor, ...before(e), hype: 0.25 });
+        const wide = Math.min(back, 9), rest = back - wide;
+        // (ED-2 / ED-5 the walk back held wide no more than about five seconds at a time: after the first few, the men at
+        // the spot from the field's level, or the quarterback close on his way back to his huddle, then wide again for the
+        // rest; each shot 1.6 s or more, the angle by the play's own number, not the director's dice)
+        if (wide > 6.2) { const u = ((i * 0.618034) % 1), w1 = 3.4 + u * 1.2, cut = Math.min(3.2, wide - w1), w2 = wide - w1 - cut;
+          add('back', w1, { e, i, chor, ...before(e), hype: 0.25 }); add('back', w2 >= 1.6 ? cut : cut + w2, { cam: u < 0.5 ? 'low' : 'qb', e, i, chor, ...before(e), hype: 0.25 }); if (w2 >= 1.6) add('back', w2, { e, i, chor, ...before(e), hype: 0.25 }); }
+        else add('back', wide, { e, i, chor, ...before(e), hype: 0.25 });
         if (rest > 3) { const sh = rest > 6 ? [0.4, 0.3, 0.3] : [1]; sh.forEach((f, n) => (n === 1 ? add('back', rest * f, { e, i, chor, ...before(e), hype: 0.25 }) : add('caller', rest * f, { cam: 'coach', team: n === 0 ? 1 - k : k, ...before(e), hype: 0.3 }))); }
         else if (rest > 0) beats.at(-1).dur += rest, t += rest;
         if (hd) huddleShot(rest > 3 || rng.chance(0.55), {});
-        add('walkup', walk, { e, i, chor, ...before(e), hype: 0.3 });
+        { let pre = 0; for (let j = beats.length - 1; j >= 0 && beats[j].scene === 'field' && (beats[j].cam ?? 'main') === 'main' && !beats[j].rp && ['back', 'after'].includes(beats[j].kind); j--) pre += beats[j].dur;
+          add('walkup', walk, { e, i, chor, ...before(e), hype: 0.3, ...(pre >= 1.4 && pre + walk + Math.min(ln, 4.6) > 8 ? { cam: 'qb' } : {}) }); } // (ED-2 straight back up to the line with no huddle: the quarterback close as he walks up, not the wide held through)
         lineShot(false);
         for (const x of [...since, ...beats.slice(beats.indexOf(since.at(-1)) + 1)]) Object.assign(x, ticking(e, t - x.t, x.dur)); // (the clocks through it all, to the snap)
       } else { if (hd) huddleShot(rng.chance(0.55), ticking(e, hd + ln, hd)); lineShot(true); }
@@ -1203,7 +1218,14 @@ export function broadcast(m) {
       // (GB-20a the units change in the world whether or not the picture is on them: the broadcast stays on the
       // sideline, where the unit going on is stood at the white, and comes back live with them on their marks)
       void sw; void prevI;
-      add('caller', all, { cam: 'coach', team: rng.chance(0.5) ? k : 1 - k, ...before(e), ...ticking(e, all + ln, all), hype: 0.35, call: { key: e.act === 'punt' ? 'tv.gi.call.punton' : 'tv.gi.call.fgon', team: k } });
+      // (ED-2 the change of units not held on one coach: over seven seconds it is cut as the caller who sent them on, the
+      // stand, then the other side's caller, each a share of it)
+      const cw = rng.chance(0.5) ? k : 1 - k, cc = { key: e.act === 'punt' ? 'tv.gi.call.punton' : 'tv.gi.call.fgon', team: k };
+      if (all > 7) { const a1 = all * 0.42, a2 = all * 0.26, a3 = all - a1 - a2;
+        add('caller', a1, { cam: 'coach', team: cw, ...before(e), ...ticking(e, all + ln, a1), hype: 0.35, call: cc });
+        add('crowd', a2, { cam: 'crowd', ...before(e), ...ticking(e, all + ln - a1, a2), hype: 0.4, cheer: -1, call: cc });
+        add('caller', a3, { cam: 'coach', team: 1 - cw, ...before(e), ...ticking(e, all + ln - a1 - a2, a3), hype: 0.35, call: cc }); }
+      else add('caller', all, { cam: 'coach', team: cw, ...before(e), ...ticking(e, all + ln, all), hype: 0.35, call: cc });
       add('line', ln, { e, i, ...before(e), ...ticking(e, ln, ln), hype: 0.4, line: true });
     } else if (e.act === 'fg' || e.act === 'punt' || e.act === 'snap') add('line', 1.2, { e, i, ...before(e), ...(e.pc != null ? ticking(e, 1.2, 1.2) : {}), hype: 0.4, line: true });
     else if (e.act === 'kick') { const prevI = (() => { for (let j = i - 1; j >= 0; j--) if (['snap', 'fg', 'punt'].includes(E[j].act)) return j; return -1; })(); if (prevI >= 0 && E[prevI].q === e.q) add('crowd', 3, { cam: 'crowd', hype: 0.45, cheer: -1 }); /* (GB-20a the kicking teams run on while the picture is on the stand) */ add('line', 1.4, { e, i, ...before(e), hype: 0.45, line: true, call: { key: e.kind === 'onside' ? 'tv.gi.call.onside' : 'tv.gi.call.kickoff', team: e.off } }); }

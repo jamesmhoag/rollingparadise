@@ -15,15 +15,16 @@ export function followTrack(targetAt, t0, t1, o = {}) { const f = followTrackAhe
 // much more of it and says whether it is done; asked for a moment not yet worked out, the rest is done there and then
 export function followTrackAhead(targetAt, t0, t1, o = {}) {
   const step = o.step ?? 0.1, jump = o.jump ?? Infinity, dead = o.dead ?? 8, vmax = o.vmax ?? 22, acc = o.acc ?? 28, lo = o.lo ?? -Infinity, hi = o.hi ?? Infinity, gap = o.gap ?? 0.25;
-  const n = Math.max(2, Math.ceil((t1 - t0) / step) + 1), X = new Float64Array(n);
+  const n = Math.max(2, Math.ceil((t1 - t0) / step) + 1), X = new Float64Array(n), C = new Uint8Array(n), T = new Float64Array(n);
   let c = null, v = 0, missing = Infinity, last = null, i = 0;
   const work = (ms, upto = n) => {
     const start = Date.now();
     for (; i < Math.min(n, upto); i++) {
       if ((i & 15) === 0 && Date.now() - start > ms) return false;
       const tx = targetAt(t0 + i * step);
-      if (tx == null || !Number.isFinite(tx)) { missing += step; v = 0; last = null; X[i] = c ?? 0; continue; }
-      if (c == null || missing >= gap || (last != null && Math.abs(tx - last) > jump)) { c = Math.max(lo, Math.min(hi, tx)); v = 0; } // (back from a cut, or a cut to elsewhere: start on the play)
+      if (tx == null || !Number.isFinite(tx)) { missing += step; v = 0; last = null; X[i] = c ?? 0; T[i] = NaN; continue; }
+      T[i] = tx;
+      if (c == null || missing >= gap || (last != null && Math.abs(tx - last) > jump)) { c = Math.max(lo, Math.min(hi, tx)); v = 0; C[i] = 1; } // (back from a cut, or a cut to elsewhere: start on the play)
       missing = 0; last = tx;
       // the spot to be at: only as far as keeps the play inside the dead zone; then ease toward it, slowing to stop on it
       const off = tx - c, want = Math.abs(off) <= dead ? 0 : off - Math.sign(off) * dead;
@@ -35,7 +36,11 @@ export function followTrackAhead(targetAt, t0, t1, o = {}) {
     }
     return i >= n;
   };
-  const aim = (sec) => { const u = (sec - t0) / step; const need = Math.min(n - 1, Math.max(0, Math.floor(u)) + 1); if (need >= i) work(Infinity, need + 1); /* (only as far as this moment: the rest goes on ahead) */ const k = Math.max(0, Math.min(n - 1, Math.floor(u))), j = Math.min(n - 1, k + 1), f = Math.max(0, Math.min(1, u - k)); return X[k] + (X[j] - X[k]) * f; };
+  const aim = (sec) => { const u = (sec - t0) / step; const need = Math.min(n - 1, Math.max(0, Math.floor(u)) + 1); if (need >= i) work(Infinity, need + 1); /* (only as far as this moment: the rest goes on ahead) */ const k = Math.max(0, Math.min(n - 1, Math.floor(u))), j = Math.min(n - 1, k + 1), f = Math.max(0, Math.min(1, u - k));
+    // (a cut between two steps is a cut, not a sweep: the camera holds where it was up to the moment play is somewhere
+    // else, and is on the new place from then; eased across the step it swung through the tenth before the cut)
+    if (C[j] && j !== k) { const tx = targetAt(sec); const past = tx != null && Number.isFinite(tx) && (Number.isNaN(T[k]) || Math.abs(tx - T[j]) < Math.abs(tx - T[k])); return past ? X[j] : X[k]; }
+    return X[k] + (X[j] - X[k]) * f; };
   aim.work = work; return aim;
 }
 // CC-3 how lively a camera is over a span: its direction changes a minute (moves under `still` a second are holding),

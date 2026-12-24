@@ -1954,3 +1954,26 @@ with little or no lean, exaggeration ignored); and the gaps left between the mov
 `node tools/classic-shots.mjs <sport> out.png [seed] [plays]` draws a league game's best plays as classics, frames
 through each, on one sheet.
 
+
+## Grid Iron audited frame by frame (24 December 2026)
+
+The owner: at 24 frames a second, with smooth transitions, weight and the principles, no single frame or snappy
+action; more variety; cleaner cameras and clean moves inside a shot; anything that doesn't meet spec. The whole game
+was drawn at 24 frames a second and every figure's pose and every camera's aim taken off as drawn (`DEBUG.tap` in the
+channel's paint; `node tools/grid-audit.mjs [seed] [from] [to] [out.json]`), and counted against the specs: a joint
+faster than a body moves it (animcheck's speeds), a pose key switched with no blend, a single-frame pose (A-B-A), a man
+moved further than he can run or turned round in a frame, a pose frozen while he moves, the ball jumping; a camera
+inside one shot jumping, starting or stopping with no easing, reversing. What was found, by how much it was seen, and
+what was done:
+
+| ID | Found | Done |
+| --- | --- | --- |
+| AN-49a | **The bench flipped.** Every man on the sideline cheering hopped from stood to arms up in one frame about once a second (the most-counted fault: 16,700 frames in the first half); the cheerleaders, the band's bounce, a scorer's bench, the tunnel's line and a celebration's teammates the same. In the poses, the celebrations, the signals, the fair catch and the coach's whistle were two drawings flipped on the beat (AN-40). | The cheering's arms pumped slowly and its bounce on the beat, eased; out of and back into each man's own idle, not a stance he was never in. The two-drawing poses swung through the poses between (`swing()`, as Globall's and Kickball's are). |
+| AN-49b | **Stood and going switched.** A man was drawn stood under about a yard a second and running over it, and faced the way he went: a man shuffling flicked between the two, and round, every frame or two (7,500 frames). Between plays, two men whose marks were close shoved each other off them, walking off and back, turning round each time; a man reversed on the spot. | Stood and going mixed by his pace (over the last fifth and the next sixth of a second), and his heading turned from how he faced stood to his way by the same; men at their marks not shoved; the walk back and up has momentum (he slows to his mark, and slows to a stop before going back the way he came); men out of the huddle turn from it to the field over half a second; the last of the way to the marks eased on. |
+| AN-49c | **Turned round in a frame** (12,500 frames a half). A man stood facing the ball swung round as it flew past him; a defensive back out of his backpedal spun 180° in a frame; a man into contact squared up to his man in a frame; the passer flicked between facing up the field and his drop. | Facing the ball a beat behind it (where it has been over 0.3 s; his head on it this frame); the backpedal's hips opened over a few frames by how near he is to going too fast, too late or the wrong way; into contact over a fifth of a second; the drop by how fast he goes back. |
+| AN-49d | **The passer's steps.** In the pocket his steps were put in at a speed threshold and his stride's phase jumped when its length changed; stood, he was drawn mid-stride. | The steps eased in by his pace, the phase his own ground covered. |
+| AN-49e | **The ball jumped.** On a sack it went from the passer's hands to the rusher's (the sack's record has the passer as `by`, a tackle's has him as `of`), and the rusher went down as the man tackled; a punt's hang was 3 s where the engine has it caught at 4.2 s after the snap, so it came down 17 yards in a frame; a fair catch was in his hands a twentieth early. | The sack read the right way round; the punt comes down when it is caught. |
+| AN-49f | **Loops with a seam.** The kicker warming up into the net slid back on the kick and was put back on his mark in a frame every 2.2 s. The tunnel's run-out eased a man over 26 yards in two seconds. | The warm-up a loop with no seam (the kick, the follow-through let down, the walk back turned away, round again); the run-out at a run's pace, his stride by it. |
+
+Left: a man turning hard (a cut, a receiver breaking off his route) can still turn more than 40° in a frame, as he
+does in the engine's own tenths; a body stopped dead by a hit changes pose quickly, as it should.

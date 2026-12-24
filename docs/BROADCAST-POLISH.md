@@ -94,6 +94,33 @@ Per sport, the cutaway bank:
   after a line-up beat already on the kicking camera; a cut to Kickball's roll camera comes with the roller's windup
   still to go before the kick. ED-4: the stinger, below.
 
+### Grid Iron, audited (24 December 2026)
+
+The whole game drawn at 24 frames a second and every camera's aim taken off as drawn (`tools/grid-audit.mjs`, with
+docs/ANIMATION.md AN-49). Against CC-1 to CC-4 and ED-1 to ED-5:
+
+- **A cut swept (CC-2).** The main camera's follow is worked out at tenths; a cut between two tenths was eased across
+  the tenth, so the camera swung toward where the next shot is in the frames before the cut (2 to 4 yards a frame).
+  Now it holds to the moment play is somewhere else and is there from then (`js/ui/follow.js`). A kickoff's line-up
+  had the same jump two frames into the shot.
+- **The replay cameras jerked (CC-2).** The end zone's camera on a replay and the field-level camera on a slowed
+  moment were on the ball this frame, so they jumped and jerked at every tenth of the engine's record, most of all
+  slowed. Both now aim at where the ball has been over the last 0.4 to 0.5 s, as the chase camera does.
+- **Held too long at a stoppage (ED-2, ED-5).** Between plays the main camera held the walk back up to 9 s, and the
+  walk up and the wait at the line together up to 27 s (60 holds over 8 s a game); the change of units for a punt or
+  a field goal was one coach for up to 14 s. Now:
+  - the walk back is wide for 3.4 to 4.6 s, then the men at the spot from the field's level or the quarterback close
+    on his way back, then wide again;
+  - a long wait at the line is wide for its first seconds, then the quarterback over his shoulder from behind (the
+    line and the defence he reads in front of him), then wide, then the end zone's camera behind the offence on a
+    long one, and wide again at least 3 s before the snap, so the snap is always seen whole on the main camera;
+  - with no huddle, the walk up is the quarterback close;
+  - the change of units is cut as the caller who sent them on, the stand and the other caller.
+  Main-camera holds over 8 s between plays: 60 a game to 7, the longest 8.8 s (a walk up and a short wait at the line
+  with no room for a cut 1.5 s long and the snap still 3 s off); no single shot over 8 s at a stoppage.
+- The new angles (`liveAngle` in the channel): 'low' the sideline at the field's level on the spot; 'qb' the
+  quarterback close. Each holds still or eases with its man.
+
 ## Stage B — The station's brand
 
 | ID | Requirement | Check |
