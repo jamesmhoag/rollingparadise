@@ -1540,7 +1540,7 @@ export function gridironChannel(bc, who, { replay = false, cams = replay, angle 
     if (b.cam === 'tunnel') { // the side out of the tunnel at the corner, past the camera onto the field (GB-9)
       const tm = b.team ?? 0, A = [], sg = tm === 0 ? 1 : -1;
       // (ED-6: the first of them already in the picture as the shot opens; at half time walking in, toward the camera)
-      for (let i = 0; i < 22; i++) { const u = b.kind === 'locker' ? 0.75 - k * 0.6 + i * 0.03 : 0.32 + k * 1.2 - i * 0.05, x = sg * (ENDL + 4) - sg * u * 40, z = (tm === 0 ? 1 : -1) * (MID + 2) - (tm === 0 ? 1 : -1) * Math.min(u, 0.6) * 12 + ((i % 4) - 1.5) * 1.6; if (u > 0.22) A.push({ team: tm, i, at: [x, z], key: 'run', head: b.kind === 'locker' ? [x + sg * 10, z] : [x - sg * 10, z], v: b.kind === 'locker' ? 2 : 7 }); }
+      for (let i = 0; i < 22; i++) { const lk = b.kind === 'locker', el = k * (b.dur || 2), pace = lk ? 1.6 : 7.5, u = lk ? 0.75 - (el * pace) / 40 + i * 0.03 : 0.32 + (el * pace) / 40 - i * 0.05, x = sg * (ENDL + 4) - sg * u * 40, z = (tm === 0 ? 1 : -1) * (MID + 2) - (tm === 0 ? 1 : -1) * Math.min(u, 0.6) * 12 + ((i % 4) - 1.5) * 1.6; if (u > 0.22) A.push({ team: tm, i, at: [x, z], key: 'run', head: lk ? [x + sg * 10, z] : [x - sg * 10, z], v: pace, dist: el * pace + i * 0.7 }); } /* (AN-49 out at a run's pace, each stride by the ground he covers: they went at 24 yards a second with their legs still) */
       A.push(...sidelines(sd, sec, b.hype, b.cheer, [1 - tm]));
       paint(scr, close([sg * (ENDL - 6), 2.2, (tm === 0 ? 1 : -1) * (MID - 4)], [sg * (ENDL - 18), 1.2, (tm === 0 ? 1 : -1) * (MID + 1)], 0.95), sd, b, sec, A, null); return;
     }

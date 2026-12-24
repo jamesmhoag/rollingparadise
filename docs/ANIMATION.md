@@ -1979,18 +1979,27 @@ The whole game, before and after (frames of a figure, both halves, seed 101; `to
 
 | Fault | Before | After |
 | --- | --- | --- |
-| a joint faster than a body moves it | 74,457 | 22,692 |
-| a pose key switched with no blend | 56,217 | 12,868 |
-| turned more than 40° in a frame | 28,564 | 24,503 (then the turn to his way slowed behind the pose: about a tenth fewer again) |
-| a single-frame pose (A-B-A) | 3,301 | 2,336 |
-| moved further than a man runs in a frame | 4,717 | 3,211 |
-| a pose frozen while he moves | 1,509 | 810 |
+| a joint faster than a body moves it | 74,457 | 16,995 |
+| a pose key switched with no blend | 56,217 | 10,424 |
+| turned more than 40° in a frame | 28,564 | 6,238 |
+| a single-frame pose (A-B-A) | 3,301 | 1,602 |
+| moved further than a man runs in a frame | 4,717 | 3,211 (most of it the side's run out of the tunnel, since fixed) |
+| a pose frozen while he moves | 1,509 | 265 |
 | a camera jumping inside a shot | 187 | 14 |
 | a camera starting or stopping with no easing | 557 | 94 |
 | a main camera's reversals a minute | 1.9 | 1.1 |
 
-Left: the turns are the largest open item. Most of what remains is a man turning hard as he sets off or cuts (as he
-does in the engine's own tenths), a man turning to his man as contact starts, and a man stood facing a ball that flies
-right over him; a turn-rate limit on the facing needs where he faced a moment ago, which the picture (a function of the
-moment alone) can only get by working his facing out again for earlier moments. A body stopped dead by a hit changes
-pose quickly, as it should.
+**AN-49g Nobody turns faster than a body can** (AN-5). Each man's facing is worked out again, without drawing, on a
+grid of twelfths of a second over the last 0.6 s (remembered per scene, so a frame works out about one new moment),
+and his facing is carried along it turned no faster than 480° a second toward where each moment would have him face:
+a flip in what he faces (a ball flying over him, contact starting, a man setting off the other way) becomes a turn of
+a third of a second or more. Not held to it: a man lying on the grass, and the carrier's spin (a turn the move itself
+times). Frame time in Node over a busy minute: 23.3 → 24.6 ms median, 45.7 → 48.5 ms at the 95th in 100.
+
+**AN-49h Stood and going by a window, not an instant.** His pace for the mix of stood and going is taken over the
+last fifth and the next sixth of a second (the engine's tracks stop a man dead in a tenth), and a blend out of that mix
+into another move starts from the mix he was drawn in. The side's run out of the tunnel at a run's pace with its
+strides (it went at 24 yards a second, legs still).
+
+Left: what is left of the joints over their speed is mostly a man's head as he comes up out of his stance or is
+stopped by the engine, and a slowed replay running past the play's end.
