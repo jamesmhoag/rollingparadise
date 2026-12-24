@@ -1975,5 +1975,22 @@ what was done:
 | AN-49e | **The ball jumped.** On a sack it went from the passer's hands to the rusher's (the sack's record has the passer as `by`, a tackle's has him as `of`), and the rusher went down as the man tackled; a punt's hang was 3 s where the engine has it caught at 4.2 s after the snap, so it came down 17 yards in a frame; a fair catch was in his hands a twentieth early. | The sack read the right way round; the punt comes down when it is caught. |
 | AN-49f | **Loops with a seam.** The kicker warming up into the net slid back on the kick and was put back on his mark in a frame every 2.2 s. The tunnel's run-out eased a man over 26 yards in two seconds. | The warm-up a loop with no seam (the kick, the follow-through let down, the walk back turned away, round again); the run-out at a run's pace, his stride by it. |
 
-Left: a man turning hard (a cut, a receiver breaking off his route) can still turn more than 40° in a frame, as he
-does in the engine's own tenths; a body stopped dead by a hit changes pose quickly, as it should.
+The whole game, before and after (frames of a figure, both halves, seed 101; `tools/grid-audit.mjs`):
+
+| Fault | Before | After |
+| --- | --- | --- |
+| a joint faster than a body moves it | 74,457 | 22,692 |
+| a pose key switched with no blend | 56,217 | 12,868 |
+| turned more than 40° in a frame | 28,564 | 24,503 (then the turn to his way slowed behind the pose: about a tenth fewer again) |
+| a single-frame pose (A-B-A) | 3,301 | 2,336 |
+| moved further than a man runs in a frame | 4,717 | 3,211 |
+| a pose frozen while he moves | 1,509 | 810 |
+| a camera jumping inside a shot | 187 | 14 |
+| a camera starting or stopping with no easing | 557 | 94 |
+| a main camera's reversals a minute | 1.9 | 1.1 |
+
+Left: the turns are the largest open item. Most of what remains is a man turning hard as he sets off or cuts (as he
+does in the engine's own tenths), a man turning to his man as contact starts, and a man stood facing a ball that flies
+right over him; a turn-rate limit on the facing needs where he faced a moment ago, which the picture (a function of the
+moment alone) can only get by working his facing out again for earlier moments. A body stopped dead by a hit changes
+pose quickly, as it should.

@@ -1117,7 +1117,7 @@ const cheering = (c) => (!c || c.arms <= 0 ? { key: 'set', up: c ? c.lift * 0.5 
 const WARM = 4.6;
 function warmUp(sec, z) {
   const ph = ((sec % WARM) + WARM) % WARM, X0 = -22, X1 = -23.2, turn = (a, b, w) => a + (b - a) * smooth01(w); let x, key, po = {}, th;
-  if (ph < 1.8) { const u = -0.7 + (ph / 1.8) * 1.8; x = X0 + (X1 - X0) * smooth01(ph / 0.9); key = 'kick'; po = { u }; th = Math.PI; }
+  if (ph < 1.8) { const u = -0.7 + (ph / 1.8) * 1.8; x = X0 + (X1 - X0) * smooth01(ph / 0.9); key = 'kick'; po = { u, from: ph < 0.35 ? { key: 'set', w: ph / 0.35 } : null }; th = Math.PI; } /* (out of his stand into the run-up, not switched) */
   else if (ph < 2.2) { x = X1; key = 'set'; po = { u: 1.1, from: { key: 'kick', w: (ph - 1.8) / 0.4 } }; th = turn(Math.PI, 0, (ph - 1.95) / 0.25); }
   else if (ph < 4.1) { const w = (ph - 2.2) / 1.9; x = X1 + (X0 - X1) * smooth01(w); key = 'run'; th = 0; po = { from: w < 0.12 ? { key: 'set', w: w / 0.12 } : null }; }
   else { x = X0; key = 'set'; th = turn(0, Math.PI, (ph - 4.1) / 0.4); po = { from: ph < 4.3 ? { key: 'run', w: (ph - 4.1) / 0.2 } : null }; }
@@ -1339,7 +1339,7 @@ export function gridironChannel(bc, who, { replay = false, cams = replay, angle 
   const field = (scr, b, k, sec, e, tt, camFor, sceneAt = (x) => playAt(e, x, e.q), sceneKey = null) => {
     // (AN-49 a man stood facing the ball turns to it with his body as it goes, a beat behind (where it has been over the
     // last 0.3 s), never swung round in a frame as it flies past him; his head is on it this frame, paint's eyes)
-    const s = sceneAt(tt), lag = !sceneKey && e.act === 'snap' && tt > 0.1 ? [0, 0.1, 0.2, 0.3].map((d) => (d ? ballAt(e, Math.max(0, tt - d), e.q) : s.ball)).reduce((q, p) => [q[0] + p[0] / 4, q[1] + p[1] / 4], [0, 0]) : [s.ball[0], s.ball[1]];
+    const s = sceneAt(tt), lag = !sceneKey && tt > 0.1 && !b.line ? [0, 0.1, 0.2, 0.3].map((d) => (d ? (e.act === 'snap' ? ballAt(e, Math.max(0, tt - d), e.q) : sceneAt(Math.max(0, tt - d)).ball) : s.ball)).reduce((q, p) => [q[0] + p[0] / 4, q[1] + p[1] / 4], [0, 0]) : [s.ball[0], s.ball[1]];
     const A = s.list.map((a) => ({ ...a, head: a.head ?? (a.key === 'set' || a.key === 'low' || a.key === 'push' ? lag : null) }));
     const sgn = GI.dirOf(s.team, e.q), x0 = s.ball[0];
     const se = b.next ? b.e : e, sig = b.settle && se?.act === 'snap' ? (se.td ? 'td' : se.down1 === 1 && se.next === se.off ? 'first' : null) : null; // (se: the play the signal is for)
@@ -1365,7 +1365,7 @@ export function gridironChannel(bc, who, { replay = false, cams = replay, angle 
     const s2 = sceneAt(tt + 0.15), sB = tt > 0.05 || sceneKey ? sceneAt(tt - 0.2) : null, PH = phasesAt(sceneKey ?? e, sceneAt, tt); s.list.forEach((a, n) => { const p2 = s2.list[n].at, dx = p2[0] - a.at[0], dz = p2[1] - a.at[1], v = Math.hypot(dx, dz) / 0.15;
       const pB = sB?.list[n]?.at, vs = pB ? Math.hypot(p2[0] - pB[0], p2[1] - pB[1]) / 0.35 : v; // (his pace over the last fifth and the next sixth of a second: what he is doing, for how far he is into going or stopping)
       A[n].vq = v; A[n].ph = PH[n] ?? 0;
-      if (v > 0.35) { const gw = smooth01((Math.min(v, vs) - 0.35) / 2.2), h0 = A[n].head ?? [s.ball[0], s.ball[1]], go = [a.at[0] + dx * 10, a.at[1] + dz * 10]; A[n].head = gw < 1 ? turnTo(a.at, h0, go, gw) : go; A[n].v = clamp(v, 1, 10); A[n].dist = ((PH[n] ?? 0) * cycleM(A[n].v * 0.9144)) / 0.9144; if (A[n].key === 'set' || A[n].key === 'run') { if (gw < 1) A[n].gw = gw; A[n].key = 'run'; }
+      if (v > 0.35) { const gw = smooth01((Math.min(v, vs) - 0.35) / 2.2), hw = smooth01((Math.min(v, vs) - 0.35) / 3.4), h0 = A[n].head ?? [s.ball[0], s.ball[1]], go = [a.at[0] + dx * 10, a.at[1] + dz * 10]; A[n].head = hw < 1 ? turnTo(a.at, h0, go, hw) : go; /* (the turn to his way a little behind the pose's change, so a half turn takes a third of a second or more at a sprinter's start: AN-5) */ A[n].v = clamp(v, 1, 10); A[n].dist = ((PH[n] ?? 0) * cycleM(A[n].v * 0.9144)) / 0.9144; if (A[n].key === 'set' || A[n].key === 'run') { if (gw < 1) A[n].gw = gw; A[n].key = 'run'; }
         // (10 of the catalog: a defensive back or a backer dropping into coverage early in a pass play backpedals, facing
         // the line, at no more than a little over half speed; going faster, or later, he turns and runs)
         if (e.act === 'snap' && n >= 15 && n <= 21 && tt > 0) { const fr = (dx * sgn) / (Math.hypot(dx, dz) || 1), pw = Math.min(smooth01((2.2 - tt) / 0.3), smooth01((5.5 - v) / 1.2), smooth01((fr - 0.7) / 0.2)); /* (AN-49 out of the backpedal his hips open and he turns to run over a few frames, by how near he is to going too fast, too late or the wrong way to keep it up: he spun round in a frame) */
