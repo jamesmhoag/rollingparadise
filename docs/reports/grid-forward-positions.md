@@ -128,6 +128,9 @@ These are the same in every run and didn't trend:
   league's reads ranked DE and OLB high in four of the five off-seasons.
 - DT's share fell steadily, to 3.8%, while DT ratings stayed level. DT EPA a game eased from 1.7 to 1.4.
 - OL's share drifted down to 9.7% in S24, from 20% at S7.
+  - **Corrected 25 December** (docs/reports/grid-league-issues.md): the zero below was a bug in our report tool, which
+    looked for the position "OL" where the season lines name LT, LG, C, RG and RT. The line's EPA is about −2 a team-game
+    and the market's read does see it. The original note:
   - The offensive line carries no EPA in the season stats (its EPA a game is 0 in every season of every run). The
     market's EPA side can't see it, so it reaches the reads only through WPA.
   - This is structural. If the line should be valued for protection and run blocking, the league can't see that from
