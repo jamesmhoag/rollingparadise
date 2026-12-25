@@ -123,3 +123,86 @@ Runs and passes share it:
 Nothing has been changed. Two leads to look at, if you want them looked at:
 - The climb's timing against the linebacker's fill (GM-9a, GM-9v).
 - The depth and angles of the safeties and corners behind the first wave, on runs and deep throws.
+
+## Follow-up (25 December): tackles, the short game, YAC, placement, the linebackers deep
+
+Same 35 league games, plus 12 probe games on the current game recording each miss's distance, the target's route and
+the covering man's job.
+
+### Runs
+
+**Where he is met:** 0.6 yards past the line (median). Spread of first-contact points:
+
+| | Behind the line | 0–2 yards | 2–5 yards | 5+ yards |
+|-|-|-|-|-|
+| Share of runs | 26% | 46% | 13% | 15% |
+
+The 10th to 90th percentile runs from −1.5 to 7.0 yards.
+
+**When the first man brings him down (79%):**
+- Yards after contact, 10th / 25th / 50th / 75th / 90th percentile: −0.4 / 0.1 / 0.7 / 1.8 / 2.7 (mean 1.0).
+- 24% gain nothing after the hit; 22% fall forward 2 or more.
+
+**The play-ending tackle by kind (GM-10c)**, with the mean yards after first contact:
+
+| Kind | Tackles | Yards after first contact |
+|-|-|-|
+| sure (clean, head on) | 303 | 0.9 |
+| pile, ended by the whistle | 273 | 1.0 |
+| from the side or behind | 248 | 2.2 |
+| standard head-on, not clean | 195 | 1.2 |
+| tripped | 181 | 1.3 |
+| diving at the legs | 174 | 5.6 |
+
+- The third kind in GM-10c, the weak tackle with the runner's own men in it, isn't recorded on the tackle's move, so
+  it can't be counted from the saved games.
+- Dives are the one kind as often by a later man as the first: 86 by the first man, 88 by a later one.
+
+### Passes
+
+| Air yards | Share | Caught | Defended | YAC a catch, mean (median) | Yards a throw | Moved the chains |
+|-|-|-|-|-|-|-|
+| behind | 17% | 75% | 7% | 3.5 (2.0) | 2.6 | 12% |
+| 0–2 | 26% | 76% | 10% | 3.5 (2.8) | 3.8 | 14% |
+| 3–5 | 11% | 66% | 20% | 3.2 (2.3) | 4.7 | 19% |
+| 6–9 | 8% | 52% | 36% | 3.8 (2.3) | 6.4 | 38% |
+| 10–14 | 16% | 51% | 38% | 6.2 (2.6) | 9.1 | 48% |
+| 15–19 | 7% | 49% | 34% | 8.7 (2.4) | 13.0 | 48% |
+| 20+ | 15% | 52% | 29% | 11.1 (4.6) | 22.8 | 51% |
+
+**The short game:**
+- 54% of throws are 5 air yards or less. They are caught 66–76% of the time but move the chains only 12–19% of the
+  time.
+- From 6 yards out the catch rate falls to 49–52% and stays there however deep the ball goes, with 29–38% defended.
+
+**YAC:**
+- 5.1 a catch in these games (median 2.6); 5.86 over S24.
+- The deep mean, 11.1, comes from a few long runs after the catch: its median is 4.6.
+- S24's yards a reception were 12.75, against the NFL's 10.92 in 2024 (NFL.com team receiving totals). The NFL's YAC a
+  reception isn't on that page; "about 5" is unverified.
+
+**Placement (GM-28):**
+- The placement matchup against the cover went 14% won, 60% nothing in it, 5% held, 21% lost.
+- 23% of throws were off the man (lost, or hurried). The miss distance is the receiver's top speed × the air time ×
+  the margin. Median 0.6 yards, 90th percentile 4.6; deep throws 3.7 at the median.
+- A miss goes toward the cover who read it, or, hurried, by the move.
+- **The receiver's correction:** he always runs to where the ball is going (`adjust`). Whether he gets there is his
+  ground in its air time: the median throw needed 6.6 yards of him and he could make 7.6. On 23% of throws he couldn't
+  make it, and 55% of those were caught anyway.
+- Caught when off the man:
+
+| Air yards | Caught anyway | Picked |
+|-|-|-|
+| short | 52–54% | – |
+| 6–9 | 7% | 7% |
+| 10–19 | 22% | 16% |
+| 20+ | 24% | – |
+
+  On the man: 71%.
+
+**The linebackers on deep throws:** 19 of 141 throws of 20+ air yards.
+- 7 were in man on a WR who was his man, running a seam, wheel, corner or go. The matchup put a backer on a receiver.
+- 12 were in zone: the man nearest the ball was a backer dropping, not his man (seams, posts, corners, slants carried
+  deep).
+- They were real deep throws. Of the 106 completions of 20+ yards, 71 were thrown 20+ in the air, 28 from 10–19 with
+  YAC, and 7 from under 10.
