@@ -442,7 +442,6 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   };
   // ---- the play (GR-6) ----
   const D = 11, OFF_ALL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], DEF_ALL = OFF_ALL.map((i) => i + D); // (the defence's first place in a squad)
-  const RET_UNIT = [RB, WR1, WR2, TE, 15, 16, 17, 20, 21, 18], COVER_UNIT = [18, 19, 20, 21, 15, 16, 17, TE, WR1, WR2];
   const HITS = new Set(['tackle', 'sack', 'pancake', 'strip', 'fumble', 'ram', 'rollup']), TAKEN_DOWN = new Set(['tackle', 'sack', 'strip', 'fumble']), CALLED = new Set(['divemiss', 'tuck', 'awaystep', 'ram', 'sure', 'grab', 'helps', 'duress', 'reachqb', 'lunge', 'reach', 'pileup', 'bump', 'collide', 'rushbeat', 'readr', 'hot', 'greendog', 'tackle', 'sack', 'strip', 'fumble', 'int', 'recover', 'pancake', 'shed', 'beat', 'stoned', 'escape', 'stepup', 'hurry', 'tip', 'slide', 'check', 'adjust', 'close', 'slip', 'open', 'jumped', 'scramble', 'stumble', 'armhit', 'timing', 'hurried', 'drill', 'qbeye', 'press', 'endreads', 'doubt', 'dread']);
   const at = (d, ww) => [Math.round(d * 10) / 10, Math.round(clamp(ww, -1, WID + 1) * 10) / 10];
   // a snap played out (Stage 23): the call's play, the twenty-two at their numbers, each man's edge, legs and mood
@@ -524,72 +523,88 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // (MX-2 a kick is the kicker's kicking, made from his leg and his aim and trained: its speed how far it goes in a line,
   // its power how high it hangs (MX-1); the leg read on its own had left the kicking skill out of the kick)
   const kickSpd = (p) => p?.sk?.kicking?.spd ?? p?.leg ?? 0.5, kickPow = (p) => p?.sk?.kicking?.pow ?? p?.leg ?? 0.5;
-  const kickGood = (k, dist, f = 1) => tr('fieldGoal', pl(k, K_AT), thing('kicking', clamp((dist - 18) / 45, 0.05, 0.98)), null, null, f).res !== 'rev';
-  // a return (GM-19): the receiving side's return unit (the returner first) against the kicking side's cover unit,
-  // played by the engine from the catch. → { start (the receiving side's yard line where it ends), ret (the ball's path
-  // after the catch: [[tt, yard line, w] …], from at0, the seconds into the kick it is caught), by (the tackler), td
-  // (true: the returner's; 1: the cover's, off a fumble), fum (the cover has it), nw, tt }; the event keeps the
-  // engine's tracks and who each is (e.rix: the two units' squad places)
   // GK-35 what a special teams staff reads (its lead, how late it is, how bold it is; the down and the field), and a bold
   // call's read of the other staff (the call matchup: the staff's aggression against an even read)
   const lateNow = () => { const mins = left() / 60; return q >= 5 ? 1 : q === 4 ? clamp(1 - mins / 8, 0, 1) : q === 2 ? clamp(1 - mins / 2, 0, 1) * 0.6 : 0; };
   const stS = (k) => ({ lead: lead(k), late: lateNow(), aggr: TM[k].aggr, togo, yl: k === off ? yl : 100 - yl });
   const bold = (k) => () => [0, 1].every(() => trialOf(rng, T, 'call', thing('calling', TM[k].aggr), thing('calling', 0.5), 'calling', 'calling').res === 'win'); // (the nerve for it, and the look it needs: both)
   let stCalls = {}, forcePlay = null;
-  const kickReturn = (e, rk, kk, kind, land, rw, los, at0, gap = null, how = {}) => {
-    const who = retOf(rk), offIx = [who, ...RET_UNIT.filter((i) => i !== who)].slice(0, 11), dfnIx = [kind === 'punt' ? P_AT : K_AT, ...COVER_UNIT];
-    const r = playSnap({ rng, T, play: 'return', def: 'zone', yl: land, w0: rw, form: 'gun', kick: { kind, land, w: rw, los, gap, ...how }, off: offIx.map((i) => pl(rk, i)), dfn: dfnIx.map((i) => pl(kk, i)),
-      num: (side, i) => (side ? num(kk, dfnIx[i - D]) : num(rk, offIx[i])), legs: (side, i) => (side ? legs(kk, dfnIx[i - D]) : legs(rk, offIx[i])), lite });
-    const place = (i) => (i < D ? offIx[i] : dfnIx[i - D]), sideOf = (i) => (i < D ? rk : kk);
-    for (const m of r.moves) if (m.by >= 0 && m.of >= 0 && HITS.has(m.kind)) hitBy(m, sideOf, place);
-    const lost = r.poss === 1, d = r.td === 0 ? 100 - land : r.d;
-    e.who = who; e.rix = [offIx, dfnIx]; e.moves = r.moves.filter((m) => CALLED.has(m.kind) || m.miss).map((m) => ({ ...m, tt: Math.round((m.tt + at0) * 100) / 100 }));
-    if (r.tracks) { e.tracks = r.tracks; e.states = r.states.map((x) => x.join('')); e.links = r.links; e.ball = r.ball; e.aims = r.aims; e.reads = r.reads; e.rings = r.rings; }
-    const ret = []; if (r.ball) for (let j = 0; j < r.ball.length; j += 6) ret.push([Math.round(((j / 3) * 0.1 + at0) * 100) / 100, Math.round((land + r.ball[j]) * 10) / 10, r.ball[j + 1]]); else ret.push([at0, land, rw], [at0 + r.tt, land + d, r.w]);
-    return { start: clamp(land + d, 1, 99), ret, by: r.tk >= D ? place(r.tk) : -1, td: r.td === 0 ? true : r.td === 1 ? 1 : false, fum: lost, nw: r.w, tt: r.tt };
+  // ---- the kicks (docs/GRIDIRON-KICKS-PROPOSAL.md) ----
+  // KP-1 a kick is a snap: the engine plays it from the snap (or the tee) with every man of both units; KP-10 when the
+  // receiving side has the ball at the end of it, the return is the same play carried on from where everyone is. The
+  // units, each in the engine's order (squad places; 'LS' the long snapper off the bench, who snaps for the punt and
+  // the kicks: KP-4, a snapper's passing)
+  const lsOf = (k) => GRID[teams[k] % GRID.length].bench?.find((p) => p.pos === 'LS') || null;
+  const manOf = (k, ix) => (ix === 'LS' ? lsOf(k) || pl(k, 8) : pl(k, ix));
+  const PUNT_UNIT = [P_AT, 20, 18, 19, 21, RB, 15, 16, 'LS', TE, 17], FG_UNIT = [P_AT, K_AT, 15, 17, TE, 16, 6, 7, 'LS', 9, 10], KO_COVER = [18, 19, 20, 21, 15, 16, 17, TE, WR1, WR2];
+  const RET_UNIT = [RB, WR1, WR2, TE, 15, 16, 17, 20, 21, 18], HANDS_UNIT = [WR1, WR2, WR3, RB, TE, 18, 19, 20, 21, 15, 17];
+  const puntReturnUnit = (who) => [who, 18, who === 19 ? WR1 : 19, TE, 15, 16, 17, RB, who === 19 ? WR2 : WR1, 20, 21]; // (the returner, the jammers, the box, the vise)
+  // → { r (the kick's play), ret (the return's, or null), kt (the record the picture plays, in the kicking side's yards:
+  // its men first, then the receiving side's), at0 (when the return took over), start (the receiving side's yard line
+  // where it ended, when it ended with them), td (true: the receiving side's, 1: the kicking side's), fum (the kicking side
+  // has it after the return), by (the tackler's squad place), nw (where across), tt (seconds, kick and return) }
+  const kickPlay = (e, kk, kIx, rIx, los, wk, kicking) => {
+    const rk = 1 - kk, nm = (k, ix) => (ix === 'LS' ? 1 : num(k, ix)), lg = (k, ix) => (ix === 'LS' ? 1 : legs(k, ix));
+    const r = playSnap({ rng, T, play: 'kick', def: 'zone', yl: los, w0: wk, form: 'gun', off: kIx.map((i) => manOf(kk, i)), dfn: rIx.map((i) => manOf(rk, i)), kicking,
+      num: (side, i) => (side ? nm(rk, rIx[i - D]) : nm(kk, kIx[i])), legs: (side, i) => (side ? lg(rk, rIx[i - D]) : lg(kk, kIx[i])), lite });
+    const place1 = (i) => (i < D ? kIx[i] : rIx[i - D]), side1 = (i) => (i < D ? kk : rk);
+    for (const m of r.moves) if (m.by >= 0 && m.of >= 0 && HITS.has(m.kind) && typeof place1(m.of) === 'number' && typeof place1(m.by) === 'number') hitBy(m, side1, place1);
+    const kx = r.kx, out = { r, ret: null, at0: r.tt, td: r.res === 'td' ? true : r.res === 'ktd' ? 1 : false, fum: false, by: -1, nw: r.w, tt: r.tt, start: null };
+    const spot = (d) => 100 - los - d; // (the receiving side's yard line of a spot in the kick's yards)
+    let order = null, dc = 0;
+    if ((r.res === 'caught' || r.res === 'rec') && kx.car >= D) {
+      const c = kx.car; dc = r.end[c][0]; const L = spot(dc), rw = r.end[c][1]; order = [c, ...Array.from({ length: 11 }, (_, j) => D + j).filter((n) => n !== c)];
+      const conv = ([d, w2, vd, vw]) => [dc - d, w2, -vd, -vw], offIx = order.map((n) => rIx[n - D]), start = [...order.map((n) => conv(r.end[n])), ...kIx.map((_, n) => conv(r.end[n]))];
+      const ret = playSnap({ rng, T, play: 'return', def: 'zone', yl: L, w0: rw, form: 'gun', kick: { kind: kicking.kind === 'punt' || kicking.kind === 'free' ? 'punt' : 'kick', land: L, w: rw, start },
+        off: offIx.map((i) => manOf(rk, i)), dfn: kIx.map((i) => manOf(kk, i)), num: (side, i) => (side ? nm(kk, kIx[i - D]) : nm(rk, offIx[i])), legs: (side, i) => (side ? lg(kk, kIx[i - D]) : lg(rk, offIx[i])), lite });
+      const place2 = (i) => (i < D ? offIx[i] : kIx[i - D]), side2 = (i) => (i < D ? rk : kk);
+      for (const m of ret.moves) if (m.by >= 0 && m.of >= 0 && HITS.has(m.kind) && typeof place2(m.of) === 'number' && typeof place2(m.by) === 'number') hitBy(m, side2, place2);
+      out.ret = ret; out.tt = r.tt + ret.tt; out.start = clamp(ret.td === 0 ? 100 : L + ret.d, 1, 99); out.td = ret.td === 0 ? true : ret.td === 1 ? 1 : false; out.fum = ret.poss === 1; out.by = ret.tk >= D ? place2(ret.tk) : -1; out.nw = ret.w; out.who = offIx[0];
+      out.retPath = []; if (ret.ball) for (let j = 0; j < ret.ball.length; j += 6) out.retPath.push([Math.round(((j / 3) * 0.1 + r.tt) * 100) / 100, Math.round((L + ret.ball[j]) * 10) / 10, ret.ball[j + 1]]); else out.retPath.push([r.tt, L, rw], [r.tt + ret.tt, L + ret.d, ret.w]);
+      e.moves = ret.moves.filter((m) => CALLED.has(m.kind) || m.miss).map((m) => ({ ...m, tt: Math.round((m.tt + r.tt) * 100) / 100 }));
+    } else if (kx.car >= 0 && kx.car < D) out.start = spot(r.d);
+    // KP-15 the record the picture plays: the kick's own, and the return's turned into the kick's yards and order
+    if (r.tracks) {
+      const N1 = r.ball.length / 3, R2 = out.ret, map2 = order ? (m) => (m < D ? order[m] : m - D) : null, cv = (d) => dc - d;
+      const tracks = r.tracks.map((tr) => tr.slice()), states = r.states.map((st) => (Array.isArray(st) ? st.join('') : st)), ball = r.ball.slice(), links = r.links.map((l) => l.slice());
+      if (R2?.tracks) { const N2 = R2.ball.length / 3;
+        for (let m = 0; m < 22; m++) { const n = map2(m), tr = R2.tracks[m], st = Array.isArray(R2.states[m]) ? R2.states[m].join('') : R2.states[m]; for (let j = 1; j < N2; j++) { tracks[n].push(Math.round(cv(tr[j * 2]) * 10) / 10, tr[j * 2 + 1]); links[n].push(R2.links[m][j] ? map2(R2.links[m][j] - 1) + 1 : 0); } states[n] += st.slice(1); }
+        for (let j = 1; j < N2; j++) ball.push(Math.round(cv(R2.ball[j * 3]) * 10) / 10, R2.ball[j * 3 + 1], R2.ball[j * 3 + 2]); }
+      const mv = [...r.moves.filter((m) => CALLED.has(m.kind) || m.miss || /kick|snap|block|muff|retdec|recover|bobble/.test(m.kind)), ...(R2 ? R2.moves.filter((m) => CALLED.has(m.kind) || m.miss).map((m) => ({ ...m, tt: Math.round((m.tt + r.tt) * 100) / 100, by: m.by >= 0 ? map2(m.by) : m.by, of: m.of >= 0 ? map2(m.of) : m.of, all: m.all?.map(map2) })) : [])];
+      const rawOf = (k, ix) => { if (ix !== 'LS') return null; const b = GRID[teams[k] % GRID.length].bench || [], j = b.findIndex((p) => p.pos === 'LS'); return j >= 0 ? GRID[teams[k] % GRID.length].squad.length + j : null; }; // (the long snapper by his place on the roster)
+      const kix = [...kIx.map((ix) => rawOf(kk, ix) ?? (ix === 'LS' ? 8 : ix)), ...rIx.map((ix) => rawOf(rk, ix) ?? (ix === 'LS' ? 8 : ix))], raw = [...kIx, ...rIx].map((ix, n) => (ix === 'LS' && rawOf(n < D ? kk : rk, ix) != null ? n : -1)).filter((n) => n >= 0);
+      out.kt = { tracks, states, ball, links, moves: mv, n1: N1, kix, raw, runner: R2 ? (R2.car >= 0 ? map2(R2.car) : order[0]) : kx.car, los, td: out.td };
+    }
+    return out;
   };
+  // the event's record for the picture and the broadcast, from a kick's play
+  const keepKick = (e, P) => { if (P.kt) { e.kt = P.kt; e.rix = [P.kt.kix.slice(D), P.kt.kix.slice(0, D)]; } };
   const kickoff = (k, kind = 'kick', from = 35) => {
     // GK-35 the kickoff's call and the return's: the return's staff first (the hands team if it expects an onside), the
     // kicking staff answering it (a surprise onside only when it wins the read of theirs)
     const rk = 1 - k, krc = kind === 'kick' ? specialCall('kr', stS(rk), rng) : null, koc = kind === 'kick' ? specialCall('ko', stS(k), rng, krc.id, bold(k)) : null; if (koc?.onside) kind = 'onside';
-    const e = push('kick', { off: k, kind, rec: rk, ...(koc ? { st: koc.id, rst: krc.id } : {}) }); let res, land, ret = null, who = retOf(rk), by = -1, td = false, fum = false, start, nw = MID;
-    if (kind === 'onside') {
-      const got = wins(tr('scramble', pl(k, 19), pl(rk, krc?.hands ? WR1 : koc?.surprise ? 8 : TE))); /* (the hands team's best hands, or whoever is up front when nobody expected it) */ land = 100 - from - 11.5; /* (MX-21 the ball bouncing loose: a man of each side for it) */ res = 'onside';
-      e.got = got; e.land = Math.round(land * 10) / 10; e.res = res; e.dt = 4; e.rt = 3.4; tick(4);
-      if (got) { off = k; yl = Math.round(100 - land); } else { off = rk; yl = Math.round(land); } down = 1; togo = 10; w = MID; running = false; return fin(e);
-    }
-    if (kind === 'free') { // after a safety: a punt from the 20 (GR-2b)
-      land = clamp(100 - from - (38 + kickSpd(pl(k, P_AT)) * 14 + (rng.next() - 0.5) * 10), 5, 40); res = 'ret';
-    } else {
-      // (MX-21 the kick: his play against the kick's own going wrong (short, wide, out, hanging); won, where he meant it)
-      const K = pl(k, K_AT), kr = tr('kick', K, thing('kicking', 0.4)), by = { pow: 5, agi: 0, spd: -3, tec: 1 }[kr.m] ?? 0, miss = kr.res === 'rev' ? kr.c : null;
-      const aim = 100 - from - (52 + kickSpd(K) * 14 + by - (miss === 'pow' ? 12 : miss === 'tec' ? 5 : 0)) + (koc?.aim || 0); // (the receiving side's yard line where it comes down; a sky kick or a squib shorter)
-      land = aim; res = aim < 0 ? 'tb' : aim > 20 ? 'short' : 'ret';
-      if (miss === 'spd') res = 'oob';
-    }
-    e.land = Math.round(land * 10) / 10;
-    // GR-2c a kick that comes down in the end zone short of the back of it is a live ball: one of the returners goes and
-    // gets it (and downs it: the touchback). He reads from where it is coming down whether it will go out the back (his
-    // reading: the sharper, the truer, and the nearer the end line the harder to tell); read wrong, he lets it go, and
-    // looks again every moment, until he sees it has stayed in, while the cover, free to go once it is down, runs at it.
-    // Only a man who keeps getting it wrong all the way until the cover is there loses it: their touchdown.
-    if (res === 'tb' && land > -10) { const R = pl(rk, who), tec = R.sk?.reading?.tec ?? 0.5, clear = clamp((land + 10) / 4, 0, 1), seen = land + (rng.next() - 0.5) * 8 * (1 - tec);
-      if (seen <= -10) { const cover = (40 - land) / 8.4 - 1; let late = -1; for (let t2 = 0.3; t2 < cover; t2 += 0.3) if (!wins(tr('check', thing('kicking', 0.9 - 0.5 * clear), R, null, 'reading'))) { late = t2; break; } void tec; // (each look a read of his: fooled only while the ball looks like it is going out)
-        e.late = late < 0 ? Math.round(cover * 10) / 10 : Math.round(late * 10) / 10; if (late < 0) { res = 'live'; td = 1; } } }
-    if (res === 'live') { e.dt = 6; e.rt = 3.4 + e.late + 1.6; start = 0; }
-    else if (res === 'tb') { start = from === 50 ? 20 : T.touchback; e.dt = 0; e.rt = 3.2 + (e.late ?? 0); }
-    else if (res === 'short' || res === 'oob') { start = T.shortSpot; e.dt = 0; e.rt = 3.2; }
-    else { // returned (no fair catch in the landing zone): the return played out (GM-19)
-      const kw = koc?.side ? MID + koc.side * 14 : MID + (rng.next() - 0.5) * 12, wall = krc?.reverse ? (kw < MID ? 1 : -1) : krc?.wall || 0; // (directional to a side; the wall the return sets, the reverse back across)
-      const r = kickReturn(e, rk, k, kind === 'free' ? 'punt' : 'kick', land, kw, kind === 'free' ? 100 - from : 0, 3.4 + (koc?.hang || 0), null, { close: koc?.close || 0, wall });
-      ({ start, ret, by, td, fum, nw } = r); e.dt = Math.round(3 + r.tt); e.rt = 3.4 + r.tt;
-    }
-    Object.assign(e, { res, ret, who: e.who ?? who, by, td, fum }); tick(e.dt);
+    const e = push('kick', { off: k, kind, rec: rk, ...(koc ? { st: koc.id, rst: krc.id } : {}) }), who = retOf(rk);
+    const kIx = [kind === 'free' ? P_AT : K_AT, ...KO_COVER], rIx = kind === 'onside' && krc?.hands ? HANDS_UNIT : [who, ...RET_UNIT.filter((i) => i !== who)].slice(0, 11);
+    const P = kickPlay(e, k, kIx, rIx, from, MID, { kind: kind === 'kick' ? 'ko' : kind, call: koc || {}, rcall: krc || {} }), r = P.r, kx = r.kx; keepKick(e, P);
+    const recv = (d) => 100 - from - d, landD = kx.landAt?.[0] ?? kx.caughtAt?.[0] ?? kx.land?.[0] ?? r.d;
+    e.land = Math.round(recv(landD) * 10) / 10; e.who = P.who ?? rIx[0]; e.rt = Math.round((P.tt + 0.8) * 10) / 10; e.dt = Math.max(3, Math.round(P.tt));
+    if (kind === 'onside') { // GR-2a the onside: whoever came up with it
+      const got = r.res === 'orec'; e.got = got; e.res = 'onside'; tick(e.dt); down = 1; togo = 10; w = MID; running = false;
+      if (got) { off = k; yl = clamp(Math.round(from + r.d), 1, 99); } else if (P.td) { yl = 100; points(rk, 6); ST[rk].td++; off = rk; fin(e); return tryAfter(rk, e); } else { off = rk; yl = clamp(Math.round(P.start ?? recv(r.d)), 1, 99); }
+      togo = Math.min(10, 100 - yl); return fin(e); }
+    let res, start, td = P.td, fum = P.fum;
+    if (r.res === 'tb') { res = 'tb'; start = from === 50 ? 20 : T.touchback; }
+    else if (r.res === 'short' || r.res === 'oob') { res = r.res; start = T.shortSpot; }
+    else if (r.res === 'ktd') { res = 'live'; e.late = Math.round((kx.ezLate ?? r.tt) * 10) / 10; }
+    else if (r.res === 'orec') { res = 'ret'; fum = true; start = recv(r.d); } // (muffed, and the cover fell on it)
+    else if (r.res === 'down') { res = 'down'; start = recv(r.d); }
+    else { res = 'ret'; start = P.start; }
+    Object.assign(e, { res, ret: P.retPath || null, by: P.by, td, fum, spot: start != null ? Math.round(start) : undefined }); tick(e.dt);
     off = rk; running = false;
-    if (td === 1) { off = k; yl = 100; e.next = k; points(k, 6); ST[k].td++; fin(e); return tryAfter(k, e); } // (fumbled, and the cover took it in)
+    if (td === 1) { off = k; yl = 100; e.next = k; points(k, 6); ST[k].td++; fin(e); return tryAfter(k, e); } // (fumbled, or the end zone fallen on: the cover's)
     if (td) { yl = 100; e.next = rk; points(rk, 6); ST[rk].td++; fin(e); return tryAfter(rk, e); }
-    start = Math.round(start); if (fum) { off = k; yl = 100 - start; } else yl = start;
-    down = 1; togo = Math.min(10, 100 - yl); w = hashOf(nw); return fin(e);
+    start = Math.round(start); if (fum) { off = k; yl = clamp(100 - start, 1, 99); } else yl = clamp(start, 1, 99);
+    down = 1; togo = Math.min(10, 100 - yl); w = hashOf(P.nw); return fin(e);
   };
   // the try after a touchdown (GR-11): the kick from the 15, or one play from the 2
   const tryAfter = (k, scored) => {
@@ -597,7 +612,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     const behind = -lead(k), lateGame = q >= 4 && left() < 600, chart = [2, 5, 9, 10, 12].includes(behind) && lateGame, goTwo = chart || TM[k].aggr >= T.twoAggr || (q >= 5); // (the chart, or a side bold enough always to)
     off = k; down = 1; togo = 2;
     if (!goTwo || q >= 5) {
-      const good = kickGood(k, 33), e = push('fg', { kind: 'pat', off: k, yl: 85, dist: 33, good, rt: 3.6, pc: 6 + (Math.round(t * 7) % 10) }); // (the play clock come down through the celebration and the look at it)
+      const e = patKick(k), good = e.good;
       if (good) points(k, 1); ps(k, K_AT).xp += good ? 1 : 0; ps(k, K_AT).xpa++; fin(e);
     } else {
       // (the try for two from the 2: a down and two to go at the goal line, called from the book as any down is)
@@ -807,83 +822,55 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     const k = off, dk = 1 - k, iced = q === 4 && left() < 60 && Math.abs(lead(k)) <= 3 && tos[dk] > 0; // (a kick to win or tie late: the other side ices him, always)
     if (iced) { tos[dk]--; fin(push('to', { team: dk, why: 'ice' })); }
     const bc = stCalls.fgb || { id: 'fgbMiddle', block: 'middle' }, fc = stCalls.fg || { id: 'fgKick' }; stCalls = {}; // (GK-35 the block's call: up the middle, off the edge, or safe against a fake)
-    const blocked = !bc.safe && wins(tr('blockKick', pl(dk, bc.block === 'edge' ? 11 : 12), pl(k, K_AT))), good = !blocked && kickGood(k, dist, iced ? 0.93 : 1), e = push('fg', { kind: 'fg', dist, good, blocked, rt: 4, pc, pc0, setPc: Math.round(setPc * 10) / 10, ran, st: fc.id, rst: bc.id });
+    const e = push('fg', { kind: 'fg', dist, rt: 4, pc, pc0, setPc: Math.round(setPc * 10) / 10, ran, st: fc.id, rst: bc.id });
+    const P = kickPlay(e, k, FG_UNIT, DEF_ALL, yl, w, { kind: 'fg', dist, call: fc, rcall: bc, iced }), r = P.r, kx = r.kx; keepKick(e, P);
+    const good = r.res === 'good', blocked = !!kx.blocked; Object.assign(e, { good, blocked, rt: Math.round((P.tt + 0.9) * 10) / 10 });
     ST[k].fga++; ps(k, K_AT).fga++; tick(5);
     if (good) { ST[k].fg++; ps(k, K_AT).fgm++; ps(k, K_AT).fgLng = Math.max(ps(k, K_AT).fgLng, dist); points(k, 3); fin(e); if (q >= 5 && otDone()) { over = true; return; } yl = 0; kickoff(k); return; }
-    mood[k] = Math.min(1, mood[k] + 0.08); turnover(100 - Math.max(20, yl - 7)); fin(e);
+    mood[k] = Math.min(1, mood[k] + 0.08);
+    if (blocked) { // KP-11 a blocked kick is a loose ball: theirs to run with, a safety off the back of the end zone, or the kicking side's on its own side of the line (short of the line to gain: theirs at the spot)
+      Object.assign(e, { res: 'block', ret: P.retPath || null, by: P.by, td: P.td });
+      if (r.res === 'safety') { points(dk, 2); fin(e); off = k; yl = 0; kickoff(k, 'free', 20); return; }
+      if (P.td === true || r.res === 'td') { off = dk; yl = 100; points(dk, 6); ST[dk].td++; fin(e); tryAfter(dk, e); return; }
+      if (P.td === 1) { off = k; yl = 100; points(k, 6); ST[k].td++; fin(e); tryAfter(k, e); return; }
+      if (P.fum) { off = k; yl = clamp(100 - Math.round(P.start), 1, 99); down = 1; togo = Math.min(10, 100 - yl); running = false; fin(e); return; }
+      turnover(P.start ?? 100 - clamp(yl + r.d, 1, 99), P.nw); fin(e); return; }
+    turnover(100 - Math.max(20, yl - 7)); fin(e);
   };
+  // the try's kick (GR-11): the same field goal play from the 15
+  const patKick = (k) => { const e = push('fg', { kind: 'pat', off: k, yl: 85, dist: 33, rt: 3.6, pc: 6 + (Math.round(t * 7) % 10) }); // (the play clock come down through the celebration and the look at it)
+    const P = kickPlay(e, k, FG_UNIT, DEF_ALL, 85, MID, { kind: 'fg', dist: 33, call: { id: 'fgKick' }, rcall: { id: 'fgbMiddle', block: 'middle' } }); keepKick(e, P);
+    e.good = P.r.res === 'good'; e.blocked = !!P.r.kx.blocked; e.rt = Math.round((P.tt + 0.9) * 10) / 10; return e; };
   const punt = () => {
-    const k = off, rk = 1 - k, Pp = pl(k, P_AT), e = push('punt', { pc, pc0, setPc: Math.round(setPc * 10) / 10, ran }); ST[k].punts++;
-    // GR-14b the punt and its protection: the punter 15 yards back, as football's stand (13 to 15: the snap there in
-    // about 0.7 s, the ball off his foot about 2 s after the snap). Backed up, he can go only as deep as the end line
-    // lets him (a yard and a half in front of it), so the call is the speed punt, max protect: a quicker operation, the
-    // edge rushers doubled, one gunner down. The block is a rush on the punter (as on the passer): each edge rusher
-    // against his protection (doubled in max protect); one who beats it gets to the block point (a yard in front of
-    // where the punter's foot meets the ball) by his reaction and his speed, and only there before the ball does he
-    // get his hand on it (blockKick)
-    // GK-35 the punt's call and the return's (made at the fourth-down decision: stCalls)
+    const k = off, rk = 1 - k, e = push('punt', { pc, pc0, setPc: Math.round(setPc * 10) / 10, ran }); ST[k].punts++;
+    // GR-14b the punt and its protection: the punter as deep as the end line lets him (13 to 15 yards); backed up, the
+    // speed punt with max protect (the edge doubled, one gunner). GK-35 the punt's call and the return's (made at the
+    // fourth-down decision: stCalls). Everything after the snap is the engine's (KP-1)
     const pc2 = stCalls.pt || { id: 'ptSpread' }, rc2 = stCalls.pr || { id: 'prReturn' }; stCalls = {}; e.st = pc2.id; e.rst = rc2.id;
-    const depth = Math.min(15, yl + 10 - 1.5), speedP = depth < 13 || !!pc2.max, opT = speedP ? 1.85 : 2.05; e.depth = Math.round(depth * 10) / 10; e.call = speedP ? 'speedpunt' : 'punt';
-    const blockAt = depth - 3.2, side2 = pc2.rugby ? 8 : 4, blocker = rc2.safe ? null : (rc2.block ? [11, 14, 17] : [11, 14]).map((i) => pl(rk, i)).find((r, j) => { const pr = tr('passrush', r, [pl(k, [6, 10, 9][j])], 'defending', 'blocking', 1, speedP ? 2 : 1); if (pr.res !== 'win') return false; /* (the all-out block: a third man off the edge; the rugby punter rolled out of their path) */
-      const sp = motionOf({ spd: r.spd ?? 0.5, pow: r.str ?? 0.5, agi: r.agi ?? 0.5, tec: r.tec ?? 0.5 }, ...frameShare(r)).vmax, tm = 0.15 + 0.25 * (1 - (r.tec ?? 0.5)) + Math.hypot(blockAt, side2) / sp; return tm < opT; /* (off at the snap: his get-off, then flat out to the spot) */ });
-    const blocked = !!blocker && wins(tr('blockKick', blocker, Pp)), pk = tr('kick', Pp, thing('kicking', 0.4)), pmiss = pk.res === 'rev' ? pk.c : null, /* GK-36 every punt is aimed where its call wants it: the coffin corner out of bounds at the 6, the pooch dropped at the 8,
-       and the everyday punt (spread, directional, rugby) as far as he can get it only when that is short of the goal line;
-       from closer in, dropped inside the ten (the 9) so it is downed or fair caught there, never boomed through the end
-       zone. His leg is how far he can get it; his matchup with the kick how close he comes: won, where he aimed; nothing
-       in it, long by what his technique leaves; the kick turning on him, its own way (short, hooked, got away) */
-    maxD = 36 + kickSpd(Pp) * 16 + (pc2.dist || 0) + ({ pow: 5, agi: -2, spd: 2, tec: 0 }[pk.m] ?? 0), aimAt = pc2.coffin ? 6 : pc2.pooch ? 8 : 100 - yl - maxD < 9 ? 9 : null,
-    dist = (aimAt != null ? Math.min(maxD, Math.max(15, 100 - yl - aimAt)) : maxD) + (pk.res === 'nil' ? 6 * (1 - (Pp.tec ?? 0.5)) : 0) - (pmiss === 'pow' ? (aimAt != null ? 8 : 10) : pmiss === 'tec' ? 4 : 0), land = /* (GK-35 the coffin corner and the pooch aimed inside the ten) */ /* (MX-21 his play against the kick going wrong: a boom, a hook, a line drive, placement; short, wide, out, hanging) */ 100 - yl - dist; // (the receiving side's yard line)
-    let res, start, ret = null, who = retOf(rk), by = -1, td = false, nw = MID, gap = 99;
-    if (blocked) { res = 'block'; const bAt = yl - blockAt; start = 100 - bAt; if (bAt <= 0) { td = wins(tr('scramble', blocker, Pp)); start = 99; e.safety = !td; } else start = Math.min(99, Math.round(start)); e.land = Math.round((100 - bAt) * 10) / 10; e.dt = 4; e.rt = 3; }
+    const depth = Math.min(15, yl + 10 - 1.5), speedP = depth < 13 || !!pc2.max; e.depth = Math.round(depth * 10) / 10; e.call = speedP ? 'speedpunt' : 'punt';
+    const who = retOf(rk), Pp = pl(k, P_AT), side = e.t % 2 < 1 ? -1 : 1; // (GK-36 the directional and the coffin corner to a sideline)
+    const P = kickPlay(e, k, PUNT_UNIT, puntReturnUnit(who), yl, w, { kind: 'punt', depth, call: { ...pc2, max: speedP }, rcall: rc2, retDepth: 36 + 16 * (Pp.sk?.kicking?.spd ?? 0.5), side }), r = P.r, kx = r.kx; keepKick(e, P);
+    const recv = (d) => 100 - yl - d, landD = kx.landAt?.[0] ?? kx.land?.[0] ?? r.d;
+    let res, start, td = P.td, fum = P.fum;
+    if (kx.blocked) { res = 'block'; e.block = true; e.land = Math.round(recv(kx.blocked.at[0]) * 10) / 10;
+      if (r.res === 'safety') e.safety = true; else if (r.res === 'orec' || r.res === 'oob') start = recv(r.d); else if (r.res === 'td') start = 99; else start = P.start ?? recv(r.d); }
     else {
-      e.land = Math.round(land * 10) / 10;
-      // (GK-36 to the sideline: the directional and the coffin corner aimed a few yards in from it, the closer the better
-      // he kicked it; the everyday punt down the middle at the returner)
-      if (pc2.dir || pc2.coffin) { nw = e.t % 2 < 1 ? (pk.res === 'win' ? 6 : 11) : WID - (pk.res === 'win' ? 6 : 11); e.lw = Math.round(nw * 10) / 10; }
-      // GR-14 the gunners: how far off the spot they are as it comes down (how far they got in the ball's hang time, by
-      // their speed, against the jammers holding them up)
-      gap = Math.max(1, dist - (4.9 + kickPow(Pp) * 0.9 + (rng.next() - 0.5) * 0.8) * (6.4 + pl(k, 19).spd * 2.6) * (0.62 + rng.next() * 0.38)) + (speedP ? 5 : 0); // (max protect: one gunner, released late)
-      // GR-14a the returner reads where it is coming down (his reading: the sharper, the truer). Deep in his own end
-      // (inside his 10) he lets it go for the chance of a touchback; with the gunners there and it no deeper than his 5,
-      // he may wave for it instead rather than have them down it at the 2. Let go, it bounces by the punter's spin
-      // (back spin checks it up, a dead one pops up and stays, end over end it rolls on, a slice runs to the sideline),
-      // and the gunners down it before it gets into the end zone if they get to it first: else a touchback
-      if (rc2.block) gap = Math.max(1, gap - 3); if (pc2.dir) gap = Math.max(1, gap - 2); // (the all-out block leaves the gunners free; to the sideline, the returner has less room)
-      const rr = pl(rk, who), seen = land + (rng.next() - 0.5) * 6 * (1 - (rr.sk?.reading?.tec ?? 0.5));
-      const spin = pc2.pooch || (aimAt === 9 && pk.res === 'win') ? 'back' : rng.weighted(['back', 'dead', 'roll', 'side'], (x) => (x === 'back' ? 0.4 + (Pp.tec ?? 0.5) : x === 'dead' ? 0.6 : x === 'roll' ? (1.3 - (Pp.tec ?? 0.5)) * (pc2.roll || 1) : 0.5)); // (the pooch's back spin; the rugby punt's roll)
-      // GR-14c a punt that comes down is a football on grass: it bounces off its points, the spin leaning it (back spin
-      // checks, a dead one pops and sits, end over end runs on, a slice runs sideways) but never steering it: every
-      // bounce scatters it a little. e.roll: how far on it goes (toward the receiving side's goal), e.rw: where across
-      // it ends up
-      const scatter = () => (rng.next() - 0.5) * 2;
-      if (land <= 0) { res = 'tb'; start = 20; e.spin = spin; e.roll = Math.round((spin === 'back' ? 0.5 + rng.next() * 2 : 1.5 + rng.next() * 6) * 10) / 10; e.rw = Math.round(clamp((e.lw ?? nw) + scatter() * 3, 1, WID - 1) * 10) / 10; e.bounce = true; }
-      else if ((pc2.coffin || pc2.dir) && pk.res === 'win' && land > 1) { res = 'oob'; nw = e.t % 2 < 1 ? 1 : WID - 1; const r = spin === 'back' ? rng.next() * 1.5 : 1 + rng.next() * 4; start = Math.max(1, Math.round(land - r)); e.spin = spin; e.roll = Math.round((land - start) * 10) / 10; e.rw = nw < MID ? -0.5 : WID + 0.5; e.bounce = true; } // (GK-35 put out of bounds where he aimed it: the coffin corner, the directional kick; down inside the line and bounced out)
-      else if (seen < 10 && !(seen >= 5 && gap < T.fcGap + 2)) {
-        const r = spin === 'back' ? -(1 + rng.next() * 3) : spin === 'dead' ? rng.next() * 1.2 : spin === 'roll' ? 3 + rng.next() * 9 : 1 + rng.next() * 4, tau = 0.8, tg = gap / 8, at = (t2) => r * (1 - Math.exp(-t2 / tau));
-        let spot = land - r;
-        if (spot <= 0) { const tz = -tau * Math.log(Math.max(1e-3, 1 - land / r)); if (tg < tz) { spot = Math.max(1, land - at(tg)); res = 'down'; } else { res = 'tb'; spot = -1; } }
-        else { res = spin === 'side' ? 'oob' : 'down'; if (res === 'oob') nw = e.t % 2 < 1 ? 1 : WID - 1; } // (sliced: it runs out of bounds)
-        start = res === 'tb' ? 20 : Math.max(1, Math.round(spot)); e.spin = spin; e.roll = Math.round((res === 'tb' ? land + 2 : land - spot) * 10) / 10; e.letGo = true; e.bounce = true;
-        e.rw = Math.round((res === 'oob' ? (nw < MID ? -0.5 : WID + 0.5) : clamp((e.lw ?? nw) + scatter() * (1 + Math.abs(r) * 0.35), 1, WID - 1)) * 10) / 10; if (res === 'down') nw = e.rw; // (where across it stopped: the ball's spot)
-      }
-      else if (seen < 10) { res = 'fc'; start = Math.max(1, Math.round(land)); }
-      else if (pmiss === 'spd') { res = 'oob'; nw = e.t % 2 < 1 ? 1 : WID - 1; const r = 1 + rng.next() * 5; start = Math.max(1, Math.round(land - r)); e.spin = 'side'; e.roll = Math.round((land - start) * 10) / 10; e.rw = nw < MID ? -0.5 : WID + 0.5; e.bounce = true; } // (his kick got away: down and bounced out)
-      // GR-14 the fair catch is the returner's read of the cover: the gunners down on him as it comes down and he waves
-      // for it; with room he catches it and runs
-      else if (gap < T.fcGap + (land < 15 ? 4 : 0) + (rc2.safe ? 4 : 0)) { res = 'fc'; /* (the gunners on him: he waves) */ start = Math.round(land); }
-      else if (wins(tr('catchKick', Pp, pl(rk, who)))) { res = 'muff'; /* (MX-21 the hang and the spin against his hands: a muff only when he loses every phase) */ start = Math.round(land); }
-      else {
-        res = 'ret'; const r = kickReturn(e, rk, k, 'punt', land, nw, 100 - yl, 4.2, gap, { wall: rc2.wall ? (nw < MID ? -1 : 1) * (rng.int(2) ? 1 : -1) : 0 }); let fum2;
-        ({ start, ret, by, td, nw } = r); fum2 = r.fum; e.fum = fum2; e.retTt = r.tt;
-      }
-      e.dt = 5 + (ret ? Math.round(e.retTt) : 0); e.rt = 4.4 + (ret ? e.retTt : 0.6);
+      e.land = Math.round(recv(kx.landAt?.[0] ?? kx.caughtAt?.[0] ?? landD) * 10) / 10; if (pc2.dir || pc2.coffin) e.lw = Math.round((kx.land?.[1] ?? w) * 10) / 10;
+      if (kx.gap != null) e.gap = kx.gap; if (kx.spin) e.spin = kx.spin;
+      if (kx.muff != null) { res = 'muff'; if (r.res === 'orec') { fum = true; start = recv(r.d); } else start = P.start ?? recv(r.d); }
+      else if (r.res === 'fc') { res = 'fc'; start = recv(r.d); }
+      else if (r.res === 'caught' || r.res === 'rec') { res = 'ret'; start = P.start; }
+      else { res = r.res === 'tb' ? 'tb' : r.res === 'oob' ? 'oob' : 'down'; start = res === 'tb' ? 20 : recv(r.d); e.bounce = true; e.letGo = kx.dec === 'let';
+        e.roll = Math.round(Math.max(0, r.d - (kx.landAt?.[0] ?? r.d)) * 10) / 10; e.rw = Math.round(r.w * 10) / 10; }
     }
-    Object.assign(e, { res, ret, who: e.who ?? who, by, td, dist: Math.round(dist), ...(gap < 99 ? { gap: Math.round(gap * 10) / 10 } : {}) }); tick(e.dt);
+    const dist = Math.round(kx.landAt?.[0] ?? kx.caughtAt?.[0] ?? kx.land?.[0] ?? 0);
+    e.rt = Math.round((P.tt + 0.8) * 10) / 10; e.dt = Math.max(4, Math.round(P.tt));
+    Object.assign(e, { res, ret: P.retPath || null, who: P.who ?? who, by: P.by, td, fum, dist, nw: P.nw }); tick(e.dt);
     if (e.safety) { points(rk, 2); fin(e); if (q >= 5 && otDone()) { over = true; return; } off = k; kickoff(k, 'free', 20); return; } // (blocked, and his side fell on it in its own end zone: a safety)
-    if ((res === 'muff' && wins(tr('scramble', pl(k, 19), pl(rk, who)))) || (e.fum && td !== 1)) { off = k; yl = clamp(Math.round(100 - start), 1, 99); down = 1; togo = Math.min(10, 100 - yl); running = false; fin(e); return; } // (muffed or fumbled, and the cover fell on it)
+    if (fum && td !== 1) { off = k; yl = clamp(Math.round(100 - start), 1, 99); down = 1; togo = Math.min(10, 100 - yl); running = false; fin(e); return; } // (muffed or fumbled, and the cover fell on it)
     if (td === 1) { off = k; yl = 100; points(k, 6); ST[k].td++; fin(e); tryAfter(k, e); return; }
-    { const pp = ps(k, P_AT); pp.pun++; pp.pny += Math.round(100 - start - yl); pp.pgy += Math.round(e.dist ?? 0); if (start <= 20 && e.res !== 'tb') pp.in20++; } /* (OS-2r the punter's net: from the line to where they start) */
-    turnover(start, nw);
+    if (!kx.blocked) { const pp = ps(k, P_AT); pp.pun++; pp.pny += Math.round(100 - (td ? 100 : start) - yl); pp.pgy += dist; if (!td && start <= 20 && e.res !== 'tb') pp.in20++; } /* (OS-2r the punter's net: from the line to where they start) */
+    turnover(td ? 99 : start, P.nw);
     if (td) { yl = 100; points(rk, 6); ST[rk].td++; fin(e); tryAfter(rk, e); return; }
     fin(e);
   };

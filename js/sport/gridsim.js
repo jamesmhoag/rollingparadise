@@ -171,7 +171,7 @@ export function lineUp(form = 'under', pers = '11', w0 = MID, defc = 'zone', dee
 
 // ---------- one snap ----------
 // A kick's return is played the same way (GM-19): ctx.kick = { kind: 'kick' | 'punt', land (the receiving side's
-// yard line where he catches it, which is yl), w, los (a punt's line of scrimmage, in the receiving side's yards) },
+// yard line where he catches it, which is yl), w, start (where the kick's play left everyone, KP-10) },
 // the receiving side's eleven as `off` (the returner first), the kicking side's as `dfn`; d counts from the catch.
 // ctx: { rng, T (the tuning), play (a RUNS or PASSES name), def (the defence's call), yl (the ball's spot from the
 // offence's own goal), w0 (the ball across), form ('gun' | 'under'), off: [11 players], dfn: [11 players], num(k, i):
@@ -184,7 +184,7 @@ export function lineUp(form = 'under', pers = '11', w0 = MID, defc = 'zone', dee
 // moves (the play's matchups worth a call), pens (flags the matchups drew), poss (0: the offence has it at the end, 1:
 // the defence), td (the side that scored, or -1), tracks, ball, states }
 export function playSnap(ctx) {
-  const { rng, T, yl, play, kick } = ctx, w0 = ctx.w0 ?? MID, goal = 100 - yl, back = -yl, DZ = ctx.design && !kick ? engineOf(ctx.design) : null, isRun = DZ ? DZ.run : !!RUNS[play], P = DZ ? DZ.P : RUNS[play] || PASSES[play]; // (GK-17 a designed play: its own hole and blocking, or its own routes and reads)
+  const { rng, T, yl, kick } = ctx, KX = ctx.kicking || null, play = KX ? 'quick' : ctx.play, w0 = ctx.w0 ?? MID, goal = 100 - yl, back = -yl, DZ = ctx.design && !kick ? engineOf(ctx.design) : null, isRun = DZ ? DZ.run : !!RUNS[play], P = DZ ? DZ.P : RUNS[play] || PASSES[play]; // (GK-17 a designed play: its own hole and blocking, or its own routes and reads)
   const DT = 0.1, END = 30, gun = ctx.form === 'gun' || ctx.form === 'pistol';
   // ---- the players: where they line up, their numbers, their jobs ----
   const A = [...ctx.off, ...ctx.dfn].map((p, i) => ({ i, side: i < 11 ? 0 : 1, p, pos: p.pos, d: 0, w: w0, vd: 0, vw: 0, job: 'set', state: 's', eng: null, free: false, downTo: -1, beatTo: -1, mark: null, trail: 0, route: null, rt: 0, zone: null, out: false }));
@@ -202,7 +202,7 @@ export function playSnap(ctx) {
   for (const a of A) a.disc = ctx.disc ? ctx.disc(a.side, a.i) : (a.p.disc ?? 0.5) * a.nm; // (his discipline as he plays: tired, frustrated)
   const side = (dw) => clamp(w0 + dw, 2, WID - 2), defc = ctx.def;
   // the offence (squad places): QB 0, RB 1, WR 2, 3, 4, TE 5, LT 6, LG 7, C 8, RG 9, RT 10
-  const form = ctx.form || 'under', fbOn = FB_FORMS.has(form) && !kick, jumbo = form === 'jumbo';
+  const form = KX ? 'gun' : ctx.form || 'under', fbOn = FB_FORMS.has(form) && !kick, jumbo = form === 'jumbo';
   // (GR-31 personnel: 12 a second tight end in the slot's place, on the line on the other side; 10 a fourth receiver in
   // the tight end's place, in the slot off the line)
   const pers = ctx.pers || '11', te2 = pers === '12', wr4 = pers === '10';
@@ -597,20 +597,12 @@ export function playSnap(ctx) {
   // setup zone at the 30 and the 35, nobody moving till it comes down); a punt's, the gunners on him and the rest
   // coming down the field with the return's blockers among them ----
   if (kick) {
-    const L = kick.land, wc = clamp(kick.w ?? MID, 4, WID - 4), at = (a, d, w) => { a.d = d; a.w = clamp(w, 1, WID - 1); a.home = [a.d, a.w]; };
-    if (kick.kind === 'punt') {
-      const near = Math.max(8, (kick.los - L) * 0.45);
-      at(O[0], 0, wc); at(D[0], kick.los - L + 12, MID); at(D[1], kick.gap ?? 7 + rng.next() * 4, wc - 4); at(D[2], (kick.gap ?? 7) + rng.next() * 4, wc + 4); // (the gunners as far off him as they got in the hang time) at(O[1], D[1].d + 1.5, wc - 5); at(O[2], D[2].d + 1.5, wc + 5); // (the jammers a step behind the gunners)
-      for (let j = 3; j < 11; j++) { at(D[j], near + rng.next() * 6, MID + (j - 6.5) * 4); at(O[j], near - 2 + rng.next() * 4, MID + (j - 6.5) * 4 + 1.5 + (kick.wall || 0) * 8); } // (GK-35 the wall return: the blockers set to a side)
-    } else {
-      // (GK-35 the cover closer for a kick that hangs or bounces; the return's wall set to a side)
-      const cl = kick.close || 0, wl = (kick.wall || 0) * 7;
-      at(O[0], 0, wc); at(O[1], 3, wc + (wc > MID ? -8 : 8)); at(D[0], 45 - L - cl, MID);
-      for (let j = 2; j < 6; j++) at(O[j], 30 - L - cl * 0.5, 10 + (j - 2) * 11 + wl); for (let j = 6; j < 11; j++) at(O[j], 35 - L - cl * 0.5, 6 + (j - 6) * 10.3 + wl);
-      for (let j = 1; j < 11; j++) at(D[j], 40 - L - cl, 2.5 + (j - 1) * 5.4);
-    }
+    // KP-10 the return is the kick's play carried on: every man where the kick left him and going as he was going
+    // (kick.start: [d, w, vd, vw] each, the return unit first, in the receiving side's yards from the catch)
+    kick.start.forEach((s0, n) => { const a = A[n]; [a.d, a.w, a.vd, a.vw] = s0; a.home = [a.d, a.w]; });
     for (const a of A) { a.job = a.side ? 'cover' : 'climb'; a.mark = null; a.zone = null; }
   }
+  const KS = KX ? kickSetup() : null; // (KP-1 the kick's own formation and each man's job in it)
   // PS-6 the play sim's barebones (ctx.absent: places 0 … 21 left off the field): an absent man is no man at all. He is
   // stood far off the field, never moves and is nobody's matchup; a block or a cover that was on him finds other work
   // (the blocker helps, the cover sits in the area he lined up over); a route of his is no read. The passer and a run's carrier are never left off.
@@ -766,7 +758,7 @@ export function playSnap(ctx) {
   // stepped over.
   const intends = (x, y) => { if (x.target === y || x.mark === y) return true; const sp = hyp(x.vd, x.vw), l = dist(x, y) || 1; return sp > 1.5 && (x.vd * (y.d - x.d) + x.vw * (y.w - x.w)) / (sp * l) > 0.8; };
   const BLOCKS = new Set(['pro', 'runblock', 'climb', 'stalk', 'screen', 'block']);
-  const keptIn = (a) => a.side === 0 && (a.pos === 'RB' || a.pos === 'TE' || a.pos === 'WR') && a !== QB; // (a back or an end kept in to protect, not a lineman)
+  const keptIn = (a) => !KX && a.side === 0 && (a.pos === 'RB' || a.pos === 'TE' || a.pos === 'WR') && a !== QB; // (a back or an end kept in to protect, not a lineman)
   // (bodies apart: each his own size, GM-31)
   const separate = (a, b, l) => { const room = body(a) + body(b), need = room - l; if (need <= 0) return; let ud = (a.d - b.d) / (l || 1), uw = (a.w - b.w) / (l || 1); if (l < 1e-3) { ud = 0; uw = a.i < b.i ? -1 : 1; }
     const wa = a.eng || hyp(a.vd, a.vw) < 0.3 ? 0.25 : 1, wb = b.eng || hyp(b.vd, b.vw) < 0.3 ? 0.25 : 1, k = need / (wa + wb);
@@ -782,7 +774,7 @@ export function playSnap(ctx) {
   // it, both slowed and still together; held, the receiver slowed; turned round, he is knocked off his line (the cover's
   // shoulders' width) and slowed, and gets back onto his route. Never stood there; past five yards it is over
   function press(r, a) {
-    if (r.d > 5 || threw) { a.pressDone = true; return; }
+    if (KX ? r.d > 10 : r.d > 5 || threw) { a.pressDone = true; return; } // (KP-8 the gunner's release off the jam at the line, as a receiver's off the press)
     if (t < (a.pressAt ?? 0) || dist(a, r) > reachOf(a) + body(r)) return;
     a.pressAt = t + KINDS.route.secs; const s2 = routeDuel(r, a, { pow: 1.6, spd: 1.2 }, true); moves.push({ tt: t, kind: 'press', by: a.i, of: r.i, res: s2.res, m: s2.m });
     if (s2.res === 'win' || s2.res === 'through') { a.pressDone = true; a.state = 'k'; a.beatTo = t + rec(a) * (0.6 + s2.by); return; }
@@ -1047,7 +1039,7 @@ export function playSnap(ctx) {
   while (!over && t < END) {
     t = Math.round((t + DT) * 100) / 100;
     // the snap and the handoff
-    if (!hand && !threw && !car) { ball.d = QB.d; ball.w = QB.w; ball.h = 1.1; }
+    if (KX) kickTick(); else if (!hand && !threw && !car) { ball.d = QB.d; ball.w = QB.w; ball.h = 1.1; }
     if (isRun && !hand && t >= BC.handAt) { hand = true; becomeCarrier(BC); if (P.counter) for (const x of [...lbs, ...sfs]) if (!blitzers.includes(x)) check(BC, x, 'fake', 'run'); } // (the counter's step the other way: who bites on it, GM-20)
     if (P?.fake && !faked && t >= 0.5) { faked = true; for (const x of [...lbs, ...sfs]) if (!blitzers.includes(x)) check(RB, x, 'fake', lbs.includes(x) ? 'run' : 'deep'); } // (play action: the backers and safeties read the fake handoff)
     if (isRun && hand && holeT == null && car === BC && BC.d >= 0) holeT = t; // (GS-8 through the line)
@@ -1124,7 +1116,7 @@ export function playSnap(ctx) {
         if (l < met) { tackleOn(x, l > body(x) + body(car) + 0.5 && !intends(car, x) ? { spd: 4 } : null); break; } // (from the edge of his reach: a dive at the legs) // (a cut he cannot turn with: missed in space, GM-1)
       }
     }
-    if (ballLoose && !over) { roll(ballLoose); loose(); }
+    if (ballLoose && !over) { roll(ballLoose); if (KX) kloose(); else loose(); }
     if (!over) bodies();
     if (car?.eng?.kind === 'tackle' && !over) { const mu = car.eng, f2 = poss === 0 ? car.d : -car.d; fp = fp == null ? car.d : poss === 0 ? Math.max(fp, car.d) : Math.min(fp, car.d); // (GM-30 his forward progress in the tackle)
       if (mu.fpBest == null || f2 > mu.fpBest + 0.25) { mu.fpBest = f2; mu.fpT = t; } else if (t - mu.fpT > T.whistle) { // (the pile stopped going forward: the whistle, down where he got to)
@@ -1141,8 +1133,344 @@ export function playSnap(ctx) {
   // GS-12 a missed tackle: a man who had his go at the carrier, who got away from him and was brought down by another
   // further on (yards gained after the miss)
   const mt = res === 'tackle' && tk ? [...(moves.filter((m) => m.at != null && m.of === last.i && m.by !== tk.i && A[m.by]?.side !== last.side && (at[0] - m.at) * sign() > 0).map((m) => m.by))] : []; /* (every miss counts: a man who missed him twice missed him twice) */
-  return { work: A.map((a) => [Math.round((a.hard || 0) * 10) / 10, a.tug || 0]), rn: isRun ? undefined : Object.fromEntries(A.filter((a) => a.rname && a.side === 0).map((a) => [a.i, a.rname])), mt, kind, deep: deep0 != null ? Math.round(deep0 * 10) / 10 : null, res: fumbled && res !== 'td' ? 'fum' : res, lost: fumbled && poss === 1 && thr?.res !== 'int', d: at[0], w: clamp(at[1], 0, WID), tt: Math.round(t * 100) / 100, car: last.i, carSide: last.side, tk: tk ? tk.i : -1, thr, moves, pens, poss, td, pres: [...pres], qbh: [...qbHits], pocket: Math.round((presT ?? thr?.t ?? t) * 100) / 100, pa: [...pres].map((i) => A.find((x) => x.i === i)?.beatBy ?? -1), sa: tk ? tk.beatBy ?? -1 : -1, bk: A.map((x) => x.bk || 0), ctD: last.ctD ?? null, ctBy: last.ctBy ?? -1, ctT: last.ctT ?? null, bt: moves.filter((m) => m.miss && m.of === last.i).length, caught: thr?.res === 'catch', holeT, picked: thr?.res === 'int' ? thr.by : -1, tracks, states, links, ball: ballT, play, aims, ...(jobsT ? { jobs: jobsT, ringT, react: A.map((a) => r2(react(a))) } : {}), ...(GHOST.size ? { ghosts: [...GHOST] } : {}), reads: reads && reads.map((x) => x.join('')), rings: tracks && A.map((a) => [body(a), body(a) + extOf(a, 0), 5 + 15 * a.in('reading').tec, moOf(a).vmax, moOf(a).turn, (extOf(a, VTOP) - extOf(a, 0)) / VTOP, airOf(a), layoutOf(a)].map((v) => Math.round(v * 100) / 100)) };
+  const r2k = (x) => Math.round(x * 100) / 100;
+  return { kx: KS ? { ...KS, kicker: KS.kicker.i, snapTo: KS.snapTo?.i, fl: undefined, at0: undefined, car: car ? car.i : -1 } : undefined, end: KS ? A.map((a) => [r2k(a.d), r2k(a.w), r2k(a.vd), r2k(a.vw)]) : undefined, work: A.map((a) => [Math.round((a.hard || 0) * 10) / 10, a.tug || 0]), rn: isRun ? undefined : Object.fromEntries(A.filter((a) => a.rname && a.side === 0).map((a) => [a.i, a.rname])), mt, kind, deep: deep0 != null ? Math.round(deep0 * 10) / 10 : null, res: fumbled && res !== 'td' ? 'fum' : res, lost: fumbled && poss === 1 && thr?.res !== 'int', d: at[0], w: clamp(at[1], 0, WID), tt: Math.round(t * 100) / 100, car: last.i, carSide: last.side, tk: tk ? tk.i : -1, thr, moves, pens, poss, td, pres: [...pres], qbh: [...qbHits], pocket: Math.round((presT ?? thr?.t ?? t) * 100) / 100, pa: [...pres].map((i) => A.find((x) => x.i === i)?.beatBy ?? -1), sa: tk ? tk.beatBy ?? -1 : -1, bk: A.map((x) => x.bk || 0), ctD: last.ctD ?? null, ctBy: last.ctBy ?? -1, ctT: last.ctT ?? null, bt: moves.filter((m) => m.miss && m.of === last.i).length, caught: thr?.res === 'catch', holeT, picked: thr?.res === 'int' ? thr.by : -1, tracks, states, links, ball: ballT, play, aims, ...(jobsT ? { jobs: jobsT, ringT, react: A.map((a) => r2(react(a))) } : {}), ...(GHOST.size ? { ghosts: [...GHOST] } : {}), reads: reads && reads.map((x) => x.join('')), rings: tracks && A.map((a) => [body(a), body(a) + extOf(a, 0), 5 + 15 * a.in('reading').tec, moOf(a).vmax, moOf(a).turn, (extOf(a, VTOP) - extOf(a, 0)) / VTOP, airOf(a), layoutOf(a)].map((v) => Math.round(v * 100) / 100)) };
 
+  // ---------- the kicks (docs/GRIDIRON-KICKS-PROPOSAL.md, KP-1 … KP-16) ----------
+  // A kick is a snap. ctx.kicking: { kind: 'punt' | 'fg' | 'ko' | 'onside' | 'free', depth (a punt's), dist (a field
+  // goal's, from the line plus the hold and the end zone), call (the kicking unit's call, GK-35), rcall (the return's or
+  // the block's), iced }. The kicking side is the offence (O), the other side the defence (D), d from the line (or the
+  // tee) toward the receiving side's goal (goal). O's places: a punt's punter 0, protector 1, gunners 2 and 3, wings 4
+  // and 5, the line 6 … 10 (the snapper 8); a field goal's holder 0, kicker 1, wings 2 and 3, ends 4 and 5, the line;
+  // a kickoff's kicker 0 and the ten. D's: the returner 0 (a punt's jammers 1 and 2, its box 3 … 8, its second wave 9
+  // and 10; a kickoff's second returner 1). The play ends when the receiving side has the ball (the return is the same
+  // engine carried on from where everyone is: kick.start), or the kick is over (good, wide, down, a touchback, out).
+  function kickSetup() {
+    const K0 = KX.kind, c = KX.call || {}, rc = KX.rcall || {}, at = (a, d, w) => { a.d = d; a.w = clamp(w, 1, WID - 1); a.home = [a.d, a.w]; a.vd = 0; a.vw = 0; };
+    for (const a of A) Object.assign(a, { job: 'hold', mark: null, zone: null, target: null, route: null, pts: null, rname: null, check: false, tech: null, press: false, setTo: 0 });
+    QB.reads = []; rushers = []; blitzers = [];
+    const ks = { kind: K0, kicker: K0 === 'fg' ? O[1] : O[0], snapped: false, took: false, kicked: false, free: false, land: null, hang: 0 };
+    const boundary = w0 < MID ? -1 : 1; // (the near sideline)
+    if (K0 === 'punt') {
+      // KP-2 the spread punt: the snapper, two guards and two tackles tight, a wing behind each tackle's outside foot, the
+      // personal protector five back, the punter as deep as the end line lets him, the gunners split on the numbers
+      const dp = KX.depth ?? 14, gL = clamp(Math.min(w0 - 9, 12.5), 3, WID - 3), gR = clamp(Math.max(w0 + 9, WID - 12.5), 3, WID - 3);
+      at(O[0], -dp, w0); at(O[8], -0.4, w0); at(O[7], -0.9, w0 - 1.0); at(O[9], -0.9, w0 + 1.0); at(O[6], -0.9, w0 - 2.0); at(O[10], -0.9, w0 + 2.0);
+      at(O[4], -1.8, w0 - 2.9); at(O[5], -1.8, w0 + 2.9); at(O[1], -5, w0 + 0.5); at(O[2], -0.9, gL);
+      if (c.max) at(O[3], -1.8, w0 + 3.8); else at(O[3], -0.9, gR); // (GK-35 max protect backed up: the edge doubled, one gunner)
+      O[0].job = 'punter'; for (const a of [O[1], O[4], O[5], ...line, ...(c.max ? [O[3]] : [])]) a.job = 'pro';
+      for (const g of c.max ? [O[2]] : [O[2], O[3]]) { g.job = 'gun'; g.lane = Math.sign(g.home[1] - w0) * 2.5; } // (the gunners straight for the returner, each on his own side of him)
+      // the return: the returner deep at the spot the punter's leg reaches; a jammer on each gunner, pressed; six in the box
+      // over the gaps (KP-3: nobody over the snapper); two behind them
+      at(D[0], clamp(Math.min(KX.retDepth ?? 44, goal - 10), 8, 60), w0);
+      const gs = c.max ? [O[2]] : [O[2], O[3]];
+      gs.forEach((g, j) => { const J = D[1 + j], ins = Math.sign(w0 - g.w) || 1; at(J, 1.4, g.w + ins * 0.6); J.job = 'jam'; J.mark = g; });
+      const box = c.max ? [D[2], ...D.slice(3, 9)] : D.slice(3, 9), gaps = c.max ? [-5.2, -4.0, -2.6, -1.3, 1.3, 2.6, 4.0] : [-4.2, -2.6, -1.3, 1.3, 2.6, 4.2];
+      box.forEach((x, j) => { at(x, 1.0, w0 + gaps[j]); x.job = rc.safe ? 'hold' : 'rush'; x.holdUp = !rc.block && j > 0 && j < box.length - 1; }); // (the return: the two off the edges rush, the four inside hold their men up and peel back)
+      // the second wave: on a return each gunner is double-teamed (the vise: a second jammer outside him); the all-out
+      // block sends a third man off the edge instead (GK-35)
+      if (rc.block) { at(D[9], 1.0, w0 - 5.6); D[9].job = 'rush'; at(D[10], 6.5, w0 + 3); D[10].job = 'wall'; }
+      else gs.forEach((g, j) => { const J = D[9 + j], out = Math.sign(g.w - w0) || 1; at(J, 1.6, g.w + out * 0.8); J.job = 'jam'; J.mark = g; });
+      if (gs.length < 2 && !rc.block) { at(D[10], 6.5, w0 + 3); D[10].job = 'wall'; }
+      D[0].job = 'ret';
+      ks.snapTo = O[0];
+    } else if (K0 === 'fg') {
+      // KP-2 the field goal: a tight line with an end and a wing on each side, the holder seven back, the kicker a step and
+      // a half behind him and to the side of his kicking foot
+      at(O[8], -0.5, w0); at(O[7], -0.8, w0 - 1.0); at(O[9], -0.8, w0 + 1.0); at(O[6], -0.8, w0 - 2.0); at(O[10], -0.8, w0 + 2.0);
+      at(O[4], -0.8, w0 - 3.0); at(O[5], -0.8, w0 + 3.0); at(O[2], -1.6, w0 - 3.9); at(O[3], -1.6, w0 + 3.9); at(O[0], -7, w0); at(O[1], -9.2, w0 - 1.6);
+      O[0].job = 'holder'; O[1].job = 'kicker'; for (const a of [O[2], O[3], O[4], O[5], ...line]) a.job = 'pro';
+      // the block: nine on the line (none over the snapper), two back against a fake; the edge call puts the fastest man
+      // on the kicker's side
+      const spots = [-5.4, -4.1, -2.9, -1.85, -0.95, 0.95, 1.85, 2.9, 4.1], dl9 = D.slice(0, 9);
+      if (rc.block === 'edge') { const f = D.slice(4, 9).sort((x, y) => y.in('defending').spd - x.in('defending').spd)[0], k = D.indexOf(f); [D[0], D[k]] = [D[k], D[0]]; }
+      D.slice(0, 9).forEach((x, j) => { at(x, 1.0, w0 + spots[j]); x.job = rc.safe ? 'hold' : 'rush'; }); void dl9;
+      at(D[9], 7, w0 - 6); at(D[10], 7, w0 + 6); D[9].job = 'hold'; D[10].job = 'hold';
+      ks.snapTo = O[0];
+    } else if (K0 === 'ko') {
+      // GR-2 the kickoff: the kicker from his own 35 (the tee), his ten on the receiving side's 40; five of the receiving
+      // side on its 35 and four more in the setup zone, its returners in the landing zone. Nobody moves till it is down
+      at(O[0], -6.5, w0 - 1.6); for (let j = 1; j < 11; j++) at(O[j], goal - 40, 2.5 + (j - 1) * 5.4);
+      at(D[0], goal - 3, MID); at(D[1], goal - 12, MID + (MID > w0 ? -8 : 8));
+      for (let j = 2; j < 6; j++) at(D[j], goal - 30, 10 + (j - 2) * 11); for (let j = 6; j < 11; j++) at(D[j], goal - 35, 6 + (j - 6) * 10.3);
+      O[0].job = 'kicker'; D[0].job = 'ret'; D[1].job = 'ret2';
+    } else if (K0 === 'onside') {
+      // GR-2a the onside kick: both lines as for an onside, the kicking side's ten on its line, the hands team ten to
+      // fifteen yards off, everybody going once it is kicked
+      at(O[0], -4, w0 - 1); for (let j = 1; j < 11; j++) at(O[j], -1, clamp(w0 + (j - 5.5) * 4.2, 2, WID - 2));
+      for (let j = 0; j < 11; j++) at(D[j], j < 7 ? 11 : 16, clamp(w0 + (j < 7 ? (j - 3) * 5.5 : (j - 8.5) * 9), 2, WID - 2));
+      O[0].job = 'kicker'; for (const x of [...O.slice(1), ...D]) x.job = 'hold';
+    } else { // 'free' GR-2b after a safety: a punt from the 20, the kicking side on its line, the return ten yards off and back
+      at(O[0], -9, w0); for (let j = 1; j < 11; j++) at(O[j], -0.5, 2.5 + (j - 1) * 5.4);
+      at(D[0], Math.min(goal - 3, 45), MID); at(D[1], 38, MID - 9);
+      for (let j = 2; j < 11; j++) at(D[j], j < 7 ? 11 : 24, j < 7 ? 6 + (j - 2) * 10 : 10 + (j - 7) * 11);
+      O[0].job = 'kicker'; D[0].job = 'ret'; D[1].job = 'ret2';
+    }
+    for (const x of D) if (x.job === 'wall' || x.job === 'hold') x.wallK = D.filter((y) => y.job === 'wall' || y.job === 'hold' || y.job === 'rush').indexOf(x);
+    for (const x of D) if (x.job === 'rush') x.wallK = D.filter((y) => y.job === 'wall' || y.job === 'hold' || y.job === 'rush').indexOf(x);
+    if (KX.iced) ks.kicker.nm *= 0.93; // (iced: his numbers as he comes into it)
+    // (KP-5 the protection's men: each the rusher over his zone, inside out; whoever comes free is the protector's)
+    const pro = O.filter((a) => a.job === 'pro').sort((x, y) => Math.abs(x.home[1] - w0) - Math.abs(y.home[1] - w0)), rsh = D.filter((x) => x.job === 'rush'), took = new Set();
+    for (const a of pro) { if (a === O[1] && K0 === 'punt') continue; const r = rsh.filter((x) => !took.has(x)).sort((x, y) => Math.abs(x.home[1] - a.home[1]) - Math.abs(y.home[1] - a.home[1]))[0]; if (r && Math.abs(r.home[1] - a.home[1]) < 2.6) { a.target = r; took.add(r); } }
+    rushers = rsh;
+    return ks;
+  }
+  // a prop's matchup with any skill (MX-30): the man's skill sk against the thing, v its number in all four
+  function vsProp(a, kind, sk, v) { return resolve(rng, T, kind, [a], [PROP], sk, 'kicking', (x, s2, m) => (x === PROP ? v : num(x, s2, m)), styled(a, null)); }
+  function kickSpd2(a) { return a.in('kicking').spd; }
+  function kickPow2(a) { return a.in('kicking').pow; }
+  // where a ball in the air will be when it comes down to h (on its way down), and when: → [d, w, secs]
+  function downAt(b, h = 1.3) { const g = T.gravity, disc = b.vh * b.vh + 2 * g * Math.max(0, b.h - h), s2 = (b.vh + Math.sqrt(Math.max(0, disc))) / g; return [b.d + b.vd * s2, b.w + b.vw * s2, s2]; }
+  function kickTick() {
+    const k = KS;
+    if (!k.snapped) { k.snapped = true;
+      if (k.snapTo) { // KP-4 the long snap: the snapper's passing against the snap (its distance), and the take the punter's or the holder's hands against the ball as it comes
+        const C = O[8], R = k.snapTo, L = hyp(R.d - C.d, R.w - C.w), s = vsProp(C, 'snap', 'passing', clamp(0.1 + L / 45, 0.15, 0.7)), pc = C.in('passing');
+        const off = s.res === 'win' ? [0, 0.15] : s.res === 'nil' ? [0.05, 0.3] : s.res === 'hold' ? [0.12, 0.5] : ({ pow: [0.35, 0.8], agi: [0.25, 0.75], spd: [0.3, 0.85], tec: [0.1, 0.6] })[s.c ?? 'tec'];
+        k.snap = { t0: 0, air: L / (14 + 9 * pc.spd) + off[0], hard: off[1], res: s.res, c: s.c, from: [C.d, C.w], to: [R.d, R.w + (s.res === 'rev' && s.c === 'agi' ? 1.1 : 0)], hi: s.res === 'rev' && s.c === 'pow' ? 2.6 : s.res === 'rev' && s.c === 'spd' ? 0.25 : 1.1 };
+        moves.push({ tt: 0, kind: 'longsnap', by: C.i, res: s.res, m: s.m, c: s.c });
+      } else { k.took = true; k.takeT = 0; k.kickT0 = KX.kind === 'free' ? 1.25 : 99; }
+    }
+    if (k.snap && !k.took) { const f = k.snap, u = clamp((t - f.t0) / f.air, 0, 1); ball.d = f.from[0] + (f.to[0] - f.from[0]) * u; ball.w = f.from[1] + (f.to[1] - f.from[1]) * u; ball.h = 0.4 + (f.hi - 0.4) * u + 1.2 * u * (1 - u);
+      if (u >= 1) { const R = k.snapTo, s = situ(R, 'hands', f.hard), bob = s.res === 'rev' ? 0.55 : 0; k.took = true; k.bad = f.res === 'rev' || bob > 0; k.takeT = t + bob; if (bob) moves.push({ tt: t, kind: 'bobble', of: R.i });
+        // KP-4 the operation by his own motion: a punter's get-off (two steps and the drop, quicker the better his kicking's agility and technique; on the run for the rugby punt), the holder's place and the kicker's swing
+        const kp = k.kicker.in('kicking'); k.kickT0 = KX.kind === 'punt' ? k.takeT + (1.05 + 0.5 * (1 - (0.5 * kp.agi + 0.5 * kp.tec))) * (KX.call?.max ? 0.9 : 1) + (KX.call?.rugby ? 0.35 : 0) : k.takeT + 0.6 + 0.35 * (1 - kp.agi); } }
+    else if (k.took && !k.kicked && !k.blocked) {
+      const h = KX.kind === 'fg' ? O[0] : k.kicker; if (KX.kind === 'ko' || KX.kind === 'onside') { ball.d = 0; ball.w = w0; ball.h = 0.2; } else { ball.d = h.d + (KX.kind === 'fg' ? 0.3 : 0.5); ball.w = h.w; ball.h = KX.kind === 'fg' ? 0.25 : 1.0; }
+      // (a man coming free at the punter as he gets it off: he kicks it now, a hurried kick)
+      if (KX.kind === 'punt' && t > k.takeT + 0.7 + 0.25 * (1 - k.kicker.in('kicking').agi) && t < k.kickT0 && D.some((x) => !x.eng && t >= x.downTo && dist(x, k.kicker) < 2.6 && closing(x, k.kicker) > 2)) { k.hurry = 1; k.kickT0 = t; }
+      if (KX.kind !== 'ko' && KX.kind !== 'onside' && t >= k.kickT0 - 1e-9) doKick();
+    }
+  }
+  // KP-7 the kick goes where the kicker's matchup sends it: his kicking against the kick (MX-30: its distance, the snap
+  // and the hold he got, a man in his face) sets its direction, height and length (MX-11), and the ball then flies as
+  // any ball does. → the ball's launch { d, w, h, vd, vw, vh, spin, q, lean, land, hang }
+  function kickFlight(K) {
+    const g = T.gravity, kp = K.in('kicking'), c = KX.call || {}, k = KS, bad = (k.bad ? 1 : 0) + (k.hurry ? 1 : 0), launch = (d0, w0b, h0, d1, w1, hang) => ({ d: d0, w: w0b, h: h0, vd: (d1 - d0) / hang, vw: (w1 - w0b) / hang, vh: (g * hang * hang / 2 - h0) / hang, land: [d1, w1], hang });
+    if (KX.kind === 'fg') {
+      // a field goal: his leg's range (to the ground, at a kicker's 33 degrees) and his matchup's line, from the hold to the posts
+      const s = situ(K, 'fieldGoal', clamp((KX.dist - 18) / 45 + bad * 0.1, 0.05, 0.98)), xP = goal + 10 - O[0].d, M = (T.fgRange + kickSpd2(K) * 8 + 6) * 1.1, R0 = M * (s.res === 'rev' && s.c === 'pow' ? 0.85 : s.res === 'hold' ? 0.97 : 1);
+      const th = (s.res === 'win' && s.m === 'spd' ? 30 : s.res === 'hold' ? 28 : 33) * Math.PI / 180, /* (held: he got under it, low) */ v = Math.sqrt(R0 * g / Math.sin(2 * th)), sgn = s.m === 'agi' || s.m === 'tec' ? -1 : 1;
+      const err = (s.res === 'win' ? 0.5 + 1.4 * (1 - kp.tec) : s.res === 'nil' ? 1.4 + 4 * s.by : s.res === 'hold' ? 2.0 + 5 * s.by : s.c === 'agi' ? -6 : s.c === 'spd' ? 6 : s.c === 'tec' ? sgn * (Math.atan(3.15 / xP) * 180 / Math.PI + 0.2) : 1.5) * (s.res === 'rev' ? 1 : sgn) * Math.PI / 180;
+      const phi = Math.atan2(MID - O[0].w, xP) + err, vh = v * Math.cos(th);
+      moves.push({ tt: t, kind: 'fgkick', by: K.i, res: s.res, m: s.m, c: s.c });
+      return { d: O[0].d + 0.2, w: O[0].w, h: 0.25, vd: vh * Math.cos(phi), vw: vh * Math.sin(phi), vh: v * Math.sin(th), spin: 'tumble', q: 0.4, lean: sgn, hang: 0, s };
+    }
+    const s = situ(K, 'kick', clamp(0.4 + bad * 0.15, 0.1, 0.95)), lat = s.res === 'rev' ? (s.c === 'agi' ? 12 : s.c === 'tec' ? 6 : 0) : 0, sd = s.m === 'agi' || s.m === 'tec' ? -1 : 1;
+    moves.push({ tt: t, kind: 'kickmatch', by: K.i, res: s.res, m: s.m, c: s.c });
+    if (KX.kind === 'punt' || KX.kind === 'free') {
+      // GK-36 aimed by its call: the coffin corner out at the 6, the pooch dropped at the 8, the everyday punt as far as his
+      // leg gets it only when that is short of the goal line, from closer in dropped inside the ten (the 9). Won, where he
+      // aimed; nothing in it, long by what his technique leaves; held, a little short; turned on him, its own way
+      const maxD = 36 + kickSpd2(K) * 16 + (c.dist || 0) + (s.res === 'win' ? ({ pow: 5, agi: -2, spd: 2, tec: 0 })[s.m] : 0), aimAt = c.coffin ? 6 : c.pooch ? 8 : goal - maxD < 9 ? 9 : null;
+      let dd = aimAt != null ? Math.min(maxD, Math.max(15, goal - aimAt)) : maxD, hang = 3.7 + 1.0 * kickPow2(K) + (c.pooch ? 0.25 : 0);
+      if (s.res === 'nil') dd += 6 * (1 - kp.tec); else if (s.res === 'hold') dd -= 3; else if (s.res === 'rev') { if (s.c === 'pow') { dd -= aimAt != null ? 8 : 10; hang += 0.4; } else if (s.c === 'tec') dd -= 4; else if (s.c === 'spd') { hang -= 0.9; dd += 3; } }
+      const toSide = c.dir || c.coffin, side = KX.side ?? (w0 < MID ? -1 : 1), off2 = c.coffin ? (s.res === 'win' ? -1.5 : s.res === 'nil' ? 1.5 : 6) : s.res === 'win' ? 3 : s.res === 'nil' ? 6 : 11, wl = toSide ? (side < 0 ? off2 : WID - off2) : D[0].w + sd * lat; // (GK-36 the coffin corner put out of bounds where he aims it, won; the directional a few yards in from the sideline, the closer the better he kicked it)
+      const spin = c.pooch || (aimAt === 9 && s.res === 'win') ? 'back' : c.rugby ? 'roll' : s.res === 'rev' ? (s.c === 'spd' ? 'roll' : s.c === 'agi' || s.c === 'tec' ? 'side' : 'dead') : s.res === 'hold' ? 'dead' : 'spiral';
+      const from = KX.kind === 'free' ? [K.d + 0.6, K.w] : [K.d + 0.7, K.w];
+      return { ...launch(from[0], from[1], 0.8, dd, clamp(wl, -1, WID + 1), clamp(hang, 2.4, 5.4)), spin, q: kp.tec * ({ win: 1, nil: 0.85, hold: 0.7 })[s.res] ?? 0.5, lean: sd, s };
+    }
+    if (KX.kind === 'onside') {
+      // GR-2a kicked to bounce: won, the big hop the kicking side can get under at ten or eleven yards; nothing in it, a
+      // grounder hopping through them; held, too firm; turned on him, short of the ten or off toward the sideline
+      const r = s.res, vd = r === 'win' ? 10 : r === 'nil' ? 11 : r === 'hold' ? 14 : s.c === 'pow' ? 6 : 10, vw = r === 'rev' && s.c === 'agi' ? (w0 < MID ? -4 : 4) : sd * 1.2;
+      return { d: 0.2, w: w0, h: 0.25, vd, vw, vh: r === 'win' ? -1.5 : 1.8, spin: r === 'win' ? 'pop' : 'roll', q: kp.tec * (r === 'win' ? 1 : 0.6), lean: sd, hang: 0.4, land: [vd * 0.3, w0], s }; // (won: driven down into the grass, the big first hop)
+    }
+    // the kickoff (GR-2): his leg and his matchup (as far as it goes, curled, a line drive, placed), the call's aim (deep
+    // to a side, the sky kick, the squib)
+    const by = s.res === 'win' ? ({ pow: 5, agi: 0, spd: -3, tec: 1 })[s.m] : 0, miss = s.res === 'rev' ? s.c : null;
+    if (c.bounce) { const dd = goal - 15 + (kickSpd2(K) - 0.5) * 8; return { ...launch(0, w0, 0.2, dd, MID + (c.side || 0) * 12 + sd * 3, 1.7), spin: 'roll', q: kp.tec * 0.7, lean: sd, s }; } // (the squib: low, into the ground, bouncing into the landing zone)
+    const dd = 52 + kickSpd2(K) * 14 + by - (miss === 'pow' ? 12 : miss === 'tec' ? 5 : 0) - (c.aim || 0), wl = miss === 'spd' ? (sd < 0 ? -2 : WID + 2) : MID + (c.side || 0) * 14 + (miss === 'agi' ? sd * 9 : 0);
+    return { ...launch(0, w0, 0.3, dd, wl, clamp(3.5 + 0.7 * kickPow2(K) + (c.hang || 0) - (miss === 'spd' ? 0.8 : 0), 2.4, 5.4)), spin: 'roll', q: kp.tec * (s.res === 'rev' ? 0.5 : 0.8), lean: sd, s };
+  }
+  // KP-6 a block is a hand in the ball's path: along the kick's first flight, the first man whose reach (his arms up
+  // and his spring) is there as the ball passes has a go at it (blockKick: blocked only when the kicker loses all three).
+  // → the blocker and where, or null
+  function blockOf(fl) {
+    const K = KS.kicker; let best = null;
+    for (const x of D) { if (x.ghost || t < x.downTo) continue;
+      const up = heightY(x) * 1.33 + leap(x), arm = body(x) + layoutOf(x) * (0.5 + 0.4 * x.ef.agi); // (his arms up and his spring; laid out for it, his body and his reach the way he is going)
+      for (let s2 = 0; s2 <= 0.4; s2 += 0.02) { const bd = fl.d + fl.vd * s2, bw = fl.w + fl.vw * s2, bh = fl.h + fl.vh * s2 - T.gravity * s2 * s2 / 2; if (bh > up + 0.4) break;
+        const xd = x.d + x.vd * s2, xw = x.w + x.vw * s2; if (hyp(bd - xd, bw - xw) < arm && bh < up) { if (!best || s2 < best.s2) best = { x, s2, at: [bd, bw, bh] }; break; } } }
+    if (!best) return null;
+    const r = trial([best.x], [K], 'blockKick', 'defending', 'kicking'); moves.push({ tt: t, kind: 'blockKick', by: best.x.i, of: K.i, res: r.res, m: r.m });
+    return r.res === 'win' ? { ...best, m: r.m } : null;
+  }
+  function doKick() {
+    const k = KS, K = k.kicker; if (k.kicked || k.blocked) return;
+    const fl = kickFlight(K); k.fl = fl;
+    const bl = KX.kind === 'punt' || KX.kind === 'fg' ? blockOf(fl) : null;
+    K.state = 'K'; k.kickT = t;
+    if (bl) { // blocked: a loose ball off his hand, the way the hand sent it (KP-11)
+      const sd = Math.sign(fl.w - bl.x.w) || 1, back = bl.m === 'pow' || bl.m === 'spd';
+      k.blocked = { by: bl.x.i, at: bl.at.slice(0, 2) }; moves.push({ tt: t, kind: 'blocked', by: bl.x.i, of: K.i, m: bl.m });
+      ballLoose = { d: bl.at[0], w: bl.at[1], h: Math.max(0.3, bl.at[2]), vd: -Math.abs(fl.vd) * (back ? 0.3 : 0.12), vw: sd * (back ? 1.5 : 4.5), vh: back ? 2.5 : 1.2, spin: 'dead', q: 0.3, lean: sd, blocked: true };
+      release2(); return; }
+    k.kicked = true; k.land = fl.land ? fl.land.slice() : null; k.hang = fl.hang; k.spin = fl.spin; k.res = fl.s?.res; k.m = fl.s?.m; k.c = fl.s?.c;
+    ballLoose = { d: fl.d, w: fl.w, h: fl.h, vd: fl.vd, vw: fl.vw, vh: fl.vh, spin: fl.spin, q: fl.q, lean: fl.lean, kick: true, t0: t };
+    if (KX.kind === 'onside') { ballLoose.kick = false; ballLoose.onside = true; k.free = true; for (const x of D) x.setTo = t + react(x); } // (the hands team goes as it sees it kicked)
+    if (KX.kind === 'punt' || KX.kind === 'free' || KX.kind === 'fg') release2();
+  }
+  // after the kick: the protection and the rush off their blocks, the cover down its lanes, the rushers back to the wall
+  function release2() { const k = KS;
+    for (const mu of [...live]) if (mu.kind === 'passrush') release(mu);
+    for (const a of O) if (a.job === 'pro' || a.job === 'hold') { a.job = KX.kind === 'fg' ? 'hold' : 'kcover'; a.lane = (a.home[1] - w0) * 1.6; a.setTo = t + react(a) * 0.6; }
+    for (const x of D) if (x.job === 'rush' || x.job === 'free' || (x.job === 'hold' && KX.kind !== 'fg')) x.job = KX.kind === 'fg' ? 'hold' : 'wall';
+    void k; }
+  // the kicked ball's spot to read: where it comes down to catching height
+  function kickSpot() { const b = ballLoose; if (!b || !b.kick || (b.h <= 0 && b.vh <= 0)) return b ? [b.d, b.w, 0] : null; return downAt(b, 1.3); }
+  // KP-9 the returner reads where it is coming down (his reading against its hang and spin, MX-5): won, true; nothing
+  // in it, off by what his reading's technique leaves; held, further off; turned on him, the kick's own way (short of
+  // him, over his head, fading off)
+  function readKick(R, again = false) {
+    const sp = kickSpot(); if (!sp) return null;
+    const s = vsProp(R, 'kickRead', 'reading', clamp(0.25 + KS.hang / 12 + (KS.spin === 'side' ? 0.15 : 0), 0.15, 0.9)), tec = R.in('reading').tec, half = again ? 0.5 : 1;
+    const e = (s.res === 'win' ? 0 : s.res === 'nil' ? 3 * (1 - tec) : s.res === 'hold' ? 5 : 8) * half, dir = s.res === 'rev' ? ({ pow: [-1, 0], spd: [1, 0], agi: [0, -1], tec: [0, 1] })[s.c ?? 'tec'] : [s.m === 'agi' || s.m === 'pow' ? -0.7 : 0.7, s.m === 'agi' || s.m === 'tec' ? 0.7 : -0.7];
+    moves.push({ tt: t, kind: 'kickread', by: R.i, res: s.res, again });
+    return [sp[0] + dir[0] * e, clamp(sp[1] + dir[1] * e, 0.5, WID - 0.5)];
+  }
+  // where a man of the return's wall goes as the kick hangs: in front of the returner, across the field (the return
+  // middle) or a line down a sideline (the wall return, GK-35)
+  function wallPt(x) { const sp = KS.spot || [D[0].d, D[0].w], j = x.wallK ?? 0, rc = KX.rcall || {};
+    if (rc.wall && KX.kind === 'punt') { const s = KS.wallSide ?? (sp[1] < MID ? 1 : -1); return [sp[0] - 5 - j * 3, clamp(sp[1] + s * 9, 4, WID - 4)]; }
+    const sw = KX.kind === 'ko' || KX.kind === 'free' ? (KX.rcall?.wall || 0) * 7 : 0; return [sp[0] - 9 - (j % 2) * 3, clamp(sp[1] + sw + (j - 4) * 3.4, 3, WID - 3)]; }
+  // the kick's jobs (KP-8 the cover, KP-9 the returner, the kicker's own motion, the wall, the lines holding at a
+  // kickoff); → true when this man's tenth was played here
+  function kickJob(a) {
+    const k = KS, kb = ballLoose && ballLoose.kick ? ballLoose : null;
+    if (ballLoose && !kb && !(a.job === 'kicker' && !k.kicked)) return false; // (a loose ball: everyone after it, the snap's own rule)
+    switch (a.job) {
+      case 'punter': { if (!k.took) { a.state = 's'; go(a, a.home[0], a.home[1], 0.3, true); return true; }
+        if (!k.kicked && !k.blocked) { const side = KX.call?.rugby ? (w0 < MID ? 1 : -1) * 4 : 0; a.state = 'r'; go(a, a.home[0] + 1.6, a.home[1] + side, KX.call?.rugby ? 0.8 : 0.35, !KX.call?.rugby); return true; }
+        a.state = t < k.kickT + 0.45 ? 'K' : 'r'; const L = k.land || [a.d + 20, a.w]; go(a, Math.min(a.d + 4, L[0] - 14), a.w + (L[1] - a.w) * 0.15, t < k.kickT + 0.45 ? 0.2 : 0.55); return true; } // (the last man back)
+      case 'holder': { a.state = k.kicked || k.blocked ? 's' : k.took ? 'h' : 's'; go(a, a.home[0], a.home[1], 0.2, true); return true; }
+      case 'kicker': {
+        if (KX.kind === 'fg') { if (!k.took || k.blocked) { a.state = 's'; go(a, a.home[0], a.home[1], 0.2, true); return true; }
+          if (!k.kicked) { a.state = 'r'; const tg = [O[0].d - 0.6, O[0].w - 0.4], left = Math.max(0.15, k.kickT0 - t), l = hyp(tg[0] - a.d, tg[1] - a.w); go(a, tg[0], tg[1], clamp(l / left / Math.max(1, vmax(a)), 0.25, 1)); return true; }
+          a.state = t < k.kickT + 0.45 ? 'K' : 's'; go(a, a.d + (t < k.kickT + 0.45 ? 0.6 : 0), a.w, 0.25, true); return true; }
+        if (KX.kind === 'free') { if (!k.kicked) { a.state = 'r'; go(a, a.home[0] + 1.6, a.home[1], 0.35, true); if (t >= k.kickT0) doKick(); return true; } a.state = t < k.kickT + 0.45 ? 'K' : 'r'; go(a, a.d + 3, a.w, 0.5); return true; }
+        // the kickoff and the onside: his run up to the ball on the tee, the kick as he gets there, the follow-through
+        if (!k.kicked) { a.state = 'r'; go(a, -0.5, w0 - 0.25, KX.kind === 'onside' ? 0.55 : 0.75); if (hyp(a.d + 0.5, a.w - w0 + 0.25) < 0.6) doKick(); return true; }
+        if (t < k.kickT + 0.5) { a.state = 'K'; go(a, a.d + 1, a.w, 0.3); return true; }
+        if (KX.kind === 'onside') return false;
+        if (!k.free) { a.state = 's'; go(a, a.d, a.w, 0.2, true); return true; }
+        a.job = 'kcover'; a.lane = 0; a.safety = true; return true; }
+      case 'hold': { if ((KX.kind === 'ko' || KX.kind === 'onside') && k.free) { a.job = a.side ? 'wall' : 'kcover'; a.lane = (a.home[1] - MID) * 0.7; return false; }
+        a.state = 's'; go(a, a.home[0], a.home[1], 0.2, true); return true; }
+      case 'gun': case 'kcover': {
+        if (t < (a.setTo ?? 0)) { a.state = 's'; return true; }
+        if (KX.kind === 'fg') { a.state = 's'; go(a, a.d, a.w, 0.2, true); return true; }
+        const R = D.find((x) => x.job === 'ret') || D[0], sp = kb ? (kb.h > 0 || kb.vh > 0 ? kickSpot() : [kb.d, kb.w]) : [R.d, R.w];
+        if (kb && kb.h <= 0 && kb.vh <= 0 && kb.landT != null) { a.state = 'r'; go(a, kb.d + kb.vd * 0.3, kb.w + kb.vw * 0.3); return true; } // (a punt let go, or a kick down: on to it, to down it where it is)
+        const f = a.safety ? 0 : clamp((hyp(sp[0] - a.d, sp[1] - a.w) - 8) / 25, 0, 1), base = !k.kicked ? [R.d - 4, R.w + Math.sign(a.home[1] - w0 || 1) * 2.5] : sp;
+        const near = hyp(R.d - a.d, R.w - a.w) < 10 && k.kicked, tg = a.safety ? [Math.min(a.d + 6, base[0] - 18), base[1]] : near ? [R.d - 1, R.w] : [base[0] - 2, base[1] + (a.lane ?? 0) * f];
+        a.state = 'r'; go(a, tg[0], clamp(tg[1], 1, WID - 1), a.safety ? 0.7 : 1); return true; }
+      case 'jam': { const r = a.mark; if (!r || r.ghost) { a.job = 'wall'; return true; }
+        if (!a.pressDone) press(r, a);
+        else if (!a.beaten && t >= (a.rideAt ?? 0) && r.d < 30 && dist(a, r) <= reachOf(a) + body(r) + 0.15) { // (KP-8 riding him down the field: the jammer's hands on him, the gunner fighting to stay on his line)
+          a.rideAt = t + 0.5; const s2 = routeDuel(r, a, { pow: 1.2, spd: 1.4 }, true); moves.push({ tt: t, kind: 'ride', by: a.i, of: r.i, res: s2.res, m: s2.m });
+          if (s2.res === 'win' || s2.res === 'through') { a.beaten = true; a.state = 'k'; a.beatTo = t + rec(a); }
+          else { const f = s2.res === 'nil' ? 0.85 : s2.res === 'hold' ? 0.7 : 0.5; r.vd *= f; r.vw *= f; if (s2.res === 'rev') r.w = clamp(r.w + (Math.sign(r.w - a.w) || 1) * 0.5, 1, WID - 1); } }
+        if (k.kicked && (kb ? hyp(r.d - (kickSpot()?.[0] ?? r.d), r.w - (kickSpot()?.[1] ?? r.w)) < 12 : true)) { a.job = 'wall'; return true; }
+        const sd = Math.sign(a.home[1] - r.home[1]) || Math.sign(D[0].w - r.w) || 1; a.state = 'r'; go(a, r.d + (a.pressDone ? 0.3 : 1.2), r.w + sd * (body(a) + body(r) + 0.2)); return true; } // (on him at the line; then down the field on his hip, the vise either side of him)
+      case 'wall': {
+        const p = wallPt(a), there = hyp(p[0] - a.d, p[1] - a.w) < 0.8; a.state = there ? 's' : 'r'; go(a, p[0], p[1], 0.9, there); return true; }
+      case 'ret2': { if (k.kicked && kb && kb.h > 0 && !k.chosen) { k.chosen = true; const sp = kickSpot(), R = D.find((x) => x.job === 'ret'); if (sp && R && hyp(sp[0] - a.d, sp[1] - a.w) < hyp(sp[0] - R.d, sp[1] - R.w) - 3) { R.job = 'ret2'; a.job = 'ret'; return kickJob(a); } }
+        const R = D.find((x) => x.job === 'ret'); if (!k.kicked || !R) { a.state = 's'; go(a, a.home[0], a.home[1], 0.2, true); return true; }
+        if (!k.free && (KX.kind === 'ko')) { a.state = 's'; go(a, a.home[0], a.home[1], 0.2, true); return true; }
+        a.state = 'r'; go(a, R.d - 6, R.w + (a.home[1] < MID ? -2 : 2), 0.8); return true; } // (the second returner: ahead of the first, his lead blocker)
+      case 'ret': return retJob(a);
+    }
+    if (a.holdUp && KX.kind === 'punt' && (k.kicked || k.blocked || t > 1.25) && a.side === 1 && (a.job === 'rush' || a.job === 'free')) { if (a.eng) release(a.eng); a.job = 'wall'; return true; } // (a hold-up: a beat on his man, then back to make the wall)
+    return false;
+  }
+  function retJob(a) {
+    const k = KS, kb = ballLoose && ballLoose.kick ? ballLoose : null;
+    if (!k.kicked || !kb) { a.state = 's'; go(a, a.home[0], a.home[1], 0.25, true); return true; }
+    if (!a.rd1 && t >= k.kickT + react(a)) { a.rd1 = true; a.spot = readKick(a); }
+    if (a.rd1 && !a.rd2 && t >= k.kickT + k.hang * 0.55) { a.rd2 = true; a.spot = readKick(a, true) || a.spot; }
+    const sp = kickSpot(), left = sp ? sp[2] : 0;
+    if (sp && kb.h > 0 && left < 1.4 && hyp(sp[0] - a.d, sp[1] - a.w) < 9) a.spot = [sp[0], sp[1]]; // (under it: he sees it all the way in)
+    if (a.spot) KS.spot = a.spot;
+    // GR-14 his decision as it comes down, by what he sees: inside his 10 he lets it go (with the cover on him and it no
+    // deeper than his 5, he waves for it instead); the cover on him, he waves; with room, he catches it and runs. A
+    // kickoff in the landing zone is returned (no fair catch there); one coming down in the end zone he lets land
+    if (!a.dec && a.spot && kb.h > 0 && left < 0.75) {
+      const yd = goal - a.spot[0], gap = Math.min(...O.filter((x) => !x.ghost && t >= x.downTo).map((x) => hyp(x.d - a.spot[0], x.w - a.spot[1]) - spdOf(x) * left)), safe = KX.rcall?.safe;
+      if (KX.kind === 'ko') a.dec = yd < 0 || yd > 20 ? 'let' : 'catch'; // (GR-2 one coming down in the end zone, or short of the landing zone (dead there, the ball at the 40), he lets land)
+      else a.dec = yd < 10 && !(yd >= 5 && gap < T.fcGap + 2) ? 'let' : yd < 10 ? 'fc' : gap < T.fcGap + (yd < 15 ? 4 : 0) + (safe ? 4 : 0) ? 'fc' : 'catch';
+      a.gap = Math.round(gap * 10) / 10; KS.dec = a.dec; KS.gap = a.gap; moves.push({ tt: t, kind: 'retdec', by: a.i, dec: a.dec, gap: a.gap, yd: Math.round(yd) }); }
+    if (KX.kind === 'ko' && kb.landT != null && kb.d >= goal) { a.state = 's'; go(a, a.d, a.w, 0.3, true); return true; } // (GR-2c reading whether it goes out the back)
+    if (a.dec === 'let') { const p = a.spot || [a.d, a.w]; a.state = 's'; go(a, p[0] + 4, p[1] + (p[1] < MID ? 3 : -3), 0.6); return true; } // (off it, waving his men away)
+    const p = a.spot || [a.d, a.w]; a.state = a.dec === 'fc' ? 'F' : left < 0.6 ? 'c' : hyp(p[0] - a.d, p[1] - a.w) > 0.6 ? 'r' : 's'; go(a, p[0], p[1], 1, true); return true;
+  }
+  // KP-11 the kicked ball and the loose ball on the grass, by the rules: the receiving side's catch (a muff only when the
+  // kick beats his hands every phase); a kicked ball nobody of theirs has touched downed where the kicking side gets to
+  // it (it may not advance it), a touchback in the end zone, out of bounds where it goes out, dead where it stops; a
+  // ball loose off a block or a muff for whoever gets to it (the kicking side's a dead ball where it falls on it)
+  function kloose() {
+    const b = ballLoose; if (!b || over) return; const k = KS;
+    if (b.landT != null && !b.landSeen) { b.landSeen = true; if (b.kick && KX.kind === 'ko') { k.free = true; k.landD = b.d; } if (b.kick) k.landAt = [b.d, b.w]; }
+    const hp = b.hPrev ?? 9; b.hPrev = b.h;
+    if (b.kick) {
+      if (KX.kind === 'fg') { if (b.d >= goal + 10 && k.good == null) { k.good = Math.abs(b.w - MID) < 3.08 && b.h > 3.33; k.at = [b.d, b.w, b.h]; }
+        if (k.good != null && (b.d > goal + 12 || b.landT != null)) endPlay(k.good ? 'good' : 'miss'); else if (b.landT != null && k.good == null) { k.good = false; endPlay('miss'); } return; }
+      // the receiving side's catch: a man under it, his hands to it as it comes down to them
+      if (b.h < 2.4 && hp >= 0.3) { const R = D.find((x) => t >= x.downTo && (x.job === 'ret' || x.job === 'ret2') && x.dec !== 'let' && hyp(x.d - b.d, x.w - b.w) < reachOf(x) + 0.3);
+        if (R) { const s = trial([k.kicker], [R], 'catchKick', 'kicking', 'catching'); moves.push({ tt: t, kind: 'catchkick', by: R.i, res: s.res, fc: R.dec === 'fc' });
+          if (s.res === 'win') { k.muff = R.i; moves.push({ tt: t, kind: 'muff', of: R.i }); ballLoose = { d: b.d, w: b.w, h: 0.9, vd: b.vd * 0.25 + (s.m === 'spd' ? 1.5 : -1), vw: b.vw * 0.3 + (s.m === 'agi' ? 2 : s.m === 'tec' ? -2 : 0), vh: 1.4, spin: 'dead', q: 0.3, lean: 1, muff: true }; return; }
+          ballLoose = null; poss = 1; becomeCarrier(R); R.state = 'c'; k.caughtBy = R.i; k.caughtAt = [b.d, b.w];
+          if (R.dec === 'fc' || (KX.kind === 'ko' && b.d >= goal)) endPlay(R.dec === 'fc' ? 'fc' : 'tb'); else endPlay('caught'); return; } }
+      if (b.landT == null) return;
+      // on the grass: the end zone, a man of the kicking side downing it, dead where it stops
+      if (KX.kind === 'ko' && b.d >= goal) return kickEz(b);
+      if (b.d >= goal) { endPlay('tb'); return; }
+      if (KX.kind === 'ko' && b.landT != null && k.landD != null && k.landD < goal - 20 && b.d < goal - 20) { endPlay('short'); return; } // (GR-2 down short of the landing zone)
+      const O1 = O.find((x) => t >= x.downTo && hyp(x.d - b.d, x.w - b.w) < 0.8 && b.h < 1.2);
+      if (O1 && KX.kind !== 'ko') { k.downBy = O1.i; endPlay('down'); return; }
+      const D1 = D.find((x) => t >= x.downTo && hyp(x.d - b.d, x.w - b.w) < (x.job === 'ret' || x.job === 'ret2' ? 0.8 : 0.45) && b.h < 1.2 && (KX.kind === 'ko' || x.dec !== 'let'));
+      if (D1) { if (KX.kind === 'ko' || KX.kind === 'free') { ballLoose = null; poss = 1; becomeCarrier(D1); k.caughtBy = D1.i; k.caughtAt = [b.d, b.w]; endPlay('rec'); return; } b.kick = false; b.touched = true; return; } // (a kickoff fielded on the bounce; a punt brushing one of theirs: live for everyone)
+      if (hyp(b.vd, b.vw) < 0.3 && b.h <= 0.05) { endPlay('down'); return; }
+      return;
+    }
+    // a loose ball (blocked, muffed, the onside): the first there; together, a scramble. The onside: the kicking side's
+    // only once it has gone ten yards or one of theirs has touched it
+    const near = A.filter((x) => t >= x.downTo && (b.h ?? 0) < (b.onside ? 2.2 : 1.2) && hyp(x.d - b.d, x.w - b.w) < (b.onside && b.h > 1 ? reachOf(x) + 0.2 : 0.8) && !(b.onside && x.side === 0 && b.d < 10 && !b.touchedD)); // (the onside's hop taken out of the air by whoever is under it)
+    if (b.onside && near.some((x) => x.side === 1)) b.touchedD = true;
+    if (b.d < back - 10 || ((b.w < 0 || b.w > WID) && b.d <= back)) { endPlay('safety'); return; } // (out of its own end zone)
+    if (!near.length) { if (b.onside && b.h <= 0.05 && hyp(b.vd, b.vw) < 0.3 && b.d < 10 && !b.touchedD) { endPlay('short'); } return; }
+    const o = near.find((x) => x.side === 0), d = near.find((x) => x.side === 1); let got = near[0];
+    if (o && d) { const s = duel(d, o, 'scramble'); got = s.res === 'win' ? d : o; }
+    ballLoose = null; moves.push({ tt: t, kind: 'recover', by: got.i, side: got.side }); k.recBy = got.i;
+    if (got.side === 1) { poss = 1; becomeCarrier(got); k.caughtBy = got.i; k.caughtAt = [got.d, got.w]; if (got.d <= back) { td = 1; endPlay('td'); } else endPlay('rec'); } // (a blocked kick fallen on in the kicking side's end zone: their touchdown)
+    else { poss = 0; becomeCarrier(got); got.state = 'd'; endPlay(got.d <= back ? 'safety' : 'orec'); } // (the kicking side on it in its own end zone: a safety)
+  }
+  // GR-2c a kickoff down in the end zone, short of the back of it: live. The returner reads whether it is going out the
+  // back (harder the nearer the end line), and, read wrong, looks again every moment; read right, he goes and downs it;
+  // the cover, free once it is down, runs at it, and one of them there first falls on it for a touchdown
+  function kickEz(b) {
+    const k = KS, R = D.find((x) => x.job === 'ret') || D[0];
+    if (b.d >= goal + 10) { endPlay('tb'); return; }
+    if (!k.ezT || t >= k.ezT) { k.ezT = t + 0.3; if (!R.ezOn) { const clear = clamp((goal + 10 - b.d) / 4, 0, 1), s = vsProp(R, 'kickRead', 'reading', 0.9 - 0.5 * clear); if (s.res === 'win') R.ezOn = t; else k.ezLate = t; } }
+    if (R.ezOn != null) { R.state = 'r'; go(R, b.d, b.w); R.job = 'ezret'; }
+    if (R.ezOn != null && hyp(R.d - b.d, R.w - b.w) < 0.8) { endPlay('tb'); return; }
+    const O1 = O.find((x) => t >= x.downTo && hyp(x.d - b.d, x.w - b.w) < 0.8 && b.h < 1.2); if (O1) { k.recBy = O1.i; td = 0; endPlay('ktd'); }
+  }
+  // KP-11 a bounce: the ball's spin against the ground, generally the ground's (the owner, 24 December). Won, the spin
+  // does what it does (back spin checks, a spiral or end over end runs on, a dead ball pops and sits, a slice runs off to
+  // the side); escaped, an odd hop off line; the ground's, a bad one (straight up, squirting off, skidding on, back
+  // the other way). A fumble's ball is a dead ball's
+  function bounceOf(b) {
+    const sp = hyp(b.vd, b.vw), ang = Math.atan2(b.vw, b.vd), lean = b.lean || 1, q = clamp(b.q ?? 0.3, 0.05, 1), spin = b.spin || 'dead';
+    const BALL = { prop: true }, s = resolve(rng, T, 'bounce', [BALL], [PROP], 'kicking', 'field', (x) => (x === BALL ? q : 0.6), null);
+    let a2 = ang, keep = 0.55, up = 0.25;
+    if (spin === 'pop' && b.bounces == null) { keep = s.res === 'rev' ? 0.45 : 0.7; } // (the onside's first hop: the big one when the kick and the ground both do as he meant)
+    else if (s.res === 'win') { if (spin === 'back') { keep = 0.15; up = 0.15; } else if (spin === 'dead') { keep = 0.25; up = 0.5; } else if (spin === 'side') { a2 += lean * 0.9; keep = 0.6; } else { keep = 0.72; up = 0.18; } }
+    else if (s.res !== 'rev') { a2 += (s.m === 'agi' ? lean : s.m === 'tec' ? -lean : 0) * 0.45; keep = 0.5; up = s.m === 'pow' ? 0.4 : 0.25; }
+    else { const c = s.c ?? 'agi'; if (c === 'pow') { keep = 0.2; up = 0.55; } else if (c === 'agi') { a2 += lean * 1.2; keep = 0.6; } else if (c === 'spd') { keep = 0.85; up = 0.08; } else { a2 += Math.PI; keep = 0.35; up = 0.2; } }
+    b.vd = Math.cos(a2) * sp * keep; b.vw = Math.sin(a2) * sp * keep; b.vh = spin === 'pop' && b.bounces == null ? (s.res === 'win' ? 9.5 : s.res === 'rev' ? 1.5 : 6) : Math.abs(b.vh) * (0.2 + up * 0.6) + sp * keep * up * 0.4; if (b.vh < 0.6) b.vh = 0; if (spin === 'pop') b.spin = 'roll';
+    b.bounces = (b.bounces || 0) + 1; if (b.spin !== 'dead') b.spin = b.bounces > 2 ? 'dead' : b.spin;
+  }
   // ---------- what each player does this tenth (GM-7) ----------
   function job(a) {
     if (a.side === 0 && a !== QB) { (a.hist ??= []).push([t, a.d, a.w, a.vd, a.vw]); if (a.hist.length > 12) a.hist.shift(); } /* (GM-14c where he has been: a man covering him sees him a reaction late) */
@@ -1167,6 +1495,7 @@ export function playSnap(ctx) {
       const at = spotIn(mu, a);
       a.state = a === car || (a === QB && mu.kind === 'sack') ? 'w' : 'b'; go(a, at[0], at[1], 0.7); return; }
     // the ball changed hands: everyone after the new runner, or blocking for him (GM-7)
+    if (KX && kickJob(a)) return; // (KP-1 the kick's jobs; protection and the rush are the snap's own)
     if (poss === 1 && car) { if (a.side === 0) { const [cd, cw] = cut(a, car); a.state = 'r'; go(a, cd, cw); } else { const near = O.filter((x) => !x.eng && t >= x.downTo).sort((x, y) => dist(x, car) - dist(y, car))[0]; if (near && dist(a, near) < 2 && a !== car) block(a, near, 'stalk'); else go(a, car.d - 3, car.w + (a.i % 2 ? 2 : -2)); } return; }
     if (ballLoose) { a.state = 'r'; go(a, ballLoose.d, ballLoose.w); return; }
     const S = a.side === 0;
@@ -1595,7 +1924,7 @@ export function playSnap(ctx) {
         // GM-13e the passer in his reach from the block (pushed back into his lap, or the rusher working round to him): the
         // rusher goes for him from the block, his rush against the passer; got him, he is on him (the rush on the passer,
         // GM-13), the blocker still on his hip; missed, his play was not on the blocker, who has him for a step his own way
-        if (!threw && !car && t >= QB.downTo && dist(a, QB) < reachOf(a, QB) + body(QB)) { pressOn(a);
+        if (!KX && !threw && !car && t >= QB.downTo && dist(a, QB) < reachOf(a, QB) + body(QB)) { pressOn(a);
           const s2 = duel(a, QB, 'sack'); moves.push({ tt: t, kind: 'reachqb', by: a.i, of: QB.i, res: s2.res, m: s2.m });
           if (s2.res === 'win' || s2.res === 'through') { release(mu); for (const x of pro) { x.state = 'k'; x.beatTo = t + rec(x) * 0.6; } if (rushOn && live.includes(rushOn)) join(rushOn, a); else rushOn = engage('sack', a, [QB]); return; }
           const m2 = pick(pro[0], 'blocking'); ground(mu, { res: 'rev', m: OPP[m2], by: clamp(Math.abs(holdOf(pro, m2) - a.ef[m2]) + 0.15, 0.05, 0.6) }); return; }
@@ -1756,9 +2085,9 @@ export function playSnap(ctx) {
     if (b.vh == null) return;
     b.d += b.vd * DT; b.w += b.vw * DT;
     if (b.h > 0 || b.vh > 0) { b.vh -= T.gravity * DT; b.h += b.vh * DT;
-      if (b.h <= 0) { b.h = 0; const sp = hyp(b.vd, b.vw), a = Math.atan2(b.vw, b.vd) + (rng.next() - 0.5) * 2.2, keep = 0.45 + rng.next() * 0.35; b.vd = Math.cos(a) * sp * keep; b.vw = Math.sin(a) * sp * keep; b.vh = Math.abs(b.vh) * (0.2 + rng.next() * 0.35) + sp * keep * rng.next() * 0.25; if (b.vh < 0.6) b.vh = 0; } }
+      if (b.h <= 0) { b.h = 0; if (b.landT == null) b.landT = t; bounceOf(b); } } // (KP-11 every bounce the ball's spin against the ground: a matchup, not a die)
     else { const k = Math.max(0, 1 - T.rollDrag * DT); b.vd *= k; b.vw *= k; }
-    if (b.w < 0 || b.w > WID) endPlay('oob');
+    if ((b.w < 0 || b.w > WID) && !(b.kick && b.h > 0.05)) endPlay('oob'); // (a kick in the air over the sideline is out where it comes down)
   }
   // GM-11 the loose ball: the first there (two together: a scramble) comes up with it
   function loose() {

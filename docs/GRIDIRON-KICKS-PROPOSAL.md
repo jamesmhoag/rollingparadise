@@ -1,4 +1,4 @@
-# Grid Iron: the kicking game played by the engine (proposal for review, 24 December)
+# Grid Iron: the kicking game played by the engine (agreed and built, 24 December)
 
 The owner's direction (24 December): field goals, punts and kickoffs go through the same engine as every other snap,
 on the existing engine's rules and real football's rules and strategy, with no functionally different mechanism
@@ -63,7 +63,7 @@ These are the rules the formations and the play must keep. Sources at the end.
 | KP-1 | **A kick is a snap.** Every field goal, try kick, punt and kickoff is played by the play engine: its formation, each man's job and path, his PAST, a matchup from its table whenever he meets someone, and the engine's movement and contact rules. Nothing about a kick is decided outside the play, and nothing in it is random (MX-3, MX-22). The pieces in the table above go. | Auto |
 | KP-2 | **The kicking units as football lines them up**: the punt formations of the special teams book (GK-35: the spread with its protector, the shield, the rugby punt, max protect backed up) and the field goal and try's line, wings, holder and kicker, each place filled from the depth chart as any package is (GK-31). The block and return units the same, by their calls. | Auto |
 | KP-3 | **The rules of the formation and the release**, above: only the ends go before the kick; the rest block until it is away and then cover; no defender lines up over the snapper; no leaping. | Auto |
-| KP-4 | **The operation is men's motions.** The long snap is the snapper's throw to a target (his passing against the snap as a prop: its distance) and the take is the punter's or holder's catch, as any throw and catch are; the get-off and the kick are the kicker's motion, timed by his PAST. A low or wide snap, a fumbled take or a slow get-off costs the time it costs, and a block can come from that. | Auto · Report |
+| KP-4 | **The operation is men's motions.** The long snap is the snapper's throw to a target (his passing, MX-2: snapping is in the passing family, against the snap as a prop: its distance) and the take is the punter's or holder's catch, as any throw and catch are; the get-off and the kick are the kicker's motion, timed by his PAST. A low or wide snap, a fumbled take or a slow get-off costs the time it costs, and a block can come from that. | Auto · Report |
 | KP-5 | **The protection is pass protection and the rush is the pass rush**: the same blocking jobs (the zone set back, the gap set, the wings hinging, the protector picking up the man free) and the same pass-rush tables, the rushers by the block call (up the middle, off the edge, all out) and their designed paths as a defence's designed rush is (GK-17b). | Auto · Report |
 | KP-6 | **A block is a hand in the ball's path.** A rusher who gets there goes for the spot the ball will pass (a prop where the kick leaves the foot, its height by where that kick goes). Only a man whose reach (his body, his arms, his spring) is in the path as the ball passes has a matchup for it (`blockKick`, without the leap). Won, the kick is blocked and is a loose ball (KP-11) going where the hand sent it; nobody there, the kick is not touched. A rusher into the kicker draws a flag only if an official sees it (GR-10, MX-22). | Auto · Report |
 | KP-7 | **The kick goes where the kicker's matchup sends it**: his kicking against the kick as a prop (MX-30: the distance, the angle, the snap and hold he got) sets its direction, height and length (MX-11: an outcome is an action), and the ball then flies as any ball does. A field goal is good when its path goes between the posts and over the bar. A punt and a kickoff come down where their flight takes them. | Auto · Report |
@@ -77,22 +77,22 @@ These are the rules the formations and the play must keep. Sources at the end.
 | KP-15 | **The picture draws the record**: the kicking scenes go; every man is where the engine had him, in the same poses, the same weight and the same cameras as any play (AN-49, WN-12). | Lab |
 | KP-16 | **Measured, not tuned to targets**: the report prints field goals made by distance, blocks a game, punts' gross and net yards and hang time, fair catches, return yards, touchbacks and the kickoff's spots before and after, with the NFL's as a signal. Anything off is moved by the tables and the levers (MX-12), never by an odds term. | Report |
 
-## Interpretations to confirm
+## Status
 
-1. **The bounce.** GR-14c says every bounce scatters the ball. With no random numbers, where does the scatter come
-   from? I'd make each bounce the ball's own matchup against the ground (its spin as its numbers, the ground as a prop,
-   as the kick is), so it scatters by a table and not a die. The other reading: a bounce is plain physics from the
-   spin and the angle, with no scatter.
-2. **Wind and weather**: there are none in the game now, and this keeps it so. Say if a kick should face wind.
-3. **The long snap uses the snapper's passing skill and the take his catching** (MX-2 has no snapping skill). Say if
-   the long snapper should have a skill of his own.
-4. **Six on a side.** NFL.com's write-up also mentions a limit of six defenders on either side of the snapper on a
-   kick, but the wording there is unclear. I'd leave it out unless you want it.
-5. **Balance will move**: blocks, field goals made, punt and return yards and touchbacks will all change when the
-   kicks are played. As with the calling, I'd run seasons forward and report them against the NFL's signals before
-   touching any table.
-6. **The kicking scenes go entirely**, including the hold and the kick's own poses, which would be drawn from the
-   engine's record with the existing kick and hold moves.
+Built on 24 December as KP-1 to KP-16 in docs/GRIDIRON.md ("Kicks are snaps"), except KP-13 (the fakes from the
+kicking formation), which is not built yet. The measured numbers are there.
+
+## The owner's answers (24 December)
+
+1. **The bounce**: the punter against the ball sets its spin (the kick's matchup), then each bounce is the ball's spin
+   against the ground: generally a bad bounce for whoever wants it to behave, but it varies. A table, not a die
+   (KP-11).
+2. **Wind**: none for now; it can come later, since kicking depends on it.
+3. **Snapping is in the passing family.** The long snap is the snapper's passing: a centre is an ordinary passer at
+   it, a long snapper a good one (and a long snapper with a good arm is a story the game is allowed to tell).
+4. **Six on a side** is an overload rule; as long as the block plays the book defines don't overload, it is not code.
+
+The rest stands as proposed: balance is measured before anything is moved, and the kicking scenes go.
 
 ## Sources
 

@@ -119,7 +119,11 @@ const EL = { qb: 0.5, rb: 0.65, wr: 0.75, te: 0.3, ol: 0.1, dl: 0.4, lb: 0.35, d
 export const elusiveOf = (p, salt = 0) => r2(Math.min(1, Math.max(0, EL[GROUP(p.pos)] + 0.6 * (p.agi - p.str) + (frac(salt * 17 + p.num * 7) - 0.5) * 0.3)));
 // (a player's forty, made once: each skill's four from his numbers, worked up by his position's training, and his own
 // spread in each: the same seed every time)
-export const skillsOf = (p, salt = 0) => { const g = GROUP(p.pos), o = {}; SKILLS.forEach((sk, j) => { const f = MAKE[sk](p, g), tr = 0.45 + 0.55 * TRAIN[sk][g]; o[sk] = {}; ['pow', 'agi', 'spd', 'tec'].forEach((m, n) => { o[sk][m] = r2(Math.max(0.02, Math.min(1, (f[m] ?? 0.3) * tr + (frac(salt * 13 + j * 7 + n * 3 + p.num) - 0.5) * 0.12))); }); }); return o; };
+// KP-4 snapping is in the passing family (the owner, 24 December): a centre's and a long snapper's passing is the snap,
+// made from his technique and his accuracy with the ball and trained as part of his trade (the centre an ordinary
+// passer at it, the long snapper a good one)
+const SNAPS = { C: 0.75, LS: 1 }, SNAP = (p) => ({ pow: mix(0.5, p.str, 0.5, p.arm), agi: mix(0.5, p.agi, 0.5, p.acc), spd: mix(0.4, p.arm, 0.6, p.acc), tec: mix(0.6, p.tec, 0.4, p.acc) });
+export const skillsOf = (p, salt = 0) => { const g = GROUP(p.pos), o = {}; SKILLS.forEach((sk, j) => { const sn = sk === 'passing' && SNAPS[p.pos] != null, f = sn ? SNAP(p) : MAKE[sk](p, g), tr = 0.45 + 0.55 * (sn ? SNAPS[p.pos] : TRAIN[sk][g]); o[sk] = {}; ['pow', 'agi', 'spd', 'tec'].forEach((m, n) => { o[sk][m] = r2(Math.max(0.02, Math.min(1, (f[m] ?? 0.3) * tr + (frac(salt * 13 + j * 7 + n * 3 + p.num) - 0.5) * 0.12))); }); }); return o; };
 // PR-1 PR-2 PR-3 the one maker of every man (a starter, a backup, the practice squad, the draft, the street): his
 // position's shape, one or two real strengths and one or two real holes among what his position uses (not every number
 // moving together), a little of his own either way, all of it at his level (TIERS: how good he is at his prime)

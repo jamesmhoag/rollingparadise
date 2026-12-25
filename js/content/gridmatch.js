@@ -180,8 +180,22 @@ export const GRID_MATCH = {
     [['Hard count', 'a sudden bark: he jumps'], ['Stutter', 'a broken rhythm'], ['Quick', 'the ball out on the first sound'], ['Rhythm', 'the same every time, then not']],
     [['Ball', 'watches the ball, not the man'], ['Patience', 'sits on it'], ['Get-off', 'a perfect jump at the snap'], ['Tell', 'reads the center\'s tell']], 5),
   blockKick: mk('A rusher getting a hand on a kick (three phases: blocked only when the kicker loses all three)', 'defending', 'kicking',
-    [['Leap', 'leaps over the line'], ['Swim', 'swims through the gap'], ['Edge', 'comes off the edge'], ['Time it', 'times the snap']],
+    [['Push', 'drives his man back into the kick\'s path'], ['Swim', 'swims through the gap'], ['Edge', 'comes off the edge'], ['Time it', 'times the snap']], /* (KP-3 no leaping over the line since 2017: the power play is the push) */
     [['Get it up', 'gets it up quickly'], ['Angle', 'kicks round him'], ['Quick', 'out before he is there'], ['Trajectory', 'gets it over him']], 3),
+  // KP-4 the long snap: snapping is in the passing family (the owner, 24 December): the snapper's passing against the
+  // snap itself, its distance (a centre an ordinary passer at it, a long snapper a good one)
+  snap: mk('The long snap: the snapper\'s passing against the snap (its distance)', 'passing', 'passing',
+    [['Rocket', 'all arm, there at once'], ['Lead', 'led to his kicking side'], ['Zip', 'fast and flat'], ['Spiral', 'a tight spiral to the hip']],
+    [['High', 'sails over his hands'], ['Wide', 'off to the side'], ['Low', 'in the dirt'], ['Wobble', 'a wobbler, hard to take']]),
+  // KP-9 the returner reading a kick in the air (MX-5): his reading against the hang and the spin
+  kickRead: mk('A returner reading a kick in the air: his reading against its hang and spin', 'reading', 'kicking',
+    [['Square up', 'square under it early'], ['Drift', 'drifts with it'], ['Get under', 'gets there and waits'], ['Track', 'tracks it all the way']],
+    [['Hangs', 'comes down short of him'], ['Fades', 'fades off to the side'], ['Carries', 'carries over his head'], ['Knuckles', 'knuckles off its line']]),
+  // KP-11 a kicked ball on the grass (the owner, 24 December): the punter against the ball sets its spin, then each
+  // bounce is the spin against the ground, generally a bad bounce for whoever wants it to behave, but it varies
+  bounce: mk('A ball\'s bounce: its spin against the ground (generally the ground wins)', 'kicking', 'field',
+    [['Check', 'the back spin bites'], ['Kick', 'hops the way the spin leans'], ['Run', 'skips on'], ['Sit', 'dies where it lands']],
+    [['Pop', 'pops straight up'], ['Squirt', 'squirts off sideways'], ['Skid', 'skids on fast'], ['Back', 'kicks back the other way']]),
   fieldGoal: mk('A field goal or an extra point: the kicker against the kick (its distance, the snap, the hold)', 'kicking', 'kicking',
     [['Leg', 'plenty of leg'], ['Draw', 'a little draw onto the posts'], ['Through', 'through it fast'], ['Line', 'straight down the middle']],
     [['Short', 'falls short'], ['Hook', 'hooks wide'], ['Push', 'pushes wide'], ['Doinks', 'off the upright']]),

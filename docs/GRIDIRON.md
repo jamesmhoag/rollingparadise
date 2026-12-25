@@ -1736,6 +1736,65 @@ expected) and GK-48 (the crossed-out sheet) stay.
 | CI-4 | **No kind of play is ordered**: the sheet is the plays worth most, run or pass. The defence expects what the league's book has for the situation in that personnel, moved by film and today. | Auto |
 | CI-5 | **A staff weighs what a call nets by its nerve** (its aggression): the spread of a call's win chance counts for it with a bold staff and against it with a careful one (`callNerve`). | Report |
 
+## Kicks are snaps (24 December)
+
+From the owner's direction (docs/GRIDIRON-KICKS-PROPOSAL.md, agreed 24 December): every field goal, try kick, punt and
+kickoff is played by the play engine from the snap (or the tee), on football's rules for the kicking game, with no
+mechanism of its own and nothing random. The owner's answers: each bounce is the ball's spin against the ground
+(generally a bad bounce, but it varies: a table, `bounce`); no wind yet; snapping is in the passing family (a centre an
+ordinary passer at it, the long snapper a good one, and the long snapper snaps for the punt and the kicks); the six-a-side
+overload rule is not code. These supersede the formula parts of GR-2c, GR-12, GR-14, GR-14a, GR-14b, GR-14c and GM-19:
+the gunners' gap, the timing formula for the block, the returner's read error, the spin and the rolls are now the
+engine's play, and the return starts with every man where the kick left him.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| KP-1 | **A kick is a snap.** Every field goal, try kick, punt and kickoff is played by the play engine: its formation, each man's job and path, his PAST, a matchup from its table whenever he meets someone, and the engine's movement and contact rules. Nothing about a kick is decided outside the play, and nothing in it is random (MX-3, MX-22). The pieces in the table above go. | Auto |
+| KP-2 | **The kicking units as football lines them up**: the punt formations of the special teams book (GK-35: the spread with its protector, the shield, the rugby punt, max protect backed up) and the field goal and try's line, wings, holder and kicker, each place filled from the depth chart as any package is (GK-31). The block and return units the same, by their calls. | Auto |
+| KP-3 | **The rules of the formation and the release**, above: only the ends go before the kick; the rest block until it is away and then cover; no defender lines up over the snapper; no leaping. | Auto |
+| KP-4 | **The operation is men's motions.** The long snap is the snapper's throw to a target (his passing, MX-2: snapping is in the passing family, against the snap as a prop: its distance) and the take is the punter's or holder's catch, as any throw and catch are; the get-off and the kick are the kicker's motion, timed by his PAST. A low or wide snap, a fumbled take or a slow get-off costs the time it costs, and a block can come from that. | Auto · Report |
+| KP-5 | **The protection is pass protection and the rush is the pass rush**: the same blocking jobs (the zone set back, the gap set, the wings hinging, the protector picking up the man free) and the same pass-rush tables, the rushers by the block call (up the middle, off the edge, all out) and their designed paths as a defence's designed rush is (GK-17b). | Auto · Report |
+| KP-6 | **A block is a hand in the ball's path.** A rusher who gets there goes for the spot the ball will pass (a prop where the kick leaves the foot, its height by where that kick goes). Only a man whose reach (his body, his arms, his spring) is in the path as the ball passes has a matchup for it (`blockKick`, without the leap). Won, the kick is blocked and is a loose ball (KP-11) going where the hand sent it; nobody there, the kick is not touched. A rusher into the kicker draws a flag only if an official sees it (GR-10, MX-22). | Auto · Report |
+| KP-7 | **The kick goes where the kicker's matchup sends it**: his kicking against the kick as a prop (MX-30: the distance, the angle, the snap and hold he got) sets its direction, height and length (MX-11: an outcome is an action), and the ball then flies as any ball does. A field goal is good when its path goes between the posts and over the bar. A punt and a kickoff come down where their flight takes them. | Auto · Report |
+| KP-8 | **Coverage is men chasing a ball and a man.** The gunners' release against their jammers is a release matchup (as a receiver's off the press), then they chase where the ball is coming down and the man under it. The rest release when the ball is away and cover down their lanes (the chasing job toward the returner, each keeping his lane), the punter last. | Auto |
+| KP-9 | **The returner reads it and decides** (MX-5, and a man's own call by what he sees): his reading against the kick for where it comes down, then by what he really sees there (the cover's distance and pace, the spot against his 10 and the end zone) he fair catches, lets it go, or catches it and runs. The catch is his catching against the ball (its hang and spin), and a loss is a muff. | Auto · Report |
+| KP-10 | **The return is the same play carried on**: from the catch, every man where the play has him, the return's design as its blockers' paths (middle, a wall, the reverse), run blocking against the cover getting off blocks, tackles as everywhere (GM-19). | Auto · Report |
+| KP-11 | **A ball on the grass is a loose ball**: a punt let go, an onside kick, a blocked kick, a muff. It moves as the engine moves a loose ball, from its speed and spin, and the men go for it by their jobs; men arriving together are one matchup (MX-19). The rules above say who may advance it, what downing it near the goal line does, and when it is a touchback. | Auto · Report |
+| KP-12 | **The kickoff in the same engine**: GR-2's lines, nobody on the cover moving until the ball lands or is touched in the landing zone, and the return from there (KP-10). The onside kick is a ball kicked to bounce (KP-7, KP-11) and the two lines going for it, the hands team as the return's call. The touchback read stays GR-2c. | Auto · Report |
+| KP-13 | **Fakes from the formation**: the fake run and pass (GK-35) are today offensive plays from a shotgun set, run by the kicking unit. They start from the kicking formation itself instead, so before the snap a fake looks the same as the kick, and the defence's read of it is the read it makes on any play. | Auto |
+| KP-14 | **The calls feed it as now**: the fourth-down decision, the special teams calls (GK-35), the punt's aim (GK-36) and the return's call are made as now. They now act through the men (where the punter aims, which way the wall sets, who rushes) and not through formulas. | Auto |
+| KP-15 | **The picture draws the record**: the kicking scenes go; every man is where the engine had him, in the same poses, the same weight and the same cameras as any play (AN-49, WN-12). | Lab |
+| KP-16 | **Measured, not tuned to targets**: the report prints field goals made by distance, blocks a game, punts' gross and net yards and hang time, fair catches, return yards, touchbacks and the kickoff's spots before and after, with the NFL's as a signal. Anything off is moved by the tables and the levers (MX-12), never by an odds term. | Report |
+
+**As built.** The kick play (js/sport/gridsim.js, `ctx.kicking`) has its own formation and jobs over the snap's
+engine: the protection and the rush are pass protection and the pass rush (`passrush`), the gunners' release is the
+press (`mirror`) and the vise rides them down the field, the long snap is the snapper's passing against the snap
+(`snap`), the take the punter's or holder's hands (`hands`), the kick the kicker's matchup (`kick`, `fieldGoal`) setting
+the ball's launch, the block a rusher's reach in its path (`blockKick`, the leap gone: *Push*), the returner's read
+(`kickRead`), his catch (`catchKick`), and every bounce (`bounce`, the loose ball's too). When the receiving side has the
+ball the return (GM-19) carries on from where everyone is. The channel draws kicks from the engine's record (the
+scripted kick scenes are gone). The fair catch's lever `fcGap` is 3 yards: the gap is now the cover's real distance from
+where the ball comes down, not a formula's (it was 7 for the formula).
+
+**Measured** (24 test games on the local teams, the same seeds through the old code and the new; the NFL's 2024
+regular season as a signal, not a target, from NFL.com's team special-teams tables):
+
+| | Old (formulas) | New (the engine) | NFL 2024 |
+| --- | --- | --- | --- |
+| Field goals 20–29 / 30–39 / 40–49 / 50+ | 100 / 90 / 88 / 75% | 100 / 91 / 86 / 61% | 97 / 94 / 77 / 72% |
+| Extra points | 93% | 96% | about 96% |
+| Punts returned / fair caught | 39 / 29% | 41 / 51% | 43 / 28% |
+| Punts downed / out of bounds / touchback | 18 / 10 / 2% | 2 / 1 / 4% | 12 / 10 / 8% |
+| Gross / net punt | 49.1 / 44.8 | 45.8 / 42.3 | 47.5 / 41.8 |
+| Blocks a game (punts and field goals) | 0.33 | 0.04 | 0.11 (12 punts and 18 field goals in 272 games) |
+| Kickoffs returned / touchbacks | 74 / 23% | 82 / 17% | 78% returned (2025, first four weeks) |
+| Onside kicks recovered | 2 of 2 | 0 of 7 | GR-2a: about one in five |
+
+Off the NFL now, to be read in a forward run before anything moves: too many fair catches and too few punts let go
+(downed or out of bounds), the gunners getting there with the ball; and the onside kick, which the hands team
+standing ten yards off nearly always gets to first.
+
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
@@ -1804,6 +1863,8 @@ The odds are calibrated (`node tools/calibrate-book.mjs 800 gridiron`): a side p
 
 ## Not built yet
 
+- KP-13: the fakes (GK-35) are still snaps from a shotgun set run by the kicking unit, not plays from the kicking
+  formation itself.
 - The players' numbers on the jerseys show on the close cameras only as the name card's number; on the bodies they are
   too small to draw at the main camera's distance (GT-1).
 - The cheerleaders (GF-5) are a row in front of the home stands, not separate figures.

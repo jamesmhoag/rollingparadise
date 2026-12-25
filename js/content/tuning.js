@@ -869,7 +869,7 @@ export const TUNING = {
     moodFade: 0.97, // frustration fades this much a snap
     touchback: 35, // a kickoff into the end zone comes out to the (GR-2)
     shortSpot: 40, // a kickoff short of the landing zone or out of bounds: the ball at the
-    fcGap: 7, // GR-14 … the cover this close (yards)
+    fcGap: 3, // GR-14 … the cover this close (yards) to where it comes down, by what the returner sees (KP-9; 7 when the gap was a formula's)
     fgRange: 49, // a coach tries a field goal from this far (yards), more for a big leg
     betweenReal: 1, // GB-17 how much of the real time between plays the broadcast shows (1: all of it, as it passes)
     easeMin: 0.35, // GM-26 a man with no hurry in his job moves at least this share of his top speed …

@@ -52,9 +52,9 @@ ok(games.filter((m) => m.ev[0].defer).length > N * 0.6, 'GR-1 the winner of the 
 // GR-2 the kickoff
 const kicks = all.filter((e) => e.act === 'kick' && e.kind === 'kick');
 ok(kicks.length > N * 6, 'GR-2 kickoffs to open each half and after every score');
-ok(kicks.filter((e) => e.res === 'tb').every((e) => e.land <= 0 && e.spot === T.touchback), 'GR-2 into the end zone: a touchback to the 35');
+ok(kicks.filter((e) => e.res === 'tb').every((e) => e.spot === T.touchback), 'GR-2 into the end zone: a touchback to the 35');
 ok(kicks.filter((e) => e.res === 'short').every((e) => e.land > 20 && e.spot === T.shortSpot) && kicks.filter((e) => e.res === 'oob').every((e) => e.spot === T.shortSpot), 'GR-2 short of the landing zone or out of bounds: the ball at the 40');
-ok(kicks.filter((e) => e.res === 'ret').every((e) => e.land >= 0 && e.land <= 20 && e.ret?.length), 'GR-2 a kick in the landing zone is returned (no fair catch there)');
+ok(kicks.filter((e) => e.res === 'ret').every((e) => e.land > -10 && e.land <= 20 && e.ret?.length), 'GR-2 a kick in the landing zone is returned (no fair catch there); one down in the end zone that comes back out is live (GR-2c)');
 ok(kicks.some((e) => e.res === 'ret') && kicks.some((e) => e.res === 'tb'), 'GR-2 kicks are returned and taken for touchbacks');
 ok(all.filter((e) => e.act === 'kick' && e.kind === 'free').length > 0 || all.filter((e) => e.safety).length === 0, 'GR-2b a safety is followed by a free kick');
 const onside = all.filter((e) => e.act === 'kick' && e.kind === 'onside');
@@ -140,7 +140,7 @@ ok(moves.some((m) => m.kind === 'slip') && moves.some((m) => m.kind === 'cut' &&
   ok(sq.every((p) => p.el >= 0 && p.el <= 1) && el(['WR', 'CB']) > el(['LT', 'LG', 'C', 'RG', 'RT', 'DT']) + 0.3, 'GM-21 receivers and corners elusive, linemen aggressive, each his own'); }
 ok(snaps.filter((e) => e.o !== 'kneel' && e.tracks).length > snaps.length * 0.9 && snaps.filter((e) => e.tracks).every((e) => e.tracks.length === 22 && e.states.length === 22 && e.ball.length / 3 === e.tracks[0].length / 2), 'GM-18 every snap keeps where all twenty-two and the ball were, every tenth of a second');
 { const rets = games.flatMap((m) => m.ev.filter((e) => (e.act === 'kick' || e.act === 'punt') && e.res === 'ret'));
-  ok(rets.length > 0 && rets.every((e) => e.tracks?.length === 22 && e.rix?.[0]?.[0] === e.who), 'GM-19 a returned kick is played by the matchups, the returner first of his eleven'); }
+  ok(rets.length > 0 && rets.every((e) => e.kt?.tracks?.length === 22 && e.kt.kix.slice(11).includes(e.who) && e.kt.tracks[0].length / 2 > e.kt.n1), 'GM-19 KP-10 a returned kick is the kick\'s play carried on: the returner one of the receiving eleven, the record running on past the catch'); }
 // GR-7 downs
 let downsOk = true;
 for (const m of games) for (let i = 1; i < m.ev.length; i++) { const e = m.ev[i]; if (e.act === 'snap' && !e.try && (e.down < 1 || e.down > 4 || e.togo < 1)) downsOk = false; }

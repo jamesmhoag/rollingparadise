@@ -225,7 +225,7 @@ function sampled(e, tt, d0 = 0, ballOnly = false) {
   const ball = [d0 + lerp(B[i0 * 3], B[i1 * 3], f), lerp(B[i0 * 3 + 1], B[i1 * 3 + 1], f), lerp(B[i0 * 3 + 2], B[i1 * 3 + 2], f)];
   return { n, i0, ball, P: ballOnly ? null : e.tracks.map((tr) => [d0 + lerp(tr[i0 * 2], tr[i1 * 2], f), lerp(tr[i0 * 2 + 1], tr[i1 * 2 + 1], f)]) };
 }
-const KEY_OF = { s: 'set', r: 'run', b: 'push', k: 'lunge', d: 'down', w: 'push', t: 'throw', c: 'catch', p: 'pocket' };
+const KEY_OF = { s: 'set', r: 'run', b: 'push', k: 'lunge', d: 'down', w: 'push', t: 'throw', c: 'catch', p: 'pocket', K: 'kick', h: 'kneel', F: 'fair' }; // (KP-15 the kick's own: the kicker's swing, the holder down on a knee, the returner's wave)
 const GRASS = new WeakMap();
 function grassBall(e, g) {
   let path = GRASS.get(e);
@@ -378,109 +378,6 @@ function kneelScene(e, tt, ballOnly) {
   if (tt > 0.4) key[QB] = 'kneel';
   return { P, key, ball, car: QB, carTeam: 0, up: {} };
 }
-// a tackle at tt: fin (the move that ended it: when, and by whom), bp (the carrier's [d, w]); moves the tackler (and
-// the two nearest, onto the pile) in P and sets their keys and how far off the ground they are (up). → { down: the
-// carrier is going over, carrier: his key }
-function tackle(fin, tt, bp, P, key, up, base = 0) {
-  if (!fin || fin.by == null || fin.by < 0) return { down: false };
-  const by = fin.by - base, hit = fin.tt, from = P[by];
-  if (tt < hit - 0.9) return { down: false };
-  const dir = [bp[0] - from[0], bp[1] - from[1]], l = Math.hypot(dir[0], dir[1]) || 1, ux = dir[0] / l, uy = dir[1] / l;
-  if (tt < hit - 0.28) { P[by] = toward(from, bp, Math.max(0, (tt - (hit - 0.9)) * 9)); key[by] = 'run'; return { down: false }; }
-  // the launch: off the ground at the carrier, through where he was
-  const u = clamp((tt - (hit - 0.28)) / 0.5, 0, 1);
-  P[by] = [bp[0] - ux * (0.9 - u * 0.9), bp[1] - uy * (0.9 - u * 0.9)]; key[by] = u < 1 ? 'dive' : 'pile'; up[by] = u < 1 ? 0.45 * Math.sin(Math.PI * u) : 0.22; // (in the air at him, then lying on top of him)
-  // the pile: the two nearest who are not him arrive over the next second and go in low over the top
-  if (tt > hit) { const near = P.map((p, i) => [i, Math.hypot(p[0] - bp[0], p[1] - bp[1])]).filter(([i]) => i !== by && i >= 11 - base && i <= 21 - base).sort((a, c) => a[1] - c[1]).slice(0, 2);
-    near.forEach(([i], n) => { const go = tt - hit - 0.2 - n * 0.3; if (go > 0) { P[i] = toward(P[i], [bp[0] + (n ? 0.6 : -0.5), bp[1] + (n ? -0.5 : 0.6)], go * 7); key[i] = go > 0.6 ? 'pile' : 'run'; } }); }
-  return { down: tt >= hit - 0.05, carrier: tt < hit + 0.4 ? 'tumble' : tt > hit + 2.2 ? 'kneel' : 'down' };
-}
-// A kick (a kickoff, a free kick, a punt): the kicking side's and the receiving side's eleven, each [yl in the
-// receiving side's yards, w], and the ball: off the tee (or the punter's foot), down where it lands, then with the
-// returner. → { P (22: the kicking side's first), key, ball, rec }
-// A place kick (a kickoff, a field goal, the try): a soccer-style kicker, never one who runs through the ball. He
-// stands off it, back and to the side (35 degrees off the line of the kick), runs in on that line at his pace and
-// lands his plant foot beside the ball as the kicking leg comes through: the foot meets the ball at kickT and only
-// then does it go; he follows through a step or three up the field after it. bx, by: the ball on the tee or the
-// hold; dir: which way along x the kick goes (+1, -1); far: how far back he starts. → { p, key, u: seconds from
-// contact (the kick's swing is drawn by it) }
-function placeKick(tt, kickT, bx, by, dir, far, fol) {
-  const th = (35 * Math.PI) / 180, hit = [bx - dir * 0.45, by + 0.3], start = [hit[0] - dir * far * Math.cos(th), hit[1] + far * Math.sin(th)];
-  const pace = far > 4 ? 6.2 : 3.2, Ta = far / pace, t0 = kickT - Ta, u = tt - kickT;
-  if (tt < kickT) { const w = clamp((tt - t0) / Ta, 0, 1); return { p: [lerp(start[0], hit[0], w), lerp(start[1], hit[1], w)], key: tt < t0 ? 'set' : u < -0.2 ? 'run' : 'kick', u }; }
-  const d = fol * (1 - Math.exp(-u / 0.45)); return { p: [hit[0] + dir * d, hit[1] - 0.2 * (d / fol)], key: u < 0.35 ? 'kick' : d < fol * 0.92 ? 'run' : 'set', u };
-}
-function kickScene(e, tt) {
-  const punt = e.act === 'punt', rk = punt ? 1 - e.off : e.rec, P = [], key = [], us = {};
-  // (GR-14b the snap back to him in 0.7 s, two steps up and the ball off his foot: at 2 s, the speed punt's at 1.85 s)
-  const dep = e.depth ?? 15, kp = dep - 2.2, from = punt ? 100 - e.yl : e.kind === 'free' ? 80 : 65, land = e.land ?? 10, kickT = punt ? (e.call === 'speedpunt' ? 1.85 : 2.05) : 1.1, hang = punt ? 4.2 - kickT : 2.3, retAt = kickT + hang; /* (AN-49 the ball comes down when the engine has it caught, 4.2 s after the snap (returnAt's): a punt's hang of 3 s had it still 17 m up at the catch, and it jumped to the returner's hands) */
-  // (GR-14a a punt let go: it bounces by its spin from where it came down, checking up, popping up and staying, rolling
-  // on, or running off toward the sideline, until it stops, goes into the end zone or a gunner downs it)
-  // (GR-14c every punt that comes down bounces: off its points, each hop lower and at its own odd interval, the spin
-  // leaning how high and how far, out to where the engine says it stopped: e.roll on, e.rw across)
-  const rolled = (u) => { const w = Math.min(1, (1 - Math.exp(-u / 0.8)) / 0.95), p = (e.roll ?? 0) * w, w0 = e.lw ?? (ret?.[0]?.[2] != null ? ret[0][2] : MID), sd = (e.land ?? 10) > 0 && (hash(e.t * 7) < 0.5) ? -1 : 1, w1 = e.rw ?? w0 + (e.spin === 'side' ? sd * (e.roll ?? 0) * 0.9 : 0);
-    const f = 5 + hash(e.t * 13) * 4, f2 = 9 + hash(e.t * 17) * 5, up = e.spin === 'dead' ? 1.3 : e.spin === 'back' ? 0.7 : 1.0, h = up * (Math.abs(Math.sin(u * f)) * Math.exp(-u * 2.2) * 0.8 + Math.abs(Math.sin(u * f2 + 1.3)) * Math.exp(-u * 3.5) * 0.35);
-    return [(e.land ?? 10) - p, w0 + (w1 - w0) * w, 0.15 + h]; };
-  const ret = e.ret, who = e.who ?? WR3, bp = (tt2) => (tt2 < kickT ? (punt ? [tt2 < 0.7 ? lerp(from, from + dep - 0.5, tt2 / 0.7) : lerp(from + dep - 0.5, from + kp, clamp((tt2 - 0.7) / (kickT - 0.7), 0, 1)), MID, 0.8] : [from, MID, 0.2]) : tt2 < retAt ? [lerp(from + (punt ? kp : 0), land, (tt2 - kickT) / hang), MID + (((['fc', 'ret', 'muff'].includes(e.res) ? null : e.lw) ?? (ret?.[0]?.[2] != null ? ret[0][2] : MID)) - MID) * ((tt2 - kickT) / hang), 0.5 + Math.sin(Math.PI * (tt2 - kickT) / hang) * hang * 7] : ret ? [...along(ret.map(([x, y, w]) => [x - (punt ? 4.2 : 3.4) + retAt, y, w]), tt2), 1] : e.letGo || e.bounce ? rolled(tt2 - retAt) : [land, e.lw ?? MID, 0.2]); // (GK-36 to where it was aimed: e.lw, the sideline's)
-  const ball = bp(tt), b2 = ball.slice(0, 2);
-  // the kicking side: the kicker or punter, the rest across the field at the receiving side's 40 (a kickoff) or the line
-  // GR-14 a punt: the punter fifteen back (backed up, as deep as the end line lets him: e.depth) takes the snap and kicks it; the gunners split wide go at the snap, straight
-  // for the returner, there (as close as they got: e.gap) as it comes down; the rest release after the kick and come
-  // down the field in lanes. The receiving side's line turns and drops back to form the return
-  if (punt) {
-    const rw = ret?.[0]?.[2] ?? MID, who0 = [land, rw], dA = e.res === 'fc' ? 1.8 : e.res === 'ret' || e.res === 'muff' ? Math.max(2, e.gap ?? 6) : 0.8;
-    for (let i = 0; i < 11; i++) {
-      const lane = MID + (i - 5) * 1.8 * (i === 1 || i === 2 ? 0 : 1) + (i === 1 ? -20 : i === 2 ? 20 : 0), start = i === 0 ? [from + (e.depth ?? 15), MID] : [from + 0.5, clamp(lane, 2, WID - 2)];
-      let p = start, k2 = 'set';
-      if (i === 0) { p = tt < 0.7 ? start : tt < kickT ? toward(start, [from + kp, MID], (tt - 0.7) * (2.2 / (kickT - 0.7))) : toward([from + kp, MID], [from, MID], (tt - kickT) * 3); k2 = Math.abs(tt - kickT) < 0.3 ? 'kick' : tt > kickT + 0.3 ? 'run' : 'set'; }
-      else { const gun = i === 1 || (i === 2 && e.call !== 'speedpunt'), t0 = gun ? 0.15 : kickT + 0.2, /* (GR-14b max protect: one gunner, the other stays in to block) */ goal = gun ? (e.letGo && tt > retAt ? b2 : who0) : [land + 7 + (i % 3) * 3, clamp(rw + (i - 6.5) * 4, 3, WID - 3)], far = Math.hypot(goal[0] - start[0], goal[1] - start[1]) - (gun ? dA : 0);
-        const v = gun ? far / Math.max(0.5, retAt - t0) : 6 + hash(i) * 1.5, run = clamp((tt - t0) * v, 0, far); p = toward(start, goal, run); k2 = tt > t0 && run < far - 0.05 ? 'run' : 'set'; }
-      P.push(p); key.push(k2);
-    }
-    for (let i = 0; i < 11; i++) {
-      if (i === 10 && e.letGo) { P.push([land + 3 + Math.min(2, Math.max(0, tt - retAt + 1)), rw]); key.push('set'); continue; } // (he lets it go: steps off it, waving his men away)
-      if (i === 10) { const fair = e.res === 'fc', u = tt - retAt; P.push(who0.slice()); key.push(fair && u > -1.7 && u < -0.35 ? 'fair' : u > -0.6 && u < 0.25 && e.res !== 'tb' && e.res !== 'down' && e.res !== 'oob' ? 'catch' : 'set'); continue; }
-      const start = [from - 1.5, clamp(MID + (i - 4.5) * 2, 2, WID - 2)], goal = [land + 10 + (i % 3) * 2, clamp(rw + (i - 4.5) * 3, 3, WID - 3)], far = Math.hypot(goal[0] - start[0], goal[1] - start[1]), run = clamp((tt - kickT - 0.3) * 6, 0, far);
-      P.push(toward(start, goal, run)); key.push(run > 0 && run < far - 0.05 ? 'run' : 'set');
-    }
-    if (!ret && tt > retAt && e.res === 'tb') key[21] = 'set';
-    const hold = e.res === 'fc' && tt >= retAt ? [land, rw, 1] : null; /* (AN-49 in his hands as it comes down to them, not a twentieth before) */
-    return { P, key, ball: hold || ball, rec: rk, up: {} };
-  }
-  for (let i = 0; i < 11; i++) {
-    const lane = 4 + (i / 10) * (WID - 8), start = punt ? (i === 0 ? [from + 14, MID] : [from + 0.5, MID + (i - 5) * 1.8]) : i === 0 ? [from + 4, MID] : [40, lane];
-    // (GR-2 the ten hold their marks until the ball is down; the kicker follows through a few steps and jogs; on a ball
-    // left live in the end zone the nearest of the cover runs on to it and falls on it)
-    const go = Math.max(0, tt - (punt ? kickT - 0.5 : retAt)), fall = e.res === 'live' && i === 1, goal = fall ? [Math.min(land, -1), MID] : b2, lim = e.res === 'tb' && !fall ? 12 : 99, pk = i === 0 && !punt ? placeKick(tt, kickT, from, MID, -1, 7, 4) : null, p = pk ? pk.p : toward(start, goal, Math.min(lim, go * (6.2 + hash(i) * 2)));
-    const there = i > 0 && Math.hypot(goal[0] - p[0], goal[1] - p[1]) < 0.6; P.push(p); if (pk) { key.push(pk.key); us[0] = pk.u; continue; } key.push(i === 0 && Math.abs(tt - kickT) < 0.3 ? 'kick' : fall && there ? 'down' : (go > 0 && !there && (i > 0 ? go * 6 < lim : tt - kickT < 1)) || (i === 0 && tt < kickT) ? 'run' : 'set');
-  }
-  // the receiving side: five on its 35, four in the setup zone, the returners in the landing zone (GR-2); for a punt,
-  // the line and the returner deep
-  for (let i = 0; i < 11; i++) {
-    const r = i === 10 ? who : i, start = punt ? (i === 10 ? [land, ret?.[0]?.[2] ?? MID] : [from - 1.5, MID + (i - 5) * 2]) : i < 5 ? [35, 6 + i * 10] : i < 9 ? [30, 10 + (i - 5) * 11] : [i === 9 ? 12 : land, i === 9 ? MID - 8 : MID];
-    let p, k2 = 'set';
-    if (i === 10 && ret && tt >= retAt) { p = b2; k2 = 'run'; } else if (i === 10 && e.late != null) { const g0 = retAt + e.late; p = toward(start, [Math.min(land, -0.5), ball[1]], Math.max(0, tt - g0) * 7); k2 = tt > g0 ? 'run' : 'set'; } /* (GR-2c he read it going out the back, and only went once he saw it had not) */ else if (i === 10) { p = toward(start, [land, ball[1]], Math.max(0, tt - kickT) * 4); k2 = tt > retAt - 0.6 && tt < retAt + 0.2 ? 'catch' : 'set'; } else { const g1 = punt ? kickT + 0.6 : retAt; p = tt < g1 ? start : toward(start, [lerp(start[0], b2[0], 0.6), lerp(start[1], b2[1], 0.5)], (tt - g1) * 6); k2 = tt > g1 ? 'run' : 'set'; } /* (GR-2 the setup zone holds until it is down) */
-    P.push(p); key.push(k2); void r;
-  }
-  const up = {};
-  if (ret && e.moves) { const fin = e.moves.find((m) => m.kind === 'tackle'), T = fin && tackle({ ...fin, by: clamp(fin.by - 11, 1, 10) }, tt, b2, P, key, up); if (T?.down) key[21] = T.carrier; }
-  if (!ret && tt > retAt && (e.res === 'tb' || e.res === 'fc')) key[21] = e.res === 'tb' ? 'kneel' : 'catch';
-  return { P, key, ball, rec: rk, up, us };
-}
-// A field goal or the extra point: the snap to the holder seven yards back, the kick, the ball on its way to the
-// posts (through or wide). → { P (the kicking side's eleven, then the defence's), key, ball }
-function fgScene(e, tt) {
-  const P = [], key = [], kickT = 1.05, flight = 1.4, d = (e.dist ?? 33) - 17 - (100 - e.yl), good = e.good;
-  const toD = 100 - e.yl + END, side = good ? 0 : (hash(e.t * 13 + 1) < 0.5 ? -1 : 1) * (HALF_BAR + 1.2), short = !good && e.dist > 45 && hash(e.t * 3) < 0.4;
-  const pk = placeKick(tt, kickT, -7, MID, 1, 3, 1.5), us = { 0: pk.u };
-  for (let i = 0; i < 11; i++) { const p = i === 0 ? pk.p : i === 1 ? [-7.3, MID - 0.9] : [-0.8, MID + (i - 6) * 1.1]; P.push(p); key.push(i === 0 ? pk.key : i === 1 ? 'kneel' : 'push'); } // (the holder kneels beside the spot, the ball under his finger)
-  for (let i = 0; i < 11; i++) { P.push([0.9 + (tt > 0.3 ? Math.min(1.5, tt) : 0), MID + (i - 5) * 1.2]); key.push(i === 5 && tt > kickT - 0.2 && tt < kickT + 0.4 ? 'jump' : 'push'); }
-  let ball, hit = null;
-  if (tt < 0.35) ball = [lerp(0, -7, tt / 0.35), MID, 0.5]; else if (tt < kickT) ball = [-7, MID, 0.3];
-  else if (short) { const u = clamp((tt - kickT) / flight, 0, 1.3); ball = [lerp(-7, toD - 4, u), MID + side * u, u <= 1 ? 0.3 + Math.sin(Math.PI * u * 0.62) * 3.2 : Math.max(0.2, BAR - (u - 1) * 6)]; }
-  else ({ ball, hit } = kickArc(Math.max(0, (tt - kickT) / flight), -7, toD, MID, side, BAR + 3.5, flight)); // (through or wide, on into the net: GF-3)
-  void d; return { P, key, ball, hit, us };
-}
 // GM-31d the developer's rings (the remote's ◎): a man as the engine sees him at tt — his BODY (by his power), his
 // REACH (arms and lunge, out with his speed), his LOOK (how far he reads, narrowing with his speed) as a span ahead of
 // him, the line to the point he is steering at with a dot along it for how far through reading the play he is, and
@@ -528,10 +425,22 @@ function pickedRings(scr, c, men, ring, Y) {
 function playAt(e, tt, q) {
   if (e.act === 'snap') { const s = snapScene(e, tt), k = e.off; return { list: s.P.map((p, i) => ({ team: i < 11 ? k : 1 - k, i, at: at(k, q, e.yl + p[0], p[1]), dbg: DEBUG.rings && e.rings ? ringsAt(e, tt, i, k, q) : null, tkl: s.tkl?.[i], key: s.key[i], up: s.up?.[i] || 0, pair: s.pair?.[i] ?? -1, lie: s.lie?.[i] && LYING.has(s.key[i]) ? at(k, q, e.yl + s.lie[i][0], s.lie[i][1]) : null })), ball: [...at(k, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]], car: s.car >= 0 ? s.car : null, team: k, carTeam: s.carTeam ? 1 - k : k, us: s.us };
   }
-  if (e.act === 'fg') { const s = fgScene(e, tt), k = e.off, net = { sg: Math.sign(at(k, q, 100, MID)[0]), hit: s.hit && { ...s.hit, z: at(k, q, e.yl, s.hit.z)[1] } }; return { net, list: s.P.map((p, i) => ({ team: i < 11 ? k : 1 - k, i: i < 11 ? [K_AT, P_AT, 6, 7, 8, 9, 10, TE, 2, 3, 4][i] : 11 + (i - 11), at: at(k, q, e.yl + p[0], p[1]), key: s.key[i], ...(i >= 2 ? { head: at(k, q, e.yl + p[0] + (i < 11 ? 10 : -10), p[1]) } : {}) })), ball: [...at(k, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]], team: k, us: s.us }; } // (the protection faces the rush, downfield, and the rush faces back at the kick: never turned to the camera for the ball behind them)
-  if (e.tracks) return returnAt(e, tt, q);
-  const s = kickScene(e, tt), rk = s.rec, kk = 1 - rk;
-  return { list: s.P.map((p, i) => ({ team: i < 11 ? kk : rk, i: i < 11 ? (i === 0 ? (e.act === 'punt' ? P_AT : K_AT) : 11 + i) : i === 21 ? e.who ?? WR3 : 11 + (i - 11), at: at(rk, q, p[0], p[1]), key: s.key[i], up: s.up?.[i] || 0 })), ball: [...at(rk, q, s.ball[0], s.ball[1]), s.ball[2]], team: rk, us: s.us, ...kickHolder(s, e, rk) };
+  if (e.kt) return kickAt(e, tt, q); // (KP-15 a kick is a snap: drawn from the engine's record)
+  return snapScene(e, tt).P ? playAt({ ...e, act: 'snap' }, tt, q) : null; // (a kick with no record: as a snap)
+}
+// KP-15 a kick (a field goal, a try, a punt, a kickoff and its return) drawn as any snap is: every man where the engine
+// had him (e.kt: the kick's record, the kicking unit first, its men by e.kt.kix's places), the same poses and weight.
+// A field goal through the posts goes on into the net behind them (GF-3)
+function kickAt(e, tt, q) {
+  const K = e.kt, k = e.off, yl = K.los, v = { ...e, tracks: K.tracks, states: K.states, ball: K.ball, links: K.links, moves: K.moves, runner: K.runner, car: K.runner, td: !!K.td, res: e.res === 'fc' ? 'fc' : e.res };
+  const s = snapScene(v, tt); let ball = s.ball, net = null;
+  if (e.act === 'fg') { const N = K.ball.length / 3, end = (N - 1) * 0.1, P0 = 100 - yl + 10, netD = P0 + NET_BACK, L = (j) => [K.ball[j * 3], K.ball[j * 3 + 1], K.ball[j * 3 + 2]], b1 = L(N - 1), b0 = L(Math.max(0, N - 2)), vb = [(b1[0] - b0[0]) / 0.1, (b1[1] - b0[1]) / 0.1, (b1[2] - b0[2]) / 0.1];
+    if (e.good && tt > end) { const u = tt - end, tn = Math.max(0, (netD - b1[0]) / Math.max(4, vb[0])); if (u < tn) ball = [b1[0] + vb[0] * u, b1[1] + vb[1] * u, Math.max(0.3, b1[2] + vb[2] * u - 5.35 * u * u)];
+      else { const h0 = Math.max(NET_LO + 0.25, b1[2] + vb[2] * tn - 5.35 * tn * tn), z0 = b1[1] + vb[1] * tn, t2 = u - tn; ball = [netD + 0.25, z0, Math.max(NET_LO + 0.25, h0 - 2.5 * t2 * t2)]; net = { sg: Math.sign(at(k, q, 100, MID)[0]), hit: { z: at(k, q, yl, z0)[1], h: ball[2], t: t2 } }; } }
+    if (!net) net = { sg: Math.sign(at(k, q, 100, MID)[0]), hit: null }; }
+  const raw = new Set(K.raw || []);
+  return { net, list: s.P.map((p, i) => ({ team: i < 11 ? k : 1 - k, i: K.kix[i], ...(raw.has(i) ? { raw: true } : {}), at: at(k, q, yl + p[0], p[1]), key: s.key[i], up: s.up?.[i] || 0, pair: s.pair?.[i] ?? -1, lie: s.lie?.[i] && LYING.has(s.key[i]) ? at(k, q, yl + s.lie[i][0], s.lie[i][1]) : null })),
+    ball: [...at(k, q, yl + ball[0], ball[1]), ball[2]], car: s.car >= 0 ? K.kix[s.car] : null, team: k, carTeam: s.car >= 11 ? 1 - k : k, us: s.us };
 }
 // GK-10 at the line before the snap (sb: seconds before it): everyone set where the snap has them, but for what the
 // reads move: a man shifting or in motion along the line (his man going with him when the coverage showed man), the
@@ -548,35 +457,6 @@ function preAt(e, sb, q) {
   for (const x of pre) { const u = x.s - sb; if (u < 0) continue; P[x.who] = samp(x.path, u); if (x.cpath) P[x.cov] = samp(x.cpath, u); if (u < x.dur && x.kind !== 'look') key[x.who] = 'run'; }
   for (const x of e.pre || []) { const u = clamp((x.s - sb) / x.dur, 0, 1); if (POINTS[x.kind] != null && u > 0 && u < 1 && Math.floor(sb * 1.6) % 2 === 0) key[POINTS[x.kind] ?? x.who] = 'coach'; }
   return { list: P.map((p, i) => ({ team: i < 11 ? k : 1 - k, i, at: at(k, q, e.yl + p[0], p[1]), key: key[i], up: 0 })), ball: [...at(k, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]], car: s.car >= 0 ? s.car : null, team: k, carTeam: k, us: s.us };
-}
-// who has a kick in his hands: the punter before he kicks it, the returner once he has it (by who is nearest the
-// ball, near enough to hold it); nobody while it is in the air or on the tee
-function kickHolder(s, e, rk) {
-  const d = (j) => Math.hypot(s.P[j][0] - s.ball[0], s.P[j][1] - s.ball[1]), ret = d(21) < d(0);
-  return s.ball[2] > 1.6 || Math.min(d(0), d(21)) > 1.2 || (!ret && e.act !== 'punt') ? { car: null } : ret ? { car: e.who ?? WR3, carTeam: rk } : { car: P_AT, carTeam: 1 - rk };
-}
-// a returned kick (GM-19): the kick as kickScene has it till he catches it, the twenty-two easing from their places
-// to where the return starts; from the catch, the return as the engine played it (the return unit first, its men by
-// e.rix's squad places, then the cover unit)
-function returnAt(e, tt, q) {
-  const punt = e.act === 'punt', rk = punt ? 1 - e.off : e.rec, kk = 1 - rk, land = e.land ?? 10, retAt = punt ? 4.2 : 3.4, ks = kickScene(e, Math.min(tt, retAt - 0.01));
-  const { n, i0, ball: b0, P } = sampled(e, tt - retAt, land), up = {};
-  const key = e.states.map((st) => KEY_OF[st[i0]] || 'set');
-  let us;
-  if (tt < retAt) { const kT = punt ? 1.2 : 1.1, v = ease(clamp((tt - kT) / (retAt - kT), 0, 1)), from = [...ks.P.slice(11, 22).reverse(), ...ks.P.slice(0, 11)], fk = [...ks.key.slice(11, 22).reverse(), ...ks.key.slice(0, 11)]; // (the receiving side's returner is kickScene's last; the kicking side its first eleven)
-    // (GR-2 nobody goes till the ball is kicked: until then each is where the kick has him, the kicker running in on it;
-    // after it they go to where the return finds them)
-    // (GR-2 a kickoff: nobody on either side moves until the ball comes down in the landing zone or is caught there;
-    // each stands on the mark the return starts him from. Only the kicker, following through, and the returner going
-    // under the ball move. A punt's coverage goes at the snap)
-    P.forEach((p, j) => { if (!punt && j !== 0 && j !== 11) { key[j] = 'set'; return; } const a = from[j] || p; P[j] = [lerp(a[0], p[0], v), lerp(a[1], p[1], v)]; key[j] = tt < kT ? fk[j] || 'set' : tt > retAt - 1.2 || v > 0.05 ? 'run' : 'set'; }); key[0] = tt > retAt - 0.6 ? 'catch' : key[0];
-    if (!punt && ks.us?.[0] != null && ks.us[0] < 0.35) { P[11] = from[11]; key[11] = fk[11]; us = { 11: ks.us[0] }; } }
-  const fin = (e.moves || []).find((m) => m.kind === 'tackle'), end = retAt + (n - 1) * 0.1;
-  if (fin && tt >= fin.tt - 0.25) { const v = clamp((tt - fin.tt + 0.25) / 0.45, 0, 1); key[fin.by] = v < 1 ? 'dive' : 'pile'; up[fin.by] = v < 1 ? 0.4 * Math.sin(Math.PI * v) : 0.22; key[fin.of] = tt < fin.tt + 0.35 ? 'tumble' : 'down'; }
-  if (e.td && tt >= end - 0.2) key[0] = 'up';
-  const ball = tt < retAt ? ks.ball : b0;
-  const [ox, dx] = e.rix;
-  return { list: P.map((p, j) => ({ team: j < 11 ? rk : kk, i: j < 11 ? ox[j] : dx[j - 11], at: at(rk, q, p[0], p[1]), key: key[j], up: up[j] || 0 })), ball: [...at(rk, q, ball[0], ball[1]), ball[2]], team: rk, us, car: tt >= retAt && ball[2] <= 1.4 ? e.who : null };
 }
 // just the ball at tt, in the world (for where the camera looks: no one else worked out for a snap)
 // GB-17 between plays, as it is on the field: from where the last play left everyone (the pile getting up, a man
