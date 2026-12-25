@@ -7,7 +7,7 @@ const M = {}; const put = (k, s, v) => { (M[k] ??= {})[s] = v; };
 const sum = (P, f) => P.reduce((t,p)=>t+(p[f]||0),0);
 for (const s of seasons) {
   const R = JSON.parse(fs.readFileSync(path.join(dir,'seasons',''+s,'results.json')));
-  const G = R.games.length * 2; const P = R.players; const by = pos => P.filter(p=>p.pos===pos);
+  const G = R.games.length * 2; const P = R.players; const OLS = ['LT','LG','C','RG','RT']; const by = pos => P.filter(p=> pos==='OL' ? OLS.includes(p.pos) : p.pos===pos); /* (the season lines name the line's five places, not OL: the line's EPA read as 0 before this) */
   const all = { att: sum(P,'att'), tgt: sum(P,'tgt'), car: sum(P,'car'), sk: sum(P,'sk'), prs: sum(P,'prs'), pick: sum(P,'pick'), tkl: sum(P,'tkl'), tgtA: sum(P,'tgtA'), epa: 0 };
   const qb = by('QB'); const sorted = q => [...q].sort((a,b)=>b.att-a.att);
   put('QB att/team-game', s, sum(qb,'att')/G); put('QB cmp%', s, 100*sum(qb,'cmp')/sum(qb,'att')); put('QB Y/A', s, sum(qb,'pyd')/sum(qb,'att'));
@@ -26,9 +26,9 @@ for (const s of seasons) {
   // Rosters (offseason before the season)
   const of = path.join(dir,'seasons',''+s,'offseason.json');
   if (fs.existsSync(of)) { const O = JSON.parse(fs.readFileSync(of)); const men = O.rosters.flatMap(r=>r.men);
-    for (const pos of ['QB','RB','WR','TE','OL','DE','DT','OLB','MLB','CB','FS','SS','K','P']) { const q=men.filter(m=>m.pos===pos); const st=q.filter(m=>m.where==='squad'); if(!q.length) continue;
+    for (const pos of ['QB','RB','WR','TE','OL','DE','DT','OLB','MLB','CB','FS','SS','K','P']) { const q=men.filter(m=> pos==='OL' ? ['LT','LG','C','RG','RT'].includes(m.pos) : m.pos===pos); const st=q.filter(m=>m.where==='squad'); if(!q.length) continue;
       put(`age ${pos}`, s, q.reduce((a,m)=>a+m.age,0)/q.length); put(`rating ${pos} (all men)`, s, q.reduce((a,m)=>a+m.v,0)/q.length); put(`top rating ${pos}`, s, Math.max(...q.map(m=>m.v))); put(`pay/man ${pos}`, s, q.reduce((a,m)=>a+(m.pay||0),0)/q.length); put(`exp ${pos}`, s, q.reduce((a,m)=>a+(m.exp||0),0)/q.length); }
-    for (const pos of ['QB','RB','WR','OL','DE','CB','K','P']) { const ret = (O.retired||[]).concat(O.poolRetired||[]).filter(m=>m.pos===pos); put(`retired+pool-retired ${pos}`, s, ret.length); }
+    for (const pos of ['QB','RB','WR','OL','DE','CB','K','P']) { const ret = (O.retired||[]).concat(O.poolRetired||[]).filter(m=> pos==='OL' ? ['LT','LG','C','RG','RT'].includes(m.pos) : m.pos===pos); put(`retired+pool-retired ${pos}`, s, ret.length); }
   }
 }
 // Print, with a trend flag over the forward seasons
