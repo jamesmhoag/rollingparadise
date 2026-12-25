@@ -45,11 +45,66 @@
 | OT-4 | **The effects and ranges are data in the tuner**, beside each table (MX-21), so an outcome is tuned there and not in the engine's code. | Auto |
 | OT-5 | **Measured, not chased** (MX-12): the report prints each table's results (won, held, nothing in it, countered) across the league, and each effect's yards against the NFL's signals (yards before and after contact, YAC by depth, completion by depth). | Report |
 
+## The owner's answers (25 December, afternoon)
+
+1. **"Can't be countered" means the defender has no counter to play against it, not a cell with no counter in it.**
+   A table where one play can't be countered leaves that counter out of the defender's options. He picks evenly from
+   the three he has, and the attacker still picks evenly from all four, his uncounterable play no more often than the
+   others. (Today's tackle rows with no counter only turn a quarter's chance of the runner winning into the escape's
+   half.)
+2. **Picks are random: each of the four equally likely.** Leaning toward a man's strengths (MX-9 as written, "each
+   side picks toward the plays its numbers are good at", `pickSharp` 3) goes. Tendencies, and studying them, would be
+   their own system, defined and built when wanted.
+3. **The yards after a tackle start at 0, never negative.** A negative is a systemic problem. 19% of tackle steps
+   ended with the runner behind where that step met him (5th percentile −0.9 yards). The two rules that put him there
+   are:
+   - GM-10e: a big hit stops him or drives him back, `gPow`.
+   - The wrap's ground going by power a step at a time.
+   (A tackle's yards are its own, not the play's gain: the tackle can be behind or beyond the line.)
+4. **The run's range looks right.** What's off is how often it ends at the line. The suspicion is the offensive line:
+   see "The line at the second level" below.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| OT-6 | **Even picks** (replacing MX-9's lean): each side picks each of its options with the same chance; the PAST comparison acts only where MX-9 says the numbers are set against each other (opposite traits) and in placing a result within its range (OT-3). | Auto |
+| OT-7 | **A play with no counter** is made by leaving that counter out of the defender's options (three, picked evenly), never by a cell without a counter. | Auto |
+| OT-8 | **A tackle's yards start at 0**: every tackle result's range is 0 or forward from where it met him; the driven-back hit and the wrap's push backward go. | Auto |
+
+## The line at the second level (16 probe games, 639 runs by a back, 25 December)
+
+**How many linebackers a blocker had engaged before the runner was first met:**
+
+| Linebackers engaged | Runs | Met at (median) | Gain median | Gain mean | 4+ yards |
+|-|-|-|-|-|-|
+| 0 | 32% | 0.3 | 1.1 | 1.8 | 14% |
+| 1 | 29% | 0.5 | 1.7 | 3.8 | 23% |
+| 2 | 23% | 0.7 | 2.4 | 4.9 | 36% |
+| 3 | 16% | 2.9 | 4.5 | 8.8 | 52% |
+
+- A linebacker made the first contact on 59% of runs. At that moment a median of one climbing lineman was free, on
+  nobody.
+- The run's outcome follows the line's work at the second level step by step. In a third of runs no linebacker is
+  touched, and those runs gain a median 1.1 yards.
+
+**The first tackle:**
+- The first man brought him down on 88% of runs. When a second man was needed (12%), the run went a median 1.7 yards
+  past the first contact, mean 5.0, 90th percentile 6.8, 9% 10 or more.
+- **What got him away** (the first tackler's last step, how often another man was needed, the yards past contact then):
+
+| First tackler's last step | Got away | Yards past contact |
+|-|-|-|
+| wrap vs sprint, countered | 70% of 37 | 5.4 |
+| strip vs stiff arm, countered | 61% of 38 | 5.4 |
+| hit vs spin, countered | 77% of 13 | 7.0 |
+| strip vs sprint, nothing in it | 29% of 14 | 7.3 |
+| strip vs cut, nothing in it | 21% of 14 | 2.5 |
+| dive vs sprint, tackler won | 2% of 133 | – |
+| strip vs spin, hit vs stiff arm, dive vs cut, won | 0% | – |
+
+  Getting away is almost only the countered cells, and the tackle table has fewer of them than the base (OT-1).
+
 ## Questions
 
-1. **Picks leaning to strengths (MX-9).** Keep them (a strong man plays his strength, so a league's results drift from
-   the 25s), or pick evenly so the base shows through and the PAST only places within the ranges?
-2. **Which tables first?** I'd start with the ones that decide the yards: the tackle (all three directions), the run
-   block, the pass rush, the placement and the catch.
-3. **The first ranges.** Should I draft them from NFL signals (yards after contact, YAC by depth, completion by depth)
-   for you to set, or will you set them?
+1. With OT-6 and OT-7, should I go ahead with OT-1 … OT-8 (base tables, effects and ranges, even picks, no negative
+   tackle yards), starting with the tackle, the run block and the climb?
+2. The first ranges: drafted from NFL signals for you to set, or set by you?
