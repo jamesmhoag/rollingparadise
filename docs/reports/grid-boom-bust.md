@@ -206,3 +206,108 @@ The 10th to 90th percentile runs from −1.5 to 7.0 yards.
   deep).
 - They were real deep throws. Of the 106 completions of 20+ yards, 71 were thrown 20+ in the air, 28 from 10–19 with
   YAC, and 7 from under 10.
+
+## Follow-up 2 (25 December): the tackle table, YAC in full, the passer's error, the man matching
+
+### Tackles: the tackler's move against the runner's counter
+
+From 2,854 tackle matchup steps in 12 probe games on the current game. "Yards" are from that step to the end of the
+play.
+
+| Tackler's move vs runner's counter | Steps | Tackler wins / holds / nothing / runner wins | Yards after, mean (median, 90th percentile) |
+|-|-|-|-|
+| big hit vs sprint | 357 | 0 / 46 / 54 / 0% | 1.4 (0.2, 2.7) |
+| dive at the legs vs sprint | 331 | 100 / 0 / 0 / 0% | 1.4 (0.1, 2.4) |
+| big hit vs spin | 266 | 26 / 25 / 32 / 17% | 2.2 (0.0, 3.5) |
+| strip vs spin | 261 | 100 / 0 / 0 / 0% | 1.7 (1.3, 2.5) |
+| strip vs sprint | 252 | 0 / 56 / 44 / 0% | 2.9 (0.0, 5.4) |
+| dive at the legs vs spin | 224 | 0 / 29 / 71 / 0% | 1.9 (0.1, 2.4) |
+| big hit vs stiff arm | 179 | 100 / 0 / 0 / 0% | −0.5 (0.0, 0.9) |
+| dive at the legs vs stiff arm | 174 | 0 / 22 / 78 / 0% | 1.1 (0.1, 2.5) |
+| big hit vs cut | 130 | 0 / 13 / 87 / 0% | 2.0 (0.2, 2.7) |
+| strip vs stiff arm | 126 | 17 / 10 / 32 / 42% | 5.7 (0.6, 7.2) |
+| wrap vs spin | 117 | 0 / 61 / 39 / 0% | 4.2 (0.1, 4.5) |
+| strip vs cut | 109 | 0 / 10 / 90 / 0% | 2.2 (0.0, 2.8) |
+| wrap vs sprint | 104 | 12 / 20 / 12 / 57% | 2.7 (0.3, 5.0) |
+| dive at the legs vs cut | 102 | 51 / 7 / 36 / 6% | −0.1 (0.0, 2.5) |
+| wrap vs stiff arm | 68 | 0 / 47 / 53 / 0% | 0.9 (0.0, 1.7) |
+| wrap vs cut | 54 | 100 / 0 / 0 / 0% | 0.0 (0.0, 2.4) |
+
+By result alone:
+
+| Result | Yards after, mean (25th / median / 75th / 90th) |
+|-|-|
+| tackler wins | 0.9 (0.0 / 0.0 / 1.9 / 2.4) |
+| holds | 2.5 (−0.1 / 0.1 / 1.7 / 4.2) |
+| nothing in it | 1.6 (−0.3 / 0.1 / 0.7 / 2.6) |
+| runner wins | 7.0 (0.1 / 1.5 / 4.7 / 19.6) |
+
+- **Most pairs come out the same way every time** (100% or 0% wins). The table's play against its counter fixes the
+  result; the margin only decides hold against nothing.
+- **Except where the runner wins, the yards after are 0–3 at the 90th percentile.** The ground a result gives is
+  narrow.
+- The "tripped" count in the first follow-up was a result flag (the ankle trip), not a move, so it double-counted the
+  dives. This table is by action.
+
+### YAC by air depth, in full
+
+35 league games.
+
+| Air yards | Catches | YAC mean | 10th | 25th | Median | 75th | 90th | Max | 0 or less | 5+ | 10+ | 20+ |
+|-|-|-|-|-|-|-|-|-|-|-|-|-|
+| behind | 306 | 3.8 | −1.0 | 0.0 | 2.0 | 6.0 | 11.0 | 59 | 30% | 31% | 12% | 3% |
+| 0–2 | 466 | 3.6 | 0.2 | 1.3 | 2.8 | 4.6 | 7.4 | 60 | 7% | 21% | 5% | 0% |
+| 3–5 | 166 | 3.2 | −0.3 | 0.0 | 2.3 | 4.4 | 8.0 | 42 | 26% | 23% | 5% | 2% |
+| 6–9 | 103 | 4.0 | −0.2 | 0.8 | 2.3 | 4.5 | 9.7 | 33 | 14% | 23% | 10% | 2% |
+| 10–14 | 190 | 6.2 | 0.0 | 0.8 | 2.6 | 5.7 | 16.3 | 69 | 15% | 32% | 17% | 8% |
+| 15–19 | 86 | 8.7 | −0.2 | 0.5 | 1.9 | 7.0 | 31.9 | 67 | 16% | 37% | 21% | 13% |
+| 20+ | 181 | 10.7 | 0.0 | 0.8 | 4.6 | 16.9 | 31.3 | 68 | 10% | 48% | 35% | 22% |
+| all | 1,498 | 5.1 | −0.2 | 0.8 | 2.7 | 5.6 | 12.4 | | | | | |
+
+- S24 season lines: 12.75 yards a reception, 5.86 of them after the catch.
+- NFL 2024 team totals: 10.92 yards a reception (NFL.com). The NFL's player receiving page (with YAC a reception) was
+  not reachable from here.
+
+### The passer's error range (GM-28)
+
+- **Won placement:** where he aimed.
+- **Nothing in it or held:** moved by at most 1.5 yards (`placeEdge` 4 × the margin), away from the cover or toward
+  him.
+- **Lost, or hurried:** off by the receiver's top speed × the air time × the margin.
+  - The margin is 0.05–0.6 when lost (the cover's number over his), 0.6 when hurried.
+  - A star arm's miss is 25% smaller.
+  - The miss goes toward the cover who read it, or, hurried, in the direction of the losing move.
+- **The most it can be:** about 0.6 × 9 yd/s × the air time. That is 3.8 yards on a 0.7 s throw, 5.4 at 1.0 s, 8.1 at
+  1.5 s and 10.8 at 2.0 s.
+
+Measured in 12 games (852 throws, 23% off):
+
+| Air yards | Throws | Off | Miss median | 90th | Max | Air time (median) |
+|-|-|-|-|-|-|-|
+| behind | 160 | 27 | 0.4 | 0.6 | 1.9 | 0.7 s |
+| 0–5 | 310 | 56 | 0.4 | 2.6 | 6.5 | 0.8 s |
+| 6–9 | 64 | 14 | 0.4 | 2.1 | 2.3 | 0.9 s |
+| 10–14 | 130 | 39 | 1.2 | 3.8 | 5.4 | 1.1 s |
+| 15–19 | 47 | 11 | 0.7 | 2.8 | 3.0 | 1.3 s |
+| 20–29 | 71 | 16 | 2.2 | 4.0 | 6.2 | 1.6 s |
+| 30+ | 70 | 29 | 4.6 | 6.4 | 7.5 | 2.0 s |
+
+### Linebackers in man on receivers: the matching is by slot, not by personnel
+
+- **A designed defence's man jobs are fixed pairs**, defender n on offensive slot k (`ddesign.jobs`). Who stands in a
+  slot changes with the offence's personnel: slot 4 is a wide receiver in 11 personnel and a tight end in 12. Nothing
+  re-pairs by who is there.
+- **The swap that keeps a man on his own side only trades two men of the same position**, so a corner never trades with
+  a linebacker.
+- **The package rule (GK-46) keeps the base 4-3 on against three receivers on early downs.**
+
+In 624 man-coverage snaps:
+
+| Offence vs defence | Snaps | Snaps with a LB in man on a WR |
+|-|-|-|
+| 3 WR vs 4 DB, 3 LB | 256 | 60% (OLB on a WR 128 times, OLB on the back 283) |
+| 4 WR vs 5 DB, 2 LB | 94 | 63% (MLB on a WR 53 times) |
+| 3 WR vs 5 DB, 2 LB | 96 | 20% |
+| 2 WR vs 4 DB, 3 LB | 54 | 2% |
+
+With enough DBs on the field the backer still gets a receiver, because the slot he is paired with holds one.
