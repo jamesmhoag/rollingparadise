@@ -32,7 +32,7 @@ const side = (xs, sk, n, share) => {
 const leadOf = (x, sk, n) => { const v = past(x, sk); return n === 1 ? v : { pow: v.pow * n, agi: v.agi * n, spd: v.spd * n, tec: v.tec * n }; };
 export function meet(rng, kind, A, B, na = 1, nb = 1) {
   const tb = TUNING.kbMatch?.[kind], T = TUNING.kickball, As = Array.isArray(A) ? A : [A], Bs = B == null ? [] : Array.isArray(B) ? B : [B], share = T.crowdShare ?? 0.3;
-  const r = roll(rng, phaseOf(tb), { val: side(As, tb?.a, na, share), lead: leadOf(As[0], tb?.a, na), n: As.length }, Bs.length ? { val: side(Bs, tb?.b, nb, share), lead: leadOf(Bs[0], tb?.b, nb), n: Bs.length } : null, { sharp: T.pickSharp ?? 3, shift: T.contest ?? 1.6 });
+  const r = roll(rng, phaseOf(tb), { val: side(As, tb?.a, na, share), lead: leadOf(As[0], tb?.a, na), n: As.length }, Bs.length ? { val: side(Bs, tb?.b, nb, share), lead: leadOf(Bs[0], tb?.b, nb), n: Bs.length } : null, { shift: T.contest ?? 1.6 });
   return { rel: r.rel, play: r.play.m, counter: r.counter?.m, gap: r.gap };
 }
 

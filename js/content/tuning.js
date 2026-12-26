@@ -490,7 +490,7 @@ export const TUNING = {
     readEdge: 4, fieldEdge: 3, kickEdge: 3, foulReach: 52, foulHard: 0.45, stealEdge: 0.15,
     // the matchup roll: how hard a man leans to his best play (a power), how much a difference in opposite traits moves
     // it, how much a second man adds
-    pickSharp: 3, contest: 1.6, crowdShare: 0.3,
+    contest: 1.6, crowdShare: 0.3,
     innings: 9, // innings in a match (level after them: extra innings)
     ghost: true, // extra innings start with a runner on second
     fence: 185, // how far out the outfield fence is: a fly that far is a dinger
@@ -790,7 +790,6 @@ export const TUNING = {
     edge: 0.06, // how much a side's strength leans every one-on-one
     legs: 0.25, // how much fresher legs lean it
     mood: 0.12, // how much a frustrated side loses of them
-    pickSharp: 3, // GM-1 how hard a player leans to his best move (1: a little, 4: nearly always it)
     pushOut: 2, // a tackle this near the sideline drives him out of bounds (yards)
     tecLift: 0.35, // GM-1 technique lifts a man's power, speed and agility toward what a better man would show (by this much, at technique 1)
     vBase: 4.6, // GM-1 top speed in a line, yards a second: this, …
@@ -854,9 +853,7 @@ export const TUNING = {
     payLean: 0.5, // OS-14 a place the league wants pays more, by this times the want
     rookieTop: 8, // OS-14 the first pick's pay (the rest falling to the least by the third round)
     closeGain: 2.5, // GM-14 … his won ground, times this, against the gap to the ball
-    styleLean: 0.6, // GM-21 how much an aggressive man leans to power and an elusive one to agility and speed
     clockLean: 1.5, // GK-6 how hard a runner goes for the sideline (chasing) or stays off it (protecting)
-    stripLate: 1.6, // GK-6 a defence chasing late goes for the ball this much more
     screenOff: 0.9, // GM-16 a screen's line lets the rush go and leaks out after (seconds)
     openTrail: 0.7, // GM-13 a man-covered receiver is open his man this far behind
     scrambleBack: 3, // … receivers come back toward him (yards)

@@ -122,8 +122,10 @@ ok(snaps.filter((e) => e.res === 'tackle' && !e.pen).every((e) => e.moves?.some(
   ok(s1.counter < e0.counter * 0.5, `MX-9 the stronger in opposite traits moves the outcome his way (${s1.lose}/${s1.escape}/${s1.counter})`);
   let same = 0; for (let i = 0; i < N; i++) { const r = MX.roll(rng, ph, man(strong), man(weak), { shift: 1 }); if (r.play.m === r.counter.m && (r.shifted || r.rel !== MX.LOSE) || (r.play.m !== r.counter.m && MX.OPPOSITE[r.play.m] !== r.counter.m && r.shifted)) same++; }
   ok(same === 0, 'MX-9 the same or unrelated traits: the written outcome stands');
-  const powMan = { pow: 0.95, agi: 0.1, spd: 0.1, tec: 0.6 }; let best = 0; for (let i = 0; i < N; i++) if (MX.roll(rng, ph, man(powMan), man(even)).play.m === 'pow') best++;
-  ok(best / N > 0.6, `MX-9 each side picks toward what it is good at, technique sharpening it (${(best / N * 100).toFixed(0)}% power)`);
+  const powMan = { pow: 0.95, agi: 0.1, spd: 0.1, tec: 0.6 }, picks = { pow: 0, agi: 0, spd: 0, tec: 0 }, ctrs = { pow: 0, agi: 0, spd: 0, tec: 0 }; for (let i = 0; i < N; i++) { const r = MX.roll(rng, ph, man(powMan), man(powMan)); picks[r.play.m]++; ctrs[r.counter.m]++; }
+  ok(Object.values(picks).every((v) => Math.abs(v / N - 0.25) < 0.04) && Object.values(ctrs).every((v) => Math.abs(v / N - 0.25) < 0.04), `MX-7 every option as likely, whatever his numbers: no lean on the pick (${Object.values(picks).join('/')} and ${Object.values(ctrs).join('/')})`);
+  const outs = { pow: 0, agi: 0, spd: 0, tec: 0 }; for (let i = 0; i < N; i++) outs[MX.roll(rng, ph, man(even), man(even), { out: ['pow', 'spd'] }).play.m]++;
+  ok(outs.pow === 0 && outs.spd === 0 && Math.abs(outs.agi / N - 0.5) < 0.05, `MX-7 an option not open to him: evenly from the rest (${Object.values(outs).join('/')})`);
   ok(tally(() => MX.roll(rng, ph, man(even, 2), man(even, 1), { shift: 1 })).counter === 0, 'MX-10 one man against two cannot counter-punch them');
   ok(MX.sideValue([0.6, 0.5], 0.5) > MX.sideValue([0.6], 0.5) && MX.sideValue([0.6, 0.5], 0.5) === 0.85, 'MX-10 each extra man raises his side\'s number');
   const GM = TUNING.gridMatch, TR4 = ['pow', 'agi', 'spd', 'tec'];

@@ -108,3 +108,49 @@
 1. With OT-6 and OT-7, should I go ahead with OT-1 … OT-8 (base tables, effects and ranges, even picks, no negative
    tackle yards), starting with the tackle, the run block and the climb?
 2. The first ranges: drafted from NFL signals for you to set, or set by you?
+
+## Done: OT-6, even picks (25 December)
+
+The owner: "the is no LEAN on roll. the only lean I ever approved or required was in what PLAYs are in each playcall."
+OT-6 is built. The rest of OT-1 … OT-8 is not.
+
+What changed in the code:
+
+- `js/sport/matchup.js` `roll()`: each side picks one of its options with `rng.int`, every option as likely. `sharp`
+  and `lean` are gone. A new `out` option lists traits not open to the engager in the moment (a man on the grass has no
+  hit or sprint); he picks evenly from the rest. That replaces the grounded runner's lean of 0 on power and speed.
+- `js/sport/gridsim.js`: removed every lean fed into the roll. That covers the style lean (GM-21, `styled`), the
+  blocker's lean by how he is moving (`blockLean`), two rams' power, the press, ride and release leans on routes, the
+  dive's speed lean, and the late-strip lean (GK-6). The other weighted move picks are now uniform too: `pick()`, used
+  by the trip, the carry and the pickup, and a double team's second man.
+- `js/sport/kbplay.js`: the kickball roll no longer passes `sharp`. Globall's rolls never passed a lean, and they are
+  even now through `roll()`.
+- The settings `pickSharp` (Grid Iron and kickball), `styleLean` and `stripLate` are removed from the tuner, along
+  with their text.
+- Docs: MX-7 and MX-9 (`docs/MATCHUPS.md`), and GM-2, GM-21 and GK-6 (`docs/GRIDIRON.md`).
+- Test: MX-9's "each side picks toward what it is good at" is replaced by MX-7. It checks that a lopsided man picks
+  each option a quarter of the time, and an option not open to him is never picked.
+
+What is still weighted:
+
+- The play call's sheet (the approved lean).
+- Kickball's pitch: the roller's approach, aim, pace and delivery (`kickball.js` lines 82–86). That isn't a matchup
+  roll, so I left it.
+
+Measured: 30 Grid Iron games, the same seeds, every roll counted, before and after.
+
+| | Before | After |
+|-|-|-|
+| Rolls | 362,409 | 345,465 |
+| Engager's pick (pow / agi / spd / tec) | 38.6 / 23.8 / 23.8 / 13.8% | 25.1 / 25.0 / 24.9 / 25.0% |
+| Engaged's pick (pow / agi / spd / tec) | 32.9 / 22.9 / 25.2 / 19.0% | 25.0 / 24.8 / 25.1 / 25.1% |
+| Outcome (win / escape / counter) | 31.6 / 53.3 / 15.1% | 26.2 / 56.6 / 17.2% |
+| Run yards a carry (median) | 4.46 (2.0) | 5.10 (2.0) |
+| Runs lost yards / 10+ | 10% / 10% | 10% / 12% |
+| Completion | 64.3% | 62.2% |
+| Passing yards an attempt | 7.61 | 7.75 |
+| Sacks a game | 7.3 | 7.8 |
+| Interceptions a game | 2.30 | 2.33 |
+
+The outcome split is still not 25/50/25, for two reasons. The non-basic tables (the 12 listed above) are a decision
+for OT-1. MX-9's opposite-trait shift is the other.

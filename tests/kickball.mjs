@@ -235,7 +235,7 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   const run = R.newRun('hustler', 'standard', 52); run.phase = 'floor'; R.enterFloor(run, 2); run.purse = 1e7;
   const ev = R.bookEvent(run, 'kickball'); run.fs.book.events.push(ev);
   const was = TEAMS.map((x) => R.teamStats(x.name)), names = ev.field.map((x) => x.name);
-  R.placeBet(run, ev.key, 1, run.fs.book.min, 'win'); R.settleWatched(run, ev.key);
+  const pk = ev.field.findIndex((x) => !R.priceOf(x, 'win').off); ok(pk >= 0 && R.placeBet(run, ev.key, pk, run.fs.book.min, 'win'), 'KC-3 a bet the House takes (a side too short for its ladder is not offered)'); R.settleWatched(run, ev.key);
   const now = TEAMS.map((x) => R.teamStats(x.name)), played = (i) => now[i].w + now[i].l - was[i].w - was[i].l;
   ok(names.every((n) => played(TEAMS.findIndex((x) => x.name === n)) === 1), 'KC-3 a settled match adds one to both teams\' records');
   const w = TEAMS.findIndex((x) => x.name === names[ev.winner]); ok(now[w].w === was[w].w + 1 && now[w].gf === was[w].gf + ev.match.score[ev.winner], 'KC-3 a win and its runs for the winner');
