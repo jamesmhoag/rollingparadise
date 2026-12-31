@@ -81,7 +81,8 @@ ok(['cut', 'spin', 'stiff', 'sprint', 'tackle'].every((k) => moves.some((m) => m
 { const T = snaps.filter((e) => e.thr && e.thr.tgt >= 0);
   ok(T.length && T.every((e) => e.thr.from[0] < 0), `GM-13l a passer throws only from behind the line (${T.filter((e) => e.thr.from[0] >= 0).length} thrown from past it)`);
   ok(T.every((e) => !(e.moves || []).some((m) => m.kind === 'scramble' && m.tt <= e.thr.t)), 'GM-13l a passer who has become a runner does not throw');
-  ok(T.every((e) => e.thr.mv >= 0 && typeof e.thr.moving === 'boolean') && T.some((e) => e.thr.moving) && T.some((e) => !e.thr.moving), 'GM-28f every throw carries the passer\'s speed and whether he threw on the move: some set, some moving'); }
+  ok(T.every((e) => e.thr.mv >= 0 && typeof e.thr.moving === 'boolean') && T.some((e) => e.thr.moving) && T.some((e) => !e.thr.moving), 'GM-28f every throw carries the passer\'s speed and whether he threw on the move: some set, some moving');
+  ok(T.some((e) => e.thr.planted) && T.every((e) => !e.thr.planted || !e.thr.moving), `GM-28g a passer sets his feet before he throws when nobody would be on him first: a planted throw is a set one (${T.filter((e) => e.thr.planted).length} of ${T.length} planted)`); }
 ok(snaps.some((e) => e.res === 'sack') && snaps.some((e) => e.kind === 'scramble') && snaps.some((e) => e.thr?.res === 'tip') && snaps.some((e) => e.thr?.res === 'away'), 'GR-6 sacks, scrambles, passes tipped at the line and thrown away');
 ok(snaps.filter((e) => e.path).every((e) => e.path.every((p, i) => i === 0 || p[0] >= e.path[i - 1][0] - 1e-9)), 'GB-3 a carrier\'s path runs forward in time');
 ok(snaps.filter((e) => e.res === 'tackle' && !e.pen).every((e) => e.moves?.some((m) => m.kind === 'tackle')), 'GR-6 a play that ends in a tackle names the tackler');
@@ -132,6 +133,8 @@ ok(snaps.filter((e) => e.res === 'tackle' && !e.pen).every((e) => e.moves?.some(
   ok(outs.pow === 0 && outs.spd === 0 && Math.abs(outs.agi / N - 0.5) < 0.05, `MX-7 an option not open to him: evenly from the rest (${Object.values(outs).join('/')})`);
   ok(tally(() => MX.roll(rng, ph, man(even, 2), man(even, 1), { shift: 1 })).counter === 0, 'MX-10 one man against two cannot counter-punch them');
   ok(MX.sideValue([0.6, 0.5], 0.5) > MX.sideValue([0.6], 0.5) && MX.sideValue([0.6, 0.5], 0.5) === 0.85, 'MX-10 each extra man raises his side\'s number');
+  { const { pastOf } = await import('../js/sport/gridsim.js'), mk = (ps, rn) => ({ sk: { passing: { pow: ps, agi: ps, spd: ps, tec: 0 }, running: { pow: rn, agi: rn, spd: rn, tec: 0 } } }), v = (pl) => pastOf(pl, 'throwOnRun', T).agi;
+    ok(v(mk(0.8, 0.8)) > v(mk(0.8, 0.3)) && v(mk(0.8, 0.3)) > v(mk(0.3, 0.3)) && v(mk(0.8, 0.3)) < pastOf(mk(0.8, 0.3), 'passing', T).agi, 'GM-28g throwing on the run is his passing and running together: a good passer who runs well throws on the run best, a good passer who runs poorly worse than he throws set, a poor passer worst'); }
   const GM = TUNING.gridMatch, TR4 = ['pow', 'agi', 'spd', 'tec'];
   ok(Object.values(GM).every((tb) => TR4.every((m) => tb.plays[m]?.name && tb.plays[m]?.does && tb.counters[m]?.name && tb.counters[m]?.does && /^[LEC]{4}$/.test(tb.rel[m] ?? '')) && tb.phases >= 1 && tb.a && tb.b), 'MX-21 every Grid Iron matchup has four plays and four counters, each named and saying what it does, and every counter set against every play (L, E or C)');
   const tp = MX.tablePhase(GM.runblock); ok(tp.plays.length === 4 && tp.counters.length === 4 && tp.rel({ m: 'spd' }, { m: 'tec' }) === MX.COUNTER && tp.rel({ m: 'pow' }, { m: 'pow' }) === MX.LOSE, 'MX-21 a phase made from its table: its relations are the table\'s'); }

@@ -71,3 +71,41 @@ comes from systems that already exist. Nothing changes a number.
 1. Go ahead with GM-28g as written?
 2. In the pocket, is the plant his **passing** skill's body (as his drop is now)? Or his running skill's everywhere, so
    footwork is one skill?
+
+## Built (31 December), as GM-28g, with the owner's two caveats
+
+The owner's answer: yes, with these changes.
+- The plant uses movement, not passing: his **running** skill's body, in the pocket too.
+- Throwing on the move should be better for a passer who is good at both passing and running, and worse for a poor
+  passer: `placeMove` now brings `throwOnRun`, each trait the geometric mean of his passing and running.
+- The check before the throw uses the pocket's feel area (PE-2): is someone going to be on him before he can be set?
+
+**What was built:**
+- Readying a throw, he plants: he means to stop where he is, and the motion model's plant does it. The ball goes when
+  he's ready and set.
+- Still moving when he's ready, he lets it go as he is only if a man in his feel would be on him before he could be set.
+- Out of the pocket, the same check: plant and throw, or throw on the run.
+- His pocket movement pauses while he plants. Throws his duress read makes at once (GM-13g) still go as he is.
+
+**160 local games on the same seeds** (table-only GM-28f, then with GM-28g):
+
+| | Throws | Set (under 1 yd/s) | Caught | Yards an attempt | Placement lost | Picked | Sacked (per drop-back) | Scrambles |
+|-|-|-|-|-|-|-|-|-|
+| GM-28f only | 10,537 | 50% | 60.6% | 7.36 | 28.6% | 4.0% | 10.1% | 4.0% |
+| with GM-28g | 10,936 | 83% | 61.7% | 7.96 | 25.4% | 3.7% | 9.8% | 3.6% |
+
+With GM-28g, by his speed at the release:
+
+| Speed (yd/s) | Throws | Caught | Yards an attempt | Placement lost | Picked |
+|-|-|-|-|-|-|
+| set (under 1) | 9,090 | 62.7% | 8.17 | 22.7% | 3.3% |
+| drifting (1–3) | 1,471 | 57.6% | 7.15 | 37.7% | 5.8% |
+| moving (3–5) | 362 | 53.0% | 6.18 | 42.3% | 6.9% |
+| on the run (5+) | 13 | 61.5% | 3.00 | 38.5% | 15.4% |
+
+- **Passers now plant: 83% of throws are set,** up from 50%. The throws left on the move are the ones a man forced. They
+  lose the placement 38–42% of the time.
+- **Sacks didn't go up** (9.8% against 10.1%). The plant from a drift takes a tenth or two.
+- **Passing is richer again: 7.96 yards an attempt, against 7.36.** That's above the 7.65 before GM-28f. Set throws
+  gain 8.17 an attempt, and now they're most of them. This is what the owner expected might need the `place` table looked
+  at, if set throws are to stay as they are.

@@ -106,7 +106,7 @@ export const GRID_MATCH = {
   // GM-28f the throw off moving feet (the owner, 30-31 December: on the move he can't set his feet, so the outcomes go
   // less his way): the same plays and counters as place, but the fastball and the touch can't be put there off moving
   // feet (their wins are escapes) and the lead and the back shoulder are read once more (an escape becomes a counter)
-  placeMove: mk('The throw on the move: the passer\'s placement, his feet not set, against the cover who can get to where it is going', 'passing', 'defending',
+  placeMove: mk('The throw on the move: the passer\'s placement, his feet not set (his passing and running together), against the cover who can get to where it is going', 'throwOnRun', 'defending',
     [['Fastball', 'drilled in on a line, at the body'], ['Touch', 'over the top, to his inside'], ['Lead', 'out in front, in stride'], ['Back shoulder', 'to the side away from the cover']],
     [['Break up', 'gets a hand to it'], ['Turn', 'turns and plays it'], ['Close', 'closes on it'], ['Read', 'read where it was going: off the man, to him']], 1,
     { pow: 'ECEE', agi: 'CEEE', spd: 'ECCC', tec: 'ECCC' }),
