@@ -209,3 +209,73 @@ As the ball arrives, the cover man is a median 1.7 yards from the spot, and the 
    watching his receiver and the safety watching the ball. Those are two separate things:
    - a ball-awareness rule (who sees the throw and when, by where he's looking);
    - the `ball` table's split when someone is there.
+
+## Follow-up (30 December, later): throwing on the move, reaction time, depth, and who's who in the record
+
+### F. Throwing on the move
+
+The passer's speed as he lets go comes from his track: how far he moved in the 0.3 s before the release. Throws
+hurried at the release (1,041) are left out, so this is his feet alone.
+
+| Passer at the release | Throws | Share | Mean air | Placement lost | Off the man | Caught | Caught 15+ | Picked | Yards an attempt | Pressured before |
+|-|-|-|-|-|-|-|-|-|-|-|
+| set (under 1 yd/s) | 14,026 | 60% | 9.3 | 21% | 21% | 65% | 54% | 3% | 8.4 | 5% |
+| drifting (1–3 yd/s) | 8,554 | 37% | 9.4 | 21% | 22% | 64% | 53% | 3% | 9.3 | 16% |
+| moving (3–5 yd/s) | 223 | 1% | 10.2 | 26% | 27% | 61% | 50% | 4% | 9.8 | 55% |
+| on the run (5+ yd/s) | 419 | 2% | 8.3 | 18% | 19% | 56% | 68% | 5% | 8.1 | 0% |
+
+- **Moving makes no difference to the throw.** A passer on the run loses the placement no more often than a set one
+  (18% against 21%). The code agrees: the placement matchup (`place`) is the passer against the cover who can get there.
+  His own speed, his feet and whether he is set don't enter it. Nothing in the throw looks at how he is moving.
+- **Pressured passers mostly don't move.** Only 3% of throws are made moving at 3 yd/s or more. The runs at 5+ are
+  almost all designed (none of them pressured first): the bootleg and the rollout. A pressured passer stands and throws.
+
+### G. Reaction time, where it comes from
+
+`react = 0.12 + 0.3 × (1 − reading speed)` seconds (js/sport/gridsim.js line 700). So it runs from 0.12 s (a perfect
+reader) to 0.42 s, and it does come off the player:
+- His **reading skill's speed** is built from **70% his technique and 30% his body's speed**, then scaled by his
+  position's training in reading (DBs 0.9, LBs 0.95, QBs 1.0; js/content/gridteams.js).
+- **Experience enters only through technique,** which keeps growing with age (js/sport/gridyear.js). His years in the
+  league don't enter it directly, and his body's speed, which fades with age, pulls the other way.
+
+It's used in about 40 places: a defender's break on a thrown ball, a beaten man's turn, the first step to a kick, the
+reaction to a cut. How much it decides a play I haven't measured. The game files don't carry each man's numbers, so it
+would take a rerun of games with the reaction logged, or a test that varies it.
+
+### H. Depth and catching, against the owner's reading
+
+The owner's view: depth shouldn't make a ball harder to catch. Depth means the defence needs less separation to
+affect it, and the passer needs more time and set feet to get it there. The data, 5+ air yards:
+
+| Air yards | Open and placed (nearest defender 3+ yds): throws, caught, dropped | Covered (a defender within 1 yd): throws, caught | Placement lost | Mean time to throw |
+|-|-|-|-|-|
+| 5–9 | 429, 83%, 8% | 1,223, 39% | 24% | 1.86 s |
+| 10–14 | 387, 81%, 10% | 1,904, 36% | 23% | 2.04 s |
+| 15–19 | 209, 83%, 9% | 907, 38% | 24% | 2.10 s |
+| 20–29 | 246, 73%, 11% | 810, 38% | 25% | 2.57 s |
+| 30+ | 471, 76%, 7% | 795, 34% | 33% | 3.52 s |
+
+- **An open, well-placed ball is caught about as often at any depth (73–83%),** and a covered one about as rarely
+  (34–39%). That fits the owner's reading: depth itself isn't what makes the catch hard.
+- **The passer's side doesn't get harder with depth either.** The placement is lost about a quarter of the time at every
+  depth to 29 yards, and a third of the time at 30+. Even the 30+ figure comes only from the throw's own distance (when
+  nobody can get there), not from his time or his feet.
+  - Deep throws do take longer to come out (3.5 s for 30+ against 1.9 s for 5–9), but holding the ball costs him nothing
+    (section C).
+  - Moving costs him nothing (section F).
+  - Nothing makes the deep ball the risky choice, so nothing pushes him away from it.
+
+### I. Who's who in the game record
+
+The owner is right that every man should be known in the record. The engine knows each man and his position on every
+play. What's stored isn't enough:
+- Each snap keeps the lineup as roster slots (`lu`) and the players by their index on the field (`thr.cv`, `thr.tgt`,
+  `tracks`).
+- The game file's player lines carry stats but no id, name or position.
+- The season results carry id and position, but for the end-of-season roster, which changes during a season.
+
+So a game's play-by-play can't be tied back to a named man at a position with confidence. "This corner was within a yard
+of the ball on 10 of his coverage snaps, covering whom" isn't recoverable from the files as they are. For this report
+the deep safety is a stand-in (a man 9+ yards off at the snap). This belongs in the data plan for when the simulation is
+settled: who was at which position on each snap, kept compactly.
