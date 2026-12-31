@@ -1,5 +1,9 @@
 # Grid Iron: throwing on the move (GM-28f), the check (31 December)
 
+> **Withdrawn the same day.** The version checked here lowered the passer's numbers by his speed. That's a modifier
+> outside the matchup (MX-12), and not what the owner asked for. He asked for the matchup's outcomes to go less his way.
+> It's replaced by the `placeMove` table (GM-28f as it now stands). The new version's first read is at the end.
+
 GM-28f (game `b158c61`, docs/GRIDIRON.md): a passer moving as he throws has his passing numbers in the placement, and
 the pace off his arm, lowered by `feetCost` (0.4) × his speed over his own top speed.
 
@@ -78,3 +82,33 @@ After, by how set his feet were (160 games):
   placement, or its escape counts as a loss. That's a design call (MX-21: by the table).
 - **Look at what the drifting does.** The passer drifting for 3+ seconds is where the deep ball comes from. If set feet
   should matter, so should how long he's been moving. That's a question about the pocket, not the throw.
+
+## The replacement: the `placeMove` table (31 December)
+
+**What it is:**
+- A passer moving at 1 yard a second or more as he lets go throws off `placeMove`: the same plays and counters as
+  `place`, with these outcomes changed:
+  - the fastball's and the touch's wins become escapes;
+  - one escape each on the lead and the back shoulder becomes a counter.
+- That's 0 wins, 8 escapes and 8 counters in 16, against 2, 8 and 6 set.
+- His numbers aren't touched. How bad a lost or escaped throw is comes from the result and his numbers in it, as any
+  throw's does.
+
+**First read, 160 local games on the same seeds:**
+
+| | Throws | Caught | Yards an attempt | Placement lost | Picked |
+|-|-|-|-|-|-|
+| before | 10,943 | 63.1% | 7.65 | 21.7% | 3.8% |
+| after | 10,537 | 60.6% | 7.36 | 28.6% | 4.0% |
+
+After, by the passer's speed at the release:
+
+| Speed (yd/s) | Throws | Caught | Yards an attempt | Placement lost | Picked |
+|-|-|-|-|-|-|
+| set (under 1) | 5,227 | 63.9% | 6.95 | 22.2% | 3.5% |
+| drifting (1–3) | 4,368 | 57.6% | 7.83 | 35.1% | 4.6% |
+| moving (3–5) | 784 | 57.5% | 7.69 | 34.4% | 4.0% |
+| on the run (5+) | 158 | 50.0% | 6.23 | 32.3% | 6.3% |
+
+This bites where the numbers didn't: throws on the move lose the placement about a third of the time, against a fifth
+set. The league check (two seasons against the control) is to be run.
