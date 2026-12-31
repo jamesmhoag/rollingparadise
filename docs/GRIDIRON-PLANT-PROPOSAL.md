@@ -107,5 +107,5 @@ With GM-28g, by his speed at the release:
   lose the placement 38–42% of the time.
 - **Sacks didn't go up** (9.8% against 10.1%). The plant from a drift takes a tenth or two.
 - **Passing is richer again: 7.96 yards an attempt, against 7.36.** That's above the 7.65 before GM-28f. Set throws
-  gain 8.17 an attempt, and now they're most of them. This is what the owner expected might need the `place` table looked
-  at, if set throws are to stay as they are.
+  gain 8.17 an attempt, and now they're most of them. Whether to look at the set throw (`place`) for that
+  is the owner's call.
