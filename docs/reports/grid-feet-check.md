@@ -112,3 +112,29 @@ After, by the passer's speed at the release:
 
 This bites where the numbers didn't: throws on the move lose the placement about a third of the time, against a fifth
 set. The league check (two seasons against the control) is to be run.
+
+**The league check: two seasons (S20, S21) from the fresh league,** `forward/placemove-1231` (game `054f172`) against
+`forward/control-1231` (game `a9669ac`). Both started from the same S19 league, with the market between seasons. Per
+team, per game; each season is shown, then the two-season mean.
+
+| | Control S20 / S21 | placeMove S20 / S21 | Control mean | placeMove mean | Difference |
+|-|-|-|-|-|-|
+| points | 29.9 / 29.7 | 29.0 / 29.2 | 29.8 | 29.1 | −0.7 |
+| passing yards | 296.0 / 297.7 | 270.6 / 267.3 | 296.9 | 269.0 | −27.9 |
+| rushing yards | 119.2 / 114.1 | 129.1 / 133.1 | 116.7 | 131.1 | +14.4 |
+| run share | 38.7 / 38.9% | 42.4 / 42.4% | 38.8% | 42.4% | +3.6 |
+| completion % | 61.9 / 62.5% | 59.0 / 60.4% | 62.2% | 59.7% | −2.5 |
+| yards an attempt | 8.04 / 8.24 | 7.83 / 7.80 | 8.14 | 7.82 | −0.32 |
+| yards a carry | 5.12 / 4.92 | 5.03 / 5.25 | 5.02 | 5.14 | +0.12 |
+| sacks | 3.54 / 3.50 | 3.16 / 3.10 | 3.52 | 3.13 | −0.39 |
+| interceptions thrown | 1.38 / 1.29 | 1.42 / 1.35 | 1.34 | 1.39 | +0.05 |
+| passer EPA a game | 3.62 / 4.79 | 2.88 / 2.65 | 4.21 | 2.77 | −1.44 |
+
+**This time it shows at league scale.** In both seasons, the placeMove league completed fewer passes, gained less an
+attempt and had a lower passer EPA than the control. The gaps are larger than the control's own swing from S20 to S21.
+- **Teams run more.** Run share is +3.6 points and rushing yards +14 a game. The calls follow what works: the play
+  sheets lean to the plays that worked.
+- **Fewer sacks** (−0.4 a game). Fewer drop-backs account for some of it. Why the rest moved isn't shown by season lines.
+- **Points barely move** (−0.7), because the running makes up much of it.
+- **Against the NFL signal** (unverified): yards an attempt 7.8 against about 7.0, completion 59.7% against about 65%.
+  The passing is less rich, but completions are now further from the signal.
