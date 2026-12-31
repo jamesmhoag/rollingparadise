@@ -132,8 +132,8 @@ team, per game; each season is shown, then the two-season mean.
 
 **This time it shows at league scale.** In both seasons, the placeMove league completed fewer passes, gained less an
 attempt and had a lower passer EPA than the control. The gaps are larger than the control's own swing from S20 to S21.
-- **Teams run more.** Run share is +3.6 points and rushing yards +14 a game. The calls follow what works: the play
-  sheets lean to the plays that worked.
+- **Teams run more.** Run share is +3.6 points and rushing yards +14 a game. Why the calls shifted (the staff's
+  read of what works, or the market changing rosters) isn't shown by season lines; I haven't checked.
 - **Fewer sacks** (−0.4 a game). Fewer drop-backs account for some of it. Why the rest moved isn't shown by season lines.
 - **Points barely move** (−0.7), because the running makes up much of it.
 - **Against the NFL signal** (unverified): yards an attempt 7.8 against about 7.0, completion 59.7% against about 65%.
