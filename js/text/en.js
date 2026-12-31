@@ -7090,6 +7090,8 @@ export default {
   "help.tuner.gridiron.feelBase": "How far past a rusher's reach (in yards) every passer feels him coming, blocked or not: inside it the passer reads the pressure (his duress matchup) and can step up, slide, get out or get rid of it.",
   "tuner.gridiron.feelArc": "A good feel's reach",
   "help.tuner.gridiron.feelArc": "How many yards more a passer whose reading is all speed and technique feels the rush, in proportion to those numbers: some passers hear it coming.",
+  "tuner.gridiron.feetCost": "Throwing on the move",
+  "help.tuner.gridiron.feetCost": "A passer moving as he throws has his passing numbers in the throw lowered by this times his speed over his own top speed: flat out on the run, by this whole amount; drifting at a quarter of his top speed, by a quarter of it. The placement, the pace and how far a miss goes all come off those numbers.",
   "tuner.gridiron.placeEdge": "The better man's placement",
   "help.tuner.gridiron.placeEdge": "A throw neither the passer nor the cover wins is still a catchable ball, but it lands a little away from the cover when the passer is the better man in the move (this many yards for each point he has on the cover, at most a yard and a half), and a little toward the cover when the cover is the better.",
   "tuner.gridiron.readCost": "Reading costs",

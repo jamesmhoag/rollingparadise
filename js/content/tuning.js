@@ -817,6 +817,7 @@ export const TUNING = {
     feelBase: 1, // (PE-2 the pocket's feel: how far past a rusher's reach the passer feels him coming, in yards, before his reading)
     callNerve: 0.5, // (CI-5 how much a staff's nerve weighs the spread of what a call nets: a bold staff (its aggression over a half) likes the upside, a careful one how sure it is)
     feelArc: 3, // (PE-2 and this many yards more for a passer whose reading is all speed and technique, in proportion)
+    feetCost: 0.4, // GM-28f a throw on the move: the passer's passing numbers in it less by this × his speed over his top speed (on the run flat out, × 0.6; drifting at a quarter of it, × 0.9)
     placeEdge: 4, // (the throw escaped, GM-12k's way: placed this many yards × the passer's number over the cover's away from the cover, or toward him when the cover is the better; at most 1.5 yards)
     readCost: 0.45, // RD-6 a man reading the passer is this much slower on his man (a share, less the better his technique)
     rested: 0.85, // PU-3 a man who came off spent goes back on only once his wind is back to this

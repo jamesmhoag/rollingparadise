@@ -223,7 +223,7 @@ export function playSnap(ctx) {
   // edge, legs and mood (ctx.num)
   // (inside, a pass rush is pushing the pocket: a tackle's bull rush, not an end's race round the edge)
   // a man's number for a trait in a skill (MX-2), times his edge, legs and mood (ctx.num)
-  const num = (a, sk, m) => a.in(skillName(sk))[m] * a.nm;
+  const num = (a, sk, m) => a.in(skillName(sk))[m] * a.nm * (a.feet != null && skillName(sk) === 'passing' ? a.feet : 1); // (GM-28f a throw off moving feet: his passing numbers in it, all four, by how fast he is going)
   // ---- a matchup and its roll (docs/MATCHUPS.md MX-6 … MX-10) ----
   // One rule, whoever is in it: the engagers (as) against the engaged (rs), one or more a side; each picks one of the
   // kind's plays or counters at random, every one as likely (no lean, no style: the owner, 25 December); the counter
@@ -937,9 +937,13 @@ export function playSnap(ctx) {
   // nobody touched him)
   const schedAt = (r, tt) => (r.pts ? runOn(r, { d: r.home[0], w: r.home[1], vd: 0, vw: 0 }, 0, r.pts, Math.max(0, tt - 0.25)) : null);
   const throwTo = (r, hurry = 0, spot = null) => { // (spot: thrown to a place, not led to the man: the heave, GK-9)
+    // GM-28f feet set or not: on the move as he throws (drifting, rolling out, on the run) his passing numbers in the throw
+    // are less by how much of his own top speed he is moving at, so a quick man drifting loses less than a slow one; the
+    // placement, the pace off his arm and how far off a miss goes all come from those numbers
+    const feetK = 1 - (T.feetCost ?? 0.4) * clamp(spdOf(QB) / Math.max(1, vmax(QB)), 0, 1);
     // GM-27 thrown to where he will be: along the rest of his route at his pace, on past its end on a vertical; the ball
     // as long in the air as the distance to there takes it
-    const airTo = (q) => 0.3 + hyp(q[0] - QB.d, q[1] - QB.w) / (T.zip + T.zipArm * QB.p.arm) * (spot ? 1.25 : 1);
+    const airTo = (q) => 0.3 + hyp(q[0] - QB.d, q[1] - QB.w) / (T.zip + T.zipArm * QB.p.arm * feetK) * (spot ? 1.25 : 1);
     let lead = spot ? spot.slice() : [r.d, r.w], air = airTo(lead); if (!spot) for (let k = 0; k < 2; k++) { lead = whereIn(r, air); air = airTo(lead); }
     // GM-13b on time: a route is thrown to where it should be when the ball gets there. A receiver behind his route (held
     // up at the line, knocked off it) is not where the ball is going: the passer reading him against it (his reading
@@ -966,12 +970,12 @@ export function playSnap(ctx) {
     // (MX-4 a throw nobody can get to is still a matchup: the passer against the throw itself, harder the further it goes,
     // as a kick against its distance; lost to it, it is off his man by as much as the throw had on him. Thrown at a spot
     // (away, a throw-away) it is his own)
-    const s0 = cov || spot ? step({ kind: 'place', as: [QB], rs: cov ? [cov] : [] }) : situ(QB, 'place', clamp(0.15 + hyp(lead[0] - QB.d, lead[1] - QB.w) / (T.throwHard ?? 60), 0.15, 0.9)), forced = hurry >= 2 /* (GM-13g turned round under duress: off, whatever the placement) */ || (sh && (sh.res === 'win' || sh.res === 'through') && !holds(QB, rusher)), /* (GM-32 a passer stronger in it than the man on him gets it away true) */ off = forced || s0.res === 'rev';
+    QB.feet = feetK; /* (GM-28f the placement off his feet: only this matchup, not his read or the rush on him) */ const s0 = cov || spot ? step({ kind: 'place', as: [QB], rs: cov ? [cov] : [] }) : situ(QB, 'place', clamp(0.15 + hyp(lead[0] - QB.d, lead[1] - QB.w) / (T.throwHard ?? 60), 0.15, 0.9)), forced = hurry >= 2 /* (GM-13g turned round under duress: off, whatever the placement) */ || (sh && (sh.res === 'win' || sh.res === 'through') && !holds(QB, rusher)), /* (GM-32 a passer stronger in it than the man on him gets it away true) */ off = forced || s0.res === 'rev'; QB.feet = null;
     // (MX-14 an escape is a catchable ball, played as it comes; GM-12k's way, a bit of it goes to the better man in the
     // move: the passer the better, it lands that much away from the cover; the cover the better, that much toward him)
     if (!off && cov && (s0.res === 'hold' || s0.res === 'nil') && s0.gap != null) { const dv = [lead[0] - cov.d, lead[1] - cov.w], l = hyp(dv[0], dv[1]) || 1, k = clamp((T.placeEdge ?? 4) * s0.gap, -1.5, 1.5);
       lead = [lead[0] + (dv[0] / l) * k, clamp(lead[1] + (dv[1] / l) * k, 0, WID)]; air = airTo(lead); }
-    thr = { t: Math.round(t * 100) / 100, from: [QB.d, QB.w], to: lead.map((x) => Math.round(x * 10) / 10), air: Math.round(air * 100) / 100, tgt: r.i, read: QB.reads?.indexOf(r) ?? -1, need: Math.round(hyp(lead[0] - r.d, lead[1] - r.w) * 10) / 10, can: Math.round(groundTo(r, lead, air) * 10) / 10, on: !off, open: !off && !!cov && s0.res === 'win', res: null, by: -1, away: awayB || undefined, pl: s0.res, cv: cov ? cov.i : (D.find((x) => x.mark === r || x.zoneOn === r)?.i ?? -1) }; /* (OS-2r the man on it at the throw: the one at the ball, else the one whose man or area it is) */
+    thr = { t: Math.round(t * 100) / 100, from: [QB.d, QB.w], to: lead.map((x) => Math.round(x * 10) / 10), air: Math.round(air * 100) / 100, tgt: r.i, read: QB.reads?.indexOf(r) ?? -1, need: Math.round(hyp(lead[0] - r.d, lead[1] - r.w) * 10) / 10, can: Math.round(groundTo(r, lead, air) * 10) / 10, on: !off, open: !off && !!cov && s0.res === 'win', res: null, by: -1, away: awayB || undefined, pl: s0.res, feet: Math.round(feetK * 100) / 100, cv: cov ? cov.i : (D.find((x) => x.mark === r || x.zoneOn === r)?.i ?? -1) }; /* (OS-2r the man on it at the throw: the one at the ball, else the one whose man or area it is) */
     if (forced) moves.push({ tt: t, kind: 'hurried', by: rusher?.i ?? -1, of: QB.i, m: sh?.m });
     if (forced && sh?.m === 'pow') { thr.duck = true; moves.push({ tt: t, kind: 'armhit', by: rusher.i, of: QB.i, m: 'pow', res: 'duck' }); lead = [QB.d + (lead[0] - QB.d) * 0.55, QB.w + (lead[1] - QB.w) * 0.55]; air *= 1.35; thr.air = Math.round(air * 100) / 100; thr.to = lead.map((x) => Math.round(x * 10) / 10); } // (a duck: short of him and hanging)
     else if (off) { thr.miss = true; const g = sh ? (forced ? sh.m : s0.m) : s0.m, by = forced ? (sh ? sh.by : 0.6) : s0.res === 'rev' && s0.gap != null ? clamp(0.15 - s0.gap, 0.05, 0.6) : s0.by, /* (MX-11 read by the cover, it is off by as much as the cover had on him: his number over the passer's, not the gap whoever won, so a great passer's miss is not the biggest) */ /* (GM-13g turned round under duress: off by the most a shoot's margin can be) */ yd = vmax(r) * air * by * (starIn(QB.p, ['acc', 'arm']) ? 1 - (T.starPlace ?? 0.25) : 1); /* (RD-4 a star arm's miss is a smaller one) */

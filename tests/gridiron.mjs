@@ -78,6 +78,10 @@ const passShare = (f) => { const x = snaps.filter(f); return x.filter((e) => !GI
 // GR-6 the conflicts
 const moves = snaps.flatMap((e) => e.moves || []);
 ok(['cut', 'spin', 'stiff', 'sprint', 'tackle'].every((k) => moves.some((m) => m.kind === k)), 'GR-6 GM-10 runners cut, spin, stiff arm and outrun a tackler; and are tackled');
+{ const T = snaps.filter((e) => e.thr && e.thr.tgt >= 0);
+  ok(T.length && T.every((e) => e.thr.from[0] < 0), `GM-13l a passer throws only from behind the line (${T.filter((e) => e.thr.from[0] >= 0).length} thrown from past it)`);
+  ok(T.every((e) => !(e.moves || []).some((m) => m.kind === 'scramble' && m.tt <= e.thr.t)), 'GM-13l a passer who has become a runner does not throw');
+  ok(T.every((e) => e.thr.feet > 0 && e.thr.feet <= 1) && T.some((e) => e.thr.feet < 0.97) && T.some((e) => e.thr.feet >= 0.97), 'GM-28f every throw carries how set his feet were: some set, some on the move'); }
 ok(snaps.some((e) => e.res === 'sack') && snaps.some((e) => e.kind === 'scramble') && snaps.some((e) => e.thr?.res === 'tip') && snaps.some((e) => e.thr?.res === 'away'), 'GR-6 sacks, scrambles, passes tipped at the line and thrown away');
 ok(snaps.filter((e) => e.path).every((e) => e.path.every((p, i) => i === 0 || p[0] >= e.path[i - 1][0] - 1e-9)), 'GB-3 a carrier\'s path runs forward in time');
 ok(snaps.filter((e) => e.res === 'tackle' && !e.pen).every((e) => e.moves?.some((m) => m.kind === 'tackle')), 'GR-6 a play that ends in a tackle names the tackler');

@@ -598,6 +598,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     else if (r.res === 'ktd') { res = 'live'; e.late = Math.round((kx.ezLate ?? r.tt) * 10) / 10; }
     else if (r.res === 'orec') { res = 'ret'; fum = true; start = recv(r.d); } // (muffed, and the cover fell on it)
     else if (r.res === 'down') { res = 'down'; start = recv(r.d); }
+    else if (r.res === 'fc') { res = 'fc'; start = recv(r.d); } // (a free kick after a safety fair caught, as a punt is: the ball where he caught it; it had fallen through to a return with no return)
     else { res = 'ret'; start = P.start; }
     Object.assign(e, { res, ret: P.retPath || null, by: P.by, td, fum, spot: start != null ? Math.round(start) : undefined }); tick(e.dt);
     off = rk; running = false;
@@ -1221,6 +1222,7 @@ export function broadcast(m) {
     if (e.act === 'kick') {
       if (e.res === 'live') { o.call = { key: 'tv.gi.call.livetd', team: e.off }; o.hype = 1; o.cheer = e.off; }
       else if (e.res === 'tb') o.call = { key: e.late ? 'tv.gi.call.latetb' : 'tv.gi.call.touchback', ...(e.late ? { team: e.rec, who: e.who } : {}) }; else if (e.res === 'short' || e.res === 'oob') o.call = { key: 'tv.gi.call.kickshort', team: e.off };
+      else if (e.res === 'fc') o.call = { key: 'tv.gi.call.fair', ...nm(e.rec, e.who) }; // (a free kick fair caught)
       else if (e.kind === 'onside') { o.call = { key: e.got ? 'tv.gi.call.onsidegot' : 'tv.gi.call.onsidelost', team: e.got ? e.off : e.rec }; o.hype = 0.9; o.cheer = e.got ? e.off : e.rec; }
       else if (e.td) { o.call = { key: 'tv.gi.call.rettd', ...nm(e.rec, e.who) }; o.hype = 1; o.cheer = e.rec; }
       else o.call = { key: 'tv.gi.call.return', ...nm(e.rec, e.who), n: Math.max(0, Math.round(e.spot)) };
