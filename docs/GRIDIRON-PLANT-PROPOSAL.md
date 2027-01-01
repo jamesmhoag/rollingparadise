@@ -109,3 +109,39 @@ With GM-28g, by his speed at the release:
 - **Passing is richer again: 7.96 yards an attempt, against 7.36.** That's above the 7.65 before GM-28f. Set throws
   gain 8.17 an attempt, and now they're most of them. Whether to look at the set throw (`place`) for that
   is the owner's call.
+
+**The league check: two seasons (S20, S21) from the fresh league.** All three branches started from the same S19 league,
+with the market between seasons:
+- `forward/control-1231`: game `a9669ac`, before throwing on the move;
+- `forward/placemove-1231`: game `054f172`, the on-the-move table only;
+- `forward/plant-1231`: game `61ef706`, with set-the-feet and `throwOnRun`.
+
+Per team, per game: S20 / S21 (the mean).
+
+| | Control | placeMove only | With the plant |
+|-|-|-|-|
+| points | 29.9 / 29.7 (29.8) | 29.0 / 29.2 (29.1) | 30.3 / 30.3 (30.3) |
+| passing yards | 296.0 / 297.7 (296.9) | 270.6 / 267.3 (269.0) | 300.8 / 298.8 (299.8) |
+| rushing yards | 119.2 / 114.1 (116.7) | 129.1 / 133.1 (131.1) | 119.7 / 120.3 (120.0) |
+| run share | 38.7 / 38.9% (38.8%) | 42.4 / 42.4% (42.4%) | 39.3 / 39.9% (39.6%) |
+| completion % | 61.9 / 62.5 (62.2) | 59.0 / 60.4 (59.7) | 59.6 / 59.8 (59.7) |
+| yards an attempt | 8.04 / 8.24 (8.14) | 7.83 / 7.80 (7.81) | 8.29 / 8.39 (8.34) |
+| yards a carry | 5.12 / 4.92 (5.02) | 5.03 / 5.25 (5.14) | 5.13 / 5.02 (5.07) |
+| sacks | 3.54 / 3.50 (3.52) | 3.16 / 3.10 (3.13) | 4.02 / 3.67 (3.84) |
+| interceptions thrown | 1.38 / 1.29 (1.33) | 1.42 / 1.35 (1.39) | 1.44 / 1.40 (1.42) |
+| passer EPA a game | 3.62 / 4.79 (4.21) | 2.88 / 2.65 (2.76) | 3.92 / 5.16 (4.54) |
+| QB carries (yards) | 2.06 (10.2) / 2.33 (11.8) | 2.18 (10.8) / 2.25 (10.7) | 2.19 (11.6) / 2.29 (11.2) |
+
+**With the plant, the league passes as much as the control and gains a little more an attempt, but completes less.**
+- Yards an attempt is 8.34 against 8.14, and passing yards are back at the control's level.
+- Completion stays at the placeMove level (59.7% against 62.2%). The throws left on the move are the hardest ones, and
+  they're still incomplete more often.
+- Teams run about as often as the control (39.6%).
+- **Sacks are up:** 3.84 against 3.52 a game. The plant is time the rush gets. The 160 local games didn't show this
+  (9.8% against 10.1% of drop-backs); the league does, in both seasons.
+- Interceptions are a little up (1.42 against 1.33). Passer EPA is a little up (4.54 against 4.21).
+- QB running barely moves: about 2.2 carries and 11 yards a game in all three.
+
+**Against the NFL signal** (unverified): yards an attempt 8.3 against about 7.0, completion 59.7% against about 65%,
+sacks 3.8 against about 2.3. The passing is as rich as before throwing on the move was touched. What's changed is how it
+gets there: more set throws, fewer completions, longer gains on each.
